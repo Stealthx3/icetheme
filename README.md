@@ -1,12 +1,41 @@
 # IceTheme
 
-**One theme pack, every IceSuite app.** IceTheme is IceSuite's theme pack system: a spec built on the Design Tokens Community Group format, the `icetheme` compiler (TypeScript), a self-hosted web app, and receiver libraries for web, Qt (QML and WebEngine) and Compose apps.
+**One theme pack, every IceSuite app.** IceTheme is IceSuite's theme pack system: a spec built on the Design Tokens Community Group format, the `icetheme` compiler (TypeScript), a self-hosted web app, and receiver libraries for web, Qt (QML and WebEngine) and Compose apps. Theme authors write one pack; each app shows as much of it as it can and says what it left out.
 
-> **Status:** planning. Phase 0 (inventory and the shared-role list) is under way. Nothing is built or published yet.
+> **Status:** planning. Phase 0 (inventory and the shared-role list) is done and waits on the owner's approval of the role list. Nothing is built or published yet.
+
+## Goals
+
+- One pack format that IceRom, IceTome, IceFin Player and IceBreaker all read, built on 40 shared roles plus per-app namespaces.
+- A compiler that checks every pack against a policy (contrast, flash, motion, sanitized CSS and SVG) before any app applies it.
+- Receivers that follow one nine-rule standard and pass a shared conformance suite, so a pack looks the same wherever it can.
+- Done for 1.0: the spec, the compiler and CLI, the three receivers, the web app container, test integrations in IceRom and IceBreaker, and IceFin Player's ten themes converted in a test build.
+
+## Screenshots
+
+![Mockup: a theme pack and the policy go into the icetheme compiler, which writes a compiled pack with one overlay per receiver; web, QML and Compose receivers in the IceSuite apps apply it](docs/images/architecture-mockup.svg)
+
+*Mockup* of the planned architecture. Real screenshots replace it as features land.
+
+## Features
+
+- Pack format on DTCG 2025.10 with the Resolver module: manifest, tokens, modes, slots and layout presets, extensions *(planned)*
+- `icetheme` compiler and CLI: validate, check, compile, with a fit report per receiver *(planned)*
+- Converters for IceRom, IceTome and IceFin Player's current theme formats *(planned)*
+- Web, QML/WebEngine and Compose receivers *(planned)*
+- Motion tokens, keyframe animations as data, and a reduced-motion mode *(planned)*
+- Sounds, music, fonts, haptics and ambient lighting *(planned)*
+- A required layout preview SVG in every submitted pack *(planned)*
+- Self-hosted web app container (amd64 and arm64, OIDC sign-in) *(planned)*
+
+## Documentation
 
 - The plan: [docs/plan/IceTheme-1.0-plan.md](docs/plan/IceTheme-1.0-plan.md)
-- Decisions: [docs/DECISIONS.md](docs/DECISIONS.md)
-- Phase 0 inventory: [docs/inventory/](docs/inventory/)
+- Decision & action log: [docs/DECISIONS.md](docs/DECISIONS.md)
+- Changelog: [docs/CHANGELOG.md](docs/CHANGELOG.md)
+- Phase 0 inventory and the shared-role list: [docs/inventory/](docs/inventory/)
+- Usage plan: [docs/USAGE-PLAN.md](docs/USAGE-PLAN.md)
+- Standards in force: [docs/standards/](docs/standards/)
 
 ## Licence
 

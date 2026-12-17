@@ -3,6 +3,7 @@ _Standard: TOKEN-USAGE-OPTIMIZATION-STANDARD v1.3 · Created 2026-12-17_
 _Plan: Claude Max · weekly reset Wednesday ~21:00 Pacific · project share per IceSuite/SUITE-USAGE-PLAN.md (Phase 0: 0.4 uw)_
 
 ## Routing (A)
+Project default effort (`.claude/settings.json` → `effortLevel`): medium
 | Task type | Tier | Effort | Why |
 |---|---|---|---|
 | Plan, shared-role list, spec, policy, gate design | opus | high | sets what every receiver and pack depends on |
@@ -10,6 +11,7 @@ _Plan: Claude Max · weekly reset Wednesday ~21:00 Pacific · project share per 
 | Comparison and synthesis | opus | high | the decision material for the owner's gate |
 | Compiler, converters, receivers to the spec | sonnet | medium | executing agreed design with tests |
 | Conformance runs and lab test matrix | haiku | low | run, report failures |
+| Housekeeping (standards upkeep, README, repo-check fixes) | opus | low | mechanical edits against a checklist |
 | Final review before a phase hand-over | opus | high | unanchored review of the diff |
 
 ## Agents (B)
@@ -21,18 +23,33 @@ _Plan: Claude Max · weekly reset Wednesday ~21:00 Pacific · project share per 
 
 Every brief carries the §4.1 usage block; agents spawn no agents of their own.
 
-## Static tooling (C)
-- From Phase 1: schema validation and the conformance runner as scripts, not fresh reasoning.
+## Tools (C)
+| Tool | Path | Scope | Replaces |
+|---|---|---|---|
+| icesuite pii scan | ../icesuite-devkit (`icesuite pii scan`) | shared | hand-checking files and commits for personal data |
+| icesuite repo-check | ../icesuite-devkit (`icesuite repo-check check`) | shared | hand-checking layout, README and decision log |
+| schema validation | scripts/ (from Phase 1) | project | reading packs against the spec by hand |
+| conformance runner | scripts/ (from Phase 4) | project | checking each receiver against the nine rules by hand |
+
+Candidates to watch: extracting an app's theme variables from a pinned commit (`git show` + grep for `--r-`, palette keys, `tokens.json`), if Phase 4 has to re-inventory an app; the role-mapping table check (every R/T/F/B mapping in `shared-roles.md` still names a variable that exists).
 
 ## Pacing (D)
-- Checkpoint (handoff note in `docs/handoff/`, then stop) if the weekly limit passes 75% or the 5-hour window passes 80%.
-- Phase 0 is one session: plan, four parallel inventory agents, synthesis, gate.
+One session per 5-hour window (§6.1); no back-to-back L sessions; Heavy/high-effort sessions early in the week. Checkpoint (handoff note, then stop) if the weekly limit passes 75% or the 5-hour window passes 80%.
+| Session | Covers | Size | Checkpoint |
+|---|---|---|---|
+| 1 | Plan, Phase 0 inventory (four parallel agents), synthesis, role list | L (opus high + sonnet agents) | role-list gate parked (row 34) |
+| 2 | Phase 1 spec, after the gate | L (opus high) | schemas and receiver standard committed |
+| 3 | Phase 2 compiler | M (sonnet medium) | compiler passes its tests |
 
 ## Context (E)
-- Inventory agents read other repositories only through `git show <ref>:<path>`, never their working trees.
-- The main thread reads the agents' summaries and the finished files, not the source repositories.
+- Never read by default: other IceSuite repositories' working trees (inventory reads go through `git show <ref>:<path>` only), `node_modules/`, `dist/`.
+- On-demand docs: `docs/standards/`, `docs/inventory/<app>.md` (the comparison and `shared-roles.md` first).
+- The main thread reads agents' summaries and finished files, not the source repositories.
+- CLAUDE.md line budget: 60
 
-## Effort slides
-| Date | From → to | Why |
-|---|---|---|
-| — | none | — |
+## Log
+- 2026-12-17 — no effort slides in Phase 0.
+- 2026-12-17 — added `.claude/settings.json` (`effortLevel: medium`), this Log and the Handoff section, at the owner's request that every session follow v1.3 fully.
+
+## Handoff
+2026-12-17. Done: plan (2nd edition), Phase 0 inventory of the four apps, the comparison and the 40-role list; all merged into `main`. Next: Phase 1 (spec) on a new branch from `main`, the day after the owner approves the role list (sitting-queue row 34); log the answer in `docs/DECISIONS.md` in its first commit. Open: GitHub repository (row 35); lab baselines (IceBreaker start time, IceFin Player theme load time) wait for a free lab slot and the gate. Longer checkpoint notes go in `docs/handoff/`.

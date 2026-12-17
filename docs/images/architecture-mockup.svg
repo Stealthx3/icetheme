@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="400" viewBox="0 0 880 400" role="img" aria-labelledby="t d">
+  <title id="t">IceTheme architecture (mockup)</title>
+  <desc id="d">A theme pack goes through the icetheme compiler, which checks it against the policy and writes a compiled pack with one overlay per receiver and a fit report. Receivers in web, QML and Compose apps apply it.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#4a5a70"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; fill: #1b2433; }
+    .h { font-size: 15px; font-weight: 600; }
+    .s { font-size: 12px; fill: #46536a; }
+    .box { fill: #ffffff; stroke: #8aa2c4; stroke-width: 1.5; }
+    .key { fill: #e8f1fd; stroke: #3a7bd5; stroke-width: 2; }
+    .l { stroke: #4a5a70; stroke-width: 1.5; fill: none; marker-end: url(#a); }
+  </style>
+  <rect width="880" height="400" rx="12" fill="#f5f8fc"/>
+  <text x="24" y="34" class="h">IceTheme 1.0 — how a theme pack reaches every app</text>
+  <text x="856" y="34" class="s" text-anchor="end">Mockup</text>
+
+  <rect x="24" y="70" width="200" height="132" rx="8" class="box"/>
+  <text x="40" y="96" class="h">Theme pack</text>
+  <text x="40" y="118" class="s">theme.json manifest</text>
+  <text x="40" y="136" class="s">tokens: 40 shared roles</text>
+  <text x="40" y="154" class="s">+ app.&lt;app&gt;.* namespaces</text>
+  <text x="40" y="172" class="s">slots, layouts, sounds</text>
+  <text x="40" y="190" class="s">preview/layout.svg</text>
+
+  <rect x="24" y="232" width="200" height="72" rx="8" class="box"/>
+  <text x="40" y="258" class="h">Policy</text>
+  <text x="40" y="280" class="s">trust levels, checker rules</text>
+  <text x="40" y="296" class="s">contrast, flash, motion…</text>
+
+  <rect x="290" y="130" width="200" height="110" rx="8" class="key"/>
+  <text x="306" y="158" class="h">icetheme compiler</text>
+  <text x="306" y="180" class="s">TypeScript CLI</text>
+  <text x="306" y="198" class="s">validate, check, compile</text>
+  <text x="306" y="216" class="s">also in the web app</text>
+
+  <rect x="556" y="130" width="148" height="110" rx="8" class="box"/>
+  <text x="570" y="158" class="h">Compiled pack</text>
+  <text x="570" y="180" class="s">base + overlay</text>
+  <text x="570" y="198" class="s">per receiver</text>
+  <text x="570" y="216" class="s">fit report, SHA-256</text>
+
+  <rect x="744" y="70" width="112" height="64" rx="8" class="box"/>
+  <text x="756" y="96" class="h">Web</text>
+  <text x="756" y="116" class="s">IceRom, IceTome</text>
+  <rect x="744" y="153" width="112" height="64" rx="8" class="box"/>
+  <text x="756" y="179" class="h">QML</text>
+  <text x="756" y="199" class="s">IceFin Player</text>
+  <rect x="744" y="236" width="112" height="64" rx="8" class="box"/>
+  <text x="756" y="262" class="h">Compose</text>
+  <text x="756" y="282" class="s">IceBreaker</text>
+
+  <path class="l" d="M224 136 C258 136 258 170 288 170"/>
+  <path class="l" d="M224 268 C258 268 258 205 288 205"/>
+  <path class="l" d="M490 185 L554 185"/>
+  <path class="l" d="M704 170 C724 170 724 102 742 102"/>
+  <path class="l" d="M704 185 L742 185"/>
+  <path class="l" d="M704 200 C724 200 724 268 742 268"/>
+
+  <text x="24" y="352" class="s">Receivers apply, adapt or decline what they can't show; the user's own choices stay a final override layer.</text>
+  <text x="24" y="372" class="s">Planned design from docs/plan/IceTheme-1.0-plan.md. Nothing here is built yet.</text>
+</svg>
