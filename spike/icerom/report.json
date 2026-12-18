@@ -1,0 +1,212 @@
+{
+ "dark": {
+  "login": {
+   "apply": {
+    "ok": true,
+    "problems": [],
+    "key": "default scheme=light",
+    "ms": 3.099999999976717
+   },
+   "before": {
+    "--r-color-bg": "#07070f",
+    "--r-color-canvas-bg-deep": "#0d1117",
+    "--r-color-surface": "#ffffff12",
+    "--r-color-fg": "#fff",
+    "--r-color-brand-primary": "#8b74e8",
+    "--r-color-focus": "#ffffff73",
+    "--r-radius-card": "14px",
+    "--r-font-family-sans": "\"Twemoji Country Flags\", \"Segoe UI\", -apple-system, BlinkMacSystemFont, system-ui, \"Inter\", Roboto, sans-serif",
+    "--ice-color-accent": "",
+    "htmlClass": "r-v2 r-v2-dark",
+    "bodyBackground": "rgb(13, 17, 23)"
+   },
+   "after": {
+    "--r-color-bg": "#001922",
+    "--r-color-canvas-bg-deep": "#001922",
+    "--r-color-surface": "#03202b",
+    "--r-color-fg": "#eaf4fb",
+    "--r-color-brand-primary": "#2dd7ff",
+    "--r-color-focus": "#2dd7ff",
+    "--r-radius-card": "8px",
+    "--r-font-family-sans": "\"DejaVu Sans\", system-ui, sans-serif",
+    "--ice-color-accent": "#2dd7ff",
+    "htmlClass": "r-v2 r-v2-dark",
+    "bodyBackground": "rgb(0, 25, 34)"
+   }
+  },
+  "home": {
+   "apply": {
+    "ok": true,
+    "problems": [],
+    "key": "default scheme=light",
+    "ms": 6
+   },
+   "before": {
+    "--r-color-bg": "#07070f",
+    "--r-color-canvas-bg-deep": "#0d1117",
+    "--r-color-surface": "#ffffff12",
+    "--r-color-fg": "#fff",
+    "--r-color-brand-primary": "#8b74e8",
+    "--r-color-focus": "#ffffff73",
+    "--r-radius-card": "14px",
+    "--r-font-family-sans": "\"Twemoji Country Flags\", \"Segoe UI\", -apple-system, BlinkMacSystemFont, system-ui, \"Inter\", Roboto, sans-serif",
+    "--ice-color-accent": "",
+    "htmlClass": "r-v2 r-v2-dark",
+    "bodyBackground": "rgb(13, 17, 23)"
+   },
+   "after": {
+    "--r-color-bg": "#001922",
+    "--r-color-canvas-bg-deep": "#001922",
+    "--r-color-surface": "#03202b",
+    "--r-color-fg": "#eaf4fb",
+    "--r-color-brand-primary": "#2dd7ff",
+    "--r-color-focus": "#2dd7ff",
+    "--r-radius-card": "8px",
+    "--r-font-family-sans": "\"DejaVu Sans\", system-ui, sans-serif",
+    "--ice-color-accent": "#2dd7ff",
+    "htmlClass": "r-v2 r-v2-dark",
+    "bodyBackground": "rgb(0, 25, 34)"
+   }
+  },
+  "platform": {
+   "apply": {
+    "ok": true,
+    "problems": [],
+    "key": "default scheme=light",
+    "ms": 4.2000000000116415
+   },
+   "before": {
+    "--r-color-bg": "#07070f",
+    "--r-color-canvas-bg-deep": "#0d1117",
+    "--r-color-surface": "#ffffff12",
+    "--r-color-fg": "#fff",
+    "--r-color-brand-primary": "#8b74e8",
+    "--r-color-focus": "#ffffff73",
+    "--r-radius-card": "14px",
+    "--r-font-family-sans": "\"Twemoji Country Flags\", \"Segoe UI\", -apple-system, BlinkMacSystemFont, system-ui, \"Inter\", Roboto, sans-serif",
+    "--ice-color-accent": "",
+    "htmlClass": "r-v2 r-v2-dark",
+    "bodyBackground": "rgb(13, 17, 23)"
+   },
+   "after": {
+    "--r-color-bg": "#001922",
+    "--r-color-canvas-bg-deep": "#001922",
+    "--r-color-surface": "#03202b",
+    "--r-color-fg": "#eaf4fb",
+    "--r-color-brand-primary": "#2dd7ff",
+    "--r-color-focus": "#2dd7ff",
+    "--r-radius-card": "8px",
+    "--r-font-family-sans": "\"DejaVu Sans\", system-ui, sans-serif",
+    "--ice-color-accent": "#2dd7ff",
+    "htmlClass": "r-v2 r-v2-dark",
+    "bodyBackground": "rgb(0, 25, 34)"
+   }
+  },
+  "pageErrors": []
+ },
+ "light": {
+  "login": {
+   "apply": {
+    "ok": true,
+    "problems": [],
+    "key": "default scheme=light",
+    "ms": 2.800000000046566
+   },
+   "before": {
+    "--r-color-bg": "#f5f5fa",
+    "--r-color-canvas-bg-deep": "#0d1117",
+    "--r-color-surface": "#00000009",
+    "--r-color-fg": "#111117",
+    "--r-color-brand-primary": "#553e98",
+    "--r-color-focus": "#00000073",
+    "--r-radius-card": "14px",
+    "--r-font-family-sans": "\"Twemoji Country Flags\", \"Segoe UI\", -apple-system, BlinkMacSystemFont, system-ui, \"Inter\", Roboto, sans-serif",
+    "--ice-color-accent": "",
+    "htmlClass": "r-v2 r-v2-light",
+    "bodyBackground": "rgb(242, 244, 248)"
+   },
+   "after": {
+    "--r-color-bg": "#eaf4fb",
+    "--r-color-canvas-bg-deep": "#eaf4fb",
+    "--r-color-surface": "#ffffff",
+    "--r-color-fg": "#3b3b3b",
+    "--r-color-brand-primary": "#0a7fae",
+    "--r-color-focus": "#0a6f99",
+    "--r-radius-card": "8px",
+    "--r-font-family-sans": "\"DejaVu Sans\", system-ui, sans-serif",
+    "--ice-color-accent": "#0a7fae",
+    "htmlClass": "r-v2 r-v2-light",
+    "bodyBackground": "rgb(234, 244, 251)"
+   }
+  },
+  "home": {
+   "apply": {
+    "ok": true,
+    "problems": [],
+    "key": "default scheme=light",
+    "ms": 3.7000000000116415
+   },
+   "before": {
+    "--r-color-bg": "#f5f5fa",
+    "--r-color-canvas-bg-deep": "#0d1117",
+    "--r-color-surface": "#00000009",
+    "--r-color-fg": "#111117",
+    "--r-color-brand-primary": "#553e98",
+    "--r-color-focus": "#00000073",
+    "--r-radius-card": "14px",
+    "--r-font-family-sans": "\"Twemoji Country Flags\", \"Segoe UI\", -apple-system, BlinkMacSystemFont, system-ui, \"Inter\", Roboto, sans-serif",
+    "--ice-color-accent": "",
+    "htmlClass": "r-v2 r-v2-light",
+    "bodyBackground": "rgb(242, 244, 248)"
+   },
+   "after": {
+    "--r-color-bg": "#eaf4fb",
+    "--r-color-canvas-bg-deep": "#eaf4fb",
+    "--r-color-surface": "#ffffff",
+    "--r-color-fg": "#3b3b3b",
+    "--r-color-brand-primary": "#0a7fae",
+    "--r-color-focus": "#0a6f99",
+    "--r-radius-card": "8px",
+    "--r-font-family-sans": "\"DejaVu Sans\", system-ui, sans-serif",
+    "--ice-color-accent": "#0a7fae",
+    "htmlClass": "r-v2 r-v2-light",
+    "bodyBackground": "rgb(234, 244, 251)"
+   }
+  },
+  "platform": {
+   "apply": {
+    "ok": true,
+    "problems": [],
+    "key": "default scheme=light",
+    "ms": 4.699999999953434
+   },
+   "before": {
+    "--r-color-bg": "#f5f5fa",
+    "--r-color-canvas-bg-deep": "#0d1117",
+    "--r-color-surface": "#00000009",
+    "--r-color-fg": "#111117",
+    "--r-color-brand-primary": "#553e98",
+    "--r-color-focus": "#00000073",
+    "--r-radius-card": "14px",
+    "--r-font-family-sans": "\"Twemoji Country Flags\", \"Segoe UI\", -apple-system, BlinkMacSystemFont, system-ui, \"Inter\", Roboto, sans-serif",
+    "--ice-color-accent": "",
+    "htmlClass": "r-v2 r-v2-light",
+    "bodyBackground": "rgb(242, 244, 248)"
+   },
+   "after": {
+    "--r-color-bg": "#eaf4fb",
+    "--r-color-canvas-bg-deep": "#eaf4fb",
+    "--r-color-surface": "#ffffff",
+    "--r-color-fg": "#3b3b3b",
+    "--r-color-brand-primary": "#0a7fae",
+    "--r-color-focus": "#0a6f99",
+    "--r-radius-card": "8px",
+    "--r-font-family-sans": "\"DejaVu Sans\", system-ui, sans-serif",
+    "--ice-color-accent": "#0a7fae",
+    "htmlClass": "r-v2 r-v2-light",
+    "bodyBackground": "rgb(234, 244, 251)"
+   }
+  },
+  "pageErrors": []
+ }
+}

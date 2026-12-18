@@ -1,0 +1,178 @@
+{
+  "format": "icetheme-fit-report",
+  "spec": "0.1.0-draft",
+  "pack": {
+    "id": "glacier",
+    "version": "0.1.0",
+    "hash": "sha256:116d0028f150e1b7f572ce26bc939b800a316a5d7ed461862a4e3c2bdea73061"
+  },
+  "receiver": {
+    "id": "web",
+    "version": "0.0.0-example",
+    "app": "icerom",
+    "profile": "icerom@0.0.0-spike",
+    "capabilities": {
+      "color": 1,
+      "typography": 1,
+      "fonts": 1,
+      "shape": 1,
+      "density": 1,
+      "elevation": 1,
+      "motion-basics": 1,
+      "animations": 1,
+      "effects": 1,
+      "focus-effects": 1,
+      "layout-presets": 1,
+      "component-options": 1,
+      "image-slots": 1,
+      "backgrounds": 1,
+      "input-contexts": 1,
+      "scripted-actions": 1,
+      "web-css": 1,
+      "preference-pages": 1
+    }
+  },
+  "trust": "untrusted",
+  "producedBy": "compiler",
+  "outcome": "needs-review",
+  "summary": {
+    "applied": 14,
+    "adapted": 0,
+    "declined": 7
+  },
+  "items": [
+    {
+      "kind": "role-group",
+      "id": "surfaces",
+      "status": "applied",
+      "family": "color"
+    },
+    {
+      "kind": "role-group",
+      "id": "text",
+      "status": "applied",
+      "family": "color"
+    },
+    {
+      "kind": "role-group",
+      "id": "accent",
+      "status": "applied",
+      "family": "color"
+    },
+    {
+      "kind": "role-group",
+      "id": "lines-focus-states",
+      "status": "applied",
+      "family": "color"
+    },
+    {
+      "kind": "role-group",
+      "id": "status",
+      "status": "applied",
+      "family": "color"
+    },
+    {
+      "kind": "role-group",
+      "id": "shape",
+      "status": "applied",
+      "family": "shape"
+    },
+    {
+      "kind": "role-group",
+      "id": "type",
+      "status": "applied",
+      "family": "typography"
+    },
+    {
+      "kind": "role-group",
+      "id": "elevation",
+      "status": "applied",
+      "family": "elevation"
+    },
+    {
+      "kind": "role-group",
+      "id": "motion",
+      "status": "applied",
+      "family": "motion-basics"
+    },
+    {
+      "kind": "app-namespace",
+      "id": "app.icerom",
+      "status": "applied"
+    },
+    {
+      "kind": "option",
+      "id": "density",
+      "status": "applied",
+      "family": "density"
+    },
+    {
+      "kind": "option",
+      "id": "card.shape",
+      "status": "declined",
+      "why": "icerom has no card.shape option",
+      "family": "component-options"
+    },
+    {
+      "kind": "option",
+      "id": "card.title",
+      "status": "applied",
+      "family": "component-options"
+    },
+    {
+      "kind": "option",
+      "id": "focus.effect",
+      "status": "applied",
+      "family": "focus-effects"
+    },
+    {
+      "kind": "option",
+      "id": "navigation.position",
+      "status": "declined",
+      "why": "icerom has no navigation.position option",
+      "family": "component-options"
+    },
+    {
+      "kind": "option",
+      "id": "surface.material",
+      "status": "declined",
+      "why": "icerom has no surface.material option",
+      "family": "component-options"
+    },
+    {
+      "kind": "layout",
+      "id": "grid",
+      "status": "applied",
+      "family": "layout-presets"
+    },
+    {
+      "kind": "animation",
+      "id": "motion.animation.card-rise",
+      "status": "declined",
+      "why": "icerom does not use animations; The animation's `reduced` alternative, else none",
+      "family": "animations"
+    },
+    {
+      "kind": "animation",
+      "id": "motion.animation.fade-in",
+      "status": "declined",
+      "why": "icerom does not use animations; The animation's `reduced` alternative, else none",
+      "family": "animations"
+    },
+    {
+      "kind": "preference",
+      "id": "scheme",
+      "status": "declined",
+      "why": "icerom does not use preference-pages; No pack settings page",
+      "family": "preference-pages"
+    },
+    {
+      "kind": "preference",
+      "id": "contrast",
+      "status": "declined",
+      "why": "icerom does not use preference-pages; No pack settings page",
+      "family": "preference-pages"
+    }
+  ],
+  "preview": "preview/layout.svg"
+}
