@@ -1,0 +1,52 @@
+# IceTheme spec 0.1 (draft)
+
+_17 December 2026. Draft for the owner's "spec 0.1 approved" gate. Schemas are MIT; these documents are CC BY 4.0._
+
+The spec is the pack format, the compiled-pack and fit-report formats, the policy, the capability registry and the receiver standard. Packs are Design Tokens Community Group format 2025.10 files with the Resolver module; IceTheme's additions sit under `org.icesuite.*`.
+
+- **Normative:** the JSON Schemas in [`spec/schema/`](../../spec/schema/), the data in [`spec/`](../../spec/) and [`policy/`](../../policy/), and [`spec/receiver-standard.md`](../../spec/receiver-standard.md).
+- **Explanatory:** the reference pages below and the [guide](guide.md). Where they disagree with the normative files, the normative files win; report the difference.
+- **Checked by:** `npm run validate` (schemas compile; spec data agrees with itself; every sample is accepted or refused with the expected rule ids).
+
+## Spec items
+
+A spec item counts as done for 1.0 only when its reference page, guide section and conformance tests exist (plan §6.4). For 0.1, every item has a reference page and a started guide section; conformance is samples plus `npm run validate` until the receivers' harnesses (Phase 4).
+
+| Item | Schema or data | Reference | Guide | Conformance samples |
+| --- | --- | --- | --- | --- |
+| Manifest | `spec/schema/theme.schema.json` | [manifest](reference/manifest.md) | [§](guide.md#manifest) | `minimal`, `full`, `path-traversal`, `remote-asset` |
+| Tokens and roles | `spec/schema/tokens.schema.json`, `spec/roles.json` | [tokens and roles](reference/tokens-and-roles.md) | [§](guide.md#tokens-and-roles) | `minimal`, `full`, `ref-missing`, `ref-cycle`, `low-contrast`, `unknown-extension` |
+| Contexts (resolver) | `spec/schema/resolver.schema.json`, `spec/vocabulary.json` (`modifiers`) | [contexts](reference/contexts.md) | [§](guide.md#contexts) | `full` |
+| Motion | `spec/schema/tokens.schema.json` (`animation`, `effect`), policy `motion` | [motion](reference/motion.md) | [§](guide.md#motion) | `full`, `flash`, `no-reduced` |
+| Slots, sounds, fonts, haptics | `theme.schema.json`, `spec/vocabulary.json` (`slots`, `soundEvents`) | [slots and sounds](reference/slots-and-sounds.md) | [§](guide.md#slots-and-sounds) | `full`, `svg-script`, `svg-onload`, `remote-asset` |
+| Options and layout presets | `theme.schema.json`, `spec/vocabulary.json` (`componentOptions`, `layoutPresets`) | [options and layout presets](reference/options-and-layout.md) | [§](guide.md#options-and-layout-presets) | `full` |
+| Scripted actions | `spec/schema/actions.schema.json`, policy `actions` | [scripted actions](reference/scripted-actions.md) | [§](guide.md#scripted-actions) | `full`, `action-hides-back`, `untrusted-actions` |
+| Extensions | `theme.schema.json` (`extensions`), policy `css` | [extensions](reference/extensions.md) | [§](guide.md#extensions) | `full`, `css-import`, `css-exfiltrate`, `css-hide-back` |
+| Layout preview | `theme.schema.json` (`preview`), policy `preview` | [layout preview](reference/layout-preview.md) | [§](guide.md#layout-preview) | `minimal`, `full`, `no-preview`, `preview-text`, `svg-script`, `svg-onload` |
+| Compiled pack | `spec/schema/compiled-pack.schema.json` | [compiled pack](reference/compiled-pack.md) | [§](guide.md#compiled-pack) | `spec/examples/compiled.minimal.json` |
+| Fit report | `spec/schema/fit-report.schema.json` | [fit report](reference/fit-report.md) | [§](guide.md#fit-report) | `spec/examples/fit-report.full-on-icebreaker.json` |
+| App profiles | `spec/schema/app-profile.schema.json` | [app profiles](reference/app-profiles.md) | [§](guide.md#app-profiles) | `spec/examples/app-profile.icerom.json` |
+| Policy and trust | `policy/icetheme-policy.json`, `spec/schema/policy.schema.json` | [policy and trust](reference/policy-and-trust.md) | [§](guide.md#policy-and-trust) | all 19 `hostile/*` |
+| Checker rules | policy `checker` | [checker rules](reference/checker-rules.md) | [§](guide.md#checker-rules) | every `expect.json` |
+| Capability registry | `spec/registry/capabilities.json`, `spec/schema/registry.schema.json` | [capability registry](reference/capability-registry.md) | [§](guide.md#capability-registry) | `npm run validate` (registry and policy agree) |
+| Receiver standard | `spec/receiver-standard.md`, `spec/schema/receiver.schema.json` | [receiver standard](reference/receiver-standard.md) | [§](guide.md#receiver-standard) | `spec/examples/receiver.web.json`; harnesses in Phase 4 |
+| Conformance | `spec/samples/`, `scripts/validate-spec.mjs` | [conformance](reference/conformance.md) | [§](guide.md#conformance) | itself |
+
+Sample names without a path are under `spec/samples/` (`hostile/` for the refused ones).
+
+## Open before spec 0.1 is approved
+
+Each reference page ends with its own open points. The ones that need the owner, or affect more than one item:
+
+1. **Wording of the nine receiver rules** and the five declaration rules (D1–D5) are this draft's; the plan marks the wording [reconstructed].
+2. **The 25 capability families** and the **trust-level boundaries** are a first cut [reconstructed].
+3. **Built-in by publisher signature** has no signature format yet; until it has, built-in means shipped inside the app.
+4. **Canonical JSON for the hash:** RFC 8785 (this draft's choice).
+5. **Rules without samples:** `loudness`, `motion-cost`, `way-back` (Phase 2).
+6. **Spring animations** and the **list of engine effects** are not in 0.1.
+
+Settled since unit 1: the colour module's `colorSpace` list (14 values), the 6-digit-only `hex`, `{value, unit}` dimensions and durations, `$root`, and the Resolver module's document shape were confirmed against the DTCG 2025.10 modules on 17 December 2026.
+
+---
+
+_Licence: CC BY 4.0._

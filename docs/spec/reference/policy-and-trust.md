@@ -1,0 +1,50 @@
+# Policy and trust
+
+_Spec 0.1 draft · reference · status: started_
+
+**Defined by:** [`policy/icetheme-policy.json`](../../../policy/icetheme-policy.json), [`spec/schema/policy.schema.json`](../../../spec/schema/policy.schema.json) · **Guide:** [Policy and trust](../guide.md#policy-and-trust) · plan §5
+
+One versioned file holds every security and safety rule, so every app enforces the same ones. The compiler's checker and every receiver read it; **a receiver may be stricter, never looser**.
+
+## Trust levels
+
+| Level | Who sets it | Families it adds | CSS |
+| --- | --- | --- | --- |
+| **untrusted** | Default for any pack a user adds | `color`, `typography`, `fonts`, `shape`, `density`, `elevation`, `motion-basics`, `animations`, `focus-effects`, `layout-presets`, `component-options`, `image-slots`, `backgrounds`, `sounds`, `music`, `haptics`, `input-contexts`, `web-css`, `player-controls`, `preference-pages` | strict |
+| **trusted** | An administrator, bound to the compiled pack's SHA-256 hash | `effects`, `ambient-light`, `scripted-actions`, `shaders` | extended |
+| **built-in** | Shipped inside the app or signed by its publisher | `qml-extensions` | extended |
+
+Each level allows everything the levels before it allow. The policy and the registry's `minTrust` agree family by family (`npm run validate` checks). Trust is never set by the pack. A changed pack has a new hash and starts untrusted.
+
+## Sections
+
+| Section | Holds |
+| --- | --- |
+| `archive` | `.icetheme` (zip); ≤20 MiB packed, ≤60 MiB unpacked, compression ratio ≤20, ≤500 files, paths ≤200 characters matching `^[a-z0-9][a-z0-9._/-]*$`; no absolute paths, `..`, symlinks, hidden files or case-only duplicates; allowed extensions; per-kind file size caps |
+| `ids` | Pack and token id patterns; reverse-domain ids allowed |
+| `css` | `strict` and `extended` sanitizer rules ([extensions](extensions.md)) |
+| `svg` | No `script`, `foreignObject`, `iframe`, `embed`, `object`, `audio`, `video`, `handler`, `listener`; no `on*`; references only to `#id`; no DOCTYPE, entities or XML stylesheets; ≤1 MiB |
+| `preview` | The layout preview's rules ([layout preview](layout-preview.md)) |
+| `sound` | −16 LUFS, −1 dBTP, 3 s events, 600 s music |
+| `motion` | 3 flashes a second, 10 s per animation, infinite needs reduced; safe and heavy properties |
+| `actions` | Trusted minimum, 16 steps, 64 actions, 5 000 ms; targets; forbidden kinds of step |
+| `reservedCommands` | `back`, `home`, `menu`, `quit`, `power`, `accessibility` |
+| `checker` | Pack states and the rules with severity per state ([checker rules](checker-rules.md)) |
+
+## Versioning
+
+`policy` carries its own version beside `spec`. A receiver declares the policy version it enforces (receiver standard §3). Loosening a limit is a spec change for the owner; tightening one is a patch.
+
+## Conformance
+
+The 19 hostile samples each break one or two policy rules and must be refused with those rule ids; `npm run validate` runs them against a reference implementation of the rules.
+
+## Open
+
+- **Built-in by signature:** the signature format and key handling are not specified yet; until they are, built-in means shipped inside the app.
+- Who may trust a pack in each app (an administrator role per app) is each app's; IceRom 3.0.0 grants personal themes per role.
+- The sanitizers are to be fuzzed in CI [assumption].
+
+---
+
+_Licence: CC BY 4.0._

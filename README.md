@@ -2,7 +2,7 @@
 
 **One theme pack, every IceSuite app.** IceTheme is IceSuite's theme pack system: a spec built on the Design Tokens Community Group format, the `icetheme` compiler (TypeScript), a self-hosted web app, and receiver libraries for web, Qt (QML and WebEngine) and Compose apps. Theme authors write one pack; each app shows as much of it as it can and says what it left out.
 
-> **Status:** planning. Phase 0 (inventory and the shared-role list) is done and waits on the owner's approval of the role list. Nothing is built or published yet.
+> **Status:** spec 0.1 draft. Phase 0 is done and the owner approved the shared-role list; Phase 1 (the spec draft) waits on the owner's "spec 0.1 approved" gate. Nothing is built or published yet.
 
 ## Goals
 
@@ -30,6 +30,7 @@
 
 ## Documentation
 
+- The spec (0.1 draft): [docs/spec/README.md](docs/spec/README.md), with a reference page per item, the [guide](docs/spec/guide.md) and the [receiver standard](spec/receiver-standard.md); `npm run validate` checks it
 - The plan: [docs/plan/IceTheme-1.0-plan.md](docs/plan/IceTheme-1.0-plan.md)
 - Decision & action log: [docs/DECISIONS.md](docs/DECISIONS.md)
 - Changelog: [docs/CHANGELOG.md](docs/CHANGELOG.md)

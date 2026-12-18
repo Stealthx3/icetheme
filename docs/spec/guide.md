@@ -1,0 +1,220 @@
+# IceTheme guide
+
+_Spec 0.1 draft · guide · every section started, none finished_
+
+This guide is for two readers: **pack creators**, who write theme packs, and **receiver authors**, who build the libraries apps use to load them. Each section matches one spec item; the exact fields are on its [reference page](reference/), and the index is [`README.md`](README.md). Sections grow as the compiler (Phase 2) and the receivers (Phase 4) land; commands marked *(Phase 2)* don't exist yet.
+
+## Contents
+
+[Manifest](#manifest) · [Tokens and roles](#tokens-and-roles) · [Contexts](#contexts) · [Motion](#motion) · [Slots and sounds](#slots-and-sounds) · [Options and layout presets](#options-and-layout-presets) · [Scripted actions](#scripted-actions) · [Extensions](#extensions) · [Layout preview](#layout-preview) · [Compiled pack](#compiled-pack) · [Fit report](#fit-report) · [App profiles](#app-profiles) · [Policy and trust](#policy-and-trust) · [Checker rules](#checker-rules) · [Capability registry](#capability-registry) · [Receiver standard](#receiver-standard) · [Conformance](#conformance)
+
+---
+
+## Manifest
+
+**For pack creators.** Start with the smallest pack that works, then add. A pack needs a `theme.json`, one token file and, before you submit it, a layout preview:
+
+```
+my-pack/
+├── theme.json
+├── tokens/base.tokens.json
+└── preview/layout.svg
+```
+
+```json
+{
+  "spec": "0.1.0-draft",
+  "id": "my-pack",
+  "name": "My pack",
+  "version": "1.0.0",
+  "author": { "name": "Your name or handle" },
+  "license": "CC-BY-4.0",
+  "targets": { "receivers": ["web", "qml", "compose"] },
+  "preview": { "layout": "preview/layout.svg" }
+}
+```
+
+Keep every path lower case and inside the pack. Pick a licence that covers your assets too. Don't look for a trust setting: an administrator decides that, after seeing your compiled pack.
+
+**For receiver authors.** You never read `theme.json`; the compiler copies what you need into the compiled pack's `pack` block.
+
+Reference: [manifest](reference/manifest.md).
+
+## Tokens and roles
+
+**For pack creators.** Set the three required roles and let the rest fall back:
+
+```json
+{
+  "color": {
+    "$type": "color",
+    "background": { "$value": { "colorSpace": "srgb", "components": [0.06, 0.08, 0.11], "hex": "#0f141c" } },
+    "text": { "$root": { "$value": { "colorSpace": "srgb", "components": [0.91, 0.93, 0.96], "hex": "#e7edf4" } } },
+    "accent": { "$root": { "$value": { "colorSpace": "srgb", "components": [0.37, 0.66, 0.95], "hex": "#5ea8f2" } } }
+  }
+}
+```
+
+`color.text` and `color.accent` have sub-roles (`color.text.muted`, `color.accent.hover`, …), so their own value goes in `$root`. Every other role is filled from these three (muted text is your text at 72% alpha, the focus colour copies the accent, and so on; see `spec/roles.json`). Set a role yourself when its fallback isn't what you want. Check contrast early: a draft only warns, but a submitted pack must reach 4.5:1 for text and 3:1 for the focus ring.
+
+Values for one app only go under `app.<app>.` and may reference shared roles; shared roles may never reference them.
+
+**For receiver authors.** By the time a pack reaches you, every role has a value in every variant. Map roles to your platform through the app profile, not in receiver code.
+
+Reference: [tokens and roles](reference/tokens-and-roles.md).
+
+## Contexts
+
+**For pack creators.** To offer light and dark, put the shared values in a base file, the differences in `dark.tokens.json` and `light.tokens.json`, and name them in a resolver:
+
+```json
+{
+  "version": "2025.10",
+  "sets": { "base": { "sources": [ { "$ref": "tokens/base.tokens.json" } ] } },
+  "modifiers": {
+    "scheme": { "contexts": { "dark": [ { "$ref": "tokens/dark.tokens.json" } ], "light": [ { "$ref": "tokens/light.tokens.json" } ] }, "default": "dark" }
+  },
+  "resolutionOrder": [ { "$ref": "#/sets/base" }, { "$ref": "#/modifiers/scheme" } ]
+}
+```
+
+Save it as `pack.resolver.json` and set `"resolver": "pack.resolver.json"` in the manifest. Presets (`high-contrast`, `oled`) work the same way under `preset`. Each modifier multiplies the compiled variants; stay under 64.
+
+**For receiver authors.** Pick the variant whose key matches the active contexts, falling back to each modifier's default. Never merge token files yourself.
+
+Reference: [contexts](reference/contexts.md).
+
+## Motion
+
+**For pack creators.** Durations and the standard easing are roles; set them to change the app's pace. For a keyframe animation, add `org.icesuite.animation` to a `transition` token, and always say what happens under reduced motion:
+
+```json
+"card-rise": {
+  "$type": "transition",
+  "$value": { "duration": "{motion.duration.medium}", "delay": { "value": 0, "unit": "ms" }, "timingFunction": "{motion.easing.standard}" },
+  "$extensions": { "org.icesuite.animation": {
+    "keyframes": [ { "offset": 0, "opacity": 0, "translateY": { "value": 8, "unit": "px" } }, { "offset": 1, "opacity": 1, "translateY": { "value": 0, "unit": "px" } } ],
+    "reduced": "{motion.animation.fade-in}", "cost": "light", "trigger": "card.appear" } }
+}
+```
+
+Mark anything that animates blur or shadows `heavy`. Never flash more than three times a second. Engine effects (`glass`, `crt`, …) need a trusted pack and always name a fallback.
+
+**For receiver authors.** Play animations with your platform's animation API from the compiled `animations` block. Under the system's reduced-motion setting, play `reduced` instead; in low-power mode, also replace `heavy` ones (rule R6).
+
+Reference: [motion](reference/motion.md).
+
+## Slots and sounds
+
+**For pack creators.** Put assets under `assets/` and name them by slot:
+
+```json
+"slots": { "brand.logo": "assets/brand/logo.svg", "cover.missing": ["assets/covers/a.svg", "assets/covers/b.svg"] },
+"sounds": { "select": "assets/sounds/select.ogg", "back": "assets/sounds/back.ogg" }
+```
+
+Keep sounds short (≤3 s) and normalised to −16 LUFS. SVGs must pass the SVG sanitizer: no scripts, no event attributes, no external links. If your sign-in background animates, add `background.signin.still`.
+
+**For receiver authors.** Verify each asset's hash before use. A slot your app doesn't use is declined, not an error. Play sounds at the user's volume.
+
+Reference: [slots and sounds](reference/slots-and-sounds.md).
+
+## Options and layout presets
+
+**For pack creators.** Options change how components look without code: `"options": { "card.shape": "portrait", "focus.effect": "glow" }`. A layout preset arranges the main screen: `"layout": { "preset": "shelf", "parameters": { "rows.visible": 3 } }`, with `byApp` when one app should differ. Offer users a choice with `preferences` (light or dark, density). Whatever you choose, the back command stays on screen.
+
+**For receiver authors.** Show each option value your app's profile lists; adapt the rest to the nearest you have and report it.
+
+Reference: [options and layout presets](reference/options-and-layout.md).
+
+## Scripted actions
+
+**For pack creators.** Actions are for trusted packs: small step lists on app triggers, such as a sound and an animation when the home screen opens. You can play animations, sounds and music, set a state, move focus, show or hide a region and wait. You can't load data, control playback, reach the network or touch reserved commands. Name only screens and regions the app's profile declares.
+
+**For receiver authors.** Write one interpreter that knows the nine steps and nothing else. Check targets at run time, stop an action that runs past 5 s, and decline all actions from untrusted packs.
+
+Reference: [scripted actions](reference/scripted-actions.md).
+
+## Extensions
+
+**For pack creators.** When tokens and options can't say it, extension CSS can, for web apps: style through the `--ice-` variables, keep `url()` inside your pack, and don't `@import`. Expect CSS that depends on an app's class names to break when the app changes. QML extensions are for apps' own built-in packs.
+
+**For receiver authors.** Sanitize extension CSS again at load time with the policy for the pack's trust level, inject it after your own styles, then re-assert the reserved commands.
+
+Reference: [extensions](reference/extensions.md).
+
+## Layout preview
+
+**For pack creators.** Every submitted pack needs `preview/layout.svg`: your main screen in your own colours, with plain shapes for covers, logos and text. Give it a `viewBox` (at least 320 × 180, 16:9 if you can), a `<title>` and a `<desc>`; convert text to paths; no images, no animation; keep it under 256 KiB. `icetheme preview` *(Phase 2)* draws a first version to start from.
+
+**For receiver authors.** Show the preview beside the fit report before the user confirms a pack, and in your pack list.
+
+Reference: [layout preview](reference/layout-preview.md).
+
+## Compiled pack
+
+**For pack creators.** `icetheme compile` *(Phase 2)* turns your pack into the one file apps load. Its hash changes whenever anything in the pack changes, so an administrator who trusted the old pack must trust the new one again.
+
+**For receiver authors.** This is the only thing you load. Validate it, recompute the hash, check asset hashes, pick the variant, apply your overlay. Never resolve a reference.
+
+Reference: [compiled pack](reference/compiled-pack.md).
+
+## Fit report
+
+**For pack creators.** The fit report tells you, per app, what will be applied, adapted or declined. Aim for `clean` in the apps you target; `icetheme check` *(Phase 2)* writes one per app profile.
+
+**For receiver authors.** Write a report before applying anything. Put every part you can't use in it with a reason. Confirm a pack without asking only when the outcome is `clean`.
+
+Reference: [fit report](reference/fit-report.md).
+
+## App profiles
+
+**For pack creators.** You don't write profiles; apps do. A profile tells you which roles, slots, options and presets an app shows.
+
+**For receiver authors and app teams.** Describe your app as data: map each role to your variables, list your app tokens with fallbacks, derive what you need (palettes, scales) from roles, and list your slots, sounds, options, presets, screens and regions. If data can't express something, ask for a receiver feature rather than writing profile code.
+
+Reference: [app profiles](reference/app-profiles.md).
+
+## Policy and trust
+
+**For pack creators.** Packs start untrusted. Untrusted packs get tokens, assets, sanitized CSS, data animations, options, layouts and sounds. Trusted packs (an administrator's decision, bound to the exact compiled pack) add engine effects, scripted actions and shaders. Built-in packs ship with an app.
+
+**For receiver authors.** Read limits from `policy/icetheme-policy.json`; don't copy them into code. You may be stricter; declare it.
+
+Reference: [policy and trust](reference/policy-and-trust.md).
+
+## Checker rules
+
+**For pack creators.** Every problem comes with a rule id and a fix hint. Drafts get warnings for contrast, loudness, motion marks, trust and the preview; once you submit, those become errors.
+
+**For receiver authors.** Report problems you find at load time with the same rule ids.
+
+Reference: [checker rules](reference/checker-rules.md).
+
+## Capability registry
+
+**For pack creators.** The registry tells you what each app can show and what happens where it can't: a missing family falls back, never fails.
+
+**For receiver authors.** Declare every family you support with its version. Implement every non-optional family expected of your receiver; for the rest, apply the registry's fallback and report it.
+
+Reference: [capability registry](reference/capability-registry.md).
+
+## Receiver standard
+
+**For receiver authors.** Nine rules: compiled packs only; check before apply; ignore and report; one layer order; registry fallbacks; reduced motion; no pack code; reserved commands; all or nothing. Read [`spec/receiver-standard.md`](../../spec/receiver-standard.md) in full before you start; it is short and normative.
+
+**For pack creators.** The rules mean one pack can target every receiver safely: what an app can't show, it tells you about instead of failing.
+
+Reference: [receiver standard](reference/receiver-standard.md).
+
+## Conformance
+
+**For pack creators.** The sample packs in `spec/samples/` are working examples: `minimal` is the smallest submitted pack, `full` uses everything a trusted pack may. The `hostile/` ones show what the checker refuses.
+
+**For receiver authors.** Your receiver conforms when it passes the suite for every family it declares. Run `npm run validate` after any change to the spec files.
+
+Reference: [conformance](reference/conformance.md).
+
+---
+
+_Licence: this document is CC BY 4.0._

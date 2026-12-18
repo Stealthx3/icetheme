@@ -73,10 +73,22 @@ const ruleIds = new Set(policy.checker.rules.map((r) => r.id));
 const exDir = path.join(ROOT, 'spec/examples');
 if (fs.existsSync(exDir)) for (const f of fs.readdirSync(exDir)) {
   const data = readJson(path.join(exDir, f));
-  const schema = { 'icetheme-compiled': 'compiled-pack.schema.json', 'icetheme-fit-report': 'fit-report.schema.json', 'icetheme-app-profile': 'app-profile.schema.json' }[data.format];
+  const schema = { 'icetheme-compiled': 'compiled-pack.schema.json', 'icetheme-fit-report': 'fit-report.schema.json', 'icetheme-app-profile': 'app-profile.schema.json', 'icetheme-receiver': 'receiver.schema.json' }[data.format];
   if (!schema) { fail(`spec/examples/${f}: unknown format`); continue; }
   check(schema, data, `spec/examples/${f}`);
   if (data.format === 'icetheme-app-profile') for (const id of Object.keys(data.roles)) if (!roleIds.has(id)) fail(`spec/examples/${f}: unknown role ${id}`);
+  // Declared capabilities (receiver standard §3): known families, at versions the registry has.
+  const declared = data.format === 'icetheme-receiver' || data.format === 'icetheme-app-profile' ? data.capabilities
+    : data.format === 'icetheme-fit-report' ? data.receiver.capabilities || {} : data.coverage.families;
+  const famVersion = Object.fromEntries(registry.families.map((x) => [x.id, x.version]));
+  for (const [fam, v] of Object.entries(declared)) {
+    if (!famIds.has(fam)) fail(`spec/examples/${f}: unknown capability family ${fam}`);
+    else if (v > famVersion[fam]) fail(`spec/examples/${f}: ${fam} version ${v} is above the registry's ${famVersion[fam]}`);
+  }
+  if (data.format === 'icetheme-receiver') { // a receiver supports every non-optional family the registry expects of it
+    for (const x of registry.families) if (!x.optional && x.expected.includes(data.id) && !(x.id in data.capabilities)) fail(`spec/examples/${f}: ${data.id} receiver lacks expected family ${x.id}`);
+    for (const x of registry.families) if (x.optional && x.expected.includes(data.id) && !(x.id in data.capabilities)) ok(`spec/examples/${f}: optional family ${x.id} not declared`);
+  }
 }
 
 // ---------- 3. sample packs ----------

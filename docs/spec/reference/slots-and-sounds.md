@@ -1,0 +1,64 @@
+# Slots, sounds, music, fonts and haptics
+
+_Spec 0.1 draft · reference · status: started_
+
+**Defined by:** `slots`, `sounds`, `haptics`, `fonts` in [`theme.schema.json`](../../../spec/schema/theme.schema.json); `slots` and `soundEvents` in [`vocabulary.json`](../../../spec/vocabulary.json); `sound` and `archive` in the [policy](../../../policy/icetheme-policy.json) · **Guide:** [Slots and sounds](../guide.md#slots-and-sounds) · **Layer:** 4 of 5
+
+A **slot** is a named place for an asset. The manifest maps slot ids to files under `assets/`.
+
+## Image, font and music slots
+
+| Slot | Kind | Formats | Falls back to |
+| --- | --- | --- | --- |
+| `brand.logo` | image | svg, png, webp | the app's own |
+| `brand.mark` | image | svg, png, webp | `brand.logo` |
+| `background.app` | image | svg, png, webp, jpg | `color.background` |
+| `background.signin` | image | svg, png, webp, jpg | `background.app` |
+| `background.signin.still` | image | svg, png, webp, jpg | `background.signin`; used under reduced motion |
+| `cover.missing` | image list (≤8) | svg, png, webp | the app's own |
+| `cover.unmatched` | image list (≤8) | svg, png, webp | `cover.missing` |
+| `wallpaper` | image | png, webp, jpg | never applied without the user |
+| `font.files` | font list | woff2, ttf, otf | the next family in the `fontFamily` list |
+| `music.ambient` | audio | ogg, opus, mp3 | silence |
+| `music.menu` | audio | ogg, opus, mp3 | `music.ambient` |
+
+Apps add their own as `app.<app>.<name>` (`app.icerom.isotype`), declared in their profile. An animated SVG in `background.signin` needs `background.signin.still`.
+
+## Fonts
+
+`fonts` lists `{family, src, weight?, style?, license?}`, at most 16. `weight` is a number or a variable-font range (`"100 900"`). The compiler converts each file to each receiver's format and writes one asset per receiver (`fonts[].files.web|qml|compose`). Fonts come only from the pack; CSS `@font-face` may name only the pack's own `font.files`.
+
+## Sound events
+
+`sounds` maps an event to an audio file. The 16 shared events: `navigate`, `focus`, `boundary`, `select`, `back`, `open`, `close`, `toggle`, `favorite`, `unfavorite`, `error`, `download.start`, `download.complete`, `download.cancel`, `launch`, `volume.preview`. Apps add `app.<app>.sound.<event>`.
+
+Limits (policy `sound`, EBU R 128): integrated loudness ≤ −16 LUFS, true peak ≤ −1 dBTP, events ≤ 3 s, music ≤ 600 s. Receivers also apply the user's volume.
+
+## Haptics
+
+`haptics` maps a sound event to a cue: `none`, `tick`, `click`, `double-click`, `heavy-click`, `buzz`. Optional family; receivers without haptics decline it.
+
+## File limits
+
+Per policy `archive.maxFileBytes`: images 4 MiB, audio 8 MiB, fonts 2 MiB. Every SVG passes the SVG sanitizer (rule `sanitize-svg`).
+
+## Checker rules and families
+
+`schema`, `archive`, `sanitize-svg`, `loudness`. Families: `image-slots`, `backgrounds`, `fonts`, `sounds`, `music`, `haptics`.
+
+## Conformance
+
+| Sample | Shows |
+| --- | --- |
+| `full` | `brand.logo`, `cover.missing` list, haptics for `select` and `back` |
+| `hostile/svg-script`, `hostile/svg-onload` | Unsafe SVG refused |
+| `hostile/remote-asset`, `hostile/path-traversal` | An asset outside the pack refused |
+
+## Open
+
+- `loudness` has no sample until the Phase 2 checker can measure audio.
+- A sound for the `back` event is allowed (the command itself stays untouched); whether packs may also silence a built-in `back` sound with a silent file is for the owner's review of spec 0.1.
+
+---
+
+_Licence: CC BY 4.0._

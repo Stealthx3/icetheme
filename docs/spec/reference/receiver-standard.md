@@ -1,0 +1,46 @@
+# Receiver standard
+
+_Spec 0.1 draft · reference · status: started_
+
+**Defined by:** [`spec/receiver-standard.md`](../../../spec/receiver-standard.md) (normative), [`spec/schema/receiver.schema.json`](../../../spec/schema/receiver.schema.json) · **Example:** [`spec/examples/receiver.web.json`](../../../spec/examples/receiver.web.json) · **Guide:** [Receiver standard](../guide.md#receiver-standard) · plan §6.2
+
+The normative text is `spec/receiver-standard.md`; this page is its index.
+
+## The declaration (§3)
+
+Each receiver build ships `{format: "icetheme-receiver", id, version, spec, policy, capabilities, effects?, stricter?}`. Rules D1–D5: declare every non-optional family expected of the receiver; never above the registry's version; copy the capabilities into every fit report; behave as declared; let app profiles narrow, never widen.
+
+## The nine rules (§4)
+
+| Id | Rule | In one line |
+| --- | --- | --- |
+| R1 | Compiled packs only | Never read pack sources or resolve references and contexts |
+| R2 | Check before apply | Schema version, hash (document and assets), trust level, in that order |
+| R3 | Ignore and report | Unusable parts are declined and reported; the pack still applies |
+| R4 | One layer order | Variant, receiver overlay, run-time contexts, app profile, user overrides |
+| R5 | Registry fallbacks | A missing family falls back as the registry says, and the report says so |
+| R6 | Reduced motion | Follow the system; play reduced alternatives and effect fallbacks |
+| R7 | No pack code | Actions only through the policy interpreter; sanitize CSS and SVG again |
+| R8 | Reserved commands | Mark them, re-assert them, keep `back` reachable |
+| R9 | All or nothing | Apply atomically; keep the last good pack or the built-in default |
+
+## The three receivers
+
+| Receiver | Apps | Loads into |
+| --- | --- | --- |
+| web | IceRom, IceTome | CSS variables under `--ice-` (IceRom's `--r-` as aliases), Web Animations API |
+| qml | IceFin Player, IceTome Reader | A QML singleton and Qt Quick animations; the web receiver for WebEngine views |
+| compose | IceBreaker | `MaterialTheme` and `LocalLauncherTheme`, keyframes, sounds and haptics |
+
+## Conformance
+
+Each rule has conformance cases ([conformance](conformance.md)); `npm run validate` checks the example declaration against the registry.
+
+## Open
+
+- Built-in packs by publisher signature: format not yet specified (R2).
+- The marker for reserved commands in QML and Compose is "an equivalent property"; Phase 4 names it.
+
+---
+
+_Licence: CC BY 4.0._

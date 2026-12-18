@@ -1,0 +1,57 @@
+# Compiled pack
+
+_Spec 0.1 draft · reference · status: started_
+
+**Defined by:** [`spec/schema/compiled-pack.schema.json`](../../../spec/schema/compiled-pack.schema.json) · **Example:** [`spec/examples/compiled.minimal.json`](../../../spec/examples/compiled.minimal.json) · **Guide:** [Compiled pack](../guide.md#compiled-pack) · plan §4.5
+
+The compiler resolves every reference, fallback, derivation and context in a pack and writes one JSON document, `format: icetheme-compiled`. **Receivers load compiled packs only** (receiver rule R1).
+
+## Fields
+
+| Field | Meaning |
+| --- | --- |
+| `format` | `icetheme-compiled` |
+| `spec` | The spec version it follows |
+| `compiler` | `{name, version}` that made it |
+| `pack` | `{id, name, version, author?, license?, extends?}`; `extends` names the parent already merged in |
+| `hash` | `sha256:<64 hex>` (below) |
+| `modifiers` | Each modifier the pack uses: `{contexts, default}` |
+| `variants` | 1–64 full token maps, keyed `default` or `modifier=context,…` in resolution order |
+| `overlays` | Per receiver (`web`, `qml`, `compose`), per variant key: the tokens whose value differs for that receiver |
+| `animations`, `effects` | Flattened motion ([motion](motion.md)) |
+| `slots`, `sounds`, `haptics`, `fonts` | Assets, each `{path, hash, bytes, media?}`; fonts have one file per receiver |
+| `options`, `layout`, `preferences` | As the manifest gave them, checked |
+| `actions` | Checked scripted actions; empty below trusted |
+| `extensions` | Assets per receiver key |
+| `preview` | The layout preview asset(s) |
+| `coverage` | `roles` (each role `set`, `fallback` or `derived` in the default variant), `families` (each family used and the version it needs), `minTrust` (the lowest level that can apply all of it) |
+| `checks` | Warnings that didn't stop compilation, with rule ids |
+
+## Token maps
+
+A token map goes from a dotted path (with `$root` dropped: `color.text`) to `{type, value}`. Colours keep the DTCG object; dimensions and durations keep `{value, unit}`. The `compose` overlay gives `dp` and `sp`; the `qml` overlay gives `px` at 1×.
+
+## The hash
+
+`hash` is SHA-256 over the document's canonical JSON (RFC 8785, JSON Canonicalization Scheme) with `hash` removed. Each asset carries its own SHA-256, so the document's hash binds every file. Trust binds to this hash: a changed pack is a new pack.
+
+## Variants and the 64 cap
+
+One variant per combination of the pack's modifier contexts, except `receiver` (overlays). With `scheme` (2) × `preset` (3) × `input` (5) a pack already needs 30. Over 64, the compiler refuses the pack and names the modifiers to trim.
+
+## Checker rules
+
+All of a pack's rules run before compiling; errors stop it, warnings go into `checks`.
+
+## Conformance
+
+The conformance suite holds the compiled pack of each good sample and the expected applied values per receiver (Phase 4). Until the compiler exists, `spec/examples/compiled.minimal.json` is the hand-written reference.
+
+## Open
+
+- RFC 8785 for the canonical form is this draft's choice, logged for the owner's veto.
+- A compact binary form for IceBreaker's start time is not planned; measure first (Phase 6 baseline).
+
+---
+
+_Licence: CC BY 4.0._

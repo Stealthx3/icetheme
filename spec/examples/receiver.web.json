@@ -1,0 +1,16 @@
+{
+  "$schema": "../schema/receiver.schema.json",
+  "format": "icetheme-receiver",
+  "id": "web",
+  "version": "0.0.0-example",
+  "spec": ["0.1"],
+  "policy": "0.1.0-draft",
+  "capabilities": {
+    "color": 1, "typography": 1, "fonts": 1, "shape": 1, "density": 1, "elevation": 1,
+    "motion-basics": 1, "animations": 1, "effects": 1, "focus-effects": 1, "layout-presets": 1,
+    "component-options": 1, "image-slots": 1, "backgrounds": 1, "input-contexts": 1,
+    "scripted-actions": 1, "web-css": 1, "preference-pages": 1
+  },
+  "effects": ["glass", "shimmer"],
+  "stricter": []
+}

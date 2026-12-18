@@ -1,0 +1,69 @@
+# Tokens and roles
+
+_Spec 0.1 draft · reference · status: started_
+
+**Defined by:** [`spec/schema/tokens.schema.json`](../../../spec/schema/tokens.schema.json), [`spec/roles.json`](../../../spec/roles.json) · **Guide:** [Tokens and roles](../guide.md#tokens-and-roles) · **Layer:** 2 of 5
+
+A pack's values are **Design Tokens Community Group format 2025.10** token files (`*.tokens.json`). Other DTCG tools read them unchanged; everything IceTheme adds sits in `$extensions` under `org.icesuite.*`.
+
+## Token files
+
+- Groups and tokens as in DTCG 2025.10: `$value`, `$type` (inherited from the enclosing group), `$description`, `$deprecated`, `$extensions`, group `$extends`.
+- Names may not start with `$` or contain `{`, `}` or `.`.
+- A token that also has sub-tokens is written as the group's **`$root`** token: `color.text.$root` beside `color.text.muted`. References name it in full (`{color.text.$root}`); compiled packs drop `$root` (`color.text`).
+- References are whole-token aliases `{path}`; they must resolve and may not form cycles (rule `refs`).
+
+### Types and value forms
+
+| `$type` | Value form |
+| --- | --- |
+| `color` | `{colorSpace, components[3], alpha?, hex?}`. `colorSpace` is one of the 14 the DTCG colour module lists (`srgb`, `srgb-linear`, `hsl`, `hwb`, `lab`, `lch`, `oklab`, `oklch`, `display-p3`, `a98-rgb`, `prophoto-rgb`, `rec2020`, `xyz-d65`, `xyz-d50`); a component may be `"none"`; `hex` is 6-digit `#rrggbb` only. Confirmed against the 2025.10 colour module on 17 Dec 2026 |
+| `dimension` | `{value, unit}`, unit `px` or `rem` |
+| `duration` | `{value, unit}`, unit `ms` or `s`, value ≥ 0 |
+| `cubicBezier` | `[x1, y1, x2, y2]`, x in 0–1 |
+| `number` | a number |
+| `fontFamily` | a name or a list of names |
+| `fontWeight` | 1–1000 or a DTCG weight keyword |
+| `shadow` | one layer or a list; **an empty list means no shadow** (IceTheme convention) |
+| `transition` | `{duration, delay, timingFunction}` |
+| `typography` | `{fontFamily, fontSize, fontWeight, letterSpacing, lineHeight}` |
+| `strokeStyle`, `border`, `gradient` | as DTCG 2025.10 (no extra IceTheme rules yet) |
+
+## The 40 shared roles
+
+`spec/roles.json` lists the roles every receiver understands, approved by the owner on 17 December 2026, in nine groups: surfaces (5), text (4), accent (4), lines, focus and states (5), status (4), shape (6), type (6), elevation (2), motion (4). Each role has an `id` (its token path), `group`, `type`, `meaning` and either `required: true` or a `fallback`.
+
+- **Required:** `color.background`, `color.text`, `color.accent`. Every other role has a fallback, so a receiver never meets a hole.
+- **Fallbacks** are a fixed `value` or a **derivation** from other roles: `alpha`, `over`, `mix` (in OKLab), `contrast-pick`, `copy`. The compiler fills them in dependency order; the fallback graph is acyclic (`npm run validate` checks).
+- Spacing and layout sizes are **not** roles: they stay app-side, chosen by the `density` option (owner, 17 Dec).
+
+## App namespaces
+
+Tokens only one app reads go under `app.<app>.*` (`app.icerom.color.favorite`), with `<app>` from the vocabulary's `apps`. **App namespaces may reference shared roles, never the other way round** (rule `refs`). An app's profile lists the app tokens it reads and their fallbacks ([app profiles](app-profiles.md)).
+
+## `$extensions`
+
+IceTheme defines `org.icesuite.animation` ([motion](motion.md)) and `org.icesuite.effect` (engine effects). Every other `org.icesuite.*` key is reserved and refused (rule `schema`); other vendors' keys are kept and ignored.
+
+## Checker rules and families
+
+`schema`, `refs`, `contrast`. Families: `color`, `typography`, `fonts`, `shape`, `elevation`, `motion-basics`.
+
+## Conformance
+
+| Sample | Shows |
+| --- | --- |
+| `minimal` | Only the three required roles; every other role filled by fallback |
+| `full` | Roles in base, dark, light and high-contrast files; an app namespace (`app.icerom.*`) |
+| `hostile/ref-missing`, `hostile/ref-cycle` | Rule `refs` |
+| `hostile/low-contrast` | Rule `contrast` (an error once submitted) |
+| `hostile/unknown-extension` | A reserved `org.icesuite.*` key refused by `schema` |
+
+## Open
+
+- `contrast` for colours outside sRGB: the draft checker converts sRGB only; Phase 2 converts every listed colour space.
+- Partial references (to a property inside a composite value) are not used in 0.1.
+
+---
+
+_Licence: CC BY 4.0._

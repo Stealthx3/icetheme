@@ -1,0 +1,65 @@
+# Motion
+
+_Spec 0.1 draft · reference · status: started_
+
+**Defined by:** `animation` and `effect` in [`spec/schema/tokens.schema.json`](../../../spec/schema/tokens.schema.json), `motion` in [`policy/icetheme-policy.json`](../../../policy/icetheme-policy.json) · **Guide:** [Motion](../guide.md#motion) · plan §4.4
+
+Motion comes in three levels, from plainest to richest.
+
+## 1. Motion basics (DTCG types)
+
+The four motion roles (`motion.duration.short`, `.medium`, `.long`, `motion.easing.standard`) and any `duration`, `cubicBezier` or `transition` token. Family `motion-basics`, all trust levels.
+
+## 2. Keyframe animations as data
+
+A keyframe animation **rides on a `transition` token**: the token's value gives duration, delay and easing; `$extensions["org.icesuite.animation"]` gives the rest. Other DTCG tools see an ordinary transition.
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `keyframes` | yes | 2–32 frames, each with `offset` 0–1, optional `easing`, and only safe properties: `opacity`, `translateX`, `translateY`, `scale` (0–4), `rotate` (degrees, ±360), `blur`, `brightness`, `saturate`, `color`, `backgroundColor`, `borderColor`, `outlineColor` |
+| `reduced` | yes | `none`, or a reference to another animation token played under reduced motion |
+| `cost` | yes | `light` or `heavy`. `heavy` when it animates `blur`, shadows or backdrop filters (policy `heavyProperties`) |
+| `iterations` | no | 1–100 or `infinite`; an infinite animation needs `reduced` |
+| `direction`, `fill` | no | As in CSS and the Web Animations API |
+| `trigger` | no | Where the app plays it, from the app profile's `animationHooks` (`focus.enter`, `screen.enter`, `card.appear`) |
+
+Policy limits: at most 3 flashes a second (WCAG 2.3.1, rule `flash`), at most 10 seconds per animation. Family `animations`, all trust levels.
+
+## 3. Named engine effects
+
+An engine effect **rides on a `number` token** whose value is the effect's intensity (0–1); `$extensions["org.icesuite.effect"]` gives `use` (a registered name such as `glass`, `crt`, `shimmer`, `parallax`, or `app.<app>.<name>`), `parameters`, `fallback` (another effect, an animation, or `none`) and `cost`. Effects are drawn by the receiver's own code, never the pack's. Family `effects`, **trusted and above**.
+
+## Motion libraries
+
+A pack lists motion-library packs in `imports` and references their animations with the library's pack id as prefix: `{org.icesuite.motion.card-rise}`. The compiler copies what is used into the compiled pack.
+
+## In the compiled pack
+
+`animations` holds each animation flattened: `duration` and `delay` in milliseconds, `timingFunction`, resolved `keyframes`, `cost`, `reduced` (an animation id or `none`) and `trigger`. `effects` holds `use`, `intensity`, `parameters`, `fallback` and `cost`.
+
+## Receivers
+
+Under reduced motion a receiver plays `reduced` alternatives and effect fallbacks; in low-power mode it **SHOULD** do the same for `heavy` ones (receiver rule R6). Web plays animations through the Web Animations API, QML through Qt Quick animations, Compose through its animation APIs.
+
+## Checker rules
+
+`flash`, `motion-reduced` (schema also requires `reduced`), `motion-cost`, `trust` (effects below trusted).
+
+## Conformance
+
+| Sample | Shows |
+| --- | --- |
+| `full` (`tokens/motion.tokens.json`) | `card-rise` with a reduced alternative, `fade-in`, an infinite `focus-pulse`, a `glass` effect |
+| `hostile/flash` | Rule `flash` |
+| `hostile/no-reduced` | An animation without `reduced`, refused by `schema` |
+
+## Open
+
+- Spring animations: the plan says they are "described in `$extensions`"; 0.1 has no spring form yet.
+- A reverse-domain library id contains dots, so `{org.icesuite.motion.card-rise}` is ambiguous on its own; the compiler matches the longest imported id first. Confirm in Phase 2.
+- The registered effect names and their parameters need a list of their own (Phase 2, with the receivers' declarations).
+- `flash` is measured on luminance change from keyframe colours and opacity; the exact method follows WCAG's general flash threshold in Phase 2.
+
+---
+
+_Licence: CC BY 4.0._

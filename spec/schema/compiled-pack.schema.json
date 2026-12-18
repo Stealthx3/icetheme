@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://icetheme.invalid/schema/0.1/compiled-pack.schema.json",
   "title": "IceTheme compiled pack (compiled.json)",
-  "description": "What receivers load. Every reference, fallback and derivation is resolved; values are flat. `variants` hold one full token map per combination of the modifiers the pack uses (except `receiver` and `motion`); `overlays` hold each receiver's changes on top of a variant, including unit conversion. Receivers pick a variant, apply their overlay, then the app profile and the user's overrides (receiver rule 4). The hash covers the canonical JSON of the document with `hash` removed, plus every asset's own hash.",
+  "description": "What receivers load. Every reference, fallback and derivation is resolved; values are flat. `variants` hold one full token map per combination of the modifiers the pack uses (except `receiver`; a pack's own `motion` contexts are variants like any other, and receivers also substitute reduced alternatives at run time, receiver rule 6); `overlays` hold each receiver's changes on top of a variant, including unit conversion. Receivers pick a variant, apply their overlay, then the app profile and the user's overrides (receiver rule 4). The hash covers the canonical JSON (RFC 8785) of the document with `hash` removed; each asset is bound through its own `hash` inside that document.",
   "type": "object",
   "required": ["format", "spec", "compiler", "pack", "hash", "modifiers", "variants", "overlays", "coverage"],
   "properties": {

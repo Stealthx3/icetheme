@@ -50,7 +50,8 @@ One session per 5-hour window (§6.1); no back-to-back L sessions; Heavy/high-ef
 ## Log
 - 2026-12-17 — no effort slides in Phase 0.
 - 2026-12-17 — Phase 1 spec work ran at the session's low effort (the routing table says high); the main thread asked the user to run `/effort high`.
+- 2026-12-17 — Phase 1 unit 2 (receiver standard, reference pages, guide) ran in a fresh session set to high by the coordinating session, as routed; one web-fetch agent confirmed the DTCG colour and resolver facts. No slides.
 - 2026-12-17 — added `.claude/settings.json` (`effortLevel: medium`), this Log and the Handoff section, at the owner's request that every session follow v1.3 fully.
 
 ## Handoff
-2026-12-17, Phase 1 unit 1 (896d418 on `feat/phase-1-spec`): spec data, schemas, policy, samples and `npm run validate` are done. Next: reference pages, the guide, and the receiver standard document, then park the spec 0.1 gate. Full note: `docs/handoff/2026-12-17-phase-1-unit-1.md`.
+2026-12-17, Phase 1 unit 2 on `feat/phase-1-spec`: the receiver standard, the spec index, 17 reference pages and the guide are done, and every spec item has its reference page and a started guide section. The spec 0.1 gate is with the coordinating session for the sitting queue. Next: Phase 2 (the compiler) after the owner approves spec 0.1. Full note: `docs/handoff/2026-12-17-phase-1-unit-2.md`.
