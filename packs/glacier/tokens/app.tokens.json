@@ -1,0 +1,20 @@
+{
+  "app": {
+    "icerom": {
+      "color": {
+        "$type": "color",
+        "favorite": {
+          "$value": "{color.status.warning}"
+        }
+      }
+    },
+    "icebreaker": {
+      "color": {
+        "$type": "color",
+        "wordmark": {
+          "$value": "{color.accent}"
+        }
+      }
+    }
+  }
+}

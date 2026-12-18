@@ -1,0 +1,86 @@
+{
+  "version": "2025.10",
+  "name": "Glacier",
+  "sets": {
+    "base": {
+      "sources": [
+        {
+          "$ref": "tokens/base.tokens.json"
+        },
+        {
+          "$ref": "tokens/motion.tokens.json"
+        },
+        {
+          "$ref": "tokens/app.tokens.json"
+        }
+      ]
+    }
+  },
+  "modifiers": {
+    "receiver": {
+      "description": "Values that differ by receiver",
+      "contexts": {
+        "web": [
+          {
+            "$ref": "tokens/receiver.web.tokens.json"
+          }
+        ],
+        "qml": [
+          {
+            "$ref": "tokens/receiver.web.tokens.json"
+          }
+        ],
+        "compose": [
+          {
+            "$ref": "tokens/receiver.compose.tokens.json"
+          }
+        ]
+      },
+      "default": "web"
+    },
+    "scheme": {
+      "contexts": {
+        "dark": [
+          {
+            "$ref": "tokens/dark.tokens.json"
+          }
+        ],
+        "light": [
+          {
+            "$ref": "tokens/light.tokens.json"
+          }
+        ]
+      },
+      "default": "dark"
+    },
+    "preset": {
+      "contexts": {
+        "default": [
+          {
+            "$ref": "tokens/preset.default.tokens.json"
+          }
+        ],
+        "high-contrast": [
+          {
+            "$ref": "tokens/high-contrast.tokens.json"
+          }
+        ]
+      },
+      "default": "default"
+    }
+  },
+  "resolutionOrder": [
+    {
+      "$ref": "#/sets/base"
+    },
+    {
+      "$ref": "#/modifiers/receiver"
+    },
+    {
+      "$ref": "#/modifiers/scheme"
+    },
+    {
+      "$ref": "#/modifiers/preset"
+    }
+  ]
+}

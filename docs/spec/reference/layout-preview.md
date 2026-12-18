@@ -31,7 +31,7 @@ Rule `preview-layout`: the preview is present, safe and readable. **Warning** wh
 
 ## Who makes it
 
-The creator. `icetheme preview` (Phase 2) draws a first version from the pack's layout preset and tokens, which the creator may correct or replace. Converters call the same generator, so converted packs get one too.
+The creator. `icetheme preview` draws a first version from the pack's layout preset and tokens, which the creator may correct or replace. Converters call the same generator, so converted packs get one too.
 
 ## Where people see it
 

@@ -45,3 +45,14 @@ export function directorySource(dir: string): PackSource {
     },
   };
 }
+
+/** A pack held in memory (path → bytes), for tests and the web app. */
+export function memorySource(entries: Record<string, string | Buffer>, label = 'memory'): PackSource {
+  const map = new Map(Object.entries(entries).map(([k, v]) => [k, Buffer.isBuffer(v) ? v : Buffer.from(v)]));
+  return {
+    kind: 'directory', label,
+    files: [...map].map(([rel, b]) => ({ rel, bytes: b.length, symlink: false })),
+    has: (rel) => map.has(rel),
+    read: (rel) => { const b = map.get(rel); if (!b) throw new Error(`${rel} is not a file of the pack`); return b; },
+  };
+}

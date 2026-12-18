@@ -1,0 +1,122 @@
+{
+  "color": {
+    "$type": "color",
+    "text": {
+      "$root": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "hex": "#ffffff"
+        }
+      },
+      "muted": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.8588,
+            0.9647,
+            1.0
+          ],
+          "hex": "#dbf6ff"
+        }
+      }
+    },
+    "background": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "hex": "#000000"
+      }
+    },
+    "surface": {
+      "$root": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.0,
+            0.098,
+            0.1333
+          ],
+          "hex": "#001922"
+        }
+      },
+      "raised": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.0235,
+            0.2667,
+            0.3686
+          ],
+          "hex": "#06445e"
+        }
+      }
+    },
+    "focus": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.502,
+          0.898,
+          1.0
+        ],
+        "hex": "#80e5ff"
+      }
+    },
+    "accent": {
+      "$root": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.1765,
+            0.8431,
+            1.0
+          ],
+          "hex": "#2dd7ff"
+        }
+      },
+      "hover": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.502,
+            0.898,
+            1.0
+          ],
+          "hex": "#80e5ff"
+        }
+      },
+      "secondary": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.502,
+            0.898,
+            1.0
+          ],
+          "hex": "#80e5ff"
+        }
+      }
+    },
+    "$description": "High contrast is one dark look in both schemes: white text, black ground, Ice accents"
+  },
+  "size": {
+    "focus": {
+      "width": {
+        "$type": "dimension",
+        "$value": {
+          "value": 4,
+          "unit": "px"
+        }
+      }
+    }
+  }
+}

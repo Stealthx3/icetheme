@@ -2,7 +2,7 @@
 
 **One theme pack, every IceSuite app.** IceTheme is IceSuite's theme pack system: a spec built on the Design Tokens Community Group format, the `icetheme` compiler (TypeScript), a self-hosted web app, and receiver libraries for web, Qt (QML and WebEngine) and Compose apps. Theme authors write one pack; each app shows as much of it as it can and says what it left out.
 
-> **Status:** spec 0.1 draft. Phase 0 is done and the owner approved the shared-role list; Phase 1 (the spec draft) waits on the owner's "spec 0.1 approved" gate. Nothing is built or published yet.
+> **Status:** spec 0.1 approved (18 Dec). Phase 2 (the compiler) is built and waits on the owner's compiler gate. Nothing is published yet.
 
 ## Goals
 
@@ -20,17 +20,18 @@
 ## Features
 
 - Pack format on DTCG 2025.10 with the Resolver module: manifest, tokens, modes, slots and layout presets, extensions *(planned)*
-- `icetheme` compiler and CLI: validate, check, compile, with a fit report per receiver *(planned)*
+- `icetheme` compiler and CLI: check, resolve, compile, verify, preview, fit reports per receiver, and Kotlin and C++ types
 - Converters for IceRom, IceTome and IceFin Player's current theme formats *(planned)*
 - Web, QML/WebEngine and Compose receivers *(planned)*
 - Motion tokens, keyframe animations as data, and a reduced-motion mode *(planned)*
-- Sounds, music, fonts, haptics and ambient lighting *(planned)*
-- A required layout preview SVG in every submitted pack *(planned)*
+- Sounds (checked for loudness), fonts (converted per receiver) and haptics; music and ambient lighting *(planned)*
+- A required layout preview SVG in every submitted pack, with a generator to start from
 - Self-hosted web app container (amd64 and arm64, OIDC sign-in) *(planned)*
 
 ## Documentation
 
 - The spec (0.1 draft): [docs/spec/README.md](docs/spec/README.md), with a reference page per item, the [guide](docs/spec/guide.md) and the [receiver standard](spec/receiver-standard.md); `npm run validate` checks it
+- The compiler and its CLI: [docs/compiler/README.md](docs/compiler/README.md); `npm test` runs its tests
 - The plan: [docs/plan/IceTheme-1.0-plan.md](docs/plan/IceTheme-1.0-plan.md)
 - Decision & action log: [docs/DECISIONS.md](docs/DECISIONS.md)
 - Changelog: [docs/CHANGELOG.md](docs/CHANGELOG.md)

@@ -8,6 +8,8 @@ import { loadModel } from './model.ts';
 import { check, type CheckFinding } from './check/index.ts';
 import { compile } from './compile.ts';
 import { fitReport, verifyCompiled } from './fit.ts';
+import { drawPreview } from './preview.ts';
+import { generateTypes } from './typegen.ts';
 import { COMPILER, STATES, TRUST_LEVELS, type State, type Trust } from './spec.ts';
 
 const USAGE = `icetheme ${COMPILER.version} — IceTheme compiler
@@ -18,6 +20,8 @@ Usage:
   icetheme compile <pack> --out <dir> [--state …] [--trust …]
   icetheme fit     <compiled.json> --receiver <declaration.json> [--profile <app-profile.json>] [--trust …] [--out <file>]
   icetheme verify  <compiled.json>
+  icetheme preview <pack> [--out <file>] [--app <app>]
+  icetheme types   --out <dir>
 
 <pack> is a pack folder or a .icetheme archive. Exit status: 0 clean, 1 errors, 2 usage.`;
 
@@ -103,6 +107,17 @@ export function main(argv: string[]): number {
         for (const p of problems) console.log(`error   ${p.rule.padEnd(14)} ${p.message}`);
         console.log(problems.length ? `${problems.length} problem(s)` : 'compiled pack verified');
         return problems.length ? 1 : 0;
+      }
+      case 'preview': {
+        need(1);
+        const svg = drawPreview(loadModel(openSource(args[0])), { app: typeof flags.app === 'string' ? flags.app : undefined });
+        if (typeof flags.out === 'string') { fs.mkdirSync(path.dirname(flags.out), { recursive: true }); fs.writeFileSync(flags.out, svg); } else process.stdout.write(svg);
+        return 0;
+      }
+      case 'types': {
+        if (typeof flags.out !== 'string') throw new Error('types needs --out <dir>');
+        for (const [rel, text] of generateTypes()) { const f = path.join(flags.out, ...rel.split('/')); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); console.log(f); }
+        return 0;
       }
       default:
         console.error(`unknown command ${cmd}\n\n${USAGE}`);

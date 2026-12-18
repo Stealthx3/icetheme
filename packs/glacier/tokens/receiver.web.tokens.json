@@ -1,0 +1,8 @@
+{
+  "radius": {
+    "card": {
+      "$type": "dimension",
+      "$value": "{radius.medium}"
+    }
+  }
+}

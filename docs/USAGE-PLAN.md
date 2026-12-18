@@ -53,5 +53,7 @@ One session per 5-hour window (§6.1); no back-to-back L sessions; Heavy/high-ef
 - 2026-12-17 — Phase 1 unit 2 (receiver standard, reference pages, guide) ran in a fresh session set to high by the coordinating session, as routed; one web-fetch agent confirmed the DTCG colour and resolver facts. No slides.
 - 2026-12-17 — added `.claude/settings.json` (`effortLevel: medium`), this Log and the Handoff section, at the owner's request that every session follow v1.3 fully.
 
+- 2026-12-18 — Phase 2 units 1–3 (compiler, checker, samples, preview, types, Glacier) were written in the main thread at the session's effort rather than by sonnet implementer agents as the routing table says: the units share one model and one set of rule semantics, and splitting them would have cost more in briefs and re-reads than it saved. No effort slides.
+
 ## Handoff
 2026-12-17, Phase 1 unit 2 on `feat/phase-1-spec`: the receiver standard, the spec index, 17 reference pages and the guide are done, and every spec item has its reference page and a started guide section. The spec 0.1 gate is with the coordinating session for the sitting queue. Next: Phase 2 (the compiler) after the owner approves spec 0.1. Full note: `docs/handoff/2026-12-17-phase-1-unit-2.md`.

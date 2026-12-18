@@ -1,0 +1,102 @@
+{
+  "color": {
+    "$type": "color",
+    "background": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.0,
+          0.098,
+          0.1333
+        ],
+        "hex": "#001922"
+      }
+    },
+    "surface": {
+      "$root": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.0118,
+            0.1255,
+            0.1686
+          ],
+          "hex": "#03202b"
+        }
+      },
+      "raised": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.0235,
+            0.2667,
+            0.3686
+          ],
+          "hex": "#06445e"
+        }
+      }
+    },
+    "text": {
+      "$root": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.9176,
+            0.9569,
+            0.9843
+          ],
+          "hex": "#eaf4fb"
+        }
+      },
+      "muted": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.498,
+            0.6588,
+            0.749
+          ],
+          "hex": "#7fa8bf"
+        }
+      }
+    },
+    "accent": {
+      "$root": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.1765,
+            0.8431,
+            1.0
+          ],
+          "hex": "#2dd7ff"
+        }
+      },
+      "hover": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.502,
+            0.898,
+            1.0
+          ],
+          "hex": "#80e5ff"
+        }
+      },
+      "secondary": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.502,
+            0.898,
+            1.0
+          ],
+          "hex": "#80e5ff"
+        }
+      }
+    },
+    "focus": {
+      "$value": "{color.accent}"
+    }
+  }
+}

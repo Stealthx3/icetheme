@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: MIT
+// Phase 2 exit test (plan §9): the Glacier pack compiles for all three receivers, end to end through the CLI;
+// the hostile samples failing with the right rule ids is test/samples.test.ts.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { ROOT, validate } from '../src/spec.ts';
+
+const cli = (...args: string[]) => spawnSync(process.execPath, [path.join(ROOT, 'dist/src/cli.js'), ...args], { encoding: 'utf8' });
+const out = fs.mkdtempSync(path.join(os.tmpdir(), 'icetheme-exit-'));
+const glacier = path.join(ROOT, 'packs/glacier');
+
+test('Glacier is clean as a published, untrusted pack', () => {
+  const r = cli('check', glacier, '--state', 'published', '--trust', 'untrusted', '--json');
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.deepEqual(JSON.parse(r.stdout), []);
+});
+
+test('Glacier compiles, with overlays for qml and compose, and verifies', () => {
+  const r = cli('compile', glacier, '--out', out, '--state', 'published', '--trust', 'untrusted');
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const c = JSON.parse(fs.readFileSync(path.join(out, 'compiled.json'), 'utf8'));
+  assert.deepEqual(validate('compiled-pack.schema.json', c), []);
+  assert.deepEqual(Object.keys(c.variants).sort(), ['default', 'preset=high-contrast', 'scheme=light', 'scheme=light,preset=high-contrast']);
+  assert.deepEqual(Object.keys(c.overlays).sort(), ['compose', 'qml']);
+  assert.deepEqual(c.overlays.compose.default['radius.card'].value, { value: 12, unit: 'dp' }, 'the receiver context reaches the compose overlay');
+  assert.equal(c.overlays.qml.default['type.display'].value.fontSize.unit, 'px');
+  assert.equal(c.coverage.minTrust, 'untrusted');
+  assert.equal(cli('verify', path.join(out, 'compiled.json')).status, 0);
+});
+
+for (const rid of ['web', 'qml', 'compose']) {
+  test(`Glacier's fit report on the ${rid} receiver is applied, not refused`, () => {
+    const file = path.join(out, `fit.${rid}.json`);
+    const r = cli('fit', path.join(out, 'compiled.json'), '--receiver', path.join(ROOT, `spec/examples/receiver.${rid}.json`), '--trust', 'untrusted', '--out', file);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    const fit = JSON.parse(fs.readFileSync(file, 'utf8'));
+    assert.deepEqual(validate('fit-report.schema.json', fit), []);
+    assert.notEqual(fit.outcome, 'refused');
+    assert.equal(fit.items.filter((i: any) => i.kind === 'role-group' && i.status !== 'applied').length, 0, 'every role group applies');
+  });
+}
+
+test('the same pack compiles to the same hash twice', () => {
+  const a = cli('compile', glacier, '--out', path.join(out, 'a'));
+  const b = cli('compile', glacier, '--out', path.join(out, 'b'));
+  assert.equal(a.status, 0); assert.equal(b.status, 0);
+  const h = (d: string) => JSON.parse(fs.readFileSync(path.join(out, d, 'compiled.json'), 'utf8')).hash;
+  assert.equal(h('a'), h('b'));
+});
+
+test('the CLI exits 1 on a refused pack and 2 on bad usage', () => {
+  assert.equal(cli('check', path.join(ROOT, 'spec/samples/hostile/flash')).status, 1);
+  assert.equal(cli('compile').status, 2);
+  assert.equal(cli('check', glacier, '--state', 'nonsense').status, 2);
+});

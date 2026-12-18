@@ -16,16 +16,16 @@ The compiler resolves every reference, fallback, derivation and context in a pac
 | `pack` | `{id, name, version, author?, license?, extends?}`; `extends` names the parent already merged in |
 | `hash` | `sha256:<64 hex>` (below) |
 | `modifiers` | Each modifier the pack uses: `{contexts, default}` |
-| `variants` | 1–64 full token maps, keyed `default` or `modifier=context,…` in resolution order |
+| `variants` | 1–64 full token maps (every pack token and all 40 roles), keyed `default` or by the contexts that differ from their defaults, `modifier=context,…` in resolution order |
 | `overlays` | Per receiver (`web`, `qml`, `compose`), per variant key: the tokens whose value differs for that receiver |
 | `animations`, `effects` | Flattened motion ([motion](motion.md)) |
 | `slots`, `sounds`, `fonts` | Assets, each `{path, hash, bytes, media?}`; fonts have one file per receiver |
 | `haptics` | Sound event → cue name |
 | `options`, `layout`, `preferences` | As the manifest gave them, checked |
-| `actions` | Checked scripted actions; empty below trusted |
+| `actions` | Checked scripted actions; receivers decline them below trusted |
 | `extensions` | Assets per receiver key |
 | `preview` | The layout preview asset(s) |
-| `coverage` | `roles` (each role `set`, `fallback` or `derived` in the default variant), `families` (each family used and the version it needs), `minTrust` (the lowest level that can apply all of it) |
+| `coverage` | `roles` (each role `set`, `fallback` (a copy or fixed value) or `derived` (computed) in the default variant), `families` (each family used and the version it needs), `minTrust` (the lowest level that can apply all of it) |
 | `checks` | Warnings that didn't stop compilation, with rule ids |
 
 ## Token maps
@@ -46,7 +46,7 @@ All of a pack's rules run before compiling; errors stop it, warnings go into `ch
 
 ## Conformance
 
-The conformance suite holds the compiled pack of each good sample and the expected applied values per receiver (Phase 4). Until the compiler exists, `spec/examples/compiled.minimal.json` is the hand-written reference.
+The conformance suite holds the compiled pack of each good sample and the expected applied values per receiver (Phase 4). `spec/examples/compiled.minimal.json` is the compiler's output for the `minimal` sample; `npm test` compiles `minimal`, `full` and Glacier and checks them against the schema.
 
 ## Open
 

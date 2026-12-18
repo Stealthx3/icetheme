@@ -173,6 +173,7 @@ function checkContrast(model: PackModel, add: Add) {
     const pairs: [string, string, number, boolean][] = [
       ['color.text', 'color.background', 4.5, true],
       ['color.text', 'color.surface', 4.5, true],
+      ['color.text', 'color.surface.raised', 4.5, true],
       ['color.focus', 'color.background', 3, true],
       ['color.focus', 'color.surface', 3, true],
       ['color.text.on-accent', 'color.accent', 4.5, set('color.text.on-accent')],

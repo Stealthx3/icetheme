@@ -2,7 +2,7 @@
 
 _Spec 0.1 draft · guide · every section started, none finished_
 
-This guide is for two readers: **pack creators**, who write theme packs, and **receiver authors**, who build the libraries apps use to load them. Each section matches one spec item; the exact fields are on its [reference page](reference/), and the index is [`README.md`](README.md). Sections grow as the compiler (Phase 2) and the receivers (Phase 4) land; commands marked *(Phase 2)* don't exist yet.
+This guide is for two readers: **pack creators**, who write theme packs, and **receiver authors**, who build the libraries apps use to load them. Each section matches one spec item; the exact fields are on its [reference page](reference/), and the index is [`README.md`](README.md). Sections grow as the receivers (Phase 4) land; the compiler's commands are in [docs/compiler](../compiler/README.md).
 
 ## Contents
 
@@ -145,7 +145,7 @@ Reference: [extensions](reference/extensions.md).
 
 ## Layout preview
 
-**For pack creators.** Every submitted pack needs `preview/layout.svg`: your main screen in your own colours, with plain shapes for covers, logos and text. Give it a `viewBox` (at least 320 × 180, 16:9 if you can), a `<title>` and a `<desc>`; convert text to paths; no images, no animation; keep it under 256 KiB. `icetheme preview` *(Phase 2)* draws a first version to start from.
+**For pack creators.** Every submitted pack needs `preview/layout.svg`: your main screen in your own colours, with plain shapes for covers, logos and text. Give it a `viewBox` (at least 320 × 180, 16:9 if you can), a `<title>` and a `<desc>`; convert text to paths; no images, no animation; keep it under 256 KiB. `icetheme preview` draws a first version to start from.
 
 **For receiver authors.** Show the preview beside the fit report before the user confirms a pack, and in your pack list.
 
@@ -153,7 +153,7 @@ Reference: [layout preview](reference/layout-preview.md).
 
 ## Compiled pack
 
-**For pack creators.** `icetheme compile` *(Phase 2)* turns your pack into the one file apps load. Its hash changes whenever anything in the pack changes, so an administrator who trusted the old pack must trust the new one again.
+**For pack creators.** `icetheme compile` turns your pack into the one file apps load. Its hash changes whenever anything in the pack changes, so an administrator who trusted the old pack must trust the new one again.
 
 **For receiver authors.** This is the only thing you load. Validate it, recompute the hash, check asset hashes, pick the variant, apply your overlay. Never resolve a reference.
 
@@ -161,7 +161,7 @@ Reference: [compiled pack](reference/compiled-pack.md).
 
 ## Fit report
 
-**For pack creators.** The fit report tells you, per app, what will be applied, adapted or declined. Aim for `clean` in the apps you target; `icetheme check` *(Phase 2)* writes one per app profile.
+**For pack creators.** The fit report tells you, per app, what will be applied, adapted or declined. Aim for `clean` in the apps you target; `icetheme fit` writes one per receiver and app profile, and `icetheme check` lists every rule's findings.
 
 **For receiver authors.** Write a report before applying anything. Put every part you can't use in it with a reason. Confirm a pack without asking only when the outcome is `clean`.
 
