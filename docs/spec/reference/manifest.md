@@ -47,7 +47,7 @@ No other fields are allowed (`additionalProperties: false`).
 | Sample | Shows |
 | --- | --- |
 | `spec/samples/minimal` | The fewest fields a submitted pack needs |
-| `spec/samples/full` | Every field a trusted pack may use |
+| `spec/samples/full` | Most fields a trusted pack may use (no `sounds`, `fonts`, `extends`, `imports` yet) |
 | `hostile/path-traversal`, `hostile/remote-asset` | Unsafe asset paths refused by `schema` and `archive` |
 
 ## Open

@@ -75,7 +75,7 @@ A refusal is reported as a fit report with `outcome: refused` and at least one e
 ### R3. Ignore and report
 
 - A receiver **MUST** ignore, without failing, every part of a valid compiled pack it can't use: a family it does not declare, another app's namespace, another receiver's extensions, a slot, sound, option value or preset its app profile does not list.
-- It **MUST** report each such part in the fit report as `declined` with `why`, and each part it uses in a changed form as `adapted` with `how` and `why`.
+- It **MUST** report each such part in the fit report as `declined` with `why`, and each part it uses in a changed form as `adapted` with `how` and `why`. Where the vocabulary or registry names a nearer value (an option value such as `surface.material: glass` → `translucent` → `solid`, a fallback slot), the receiver **SHOULD** adapt to it rather than decline.
 - It **MUST NOT** decline the whole pack for a part it can't use. One pack may target all three receivers without failing in any.
 - A part above the pack's trust level (for example an engine effect in an untrusted pack) is `declined` with `rule: trust`; the rest of the pack still applies.
 
@@ -87,7 +87,7 @@ A receiver **MUST** build the values it applies in this order, each layer overri
 2. **Receiver overlay:** `overlays.<receiver id>.<variant key>`, if present.
 3. **Active run-time contexts** the variant can't express: reduced and low motion (R6) and the input mode's focus behaviour.
 4. **App profile:** role targets, app-token fallbacks and `derive` entries, applied to the values above.
-5. **User overrides:** the user's own choices (a custom accent, a preset picked on a preference page, density). They win over the pack, never over the policy.
+5. **User overrides:** the user's own choices (a custom accent, an option value picked on a preference page, density). They win over the pack, never over the policy. A preference page that picks a modifier context (`preset`, `scheme`, `time`) changes the active contexts, so it selects the layer-1 variant instead.
 
 The plan's wording "base, receiver overlay, active contexts" is the same order: the compiler has already folded the pack's contexts into its variants, so the receiver picks the variant first.
 
@@ -109,7 +109,7 @@ The plan's wording "base, receiver overlay, active contexts" is the same order: 
 - A receiver **MUST NOT** execute code from a pack: no script, no expression, no dynamically loaded component, no shader compiled from source.
 - Scripted actions run only through the receiver's **policy interpreter**, which accepts only the steps in `actions.schema.json`, enforces the policy's `actions` limits (steps per action, total duration, targets) and requires the pack to be `trusted` or `built-in`.
 - Extension CSS **MUST** be sanitized again on load with the policy's rules for the pack's trust level, and every SVG asset with the SVG rules; a file that fails is declined, never partly applied.
-- QML extensions and precompiled shaders (`.qsb`) load only from `built-in` packs (shaders: `trusted` and above, as the registry says), and only on the QML receiver.
+- QML extensions load only from `built-in` packs; precompiled shaders (`.qsb`, never source) from `trusted` packs and above. Both load only on the QML receiver.
 
 ### R8. Reserved commands
 
@@ -129,10 +129,10 @@ The rules in the order a receiver meets them:
 
 1. Read the compiled pack (R1).
 2. Validate, hash and find the trust level (R2); on failure, write a refused fit report and stop (R9).
-3. Build the fit report: for each part, applied, adapted (R5) or declined (R3, trust).
-4. If the report is not `clean`, show it beside the layout preview and wait for the user (or, at build time, the administrator). An app **MAY** confirm a `clean` pack for the user.
-5. Build the values in layer order (R4), with reduced or low motion if active (R6).
-6. Sanitize extension CSS and SVG assets again (R7).
+3. Sanitize extension CSS and SVG assets again (R7), so a file that fails is in the report.
+4. Build the fit report: for each part, applied, adapted (R3, R5) or declined (R3, trust, R7).
+5. If the report is not `clean`, show it beside the layout preview and wait for the user (or, at build time, the administrator). An app **MAY** confirm a `clean` pack for the user.
+6. Build the values in layer order (R4), with reduced or low motion if active (R6).
 7. Apply atomically (R9), then re-assert reserved commands (R8).
 
 ## 6. Relation to other documents

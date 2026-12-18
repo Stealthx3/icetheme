@@ -25,7 +25,7 @@ One suite, run against all three receivers. **A spec item counts as done only wh
 ## `npm run validate` today
 
 1. Every schema compiles (JSON Schema 2020-12, strict).
-2. Roles, vocabulary, registry, policy and examples match their schemas and agree with each other: 40 roles in 9 groups, acyclic fallbacks, option and modifier defaults in range, 25 families, trust levels and `minTrust` agree, examples name only known roles and families, the example receiver declares every family expected of it.
+2. Roles, vocabulary, registry, policy and examples match their schemas and agree with each other: 40 roles in 9 groups, acyclic fallbacks, option and modifier defaults in range, 25 families, trust levels and `minTrust` agree, examples name only known roles and families, the example receiver declares every non-optional family expected of it.
 3. Every sample pack is checked against the schemas and a reference implementation of the policy's rules; the errors must equal `fails`.
 
 The reference rules move into the compiler's checker in Phase 2; this script then calls the checker.
@@ -42,7 +42,7 @@ Each harness loads every compiled sample with a test profile that maps every rol
 
 ## Open
 
-- Samples still missing: `loudness`, `motion-cost`, `way-back`, a 65-variant pack, a hash mismatch, an unsupported spec version, a QML extension in a trusted pack.
+- Samples still missing: sounds and fonts in `full` (needs small audio and font assets), `loudness`, `motion-cost`, `way-back`, a 65-variant pack, a hash mismatch, an unsupported spec version, a QML extension in a trusted pack.
 
 ---
 

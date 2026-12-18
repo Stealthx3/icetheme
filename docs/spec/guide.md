@@ -209,7 +209,7 @@ Reference: [receiver standard](reference/receiver-standard.md).
 
 ## Conformance
 
-**For pack creators.** The sample packs in `spec/samples/` are working examples: `minimal` is the smallest submitted pack, `full` uses everything a trusted pack may. The `hostile/` ones show what the checker refuses.
+**For pack creators.** The sample packs in `spec/samples/` are working examples: `minimal` is the smallest submitted pack, `full` uses most of what a trusted pack may (sounds and fonts are still to come). The `hostile/` ones show what the checker refuses.
 
 **For receiver authors.** Your receiver conforms when it passes the suite for every family it declares. Run `npm run validate` after any change to the spec files.
 

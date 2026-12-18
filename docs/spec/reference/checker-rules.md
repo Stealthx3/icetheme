@@ -33,7 +33,7 @@ Every check the compiler runs has an **id, a severity per pack state and a fix h
 
 ## Rules on the receiver side
 
-Receivers re-run `sanitize-css`, `sanitize-svg` and the trust check on load (receiver rule R7) and report with the same ids.
+Receivers find the trust level on load (receiver rule R2) and decline what it doesn't allow with rule `trust` (R3); they re-run `sanitize-css` and `sanitize-svg` (R7). Both report with the same ids.
 
 ## Conformance
 

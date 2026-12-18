@@ -37,7 +37,7 @@ Apps add `app.<app>.layout.<name>` presets (IceFin Player's theme screens are ex
 
 ## Preference pages
 
-`preferences` lists at most 16 choices the pack offers the user, each `{id, label, controls}` where `controls` is either `{modifier: preset | scheme | time}` or `{option, values?}`. The user's pick is a **user override** (receiver rule R4, layer 5). Optional family `preference-pages`.
+`preferences` lists at most 16 choices the pack offers the user, each `{id, label, controls}` where `controls` is either `{modifier: preset | scheme | time}` or `{option, values?}`. An option pick is a **user override** (receiver rule R4, layer 5); a modifier pick changes the active contexts and so selects the variant (layer 1). Optional family `preference-pages`.
 
 ## Checker rules
 

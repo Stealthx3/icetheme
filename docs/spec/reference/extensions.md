@@ -25,7 +25,7 @@ Extension CSS styles the app through its `--ice-` variables and its documented c
 
 ## QML and shaders
 
-QML components load only from built-in packs; shaders only as precompiled `.qsb` (never source), trusted and above, on the QML receiver. Both are optional families.
+QML components load only from built-in packs; shaders only as precompiled `.qsb` (never source), trusted and above, on the QML receiver. `qml-extensions` is expected of the QML receiver (rule D1); `shaders` is an optional family.
 
 ## Checker rules
 

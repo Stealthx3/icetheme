@@ -19,7 +19,8 @@ The compiler resolves every reference, fallback, derivation and context in a pac
 | `variants` | 1–64 full token maps, keyed `default` or `modifier=context,…` in resolution order |
 | `overlays` | Per receiver (`web`, `qml`, `compose`), per variant key: the tokens whose value differs for that receiver |
 | `animations`, `effects` | Flattened motion ([motion](motion.md)) |
-| `slots`, `sounds`, `haptics`, `fonts` | Assets, each `{path, hash, bytes, media?}`; fonts have one file per receiver |
+| `slots`, `sounds`, `fonts` | Assets, each `{path, hash, bytes, media?}`; fonts have one file per receiver |
+| `haptics` | Sound event → cue name |
 | `options`, `layout`, `preferences` | As the manifest gave them, checked |
 | `actions` | Checked scripted actions; empty below trusted |
 | `extensions` | Assets per receiver key |
