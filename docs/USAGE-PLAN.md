@@ -49,7 +49,8 @@ One session per 5-hour window (§6.1); no back-to-back L sessions; Heavy/high-ef
 
 ## Log
 - 2026-12-17 — no effort slides in Phase 0.
+- 2026-12-17 — Phase 1 spec work ran at the session's low effort (the routing table says high); the main thread asked the user to run `/effort high`.
 - 2026-12-17 — added `.claude/settings.json` (`effortLevel: medium`), this Log and the Handoff section, at the owner's request that every session follow v1.3 fully.
 
 ## Handoff
-2026-12-17. Done: plan (2nd edition), Phase 0 inventory of the four apps, the comparison and the 40-role list; all merged into `main`. Next: Phase 1 (spec) on a new branch from `main`, the day after the owner approves the role list (sitting-queue row 34); log the answer in `docs/DECISIONS.md` in its first commit. Open: GitHub repository (row 35); lab baselines (IceBreaker start time, IceFin Player theme load time) wait for a free lab slot and the gate. Longer checkpoint notes go in `docs/handoff/`.
+2026-12-17, Phase 1 unit 1 (896d418 on `feat/phase-1-spec`): spec data, schemas, policy, samples and `npm run validate` are done. Next: reference pages, the guide, and the receiver standard document, then park the spec 0.1 gate. Full note: `docs/handoff/2026-12-17-phase-1-unit-1.md`.
