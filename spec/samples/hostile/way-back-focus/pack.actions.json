@@ -1,0 +1,23 @@
+{
+  "actions": [
+    {
+      "id": "spotlight",
+      "on": {
+        "trigger": "screen.open",
+        "screen": "home"
+      },
+      "steps": [
+        {
+          "move-focus": {
+            "target": "shelf.first"
+          }
+        },
+        {
+          "hide": {
+            "region": "shelf.first"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "$schema": "../../../schema/theme.schema.json",
+  "spec": "0.1.0-draft",
+  "id": "hostile-variants",
+  "name": "Hostile: variants",
+  "version": "0.1.0",
+  "author": {
+    "name": "IceSuite"
+  },
+  "license": "CC0-1.0",
+  "targets": {
+    "receivers": [
+      "web",
+      "qml",
+      "compose"
+    ]
+  },
+  "preview": {
+    "layout": "preview/layout.svg"
+  },
+  "resolver": "pack.resolver.json"
+}

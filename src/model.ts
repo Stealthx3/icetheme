@@ -4,7 +4,9 @@
 import type { PackSource } from './source.ts';
 import { flatten, Resolution, type TokenDef } from './tokens.ts';
 import { planFromList, planFromResolver, combinations, variantCount, variantKey, MAX_VARIANTS, type ResolverPlan } from './resolver.ts';
-import { validate } from './spec.ts';
+import { validate, SPEC_VERSION } from './spec.ts';
+
+const SPEC_MINOR = SPEC_VERSION.split('.').slice(0, 2).join('.');
 
 export interface Finding { rule: string; message: string; path?: string }
 
@@ -42,7 +44,8 @@ export function loadModel(source: PackSource): PackModel {
   const m = parseJson(source, 'theme.json', findings);
   if (!m || typeof m !== 'object') return model;
   model.manifest = m;
-  for (const e of validate('theme.schema.json', m)) findings.push({ rule: 'schema', message: e, path: 'theme.json' });
+  if (typeof m.spec === 'string' && !m.spec.startsWith(`${SPEC_MINOR}.`)) findings.push({ rule: 'schema', message: `written for spec ${m.spec}; this compiler reads spec ${SPEC_MINOR}`, path: 'theme.json#spec' });
+  else for (const e of validate('theme.schema.json', m)) findings.push({ rule: 'schema', message: e, path: 'theme.json' });
 
   // resolver or plain token list
   if (typeof m.resolver === 'string' && !leavesPack(m.resolver)) {

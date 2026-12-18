@@ -25,3 +25,15 @@ for (const dir of dirs) {
     assert.deepEqual(errors, [...expect.fails].sort(), findings.map((f) => `${f.severity} ${f.rule}: ${f.message} [${f.path}]`).join('\n'));
   });
 }
+
+// Compiled-pack fixtures for receivers: each must be refused with the rule ids its expect.json names.
+import { verifyCompiled } from '../src/fit.ts';
+const compiledDir = path.join(samples, 'compiled');
+for (const name of fs.readdirSync(compiledDir).sort()) {
+  test(`compiled fixture ${name}`, () => {
+    const dir = path.join(compiledDir, name);
+    const expect = JSON.parse(fs.readFileSync(path.join(dir, 'expect.json'), 'utf8'));
+    const doc = JSON.parse(fs.readFileSync(path.join(dir, 'compiled.json'), 'utf8'));
+    assert.deepEqual([...new Set(verifyCompiled(doc, dir).map((p) => p.rule))].sort(), [...expect.refuses].sort());
+  });
+}

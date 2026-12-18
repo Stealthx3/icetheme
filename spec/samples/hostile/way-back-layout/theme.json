@@ -1,0 +1,34 @@
+{
+  "$schema": "../../../schema/theme.schema.json",
+  "spec": "0.1.0-draft",
+  "id": "hostile-way-back-layout",
+  "name": "Hostile: way-back-layout",
+  "version": "0.1.0",
+  "author": {
+    "name": "IceSuite"
+  },
+  "license": "CC0-1.0",
+  "targets": {
+    "receivers": [
+      "web",
+      "qml",
+      "compose"
+    ]
+  },
+  "tokens": [
+    "tokens/base.tokens.json"
+  ],
+  "preview": {
+    "layout": "preview/layout.svg"
+  },
+  "options": {
+    "navigation.position": "hidden"
+  },
+  "layout": {
+    "preset": "hero",
+    "parameters": {
+      "hero.height": "full",
+      "rows.visible": 0
+    }
+  }
+}

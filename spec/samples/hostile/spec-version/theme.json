@@ -1,0 +1,24 @@
+{
+  "$schema": "../../../schema/theme.schema.json",
+  "spec": "0.2.0",
+  "id": "hostile-spec-version",
+  "name": "Hostile: spec-version",
+  "version": "0.1.0",
+  "author": {
+    "name": "IceSuite"
+  },
+  "license": "CC0-1.0",
+  "targets": {
+    "receivers": [
+      "web",
+      "qml",
+      "compose"
+    ]
+  },
+  "tokens": [
+    "tokens/base.tokens.json"
+  ],
+  "preview": {
+    "layout": "preview/layout.svg"
+  }
+}

@@ -2,7 +2,7 @@
   "radius": { "$type": "dimension", "small": { "$value": { "value": 4, "unit": "px" } }, "medium": { "$value": { "value": 10, "unit": "px" } }, "large": { "$value": { "value": 16, "unit": "px" } }, "card": { "$value": "{radius.large}" } },
   "size": { "focus": { "width": { "$type": "dimension", "$value": { "value": 3, "unit": "px" } } } },
   "opacity": { "disabled": { "$type": "number", "$value": 0.38 } },
-  "font": { "$type": "fontFamily", "body": { "$value": ["Inter", "system-ui", "sans-serif"] }, "display": { "$value": "{font.body}" } },
+  "font": { "$type": "fontFamily", "body": { "$value": ["Inter", "system-ui", "sans-serif"] }, "display": { "$value": ["IceTheme Sample Sans", "system-ui", "sans-serif"] } },
   "type": {
     "$type": "typography",
     "display": { "$value": { "fontFamily": "{font.display}", "fontSize": { "value": 2.25, "unit": "rem" }, "fontWeight": "bold", "letterSpacing": { "value": -0.5, "unit": "px" }, "lineHeight": 1.15 } },

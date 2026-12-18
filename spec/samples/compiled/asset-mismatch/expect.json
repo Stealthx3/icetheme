@@ -1,0 +1,1 @@
+{ "refuses": ["integrity"], "why": "preview/layout.svg was edited after compiling; its own hash no longer matches" }

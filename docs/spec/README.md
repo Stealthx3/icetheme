@@ -42,7 +42,7 @@ Each reference page ends with its own open points. The ones that need the owner,
 2. **The 25 capability families** and the **trust-level boundaries** are a first cut [reconstructed].
 3. **Built-in by publisher signature** has no signature format yet; until it has, built-in means shipped inside the app.
 4. **Canonical JSON for the hash:** RFC 8785 (this draft's choice).
-5. **Rules without samples:** `loudness`, `motion-cost`, `way-back` (Phase 2).
+5. **Rules without samples:** none since Phase 2 unit 2 (18 Dec).
 6. **Spring animations** and the **list of engine effects** are not in 0.1.
 
 Settled since unit 1: the colour module's `colorSpace` list (14 values), the 6-digit-only `hex`, `{value, unit}` dimensions and durations, `$root`, and the Resolver module's document shape were confirmed against the DTCG 2025.10 modules on 17 December 2026.

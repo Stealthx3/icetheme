@@ -10,10 +10,11 @@ One suite, run against all three receivers. **A spec item counts as done only wh
 
 | Part | Where | Status |
 | --- | --- | --- |
-| Sample packs: `minimal`, `full`, 19 `hostile/*` | `spec/samples/` | in place |
+| Sample packs: `minimal`, `full` (with sounds and a font), 27 `hostile/*` | `spec/samples/` | in place |
 | Each sample's expectation: pack state, trust level, rule ids that must fail | `spec/samples/*/expect.json` | in place |
 | The spec's own data checked against its schemas and against itself | `npm run validate` | in place |
-| Compiled packs made from the samples | `spec/samples/*/compiled.json` | Phase 2 (compiler) |
+| Compiled packs made from the samples | `icetheme compile` (the tests compile `minimal` and `full`; compiled packs are not committed, they are rebuilt) | in place |
+| Compiled-pack fixtures receivers must refuse (`hash-mismatch`, `asset-mismatch`) | `spec/samples/compiled/*` with `expect.json` `{refuses}` | in place |
 | Expected applied values per receiver | per sample, per receiver | Phase 4 |
 | Expected fit reports per receiver and test profile | per sample, per receiver | Phase 4 |
 | Expected refusals per receiver | per hostile sample | Phase 4 |
@@ -26,9 +27,9 @@ One suite, run against all three receivers. **A spec item counts as done only wh
 
 1. Every schema compiles (JSON Schema 2020-12, strict).
 2. Roles, vocabulary, registry, policy and examples match their schemas and agree with each other: 40 roles in 9 groups, acyclic fallbacks, option and modifier defaults in range, 25 families, trust levels and `minTrust` agree, examples name only known roles and families, the example receiver declares every non-optional family expected of it.
-3. Every sample pack is checked against the schemas and a reference implementation of the policy's rules; the errors must equal `fails`.
+3. Every sample pack is checked by the compiler's checker; the errors must equal `fails`.
 
-The reference rules move into the compiler's checker in Phase 2; this script then calls the checker.
+`npm test` runs the same sample checks plus the compiled fixtures, compilation, fit reports and the compiler's unit tests. The sample assets are rebuilt by `scripts/make-sample-assets.mjs` (sounds) and `scripts/make-sample-font.py` (the CC0 test font).
 
 ## Receiver harnesses (Phase 4)
 
@@ -42,7 +43,7 @@ Each harness loads every compiled sample with a test profile that maps every rol
 
 ## Open
 
-- Samples still missing: sounds and fonts in `full` (needs small audio and font assets), `loudness`, `motion-cost`, `way-back`, a 65-variant pack, a hash mismatch, an unsupported spec version, a QML extension in a trusted pack.
+- Expected applied values and fit reports per receiver come with the receivers (Phase 4).
 
 ---
 

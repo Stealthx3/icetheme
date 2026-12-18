@@ -1,0 +1,127 @@
+{
+  "color": {
+    "$type": "color",
+    "background": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.059,
+          0.078,
+          0.11
+        ],
+        "hex": "#0f141c"
+      }
+    },
+    "text": {
+      "$root": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.906,
+            0.929,
+            0.957
+          ],
+          "hex": "#e7edf4"
+        }
+      }
+    },
+    "accent": {
+      "$root": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.369,
+            0.659,
+            0.949
+          ],
+          "hex": "#5ea8f2"
+        }
+      }
+    }
+  },
+  "motion": {
+    "animation": {
+      "$type": "transition",
+      "card-rise": {
+        "$value": {
+          "duration": {
+            "value": 220,
+            "unit": "ms"
+          },
+          "delay": {
+            "value": 0,
+            "unit": "ms"
+          },
+          "timingFunction": [
+            0.2,
+            0,
+            0,
+            1
+          ]
+        },
+        "$extensions": {
+          "org.icesuite.animation": {
+            "keyframes": [
+              {
+                "offset": 0,
+                "translateY": {
+                  "value": 16,
+                  "unit": "px"
+                }
+              },
+              {
+                "offset": 1,
+                "translateY": {
+                  "value": 0,
+                  "unit": "px"
+                }
+              }
+            ],
+            "cost": "light",
+            "reduced": "{motion.animation.slide}"
+          }
+        }
+      },
+      "slide": {
+        "$value": {
+          "duration": {
+            "value": 120,
+            "unit": "ms"
+          },
+          "delay": {
+            "value": 0,
+            "unit": "ms"
+          },
+          "timingFunction": [
+            0.2,
+            0,
+            0,
+            1
+          ]
+        },
+        "$extensions": {
+          "org.icesuite.animation": {
+            "keyframes": [
+              {
+                "offset": 0,
+                "translateX": {
+                  "value": 24,
+                  "unit": "px"
+                }
+              },
+              {
+                "offset": 1,
+                "translateX": {
+                  "value": 0,
+                  "unit": "px"
+                }
+              }
+            ],
+            "cost": "light",
+            "reduced": "none"
+          }
+        }
+      }
+    }
+  }
+}

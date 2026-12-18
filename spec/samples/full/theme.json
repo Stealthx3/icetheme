@@ -14,7 +14,9 @@
     "brand.logo": "assets/brand/logo.svg",
     "cover.missing": ["assets/brand/cover-missing.svg"]
   },
+  "sounds": { "select": "assets/sounds/select.wav", "navigate": "assets/sounds/navigate.wav" },
   "haptics": { "select": "click", "back": "tick" },
+  "fonts": [ { "family": "IceTheme Sample Sans", "src": "assets/fonts/sample-sans.ttf", "weight": 400, "style": "normal", "license": "CC0-1.0" } ],
   "options": { "density": "normal", "card.shape": "portrait", "focus.effect": "glow", "surface.material": "translucent" },
   "layout": {
     "preset": "shelf",

@@ -1,0 +1,104 @@
+{
+  "version": "2025.10",
+  "modifiers": {
+    "scheme": {
+      "contexts": {
+        "dark": [
+          {
+            "$ref": "tokens/base.tokens.json"
+          }
+        ],
+        "light": [
+          {
+            "$ref": "tokens/base.tokens.json"
+          }
+        ]
+      },
+      "default": "dark"
+    },
+    "input": {
+      "contexts": {
+        "pointer": [
+          {
+            "$ref": "tokens/base.tokens.json"
+          }
+        ],
+        "keyboard": [
+          {
+            "$ref": "tokens/base.tokens.json"
+          }
+        ],
+        "gamepad": [
+          {
+            "$ref": "tokens/base.tokens.json"
+          }
+        ],
+        "remote": [
+          {
+            "$ref": "tokens/base.tokens.json"
+          }
+        ],
+        "touch": [
+          {
+            "$ref": "tokens/base.tokens.json"
+          }
+        ]
+      },
+      "default": "pointer"
+    },
+    "time": {
+      "contexts": {
+        "day": [
+          {
+            "$ref": "tokens/base.tokens.json"
+          }
+        ],
+        "dusk": [
+          {
+            "$ref": "tokens/base.tokens.json"
+          }
+        ],
+        "night": [
+          {
+            "$ref": "tokens/base.tokens.json"
+          }
+        ],
+        "dawn": [
+          {
+            "$ref": "tokens/base.tokens.json"
+          }
+        ]
+      },
+      "default": "day"
+    },
+    "preset": {
+      "contexts": {
+        "default": [
+          {
+            "$ref": "tokens/base.tokens.json"
+          }
+        ],
+        "high-contrast": [
+          {
+            "$ref": "tokens/base.tokens.json"
+          }
+        ]
+      },
+      "default": "default"
+    }
+  },
+  "resolutionOrder": [
+    {
+      "$ref": "#/modifiers/scheme"
+    },
+    {
+      "$ref": "#/modifiers/input"
+    },
+    {
+      "$ref": "#/modifiers/time"
+    },
+    {
+      "$ref": "#/modifiers/preset"
+    }
+  ]
+}

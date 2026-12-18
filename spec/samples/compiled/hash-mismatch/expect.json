@@ -1,0 +1,1 @@
+{ "refuses": ["integrity"], "why": "color.text was edited after compiling; the hash no longer matches" }
