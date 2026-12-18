@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: MIT
+// A pack's files, read from a directory (or, see archive.ts, from a `.icetheme` zip).
+// Nothing is followed outside the pack: symlinks are listed, never read.
+import fs from 'node:fs';
+import path from 'node:path';
+
+export interface PackFile {
+  rel: string;          // pack-relative path with `/` separators
+  bytes: number;        // uncompressed size
+  compressed?: number;  // archive entries only
+  symlink: boolean;
+}
+
+export interface PackSource {
+  kind: 'directory' | 'archive';
+  label: string;
+  archiveBytes?: number;
+  files: PackFile[];
+  /** Structural problems found while opening (archive rule). */
+  problems?: string[];
+  has(rel: string): boolean;
+  read(rel: string): Buffer;
+}
+
+const IGNORED = new Set(['expect.json']); // conformance metadata beside the samples, not part of a pack
+
+export function directorySource(dir: string): PackSource {
+  const files: PackFile[] = [];
+  const walk = (abs: string, rel: string) => {
+    for (const name of fs.readdirSync(abs).sort()) {
+      const p = path.join(abs, name), r = rel ? `${rel}/${name}` : name, st = fs.lstatSync(p);
+      if (st.isDirectory()) walk(p, r);
+      else if (!(rel === '' && IGNORED.has(name))) files.push({ rel: r, bytes: st.size, symlink: st.isSymbolicLink() });
+    }
+  };
+  walk(dir, '');
+  const byRel = new Map(files.map((f) => [f.rel, f]));
+  return {
+    kind: 'directory', label: dir, files,
+    has: (rel) => { const f = byRel.get(rel); return !!f && !f.symlink; },
+    read: (rel) => {
+      const f = byRel.get(rel);
+      if (!f || f.symlink) throw new Error(`${rel} is not a file of the pack`);
+      return fs.readFileSync(path.join(dir, ...rel.split('/')));
+    },
+  };
+}

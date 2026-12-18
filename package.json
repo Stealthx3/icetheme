@@ -9,10 +9,18 @@
     "node": ">=22"
   },
   "scripts": {
-    "validate": "node scripts/validate-spec.mjs"
+    "build": "tsc -p .",
+    "test": "tsc -p . && node --test dist/test/*.test.js",
+    "validate": "tsc -p . && node scripts/validate-spec.mjs",
+    "icetheme": "node dist/src/cli.js"
   },
   "devDependencies": {
+    "@types/node": "^22.20.8",
     "ajv": "^8.20.0",
-    "ajv-formats": "^3.0.1"
+    "ajv-formats": "^3.0.1",
+    "typescript": "^7.1.2"
+  },
+  "bin": {
+    "icetheme": "dist/src/cli.js"
   }
 }

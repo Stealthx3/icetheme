@@ -1,0 +1,117 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: MIT
+// icetheme — the IceTheme compiler's command line.
+import fs from 'node:fs';
+import path from 'node:path';
+import { openSource } from './archive.ts';
+import { loadModel } from './model.ts';
+import { check, type CheckFinding } from './check/index.ts';
+import { compile } from './compile.ts';
+import { fitReport, verifyCompiled } from './fit.ts';
+import { COMPILER, STATES, TRUST_LEVELS, type State, type Trust } from './spec.ts';
+
+const USAGE = `icetheme ${COMPILER.version} — IceTheme compiler
+
+Usage:
+  icetheme check   <pack> [--state draft|submitted|published|built-in] [--trust untrusted|trusted|built-in] [--json] [--no-audio]
+  icetheme resolve <pack> [--variant <key>] [--receiver web|qml|compose]
+  icetheme compile <pack> --out <dir> [--state …] [--trust …]
+  icetheme fit     <compiled.json> --receiver <declaration.json> [--profile <app-profile.json>] [--trust …] [--out <file>]
+  icetheme verify  <compiled.json>
+
+<pack> is a pack folder or a .icetheme archive. Exit status: 0 clean, 1 errors, 2 usage.`;
+
+function parse(argv: string[]) {
+  const args: string[] = [];
+  const flags: Record<string, string | true> = {};
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a.startsWith('--')) {
+      const k = a.slice(2);
+      if (['json', 'no-audio', 'help'].includes(k)) flags[k] = true;
+      else { const v = argv[++i]; if (v === undefined) throw new Error(`--${k} needs a value`); flags[k] = v; }
+    } else args.push(a);
+  }
+  return { args, flags };
+}
+
+function report(findings: CheckFinding[], json: boolean) {
+  if (json) { process.stdout.write(`${JSON.stringify(findings, null, 2)}\n`); return; }
+  for (const f of findings) console.log(`${f.severity === 'error' ? 'error  ' : 'warning'} ${f.rule.padEnd(14)} ${f.message}${f.path ? `  [${f.path}]` : ''}`);
+  const e = findings.filter((f) => f.severity === 'error').length, w = findings.length - e;
+  console.log(`${e} error(s), ${w} warning(s)`);
+}
+
+function writeJson(file: string, data: unknown) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`);
+}
+
+export function main(argv: string[]): number {
+  let cmd: string | undefined, args: string[], flags: Record<string, string | true>;
+  try { ({ args, flags } = parse(argv)); cmd = args.shift(); } catch (e) { console.error((e as Error).message); return 2; }
+  if (!cmd || flags.help) { console.log(USAGE); return cmd ? 0 : 2; }
+  const state = (flags.state ?? 'draft') as State, trust = (flags.trust ?? 'untrusted') as Trust;
+  if (!STATES.includes(state) || !TRUST_LEVELS.includes(trust)) { console.error('unknown --state or --trust'); return 2; }
+  const need = (n: number) => { if (args.length < n) throw new Error(USAGE); };
+  try {
+    switch (cmd) {
+      case 'check': {
+        need(1);
+        const findings = check(loadModel(openSource(args[0])), { state, trust, audio: !flags['no-audio'] });
+        report(findings, !!flags.json);
+        return findings.some((f) => f.severity === 'error') ? 1 : 0;
+      }
+      case 'compile': {
+        need(1);
+        if (typeof flags.out !== 'string') throw new Error('compile needs --out <dir>');
+        const r = compile(openSource(args[0]), { state, trust, audio: !flags['no-audio'] });
+        report(r.findings, false);
+        if (!r.ok) return 1;
+        const out = flags.out;
+        for (const [rel, buf] of r.files) { const f = path.join(out, ...rel.split('/')); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, buf); }
+        writeJson(path.join(out, 'compiled.json'), r.compiled);
+        console.log(`compiled ${r.compiled!.pack.id} ${r.compiled!.pack.version}: ${Object.keys(r.compiled!.variants).length} variant(s), overlays for ${Object.keys(r.compiled!.overlays).join(', ') || 'none'}; ${r.compiled!.hash}`);
+        return 0;
+      }
+      case 'resolve': {
+        need(1);
+        const r = compile(openSource(args[0]), { state: 'draft', trust: 'built-in', audio: false });
+        if (!r.ok) { report(r.findings, false); return 1; }
+        const key = typeof flags.variant === 'string' ? flags.variant : 'default';
+        const base = r.compiled!.variants[key];
+        if (!base) { console.error(`no variant ${key}; the pack has ${Object.keys(r.compiled!.variants).join(', ')}`); return 1; }
+        const rec = typeof flags.receiver === 'string' ? flags.receiver : 'web';
+        process.stdout.write(`${JSON.stringify({ ...base, ...(r.compiled!.overlays[rec]?.[key] ?? {}) }, null, 2)}\n`);
+        return 0;
+      }
+      case 'fit': {
+        need(1);
+        if (typeof flags.receiver !== 'string') throw new Error('fit needs --receiver <declaration.json>');
+        const read = (f: string) => JSON.parse(fs.readFileSync(f, 'utf8'));
+        const compiledFile = args[0];
+        const fit = fitReport(read(compiledFile), read(flags.receiver), {
+          profile: typeof flags.profile === 'string' ? read(flags.profile) : undefined,
+          trust, assetsDir: path.dirname(compiledFile),
+        });
+        if (typeof flags.out === 'string') writeJson(flags.out, fit); else process.stdout.write(`${JSON.stringify(fit, null, 2)}\n`);
+        return fit.outcome === 'refused' ? 1 : 0;
+      }
+      case 'verify': {
+        need(1);
+        const problems = verifyCompiled(JSON.parse(fs.readFileSync(args[0], 'utf8')), path.dirname(args[0]));
+        for (const p of problems) console.log(`error   ${p.rule.padEnd(14)} ${p.message}`);
+        console.log(problems.length ? `${problems.length} problem(s)` : 'compiled pack verified');
+        return problems.length ? 1 : 0;
+      }
+      default:
+        console.error(`unknown command ${cmd}\n\n${USAGE}`);
+        return 2;
+    }
+  } catch (e) {
+    console.error(`icetheme: ${(e as Error).message}`);
+    return (e as Error).message === USAGE ? 2 : 1;
+  }
+}
+
+process.exitCode = main(process.argv.slice(2));

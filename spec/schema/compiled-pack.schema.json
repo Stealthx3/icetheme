@@ -91,7 +91,7 @@
     },
     "options": { "type": "object", "additionalProperties": { "type": ["string", "number", "boolean"] } },
     "layout": { "type": "object" },
-    "actions": { "type": "array", "description": "The pack's scripted actions, checked against the policy; empty below trusted" },
+    "actions": { "type": "array", "description": "The pack's scripted actions, checked against the policy. The compiled pack does not depend on a trust level; receivers decline actions for packs below trusted (fit report, rule `trust`)" },
     "extensions": {
       "type": "object", "propertyNames": { "enum": ["web", "qml", "compose", "shaders"] },
       "additionalProperties": { "type": "array", "items": { "$ref": "#/$defs/asset" } }

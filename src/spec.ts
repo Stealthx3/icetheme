@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: MIT
+// The spec's own data, loaded once: policy, roles, vocabulary, capability registry and JSON Schemas.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import Ajv2020Module from 'ajv/dist/2020.js';
+import addFormatsModule from 'ajv-formats';
+
+/** The repository (or installed package) root: the nearest folder above this file with a package.json. */
+export const ROOT = (() => {
+  let dir = path.dirname(fileURLToPath(import.meta.url));
+  while (!fs.existsSync(path.join(dir, 'package.json'))) {
+    const up = path.dirname(dir);
+    if (up === dir) throw new Error('icetheme: package root not found');
+    dir = up;
+  }
+  return dir;
+})();
+const readJson = (rel: string) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
+
+export const SCHEMA_BASE = 'https://icetheme.invalid/schema/0.1/';
+export const SPEC_VERSION = '0.1.0-draft';
+export const COMPILER = { name: 'icetheme', version: (readJson('package.json') as { version: string }).version };
+
+export type Trust = 'untrusted' | 'trusted' | 'built-in';
+export type State = 'draft' | 'submitted' | 'published' | 'built-in';
+export const TRUST_LEVELS: Trust[] = ['untrusted', 'trusted', 'built-in'];
+export const STATES: State[] = ['draft', 'submitted', 'published', 'built-in'];
+
+export interface Rule { id: string; meaning: string; fix: string; severity: Record<State, 'error' | 'warning'> }
+export interface Role { id: string; group: string; type: string; meaning: string; required?: boolean; fallback?: Record<string, any> }
+export interface Family { id: string; version: number; minTrust: Trust; covers: string; fallback: string; expected: string[]; optional?: boolean }
+
+export const policy = readJson('policy/icetheme-policy.json');
+export const roles: { roles: Role[]; derivations: Record<string, string> } = readJson('spec/roles.json');
+export const vocabulary = readJson('spec/vocabulary.json');
+export const registry: { families: Family[] } = readJson('spec/registry/capabilities.json');
+export const rules: Rule[] = policy.checker.rules;
+export const ruleById = (id: string): Rule => {
+  const r = rules.find((x) => x.id === id);
+  if (!r) throw new Error(`unknown checker rule ${id}`);
+  return r;
+};
+
+/** Every capability family a trust level allows (`*level` includes another level's list). */
+export function capabilitiesOf(level: Trust): Set<string> {
+  const out = new Set<string>();
+  for (const c of policy.trustLevels[level].capabilities as string[]) {
+    if (c.startsWith('*')) capabilitiesOf(c.slice(1) as Trust).forEach((x) => out.add(x));
+    else out.add(c);
+  }
+  return out;
+}
+export const trustAtLeast = (have: Trust, need: Trust) => TRUST_LEVELS.indexOf(have) >= TRUST_LEVELS.indexOf(need);
+
+// ---- schemas ----
+const Ajv2020 = ((Ajv2020Module as any).default ?? Ajv2020Module) as any;
+const addFormats = ((addFormatsModule as any).default ?? addFormatsModule) as any;
+export const ajv = new Ajv2020({ strict: true, allErrors: true, allowUnionTypes: true, strictRequired: false });
+addFormats(ajv);
+const schemaDir = path.join(ROOT, 'spec/schema');
+for (const f of fs.readdirSync(schemaDir).filter((f) => f.endsWith('.json')).sort()) ajv.addSchema(JSON.parse(fs.readFileSync(path.join(schemaDir, f), 'utf8')));
+
+/** Validate `data` against one of the spec's schemas; returns readable errors (empty when valid). */
+export function validate(schema: string, data: unknown): string[] {
+  const v = ajv.getSchema(SCHEMA_BASE + schema);
+  if (!v) throw new Error(`schema ${schema} not found`);
+  if (v(data)) return [];
+  return (v.errors as any[]).map((e) => `${e.instancePath || '/'} ${e.message}${e.params?.additionalProperty ? ` (${e.params.additionalProperty})` : ''}`);
+}
