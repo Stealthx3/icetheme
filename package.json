@@ -13,7 +13,8 @@
     "test": "tsc -p . && node --test dist/test/*.test.js",
     "validate": "tsc -p . && node scripts/validate-spec.mjs",
     "icetheme": "node dist/src/cli.js",
-    "exit-test": "tsc -p . && node --test dist/test/exit.test.js dist/test/samples.test.js"
+    "exit-test": "tsc -p . && node --test dist/test/exit.test.js dist/test/samples.test.js",
+    "spike-test": "tsc -p . && node --test spike/receiver-web/*.test.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
