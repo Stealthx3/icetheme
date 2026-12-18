@@ -55,6 +55,7 @@ One session per 5-hour window (§6.1); no back-to-back L sessions; Heavy/high-ef
 
 - 2026-12-18 — Phase 2 units 1–3 (compiler, checker, samples, preview, types, Glacier) were written in the main thread at the session's effort rather than by sonnet implementer agents as the routing table says: the units share one model and one set of rule semantics, and splitting them would have cost more in briefs and re-reads than it saved. No effort slides.
 - 2026-12-18 — the Phase 2 final review ran as one opus/high reviewer agent on the code range only (unanchored), as routed; its 15 findings were fixed in the main thread.
+- 2026-12-18 — Phase 3 (spike) ran in the main thread at the session's effort. Three sonnet Explore agents (medium) did the read-only surveys of IceRom, IceFin Player and IceBreaker, as the routing table's inventory row says. The lab work (builds, baselines, screenshots) ran in icetheme's own guests, at most two at a time. No effort slides.
 
 ## Handoff
-2026-12-18, Phase 2 on `feat/phase-2-compiler`: the compiler, checker, fit reports, preview, types, the Glacier pack and the exit test are done and reviewed; the compiler gate is with the coordinating session for the sitting queue. Full note: `docs/handoff/2026-12-18-phase-2-compiler.md`.
+2026-12-18, Phase 3 on `feat/phase-3-spike`: Glacier applied in all three apps with fit reports, both Phase 0 baselines measured, 17 gaps listed in `spike/GAPS.md`. The gap decisions (the Phase 3 gate) are with the coordinating session. Full note: `docs/handoff/2026-12-18-phase-3-spike.md`.
