@@ -2,7 +2,7 @@
 
 _Phase 2 · status: compiler gate pending_
 
-The compiler turns a pack source (a folder or a `.icetheme` zip) into one **compiled pack**: every reference, fallback, derivation and context resolved, one token map per variant, one overlay per receiver, every asset bound by its own SHA-256, and the document hashed over its RFC 8785 canonical JSON. Receivers load compiled packs only (receiver rule R1). The checker runs first, with the policy's rule ids; errors stop compilation and warnings travel in the compiled pack's `checks`.
+The compiler turns a pack source (a folder or a `.icetheme` zip) into one **compiled pack**: every reference, fallback, derivation and context resolved, one token map per variant, one overlay per receiver, every asset bound by its own SHA-256, and the document hashed over its RFC 8785 canonical JSON. Receivers load compiled packs only (receiver rule R1). The checker runs first, with the policy's rule ids; errors stop compilation and warnings are printed. The compiled pack depends only on the pack's bytes and the compiler's version.
 
 ## Build and test
 

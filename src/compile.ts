@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // The compiler: a checked pack source → one compiled pack (compiled.json) plus the asset files it binds.
-// Output depends only on the pack's bytes and this compiler's version: no timestamps, no trust level.
+// Output depends only on the pack's bytes and this compiler's version: no timestamps, no trust level or pack
+// state, no checker warnings (they depend on both, and on the tools installed); the CLI prints those.
 import path from 'node:path';
 import type { PackSource } from './source.ts';
 import { loadModel, leavesPack, resolutionFor, type PackModel } from './model.ts';
@@ -32,6 +33,13 @@ const MEDIA: Record<string, string> = {
 };
 
 export function compile(source: PackSource, opts: CheckOptions): CompileResult {
+  try { return compileChecked(source, opts); } catch (e) {
+    const message = `could not be compiled: ${(e as Error).message}`.slice(0, 300);
+    return { ok: false, findings: [{ rule: 'schema', severity: 'error', message, fix: 'Fix the file the message names, then check the pack again' }], files: new Map() };
+  }
+}
+
+function compileChecked(source: PackSource, opts: CheckOptions): CompileResult {
   const model = loadModel(source);
   const findings = check(model, opts);
   const files = new Map<string, Buffer>();
@@ -156,7 +164,6 @@ export function compile(source: PackSource, opts: CheckOptions): CompileResult {
     ...(m.preferences ? { preferences: m.preferences } : {}),
     preview,
     coverage,
-    checks: findings.filter((f) => f.severity === 'warning'),
   };
   compiled.hash = packHash(compiled);
   return { ok: true, findings, compiled, files };

@@ -8,14 +8,15 @@
 3. 2d8aca8: samples. The full sample gets sounds and a font, there are 8 new hostile samples, and 2 compiled fixtures.
 4. de8ee23: `preview`, `types` (under `generated/`), `packs/glacier`, the exit test and `docs/compiler/`.
 
-**Checks:** `npm test` passes 154 tests and `npm run exit-test` passes 38. `npm run validate` passes. The PII scan is clean (the section number "3.2.2.3" was read as an IP, so that test title has no section number). Repo-check is compliant. All of this runs on the host, with no lab guest, because nothing needs services.
+**Review fixes:** the final unanchored review found 15 problems (CSS and SVG sanitizer bypasses, archive limits not enforced before reading, crashes on malformed input, slow paths, hash depending on `--trust`, multichannel loudness, flash windows, preview attribute injection, `$type` across files, hsl hues); all fixed with `test/review.test.ts`, and the reviewer's own probe packs are refused or pass as they should.
+
+**Checks:** `npm test` passes 170 tests and `npm run exit-test` passes 39. `npm run validate` passes. The PII scan is clean (a test title once held an RFC section number the scan read as an IP; it was reworded). Repo-check is compliant. All of this runs on the host, with no lab guest, because nothing needs services.
 
 **Layout:** `src/model.ts` loads a pack once, `src/check/index.ts` holds every rule, and `src/compile.ts` writes the compiled pack. `src/fit.ts` holds `verifyCompiled` and `fitReport`. `src/tokens.ts` resolves tokens and roles, and `src/resolver.ts` plans the contexts. Design choices are in DECISIONS.md, entries of 18 Dec, all with the veto open.
 
 **Next:**
-1. Run the final unanchored review of 55a0ccb..HEAD and fix what it finds.
-2. Send the gate summary to the coordinating session, which parks the compiler gate in the sitting queue.
-3. Stop.
+1. Send the gate summary to the coordinating session, which parks the compiler gate in the sitting queue.
+2. Stop.
 
 **Open for the gate:**
 - `convert` is deferred to Phase 6 along with its converters.

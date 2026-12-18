@@ -119,7 +119,7 @@
     },
     "checks": {
       "type": "array",
-      "description": "The checker's findings that did not stop compilation (warnings), with rule ids",
+      "description": "Reserved. The compiler does not write it: warnings depend on the pack state, the trust level and the tools installed, and would change the hash; `icetheme check` and the web app show them",
       "items": { "$ref": "fit-report.schema.json#/$defs/finding" }
     }
   },

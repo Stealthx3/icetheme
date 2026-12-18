@@ -4,7 +4,7 @@
 // capped at its declared size, so a zip bomb cannot grow past what the archive rule already refused.
 import fs from 'node:fs';
 import zlib from 'node:zlib';
-import { directorySource, type PackFile, type PackSource } from './source.ts';
+import { directorySource, readRefusal, type PackFile, type PackSource } from './source.ts';
 import { policy } from './spec.ts';
 
 interface Entry extends PackFile { method: number; offset: number; encrypted: boolean }
@@ -19,6 +19,7 @@ export function archiveSource(buf: Buffer, label: string): PackSource {
   else {
     const count = buf.readUInt16LE(eocd + 10), cdOffset = buf.readUInt32LE(eocd + 16);
     if (count === 0xffff || cdOffset === 0xffffffff) problems.push('zip64 archives are not accepted');
+    if (cdOffset > eocd) problems.push('central directory is outside the archive');
     let o = cdOffset;
     for (let i = 0; i < count && problems.length === 0; i++) {
       if (o + 46 > buf.length || buf.readUInt32LE(o) !== 0x02014b50) { problems.push('central directory is damaged'); break; }
@@ -38,14 +39,23 @@ export function archiveSource(buf: Buffer, label: string): PackSource {
     if (e.encrypted) problems.push(`${e.rel}: encrypted entries are not accepted`);
     if (e.method !== 0 && e.method !== 8) problems.push(`${e.rel}: compression method ${e.method} is not accepted (stored or deflate only)`);
   }
-  const byRel = new Map(entries.map((e) => [e.rel, e]));
+  const seen = new Set<string>();
+  for (const e of entries) { if (seen.has(e.rel)) problems.push(`${e.rel}: the archive holds this name twice`); seen.add(e.rel); }
+  const total = entries.reduce((n, e) => n + e.bytes, 0);
+  const byRel = new Map<string, Entry>();
+  for (const e of entries) if (!byRel.has(e.rel)) byRel.set(e.rel, e); // the first entry, as most unzip tools take
   const read = (rel: string): Buffer => {
     const e = byRel.get(rel);
     if (!e || e.symlink || e.encrypted) throw new Error(`${rel} is not a file of the pack`);
+    const why = readRefusal(e) ?? (total > policy.archive.maxUncompressedBytes ? 'the archive unpacks beyond its limit; nothing is read' : null);
+    if (why) throw new Error(why);
+    if (e.offset + 30 > buf.length) throw new Error(`${rel}: local header is outside the archive`);
     if (buf.readUInt32LE(e.offset) !== 0x04034b50) throw new Error(`${rel}: local header is damaged`);
     const start = e.offset + 30 + buf.readUInt16LE(e.offset + 26) + buf.readUInt16LE(e.offset + 28);
     const data = buf.subarray(start, start + (e.compressed ?? 0));
-    const out = e.method === 0 ? Buffer.from(data) : zlib.inflateRawSync(data, { maxOutputLength: Math.max(1, e.bytes) });
+    let out: Buffer;
+    try { out = e.method === 0 ? Buffer.from(data) : zlib.inflateRawSync(data, { maxOutputLength: Math.max(1, e.bytes) }); }
+    catch (err) { throw new Error(`${rel}: cannot be inflated (${(err as Error).message})`); }
     if (out.length !== e.bytes) throw new Error(`${rel}: size does not match the archive's directory`);
     return out;
   };

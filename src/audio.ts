@@ -94,8 +94,14 @@ function truePeak(x: Float64Array): number {
 export function measurePcm(pcm: Pcm): Loudness {
   const fs = pcm.sampleRate, n = pcm.channels[0].length, seconds = n / fs;
   const [shelf, hp] = kWeighting(fs);
-  const weighted = pcm.channels.slice(0, 5).map((c) => biquad(biquad(c, shelf), hp));
-  const weight = (c: number) => (c < 3 ? 1 : 1.41); // L, R, C at 1; surround channels 1.41 (LFE is not counted)
+  // BS.1770 channel weights in WAV order: L, R, C at 1, LFE not counted, surrounds at 1.41
+  // (quad is L R Ls Rs; 5.0 is L R C Ls Rs; 5.1 and 7.1 have the LFE fourth).
+  const n_ = pcm.channels.length;
+  const weights = n_ <= 3 ? Array(n_).fill(1) : n_ === 4 ? [1, 1, 1.41, 1.41] : n_ === 5 ? [1, 1, 1, 1.41, 1.41]
+    : [1, 1, 1, 0, ...Array(n_ - 4).fill(1.41)];
+  const used = pcm.channels.map((c, i) => [c, weights[i]] as const).filter(([, w]) => w > 0);
+  const weighted = used.map(([c]) => biquad(biquad(c, shelf), hp));
+  const weight = (c: number) => used[c][1];
   const block = Math.round(0.4 * fs), step = Math.round(0.1 * fs);
   const blockPower = (start: number, len: number) => weighted.reduce((sum, ch, c) => {
     let s = 0; for (let i = start; i < start + len; i++) s += ch[i] * ch[i];

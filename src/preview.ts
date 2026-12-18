@@ -3,7 +3,7 @@
 // default-variant tokens. The SVG has a viewBox, a <title> and a <desc>, and no text, images or animation,
 // so it passes rule `preview-layout`; the creator may correct or replace it.
 import type { PackModel } from './model.ts';
-import { asSrgb, type Color } from './color.ts';
+import { srgbColor, toSrgb, type Color } from './color.ts';
 import { vocabulary } from './spec.ts';
 
 const W = 640, H = 360;
@@ -17,7 +17,8 @@ export function drawPreview(model: PackModel, opts: PreviewOptions = {}): string
   const v = model.variants.find((x) => x.key === 'default') ?? model.variants[0];
   if (!v) throw new Error('the pack has no variants to draw (check it first)');
   const r = v.resolution;
-  const color = (id: string, fb = '#808080') => { const t = r.get(id); return t?.type === 'color' ? asSrgb(t.value as Color) : null; };
+  // hex is always recomputed from the components: a pack's own `hex` string never reaches the SVG
+  const color = (id: string) => { const t = r.get(id); if (t?.type !== 'color') return null; try { const c = t.value as Color; return srgbColor(toSrgb(c), typeof c.alpha === 'number' ? c.alpha : 1); } catch { return null; } };
   const fill = (id: string) => { const c = color(id); return c ? `fill="${c.hex}"${c.alpha !== undefined && c.alpha < 1 ? ` fill-opacity="${c.alpha}"` : ''}` : 'fill="#808080"'; };
   const px = (id: string, fb: number) => { const t = r.get(id)?.value as any; return t && typeof t.value === 'number' ? (t.unit === 'rem' ? t.value * 16 : t.value) : fb; };
 

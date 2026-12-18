@@ -97,7 +97,7 @@ export function linearSrgbToOklab([r, g, b]: Vec3): Vec3 {
 }
 
 function hslToSrgb(h: number, s: number, l: number): Vec3 {
-  s /= 100; l /= 100;
+  h = ((h % 360) + 360) % 360; s /= 100; l /= 100;
   const f = (n: number) => { const k = (n + h / 30) % 12; const a = s * Math.min(l, 1 - l); return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); };
   return [f(0), f(8), f(4)];
 }

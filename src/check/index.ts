@@ -7,7 +7,8 @@ import path from 'node:path';
 import type { PackModel, Finding } from '../model.ts';
 import { leavesPack, manifestPaths } from '../model.ts';
 import { aliasesIn, aliasTarget, roleById, type Resolved } from '../tokens.ts';
-import { contrast, type Color } from '../color.ts';
+import { contrast, srgbColor, type Color } from '../color.ts';
+import { fromWoff2, readSfnt } from '../fonts.ts';
 import { policy, roles, vocabulary, ruleById, capabilitiesOf, type State, type Trust } from '../spec.ts';
 import { familiesUsed } from '../families.ts';
 import { cssProblems } from './css.ts';
@@ -23,59 +24,85 @@ export const durationMs = (d: any): number | null => (d && typeof d.value === 'n
 export function check(model: PackModel, opts: CheckOptions): CheckFinding[] {
   const found: Finding[] = [...model.findings];
   const add = (rule: string, message: string, where?: string) => found.push({ rule, message, path: where });
+  /** Run one rule's checks; anything it throws on (malformed input) becomes a finding of that rule. */
+  const guard = (rule: string, fn: () => void, where?: string) => {
+    try { fn(); } catch (e) { add(rule, `could not be checked: ${(e as Error).message}`.slice(0, 300), where); }
+  };
   const { source } = model;
   const m = model.manifest;
+  const list = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 
-  checkArchive(model, add);
+  guard('archive', () => checkArchive(model, add));
   if (!m) return finish(found, opts);
 
-  // ---- manifest paths ----
-  for (const { path: p, field } of manifestPaths(m)) {
-    if (leavesPack(p)) { if (field !== 'resolver' && !field.startsWith('tokens')) add('archive', `reference leaves the pack: ${p}`, `theme.json#${field}`); continue; }
-    if (!source.has(p) && field !== 'tokens' && field !== 'resolver') add('refs', `missing file ${p}`, `theme.json#${field}`);
-  }
-
-  checkVocabulary(model, add);
-
-  // ---- variants ----
+  guard('refs', () => {
+    for (const { path: p, field } of manifestPaths(m)) {
+      if (leavesPack(p)) { if (field !== 'resolver' && !field.startsWith('tokens')) add('archive', `reference leaves the pack: ${p}`, `theme.json#${field}`); continue; }
+      if (!source.has(p) && field !== 'tokens' && field !== 'resolver') add('refs', `missing file ${p}`, `theme.json#${field}`);
+    }
+  });
+  guard('schema', () => checkVocabulary(model, add));
   if (model.tooManyVariants !== null) add('variants', `${model.tooManyVariants} variants, more than ${MAX_VARIANTS}: trim the contexts of ${model.plan.modifiers.map((x) => `${x.name} (${x.contexts.length})`).join(' × ')}`, m.resolver);
 
-  // ---- refs ----
-  const known = (p: string) => model.union.has(p) || roleById.has(p);
-  for (const d of model.union.values()) {
-    for (const a of [...aliasesIn(d.value), ...aliasesIn(d.ext)]) {
-      if (!known(a)) add('refs', `unresolved {${a}}`, `${d.file}#${d.path}`);
-      else if (!d.path.startsWith('app.') && a.startsWith('app.')) add('refs', `shared token ${d.path} refers to app namespace {${a}}`, `${d.file}#${d.path}`);
+  guard('refs', () => {
+    const known = (p: string) => model.union.has(p) || roleById.has(p);
+    for (const d of model.union.values()) {
+      for (const a of [...aliasesIn(d.value), ...aliasesIn(d.ext)]) {
+        if (!known(a)) add('refs', `unresolved {${a}}`, `${d.file}#${d.path}`);
+        else if (!d.path.startsWith('app.') && a.startsWith('app.')) add('refs', `shared token ${d.path} refers to app namespace {${a}}`, `${d.file}#${d.path}`);
+      }
     }
-  }
-  for (const v of model.variants) {
-    for (const p of [...v.resolution.defs.keys(), ...roleById.keys()]) v.resolution.get(p);
-    for (const req of roles.roles.filter((r) => r.required)) if (!v.resolution.defs.has(req.id)) add('schema', `required role ${req.id} is not set${v.key === 'default' ? '' : ` in variant ${v.key}`}`, 'tokens');
-    for (const e of v.resolution.errors) if (!/^required role/.test(e.message)) add('refs', e.message, e.path);
-  }
+    for (const v of model.variants) {
+      for (const p of [...v.resolution.defs.keys(), ...roleById.keys()]) v.resolution.get(p);
+      for (const req of roles.roles.filter((r) => r.required)) if (!v.resolution.defs.has(req.id)) add('schema', `required role ${req.id} is not set${v.key === 'default' ? '' : ` in variant ${v.key}`}`, 'tokens');
+      for (const e of v.resolution.errors) if (!/^required role/.test(e.message)) add('refs', e.message, e.path);
+    }
+  });
+  guard('schema', () => checkColorObjects(model, add));
 
-  const dflt = model.variants.find((v) => v.key === 'default') ?? model.variants[0];
-  if (dflt) {
-    checkContrast(model, add);
-    checkMotion(model, add);
+  if (model.variants.length) {
+    guard('contrast', () => checkContrast(model, add));
+    guard('flash', () => checkMotion(model, add));
   }
-  checkTrust(model, opts.trust, add);
-  checkActions(model, add);
-  checkLayout(model, add);
+  guard('trust', () => checkTrust(model, opts.trust, add));
+  guard('reserved', () => checkActions(model, add));
+  guard('way-back', () => checkLayout(model, add));
 
-  // ---- CSS ----
-  const fontFiles = (Array.isArray(m.fonts) ? m.fonts : []).map((f: any) => f?.src).filter((x: unknown) => typeof x === 'string');
-  for (const f of (m.extensions?.web ?? []).filter((f: string) => !leavesPack(f) && source.has(f))) {
+  const fontFiles = list((Array.isArray(m.fonts) ? m.fonts : []).map((f: any) => f?.src));
+  for (const f of list(m.extensions?.web).filter((f) => !leavesPack(f) && source.has(f))) guard('sanitize-css', () => {
     for (const p of cssProblems(source.read(f).toString('utf8'), f, policy.trustLevels[opts.trust].css, (x) => source.has(x), fontFiles)) add(p.rule, p.message, p.line ? `${f}:${p.line}` : f);
-  }
-  // ---- SVG: every SVG file in the pack ----
-  for (const f of source.files.filter((x) => x.rel.endsWith('.svg') && source.has(x.rel))) {
+  }, f);
+  for (const f of source.files.filter((x) => x.rel.toLowerCase().endsWith('.svg') && source.has(x.rel))) guard('sanitize-svg', () => {
+    if (f.bytes > policy.svg.maxBytes) { add('sanitize-svg', `larger than ${policy.svg.maxBytes} bytes`, f.rel); return; }
     for (const p of svgProblems(source.read(f.rel).toString('utf8'))) add('sanitize-svg', p, f.rel);
-    if (f.bytes > policy.svg.maxBytes) add('sanitize-svg', `larger than ${policy.svg.maxBytes} bytes`, f.rel);
-  }
-  checkPreview(model, add);
-  if (opts.audio !== false) checkLoudness(model, add);
+  }, f.rel);
+  for (const f of fontFiles.filter((x) => !leavesPack(x) && source.has(x))) guard('schema', () => {
+    const buf = source.read(f), ext = path.posix.extname(f).slice(1).toLowerCase();
+    if (ext === 'woff2') { if (fromWoff2(buf) === null) add('schema', 'WOFF2 with transformed tables: give a TTF or OTF so every receiver gets a font', f); }
+    else readSfnt(buf);
+  }, f);
+  guard('preview-layout', () => checkPreview(model, add));
+  if (opts.audio !== false) guard('loudness', () => checkLoudness(model, add));
   return finish(found, opts);
+}
+
+/** Colour objects: an sRGB `hex` must agree with its components, since receivers may use either. */
+function checkColorObjects(model: PackModel, add: Add) {
+  const visit = (v: unknown, where: string) => {
+    if (Array.isArray(v)) { v.forEach((x) => visit(x, where)); return; }
+    if (!v || typeof v !== 'object') return;
+    const c = v as any;
+    if (typeof c.colorSpace === 'string' && Array.isArray(c.components)) {
+      if (c.colorSpace === 'srgb' && typeof c.hex === 'string' && c.components.every((x: unknown) => typeof x === 'number')) {
+        const want = srgbColor(c.components).hex;
+        const diff = [1, 3, 5].some((i) => Math.abs(parseInt(c.hex.slice(i, i + 2), 16) - parseInt(want!.slice(i, i + 2), 16)) > 1);
+        if (diff) add('schema', `hex ${c.hex} does not match the components (${want})`, where);
+      }
+      return;
+    }
+    Object.values(c).forEach((x) => visit(x, where));
+  };
+  for (const d of model.union.values()) { visit(d.value, `${d.file}#${d.path}`); visit(d.ext, `${d.file}#${d.path}`); }
 }
 
 function finish(found: Finding[], opts: CheckOptions): CheckFinding[] {
@@ -203,15 +230,9 @@ function checkMotion(model: PackModel, add: Add) {
     const tv = r.get(d.path)?.value as any;
     const dur = durationMs(tv?.duration);
     const kf: any[] = Array.isArray(an.keyframes) ? an.keyframes : [];
-    // flash (WCAG 2.3.1): large opacity or brightness swings per second
-    let big = 0;
-    for (let i = 1; i < kf.length; i++) {
-      const a = kf[i - 1], b = kf[i];
-      if (Math.abs((b.opacity ?? a.opacity ?? 1) - (a.opacity ?? 1)) >= 0.5 || Math.abs((b.brightness ?? 1) - (a.brightness ?? 1)) >= 0.5) big++;
-    }
-    const repeats = an.iterations === 'infinite' || an.iterations > 1;
-    const flashes = repeats ? big / 2 : Math.floor(big / 2);
-    if (dur && flashes / (dur / 1000) > policy.motion.maxFlashesPerSecond) add('flash', `${(flashes / (dur / 1000)).toFixed(1)} flashes a second, more than ${policy.motion.maxFlashesPerSecond}`, where);
+    // flash (WCAG 2.3.1): count large opacity or brightness swings in every one-second window of the timeline
+    const flashes = flashesPerSecond(kf, dur, an.iterations);
+    if (flashes > policy.motion.maxFlashesPerSecond) add('flash', `${flashes} flashes in one second, more than ${policy.motion.maxFlashesPerSecond}`, where);
     // motion-reduced: the alternative exists, is an animation, and is itself calm
     if (an.reduced === undefined) add('motion-reduced', 'no reduced alternative', where);
     else if (an.reduced !== 'none') {
@@ -243,6 +264,25 @@ function checkMotion(model: PackModel, add: Add) {
   }
 }
 
+/** The most flashes (pairs of large swings) in any one-second window, over enough of the timeline to see it repeat. */
+export function flashesPerSecond(kf: any[], dur: number | null, iterations: unknown): number {
+  const big = (a: any, b: any) => Math.abs((b?.opacity ?? 1) - (a?.opacity ?? 1)) >= 0.5 || Math.abs((b?.brightness ?? 1) - (a?.brightness ?? 1)) >= 0.5;
+  const steps: number[] = []; // offsets (0..1) within one cycle where a large swing ends
+  for (let i = 1; i < kf.length; i++) if (big(kf[i - 1], kf[i])) steps.push(Number(kf[i].offset) || 0);
+  const infinite = iterations === 'infinite';
+  const cycles = infinite ? Infinity : Math.max(1, Math.min(1000, Number(iterations) || 1));
+  const wrap = cycles > 1 && kf.length > 1 && big(kf[kf.length - 1], kf[0]); // the jump back at each restart
+  if (!steps.length && !wrap) return 0;
+  if (!dur || dur <= 0) return Infinity; // every swing at once
+  const n = Math.min(cycles, Math.ceil(2000 / dur) + 2, 10000);
+  const times: number[] = [];
+  for (let k = 0; k < n; k++) { for (const o of steps) times.push((k + o) * dur); if (wrap && k + 1 < Math.min(cycles, n + 1)) times.push((k + 1) * dur); }
+  times.sort((a, b) => a - b);
+  let most = 0;
+  for (let i = 0, j = 0; i < times.length; i++) { while (times[i] - times[j] >= 1000) j++; most = Math.max(most, i - j + 1); }
+  return Math.floor(most / 2);
+}
+
 // ---------------------------------------------------------------- trust
 function checkTrust(model: PackModel, trust: Trust, add: Add) {
   const caps = capabilitiesOf(trust);
@@ -265,7 +305,7 @@ function checkActions(model: PackModel, add: Add) {
       if (k === 'play-animation') {
         const t = aliasTarget(v.animation), def = t ? model.union.get(t) : undefined;
         if (!def || !def.ext['org.icesuite.animation']) add('refs', `${v.animation} is not an animation token`, where);
-        else total += durationMs((r?.get(t!)?.value as any)?.duration) ?? 0;
+        else total += def.ext['org.icesuite.animation'].iterations === 'infinite' ? Infinity : (durationMs((r?.get(t!)?.value as any)?.duration) ?? 0) * (Number(def.ext['org.icesuite.animation'].iterations) || 1);
       }
       if (k === 'wait') total += durationMs(v.duration) ?? 0;
       if (k === 'hide') hidden.add(v.region);
@@ -273,7 +313,7 @@ function checkActions(model: PackModel, add: Add) {
       if (k === 'move-focus') focus = v.target;
     }
     if (focus && hidden.has(focus)) add('way-back', `leaves focus in ${focus}, which it hides: the user cannot reach back`, where);
-    if (total > policy.actions.maxDurationMs) add('schema', `runs ${total} ms, more than the policy's ${policy.actions.maxDurationMs} ms`, where);
+    if (total > policy.actions.maxDurationMs) add('schema', `runs ${total === Infinity ? 'forever' : `${total} ms`}, more than the policy's ${policy.actions.maxDurationMs} ms`, where);
   }
 }
 

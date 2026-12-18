@@ -26,7 +26,7 @@ The compiler resolves every reference, fallback, derivation and context in a pac
 | `extensions` | Assets per receiver key |
 | `preview` | The layout preview asset(s) |
 | `coverage` | `roles` (each role `set`, `fallback` (a copy or fixed value) or `derived` (computed) in the default variant), `families` (each family used and the version it needs), `minTrust` (the lowest level that can apply all of it) |
-| `checks` | Warnings that didn't stop compilation, with rule ids |
+| `checks` | Reserved; not written. Warnings depend on the pack state, trust level and installed tools, so they would change the hash; `icetheme check` shows them |
 
 ## Token maps
 
@@ -42,7 +42,7 @@ One variant per combination of the pack's modifier contexts, except `receiver` (
 
 ## Checker rules
 
-All of a pack's rules run before compiling; errors stop it, warnings go into `checks`.
+All of a pack's rules run before compiling; errors stop it, and warnings are printed, not written into the pack.
 
 ## Conformance
 

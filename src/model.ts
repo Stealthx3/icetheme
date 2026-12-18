@@ -2,7 +2,7 @@
 // Reads a pack once into a model the checker rules and the compiler share:
 // the manifest, its resolver plan, every token file, and each variant's resolution.
 import type { PackSource } from './source.ts';
-import { flatten, Resolution, type TokenDef } from './tokens.ts';
+import { flatten, mergeTrees, Resolution, type TokenDef } from './tokens.ts';
 import { planFromList, planFromResolver, combinations, variantCount, variantKey, MAX_VARIANTS, type ResolverPlan } from './resolver.ts';
 import { validate, SPEC_VERSION } from './spec.ts';
 
@@ -28,10 +28,28 @@ export interface PackModel {
 
 export function parseJson(source: PackSource, rel: string, findings: Finding[]): any | null {
   if (!source.has(rel)) return null;
-  try { return JSON.parse(source.read(rel).toString('utf8')); } catch (e) {
-    findings.push({ rule: 'schema', message: `not valid JSON: ${(e as Error).message}`, path: rel });
+  let v: any;
+  try { v = JSON.parse(source.read(rel).toString('utf8')); } catch (e) {
+    findings.push({ rule: 'schema', message: `not valid JSON: ${(e as Error).message}`.slice(0, 300), path: rel });
     return null;
   }
+  const problem = shapeProblem(v);
+  if (problem) { findings.push({ rule: 'schema', message: problem, path: rel }); return null; }
+  return v;
+}
+
+export const MAX_JSON_DEPTH = 32;
+/** Too deep to walk safely, or a string a canonical hash cannot hold (a lone surrogate). Iterative, so it cannot overflow. */
+export function shapeProblem(root: unknown): string | null {
+  const stack: [unknown, number][] = [[root, 0]];
+  while (stack.length) {
+    const [v, d] = stack.pop()!;
+    if (typeof v === 'string') { if (!v.isWellFormed()) return 'a string holds a lone surrogate'; continue; }
+    if (!v || typeof v !== 'object') continue;
+    if (d > MAX_JSON_DEPTH) return `nested deeper than ${MAX_JSON_DEPTH} levels`;
+    for (const [k, x] of Object.entries(v)) { if (!k.isWellFormed()) return 'a name holds a lone surrogate'; stack.push([x, d + 1]); }
+  }
+  return null;
 }
 
 /** Is a manifest path a reference outside the pack (a URL, absolute, or with `..`)? */
@@ -39,10 +57,23 @@ export const leavesPack = (p: string) => /^[a-z][a-z0-9+.-]*:/i.test(p) || p.sta
 
 export function loadModel(source: PackSource): PackModel {
   const findings: Finding[] = [];
-  const model: PackModel = { source, manifest: null, plan: planFromList([]), tokenFiles: new Map(), union: new Map(), variants: [], tooManyVariants: null, actions: null, findings };
-  if (!source.has('theme.json')) { findings.push({ rule: 'schema', message: 'theme.json missing', path: '.' }); return model; }
+  const model = emptyModel(source, findings);
+  try { readInto(model); } catch (e) {
+    findings.push({ rule: 'schema', message: `could not be read: ${(e as Error).message}`.slice(0, 300), path: '.' });
+    model.variants = [];
+  }
+  return model;
+}
+
+function emptyModel(source: PackSource, findings: Finding[]): PackModel {
+  return { source, manifest: null, plan: planFromList([]), tokenFiles: new Map(), union: new Map(), variants: [], tooManyVariants: null, actions: null, findings };
+}
+
+function readInto(model: PackModel): void {
+  const { source, findings } = model;
+  if (!source.has('theme.json')) { findings.push({ rule: 'schema', message: 'theme.json missing', path: '.' }); return; }
   const m = parseJson(source, 'theme.json', findings);
-  if (!m || typeof m !== 'object') return model;
+  if (!m || typeof m !== 'object' || Array.isArray(m)) return;
   model.manifest = m;
   if (typeof m.spec === 'string' && !m.spec.startsWith(`${SPEC_MINOR}.`)) findings.push({ rule: 'schema', message: `written for spec ${m.spec}; this compiler reads spec ${SPEC_MINOR}`, path: 'theme.json#spec' });
   else for (const e of validate('theme.schema.json', m)) findings.push({ rule: 'schema', message: e, path: 'theme.json' });
@@ -67,18 +98,14 @@ export function loadModel(source: PackSource): PackModel {
     if (!tree) continue;
     for (const e of validate('tokens.schema.json', tree)) findings.push({ rule: 'schema', message: e, path: f });
     model.tokenFiles.set(f, tree);
-    for (const [p, d] of flatten(tree, f)) model.union.set(p, d);
   }
+  model.union = flattenFiles(model, [...model.plan.files]);
 
   // variants
   const n = variantCount(model.plan.modifiers);
   if (n > MAX_VARIANTS) model.tooManyVariants = n;
   else {
-    const merge = (files: string[]) => {
-      const defs = new Map<string, TokenDef>();
-      for (const f of files) { const t = model.tokenFiles.get(f); if (t) for (const [p, d] of flatten(t, f)) defs.set(p, d); }
-      return defs;
-    };
+    const merge = (files: string[]) => flattenFiles(model, files);
     for (const ctx of combinations(model.plan.modifiers)) {
       const full = Object.fromEntries(model.plan.modifiers.map((mm) => [mm.name, ctx[mm.name]]));
       const files = model.plan.order(model.plan.receiver ? { ...full, receiver: model.plan.receiver.default } : full);
@@ -92,14 +119,17 @@ export function loadModel(source: PackSource): PackModel {
     const a = parseJson(source, m.actions, findings);
     if (a) { for (const e of validate('actions.schema.json', a)) findings.push({ rule: 'schema', message: e, path: m.actions }); model.actions = a; }
   }
-  return model;
 }
 
 /** Merge the token files of one context assignment into resolvable defs. */
 export function resolutionFor(model: PackModel, files: string[]): Resolution {
-  const defs = new Map<string, TokenDef>();
-  for (const f of files) { const t = model.tokenFiles.get(f); if (t) for (const [p, d] of flatten(t, f)) defs.set(p, d); }
-  return new Resolution(defs);
+  return new Resolution(flattenFiles(model, files));
+}
+
+/** Merge token files in order into one tree (as the DTCG resolver does, so group `$type`s carry across files), then flatten. */
+export function flattenFiles(model: PackModel, files: string[]): Map<string, TokenDef> {
+  const trees = files.map((f) => [f, model.tokenFiles.get(f)] as const).filter((x): x is readonly [string, any] => !!x[1]);
+  return flatten(mergeTrees(trees), '');
 }
 
 /** Every asset path the manifest names, with where it is named. */

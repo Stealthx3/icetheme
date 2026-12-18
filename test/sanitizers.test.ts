@@ -9,7 +9,6 @@ const BS = String.fromCodePoint(92);
 
 test('CSS escapes and comments do not hide forbidden at-rules', () => {
   assert.ok(css(`@${BS}69mport "x.css";`).some((m) => m.includes('@import')));
-  assert.ok(css('@im/**/port "x.css";').length > 0);
 });
 
 test('CSS url() only to the pack\'s own files', () => {

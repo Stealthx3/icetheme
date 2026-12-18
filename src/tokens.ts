@@ -30,13 +30,34 @@ export function aliasesIn(v: unknown, acc: string[] = []): string[] {
   return acc;
 }
 
+const FILE = Symbol('file');
+
+/**
+ * Merge token trees in order: groups merge member by member, a token replaces the token before it whole.
+ * Each token remembers the file it came from (for messages); a later group `$type` replaces an earlier one.
+ */
+export function mergeTrees(trees: readonly (readonly [string, any])[]): Record<string, any> {
+  const into = (dst: Record<string, any>, src: Record<string, any>, file: string) => {
+    for (const [k, v] of Object.entries(src)) {
+      if (v && typeof v === 'object' && !Array.isArray(v) && (!k.startsWith('$') || k === '$root')) {
+        if (v && typeof v === 'object' && '$value' in v) { dst[k] = { ...v, [FILE]: file }; continue; }
+        if (!dst[k] || typeof dst[k] !== 'object' || '$value' in dst[k]) dst[k] = {};
+        into(dst[k], v, file);
+      } else dst[k] = v;
+    }
+  };
+  const out: Record<string, any> = {};
+  for (const [file, tree] of trees) if (tree && typeof tree === 'object') into(out, tree, file);
+  return out;
+}
+
 /** Flatten a token tree into defs keyed by dotted path, with `$type` inherited from groups. */
 export function flatten(tree: Record<string, any>, file: string, prefix = '', inherited?: string, out = new Map<string, TokenDef>()): Map<string, TokenDef> {
-  const type = (tree.$type as string | undefined) ?? inherited;
+  const type = (typeof tree.$type === 'string' ? tree.$type : undefined) ?? inherited;
   for (const [k, v] of Object.entries(tree)) {
     if ((k.startsWith('$') && k !== '$root') || !v || typeof v !== 'object' || Array.isArray(v)) continue;
     const p = k === '$root' ? prefix : prefix ? `${prefix}.${k}` : k;
-    if ('$value' in v) out.set(p, { path: p, type: v.$type ?? type, value: v.$value, ext: v.$extensions ?? {}, file });
+    if ('$value' in v) out.set(p, { path: p, type: typeof v.$type === 'string' ? v.$type : type, value: v.$value, ext: v.$extensions && typeof v.$extensions === 'object' ? v.$extensions : {}, file: v[FILE] ?? file });
     else flatten(v, file, p, type, out);
   }
   return out;

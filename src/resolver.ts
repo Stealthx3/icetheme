@@ -15,6 +15,8 @@ export interface ResolverPlan {
 }
 
 export const MAX_VARIANTS = 64;
+/** Sources one resolutionOrder entry may expand to; a deeper web of sets is refused rather than walked. */
+export const MAX_EXPANSION = 2000;
 
 export function planFromList(tokens: string[]): ResolverPlan {
   return { modifiers: [], files: new Set(tokens), order: () => [...tokens], problems: [] };
@@ -24,8 +26,8 @@ export function planFromResolver(res: any, where: string): ResolverPlan {
   const problems: ResolverPlan['problems'] = [];
   const files = new Set<string>();
   const mods = new Map<string, Modifier>();
-  for (const [name, m] of Object.entries<any>(res.modifiers ?? {})) {
-    const contexts = Object.keys(m.contexts ?? {});
+  for (const [name, m] of Object.entries<any>(res.modifiers && typeof res.modifiers === 'object' ? res.modifiers : {})) {
+    const contexts = Object.keys(m?.contexts && typeof m.contexts === 'object' ? m.contexts : {});
     if (!contexts.length) continue;
     const def = m.default ?? contexts[0];
     if (!contexts.includes(def)) problems.push({ kind: 'schema', message: `${where}: modifier ${name}'s default ${def} is not one of its contexts` });
@@ -33,30 +35,33 @@ export function planFromResolver(res: any, where: string): ResolverPlan {
   }
   let report = true;
   const problem = (kind: 'refs' | 'schema', message: string) => { if (report && !problems.some((p) => p.message === message)) problems.push({ kind, message }); };
+  let budget = 0;
   const expand = (ref: string, ctx: Record<string, string> | null, trail: string[]): string[] => {
+    if (typeof ref !== 'string') { problem('schema', `${where}: a source without a $ref`); return []; }
+    if (++budget > MAX_EXPANSION) { problem('refs', `${where}: sets expand to more than ${MAX_EXPANSION} sources`); return []; }
     if (trail.includes(ref)) { problem('refs', `${where}: cycle ${[...trail, ref].join(' → ')}`); return []; }
     const next = [...trail, ref];
     if (ref.startsWith('#/sets/')) {
       const set = res.sets?.[ref.slice(7)];
       if (!set) { problem('refs', `${where}: unknown ${ref}`); return []; }
-      return (set.sources ?? []).flatMap((s: any) => expand(s.$ref, ctx, next));
+      return (Array.isArray(set.sources) ? set.sources : []).flatMap((s: any) => expand(s?.$ref, ctx, next));
     }
     if (ref.startsWith('#/modifiers/')) {
       const name = ref.slice(12), m = res.modifiers?.[name];
       if (!m || !mods.has(name)) { problem('refs', `${where}: unknown ${ref}`); return []; }
       if (ctx === null) { // collect every file
-        for (const c of Object.values<any>(m.contexts)) for (const s of c) expand(s.$ref, null, next);
+        for (const c of Object.values<any>(m.contexts)) for (const s of Array.isArray(c) ? c : []) expand(s?.$ref, null, next);
         return [];
       }
       const chosen = ctx[name] ?? mods.get(name)!.default;
-      return (m.contexts[chosen] ?? []).flatMap((s: any) => expand(s.$ref, ctx, next));
+      return (Array.isArray(m.contexts[chosen]) ? m.contexts[chosen] : []).flatMap((s: any) => expand(s?.$ref, ctx, next));
     }
     files.add(ref);
     return [ref];
   };
-  const order = (res.resolutionOrder ?? []).map((r: any) => r.$ref as string);
-  for (const r of order) { expand(r, null, []); expand(r, {}, []); }
-  const used = order.filter((r: string) => r.startsWith('#/modifiers/')).map((r: string) => r.slice(12)).filter((n: string) => mods.has(n));
+  const order = (Array.isArray(res.resolutionOrder) ? res.resolutionOrder : []).map((r: any) => r?.$ref as string);
+  for (const r of order) { budget = 0; expand(r, null, []); budget = 0; expand(r, {}, []); }
+  const used = order.filter((r: unknown) => typeof r === 'string' && r.startsWith('#/modifiers/')).map((r: string) => r.slice(12)).filter((n: string) => mods.has(n));
   for (const n of mods.keys()) if (!used.includes(n)) problems.push({ kind: 'refs', message: `${where}: modifier ${n} is not in resolutionOrder` });
   const seen = new Set<string>();
   const ordered = used.filter((n: string) => !seen.has(n) && seen.add(n)).map((n: string) => mods.get(n)!);
@@ -65,7 +70,7 @@ export function planFromResolver(res: any, where: string): ResolverPlan {
     modifiers: ordered.filter((m: Modifier) => m.name !== 'receiver'),
     receiver: ordered.find((m: Modifier) => m.name === 'receiver'),
     files,
-    order: (ctx) => order.flatMap((r: string) => expand(r, ctx, [])),
+    order: (ctx) => order.flatMap((r: string) => { budget = 0; return expand(r, ctx, []); }),
     problems,
   };
   return plan;
