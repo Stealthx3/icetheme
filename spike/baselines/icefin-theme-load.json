@@ -1,0 +1,414 @@
+{
+ "rounds": 7,
+ "server": "jf1011",
+ "themes": {
+  "almanac": {
+   "median_ms": {
+    "call": 1.4,
+    "applied": 20.9,
+    "painted": 45.1
+   },
+   "runs": [
+    {
+     "call": 1.6000000000349246,
+     "applied": 30.100000000034925,
+     "painted": 69.60000000003492,
+     "background": "#071a3d"
+    },
+    {
+     "call": 1.2999999999883585,
+     "applied": 37.90000000002328,
+     "painted": 63.600000000034925,
+     "background": "#071a3d"
+    },
+    {
+     "call": 1.400000000023283,
+     "applied": 3,
+     "painted": 24.79999999998836,
+     "background": "#071a3d"
+    },
+    {
+     "call": 1.400000000023283,
+     "applied": 20.900000000023283,
+     "painted": 45.100000000034925,
+     "background": "#071a3d"
+    },
+    {
+     "call": 1.5,
+     "applied": 19.300000000046566,
+     "painted": 41.300000000046566,
+     "background": "#071a3d"
+    },
+    {
+     "call": 1.099999999976717,
+     "applied": 30.099999999976717,
+     "painted": 52.79999999998836,
+     "background": "#071a3d"
+    },
+    {
+     "call": 1.400000000023283,
+     "applied": 19.5,
+     "painted": 40.600000000034925,
+     "background": "#071a3d"
+    }
+   ]
+  },
+  "arcade": {
+   "median_ms": {
+    "call": 1.5,
+    "applied": 18.9,
+    "painted": 33.4
+   },
+   "runs": [
+    {
+     "call": 1.2999999999883585,
+     "applied": 2.5,
+     "painted": 23.20000000001164,
+     "background": "#0c1117"
+    },
+    {
+     "call": 2.1000000000349246,
+     "applied": 23.100000000034925,
+     "painted": 35.100000000034925,
+     "background": "#0c1117"
+    },
+    {
+     "call": 1.5,
+     "applied": 33.40000000002328,
+     "painted": 70,
+     "background": "#0c1117"
+    },
+    {
+     "call": 1.5,
+     "applied": 18.79999999998836,
+     "painted": 33.399999999965075,
+     "background": "#0c1117"
+    },
+    {
+     "call": 1.400000000023283,
+     "applied": 2.6000000000349246,
+     "painted": 20.600000000034925,
+     "background": "#0c1117"
+    },
+    {
+     "call": 1.2999999999883585,
+     "applied": 18.900000000023283,
+     "painted": 32.09999999997672,
+     "background": "#0c1117"
+    },
+    {
+     "call": 1.7000000000116415,
+     "applied": 20.099999999976717,
+     "painted": 36.59999999997672,
+     "background": "#0c1117"
+    }
+   ]
+  },
+  "baseline": {
+   "median_ms": {
+    "call": 1.4,
+    "applied": 19.5,
+    "painted": 40.1
+   },
+   "runs": [
+    {
+     "call": 1.900000000023283,
+     "applied": 25.900000000023283,
+     "painted": 47.40000000002328,
+     "background": "#101010"
+    },
+    {
+     "call": 2,
+     "applied": 23.29999999998836,
+     "painted": 37.09999999997672,
+     "background": "#101010"
+    },
+    {
+     "call": 1.3000000000465661,
+     "applied": 19.300000000046566,
+     "painted": 40.100000000034925,
+     "background": "#101010"
+    },
+    {
+     "call": 1.400000000023283,
+     "applied": 19.5,
+     "painted": 30.5,
+     "background": "#101010"
+    },
+    {
+     "call": 1.5,
+     "applied": 26,
+     "painted": 50.70000000001164,
+     "background": "#101010"
+    },
+    {
+     "call": 1.400000000023283,
+     "applied": 17.800000000046566,
+     "painted": 28.5,
+     "background": "#101010"
+    },
+    {
+     "call": 1.1999999999534339,
+     "applied": 18.199999999953434,
+     "painted": 41,
+     "background": "#101010"
+    }
+   ]
+  },
+  "harbor": {
+   "median_ms": {
+    "call": 1.5,
+    "applied": 20.7,
+    "painted": 37.1
+   },
+   "runs": [
+    {
+     "call": 1.3999999999068677,
+     "applied": 20.599999999976717,
+     "painted": 37.09999999997672,
+     "background": "#010607"
+    },
+    {
+     "call": 1.7000000000698492,
+     "applied": 18.20000000006985,
+     "painted": 31.599999999976717,
+     "background": "#010607"
+    },
+    {
+     "call": 1.5,
+     "applied": 33.800000000046566,
+     "painted": 46.40000000002328,
+     "background": "#010607"
+    },
+    {
+     "call": 1.5,
+     "applied": 32.90000000002328,
+     "painted": 43.800000000046566,
+     "background": "#010607"
+    },
+    {
+     "call": 1.1999999999534339,
+     "applied": 18.79999999993015,
+     "painted": 31.79999999993015,
+     "background": "#010607"
+    },
+    {
+     "call": 1.5,
+     "applied": 20.699999999953434,
+     "painted": 26.300000000046566,
+     "background": "#010607"
+    },
+    {
+     "call": 1.6000000000931323,
+     "applied": 30.70000000006985,
+     "painted": 62.10000000009313,
+     "background": "#010607"
+    }
+   ]
+  },
+  "lumen": {
+   "median_ms": {
+    "call": 1.4,
+    "applied": 26.6,
+    "painted": 54.4
+   },
+   "runs": [
+    {
+     "call": 1.2999999999301508,
+     "applied": 26.599999999976717,
+     "painted": 55.79999999993015,
+     "background": "#0a0a0c"
+    },
+    {
+     "call": 1.400000000023283,
+     "applied": 20.5,
+     "painted": 54.40000000002328,
+     "background": "#0a0a0c"
+    },
+    {
+     "call": 1.3000000000465661,
+     "applied": 20.5,
+     "painted": 49.59999999997672,
+     "background": "#0a0a0c"
+    },
+    {
+     "call": 1.3000000000465661,
+     "applied": 51.20000000006985,
+     "painted": 62.59999999997672,
+     "background": "#0a0a0c"
+    },
+    {
+     "call": 1.6000000000931323,
+     "applied": 48,
+     "painted": 62.10000000009313,
+     "background": "#0a0a0c"
+    },
+    {
+     "call": 1.400000000023283,
+     "applied": 22.70000000006985,
+     "painted": 49.800000000046566,
+     "background": "#0a0a0c"
+    },
+    {
+     "call": 1.8000000000465661,
+     "applied": 29.800000000046566,
+     "painted": 42.10000000009313,
+     "background": "#0a0a0c"
+    }
+   ]
+  },
+  "mosaic": {
+   "median_ms": {
+    "call": 1.6,
+    "applied": 26.2,
+    "painted": 41.9
+   },
+   "runs": [
+    {
+     "call": 1.3999999999068677,
+     "applied": 21.29999999993015,
+     "painted": 38,
+     "background": "#dcdcde"
+    },
+    {
+     "call": 1.6999999999534339,
+     "applied": 26.699999999953434,
+     "painted": 47,
+     "background": "#dcdcde"
+    },
+    {
+     "call": 1.599999999976717,
+     "applied": 26.20000000006985,
+     "painted": 44.40000000002328,
+     "background": "#dcdcde"
+    },
+    {
+     "call": 2.300000000046566,
+     "applied": 3.300000000046566,
+     "painted": 23.900000000023283,
+     "background": "#dcdcde"
+    },
+    {
+     "call": 1.599999999976717,
+     "applied": 26.599999999976717,
+     "painted": 41.90000000002328,
+     "background": "#dcdcde"
+    },
+    {
+     "call": 2,
+     "applied": 29.900000000023283,
+     "painted": 48.70000000006985,
+     "background": "#dcdcde"
+    },
+    {
+     "call": 1.400000000023283,
+     "applied": 21,
+     "painted": 34.5,
+     "background": "#dcdcde"
+    }
+   ]
+  },
+  "orbit": {
+   "median_ms": {
+    "call": 1.6,
+    "applied": 22.4,
+    "painted": 37.4
+   },
+   "runs": [
+    {
+     "call": 1.599999999976717,
+     "applied": 20.29999999993015,
+     "painted": 32,
+     "background": "#2c4a0b"
+    },
+    {
+     "call": 1.8000000000465661,
+     "applied": 33.09999999997672,
+     "painted": 51.90000000002328,
+     "background": "#2c4a0b"
+    },
+    {
+     "call": 1.400000000023283,
+     "applied": 22.400000000023283,
+     "painted": 37.40000000002328,
+     "background": "#2c4a0b"
+    },
+    {
+     "call": 1.2000000000698492,
+     "applied": 19.5,
+     "painted": 33.5,
+     "background": "#2c4a0b"
+    },
+    {
+     "call": 1.6999999999534339,
+     "applied": 27.699999999953434,
+     "painted": 43.5,
+     "background": "#2c4a0b"
+    },
+    {
+     "call": 1.8999999999068677,
+     "applied": 3.599999999976717,
+     "painted": 34.09999999997672,
+     "background": "#2c4a0b"
+    },
+    {
+     "call": 1.6000000000931323,
+     "applied": 41.800000000046566,
+     "painted": 55.20000000006985,
+     "background": "#2c4a0b"
+    }
+   ]
+  },
+  "plaza": {
+   "median_ms": {
+    "call": 1.7,
+    "applied": 28,
+    "painted": 44.1
+   },
+   "runs": [
+    {
+     "call": 2.700000000069849,
+     "applied": 32.60000000009313,
+     "painted": 50.300000000046566,
+     "background": "#ececec"
+    },
+    {
+     "call": 1.6999999999534339,
+     "applied": 21.599999999976717,
+     "painted": 34.59999999997672,
+     "background": "#ececec"
+    },
+    {
+     "call": 2.199999999953434,
+     "applied": 3.300000000046566,
+     "painted": 28,
+     "background": "#ececec"
+    },
+    {
+     "call": 1.8000000000465661,
+     "applied": 28,
+     "painted": 40.59999999997672,
+     "background": "#ececec"
+    },
+    {
+     "call": 1.599999999976717,
+     "applied": 26.900000000023283,
+     "painted": 44.09999999997672,
+     "background": "#ececec"
+    },
+    {
+     "call": 1.6000000000931323,
+     "applied": 31.5,
+     "painted": 64,
+     "background": "#ececec"
+    },
+    {
+     "call": 1.6999999999534339,
+     "applied": 28.699999999953434,
+     "painted": 47,
+     "background": "#ececec"
+    }
+   ]
+  }
+ }
+}

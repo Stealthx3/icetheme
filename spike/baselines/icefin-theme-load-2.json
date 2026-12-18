@@ -1,0 +1,173 @@
+{
+ "rounds": 7,
+ "server": "jf1011",
+ "themes": {
+  "baseline": {
+   "median_ms": {
+    "call": 1.5,
+    "applied": 21.5,
+    "painted": 36.6
+   },
+   "runs": [
+    {
+     "call": 1.400000000023283,
+     "applied": 21.5,
+     "painted": 36.59999999997672,
+     "background": "#101010"
+    },
+    {
+     "call": 1.1999999999534339,
+     "applied": 2.599999999976717,
+     "painted": 23.300000000046566,
+     "background": "#101010"
+    },
+    {
+     "call": 1.7000000000698492,
+     "applied": 4.100000000093132,
+     "painted": 26.600000000093132,
+     "background": "#101010"
+    },
+    {
+     "call": 1.400000000023283,
+     "applied": 25.400000000023283,
+     "painted": 42,
+     "background": "#101010"
+    },
+    {
+     "call": 1.6999999999534339,
+     "applied": 35.79999999993015,
+     "painted": 62,
+     "background": "#101010"
+    },
+    {
+     "call": 1.5,
+     "applied": 24.70000000006985,
+     "painted": 43.10000000009313,
+     "background": "#101010"
+    },
+    {
+     "call": 1.599999999976717,
+     "applied": 2.700000000069849,
+     "painted": 23.900000000023283,
+     "background": "#101010"
+    }
+   ]
+  },
+  "media-center": {
+   "median_ms": {
+    "call": null,
+    "applied": 342,
+    "painted": 359
+   },
+   "runs": [
+    {
+     "call": null,
+     "applied": 405,
+     "painted": 437,
+     "reloaded": true,
+     "background": "#06122b"
+    },
+    {
+     "call": null,
+     "applied": 302,
+     "painted": 317,
+     "reloaded": true,
+     "background": "#06122b"
+    },
+    {
+     "call": null,
+     "applied": 318,
+     "painted": 353,
+     "reloaded": true,
+     "background": "#06122b"
+    },
+    {
+     "call": null,
+     "applied": 356,
+     "painted": 393,
+     "reloaded": true,
+     "background": "#06122b"
+    },
+    {
+     "call": null,
+     "applied": 342,
+     "painted": 359,
+     "reloaded": true,
+     "background": "#06122b"
+    },
+    {
+     "call": null,
+     "applied": 332,
+     "painted": 343,
+     "reloaded": true,
+     "background": "#06122b"
+    },
+    {
+     "call": null,
+     "applied": 361,
+     "painted": 385,
+     "reloaded": true,
+     "background": "#06122b"
+    }
+   ]
+  },
+  "tide": {
+   "median_ms": {
+    "call": null,
+    "applied": 378,
+    "painted": 418
+   },
+   "runs": [
+    {
+     "call": null,
+     "applied": 405,
+     "painted": 438,
+     "reloaded": true,
+     "background": "#43120d"
+    },
+    {
+     "call": null,
+     "applied": 355,
+     "painted": 371,
+     "reloaded": true,
+     "background": "#43120d"
+    },
+    {
+     "call": null,
+     "applied": 332,
+     "painted": 397,
+     "reloaded": true,
+     "background": "#43120d"
+    },
+    {
+     "call": null,
+     "applied": 386,
+     "painted": 438,
+     "reloaded": true,
+     "background": "#43120d"
+    },
+    {
+     "call": null,
+     "applied": 398,
+     "painted": 418,
+     "reloaded": true,
+     "background": "#43120d"
+    },
+    {
+     "call": null,
+     "applied": 359,
+     "painted": 411,
+     "reloaded": true,
+     "background": "#43120d"
+    },
+    {
+     "call": null,
+     "applied": 378,
+     "painted": 423,
+     "reloaded": true,
+     "background": "#43120d"
+    }
+   ]
+  }
+ }
+}
