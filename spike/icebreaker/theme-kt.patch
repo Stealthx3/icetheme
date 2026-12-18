@@ -1,0 +1,41 @@
+--- a/shared/src/commonMain/kotlin/com/nendo/argosy/ui/theme/Theme.kt
++++ b/shared/src/commonMain/kotlin/com/nendo/argosy/ui/theme/Theme.kt
+@@ -333,7 +333,15 @@
+ ) {
+     val themeState by viewModel.themeState.collectAsState()
+     val customFonts by viewModel.customFonts.collectAsState()
+-    val palette = rememberArgosyPalette(themeState)
++    val icePack = IceThemeSpike.pack // IceTheme spike: a compiled pack from ICETHEME_PACK, else null
++    val palette = rememberArgosyPalette(themeState).let { p ->
++        // The pack's accent replaces the built-in default only; the user's own accent stays on top (R4.5).
++        if (icePack == null || p.rawPrimary != null) p
++        else p.copy(
++            effectivePrimary = icePack.accent(p.isDarkTheme) ?: p.effectivePrimary,
++            effectiveSecondary = p.rawSecondary ?: icePack.secondary(p.isDarkTheme) ?: p.effectiveSecondary,
++        )
++    }
+     val tv = com.nendo.argosy.ui.util.isTvLayout
+     val typography = remember(customFonts, themeState.displayFontScale, themeState.bodyFontScale, tv) {
+         argosyTypography(customFonts, themeState.displayFontScale, themeState.bodyFontScale)
+@@ -345,11 +353,16 @@
+         palette = palette,
+         isSecondaryDisplay = isSecondaryDisplay
+     ) {
+-        MaterialTheme(
+-            colorScheme = argosyColorScheme(palette).let { if (tv) it.withTvSecondaryContrast() else it },
+-            typography = typography,
+-            content = content
+-        )
++        val scheme = icePack?.colorScheme(palette.isDarkTheme, palette.rawPrimary) ?: argosyColorScheme(palette)
++        val launcher = LocalLauncherTheme.current.let { icePack?.launcherConfig(palette.isDarkTheme, it) ?: it }
++        val argosy = LocalArgosyTheme.current.let { icePack?.argosyTokens(palette.isDarkTheme, it) ?: it }
++        CompositionLocalProvider(LocalLauncherTheme provides launcher, LocalArgosyTheme provides argosy) {
++            MaterialTheme(
++                colorScheme = scheme.let { if (tv) it.withTvSecondaryContrast() else it },
++                typography = typography,
++                content = content
++            )
++        }
+     }
+ }
+ 
