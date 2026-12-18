@@ -1,0 +1,81 @@
+{
+  "color": {
+    "$type": "color",
+    "background": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.059,
+          0.078,
+          0.11
+        ],
+        "hex": "#0f141c"
+      }
+    },
+    "text": {
+      "$root": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.906,
+            0.929,
+            0.957
+          ],
+          "hex": "#e7edf4"
+        }
+      }
+    },
+    "accent": {
+      "$root": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.369,
+            0.659,
+            0.949
+          ],
+          "hex": "#5ea8f2"
+        }
+      }
+    }
+  },
+  "motion": {
+    "animation": {
+      "spin": {
+        "$type": "transition",
+        "$value": {
+          "duration": {
+            "value": 2,
+            "unit": "s"
+          },
+          "delay": {
+            "value": 0,
+            "unit": "ms"
+          },
+          "timingFunction": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        "$extensions": {
+          "org.icesuite.animation": {
+            "keyframes": [
+              {
+                "offset": 0,
+                "rotate": 0
+              },
+              {
+                "offset": 1,
+                "rotate": 360
+              }
+            ],
+            "iterations": "infinite",
+            "cost": "light"
+          }
+        }
+      }
+    }
+  }
+}

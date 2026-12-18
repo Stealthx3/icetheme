@@ -1,0 +1,134 @@
+{
+  "$schema": "../spec/schema/policy.schema.json",
+  "policy": "0.1.0-draft",
+  "spec": "0.1.0-draft",
+  "description": "Every security and safety rule IceTheme enforces, in one file so every app applies the same ones. The compiler's checker and every receiver read this file; a receiver may be stricter, never looser.",
+
+  "trustLevels": {
+    "untrusted": {
+      "meaning": "Default for any pack a user adds",
+      "capabilities": ["color", "typography", "fonts", "shape", "density", "elevation", "motion-basics", "animations", "focus-effects", "layout-presets", "component-options", "image-slots", "backgrounds", "sounds", "music", "haptics", "input-contexts", "web-css", "player-controls", "preference-pages"],
+      "css": "strict"
+    },
+    "trusted": {
+      "meaning": "Set by an administrator, bound to the compiled pack's SHA-256 hash",
+      "capabilities": ["*untrusted", "effects", "ambient-light", "scripted-actions", "shaders"],
+      "css": "extended"
+    },
+    "built-in": {
+      "meaning": "Shipped inside an app or signed by its publisher",
+      "capabilities": ["*trusted", "qml-extensions"],
+      "css": "extended"
+    }
+  },
+
+  "archive": {
+    "extension": ".icetheme",
+    "format": "zip",
+    "maxBytes": 20971520,
+    "maxUncompressedBytes": 62914560,
+    "maxCompressionRatio": 20,
+    "maxFiles": 500,
+    "maxPathLength": 200,
+    "pathPattern": "^[a-z0-9][a-z0-9._/-]*$",
+    "forbidden": ["absolute paths", "`..` segments", "symlinks", "hidden files (a segment starting with `.`)", "duplicate names that differ only in case"],
+    "allowedExtensions": ["json", "svg", "png", "webp", "jpg", "jpeg", "woff2", "ttf", "otf", "ogg", "opus", "mp3", "wav", "css", "qml", "qsb", "txt", "md"],
+    "maxFileBytes": { "image": 4194304, "audio": 8388608, "font": 2097152, "css": 262144, "json": 1048576 }
+  },
+
+  "ids": {
+    "pack": "^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$",
+    "token": "^[a-z0-9][a-z0-9-]*$",
+    "reverseDomainAllowed": true
+  },
+
+  "css": {
+    "strict": {
+      "allowedAtRules": ["@media", "@supports", "@keyframes", "@font-face", "@layer", "@container"],
+      "forbiddenAtRules": ["@import", "@namespace", "@charset", "@property", "@document"],
+      "forbiddenFunctions": ["expression", "javascript:", "image-set-external"],
+      "forbiddenProperties": ["behavior", "-moz-binding", "content-visibility"],
+      "url": "Only `url()` to the pack's own assets, as relative paths that stay inside the archive; no `data:` except `data:image/svg+xml` that passes the SVG sanitizer",
+      "fonts": "`@font-face` sources only from the pack's own `font.files`",
+      "selectors": {
+        "maxLength": 300,
+        "maxRules": 4000,
+        "forbiddenSelectors": ["[type=password]", "input[value", ":has(input[value"],
+        "note": "Attribute selectors on form values are refused so CSS cannot read what a user types"
+      },
+      "maxBytes": 262144,
+      "reservedHide": "No rule may hide, cover or move the elements receivers mark as reserved commands (`display:none`, `visibility:hidden`, `opacity:0`, zero size, off-screen transforms, `pointer-events:none`); receivers mark them and re-assert their visibility after the pack's CSS"
+    },
+    "extended": {
+      "inherits": "strict",
+      "maxBytes": 1048576,
+      "allowedAtRules": ["@property"],
+      "note": "Trusted and built-in packs may register custom properties and ship larger CSS; the url, font and reserved-command rules still apply"
+    }
+  },
+
+  "svg": {
+    "forbiddenElements": ["script", "foreignObject", "iframe", "embed", "object", "audio", "video", "handler", "listener"],
+    "forbiddenAttributes": ["on*", "xlink:href to anything but `#id`", "href to anything but `#id`", "style with url() to anything but `#id`"],
+    "forbiddenProcessing": ["<!DOCTYPE", "<!ENTITY", "external entities", "XML stylesheets"],
+    "images": "`<image>` only with a pack-relative raster path in artwork; never in previews",
+    "animation": "SMIL and CSS animation allowed in artwork and checked by the `flash` rule; not in previews",
+    "maxBytes": 1048576
+  },
+
+  "preview": {
+    "path": "preview/layout.svg",
+    "maxBytes": 262144,
+    "requires": ["a `viewBox`", "a `<title>`", "a `<desc>`"],
+    "forbids": ["`<image>`", "`<text>` (convert text to paths)", "`<animate>`, `<set>` and CSS animation", "anything the SVG sanitizer forbids"],
+    "minViewBox": { "width": 320, "height": 180 },
+    "aspect": "16:9 recommended; 9:16 and 4:3 accepted"
+  },
+
+  "sound": {
+    "maxIntegratedLufs": -16,
+    "maxTruePeakDbtp": -1,
+    "maxEventSeconds": 3,
+    "maxMusicSeconds": 600,
+    "note": "Measured by the checker (EBU R 128); receivers also apply the user's volume"
+  },
+
+  "motion": {
+    "maxFlashesPerSecond": 3,
+    "maxAnimationSeconds": 10,
+    "infiniteNeedsReduced": true,
+    "safeProperties": ["opacity", "transform", "translate", "scale", "rotate", "filter:blur", "filter:brightness", "filter:saturate", "color", "background-color", "border-color", "box-shadow", "outline-color"],
+    "heavyProperties": ["filter:blur", "box-shadow", "backdrop-filter"]
+  },
+
+  "actions": {
+    "minTrust": "trusted",
+    "maxStepsPerAction": 16,
+    "maxActions": 64,
+    "maxDurationMs": 5000,
+    "targets": "Only regions and slots the app profile declares; never a reserved command's element",
+    "forbidden": ["loading data", "playback control", "queue editing", "sign-in", "network requests", "navigation outside the app's routes", "any reserved command"]
+  },
+
+  "reservedCommands": ["back", "home", "menu", "quit", "power", "accessibility"],
+
+  "checker": {
+    "states": ["draft", "submitted", "published", "built-in"],
+    "rules": [
+      { "id": "schema", "meaning": "Every file matches its schema", "severity": { "draft": "error", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Run `icetheme check` and fix the paths it names" },
+      { "id": "refs", "meaning": "Every reference resolves; no cycles; app namespaces never referenced from shared roles", "severity": { "draft": "error", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Point the reference at an existing token of the same type" },
+      { "id": "contrast", "meaning": "Text roles reach WCAG AA (4.5:1) on their surfaces; `color.focus` reaches 3:1 against `color.background` and `color.surface`; status colours reach 4.5:1 on `color.surface`", "severity": { "draft": "warning", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Darken or lighten the colour the report names until it reaches the ratio shown" },
+      { "id": "flash", "meaning": "No animation flashes more than three times a second (WCAG 2.3.1)", "severity": { "draft": "error", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Slow the animation or reduce its luminance change" },
+      { "id": "loudness", "meaning": "Sounds and music within the loudness limits", "severity": { "draft": "warning", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Normalise the file to the limit shown" },
+      { "id": "motion-reduced", "meaning": "Every animation names a reduced alternative", "severity": { "draft": "warning", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Add `reduced` (another animation, or `none`)" },
+      { "id": "motion-cost", "meaning": "Every animation is marked light or heavy, and heavy ones use only what the policy allows", "severity": { "draft": "warning", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Add `cost: light` or `cost: heavy`" },
+      { "id": "reserved", "meaning": "No reserved command is taken over, hidden or targeted", "severity": { "draft": "error", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Remove the rule or action that touches the reserved command" },
+      { "id": "way-back", "meaning": "Every layout preset and action sequence leaves `back` reachable", "severity": { "draft": "error", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Keep the back command visible in the preset's parameters" },
+      { "id": "trust", "meaning": "The pack uses only capabilities its trust level allows", "severity": { "draft": "warning", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Remove the capability, or ask an administrator to trust the compiled pack" },
+      { "id": "sanitize-css", "meaning": "Extension CSS passes the CSS sanitizer for the pack's trust level", "severity": { "draft": "error", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Remove the at-rule, function, selector or url the report names" },
+      { "id": "sanitize-svg", "meaning": "Every SVG passes the SVG sanitizer", "severity": { "draft": "error", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Remove the element or attribute the report names" },
+      { "id": "archive", "meaning": "The archive is within its limits and its paths are safe", "severity": { "draft": "error", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Shrink, rename or remove the file the report names" },
+      { "id": "preview-layout", "meaning": "The layout preview is present, safe and readable", "severity": { "draft": "warning", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Run `icetheme preview` to draw one, then check it shows the main screen" }
+    ]
+  }
+}

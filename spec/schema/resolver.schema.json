@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://icetheme.invalid/schema/0.1/resolver.schema.json",
+  "title": "IceTheme pack resolver (*.resolver.json)",
+  "description": "A DTCG Resolver module 2025.10 document, with IceTheme's limits: modifiers are named from the vocabulary (`scheme`, `preset`, `input`, `motion`, `time`, `receiver`) or `app.<app>.<name>`; sources are references to the pack's own token files or to its sets; no URLs.",
+  "type": "object",
+  "required": ["version", "resolutionOrder"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "name": { "type": "string" },
+    "version": { "const": "2025.10" },
+    "description": { "type": "string" },
+    "sets": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object", "required": ["sources"],
+        "properties": { "description": { "type": "string" }, "sources": { "$ref": "#/$defs/sources" } },
+        "additionalProperties": false
+      }
+    },
+    "modifiers": {
+      "type": "object",
+      "propertyNames": { "pattern": "^(scheme|preset|input|motion|time|receiver|app\\.[a-z-]+\\.[a-z0-9-]+)$" },
+      "additionalProperties": {
+        "type": "object", "required": ["contexts"],
+        "properties": {
+          "description": { "type": "string" },
+          "contexts": { "type": "object", "minProperties": 1, "propertyNames": { "pattern": "^[a-z0-9-]+$" }, "additionalProperties": { "$ref": "#/$defs/sources" } },
+          "default": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "resolutionOrder": {
+      "type": "array", "minItems": 1,
+      "items": { "$ref": "#/$defs/ref" }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "ref": {
+      "type": "object", "required": ["$ref"],
+      "properties": { "$ref": { "type": "string", "pattern": "^(#/(sets|modifiers)/[^/]+|(?!/)(?!.*\\.\\.)(?![a-z]+:)[a-z0-9._/-]+\\.tokens(\\.json)?)$" } },
+      "additionalProperties": false,
+      "description": "A pack-relative token file or `#/sets/<name>` / `#/modifiers/<name>`; no URLs, no `..`"
+    },
+    "sources": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/ref" } }
+  }
+}

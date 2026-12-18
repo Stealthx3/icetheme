@@ -1,0 +1,47 @@
+{
+  "color": {
+    "$type": "color",
+    "background": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.059,
+          0.078,
+          0.11
+        ],
+        "hex": "#0f141c"
+      }
+    },
+    "text": {
+      "$root": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.906,
+            0.929,
+            0.957
+          ],
+          "hex": "#e7edf4"
+        }
+      }
+    },
+    "accent": {
+      "$root": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.369,
+            0.659,
+            0.949
+          ],
+          "hex": "#5ea8f2"
+        },
+        "$extensions": {
+          "org.icesuite.script": {
+            "run": "alert(1)"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://icetheme.invalid/schema/0.1/app-profile.schema.json",
+  "title": "IceTheme app profile (connector)",
+  "description": "One app described as data only: which roles and app tokens it reads, how they map onto its own variables, what it derives, and which slots, sounds, options, presets, regions and capabilities it supports. A gap data can't cover becomes a receiver feature, never profile code.",
+  "type": "object",
+  "required": ["format", "spec", "app", "version", "receiver", "roles", "capabilities"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "format": { "const": "icetheme-app-profile" },
+    "spec": { "type": "string" },
+    "app": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+    "version": { "type": "string" },
+    "receiver": { "enum": ["web", "qml", "compose"] },
+    "targetPrefix": { "type": "string", "description": "For the web receiver: the CSS variable prefix, `--ice-`" },
+    "roles": {
+      "type": "object",
+      "description": "Shared role id to the app's targets: CSS variables, QML properties or Compose slots. An empty list means the app reads the role under its `--ice-` name only",
+      "propertyNames": { "pattern": "^[a-z]+(\\.[a-z-]+)+$" },
+      "additionalProperties": { "type": "array", "items": { "type": "string" } }
+    },
+    "aliases": {
+      "type": "object",
+      "description": "Old names kept as aliases of new ones, such as IceRom's `--r-color-fg` → `--ice-color-text`",
+      "additionalProperties": { "type": "string" }
+    },
+    "appTokens": {
+      "type": "array",
+      "description": "The app's namespace: each token it reads, its type and its fallback (a shared role or a value)",
+      "items": {
+        "type": "object", "required": ["path", "type"],
+        "properties": {
+          "path": { "type": "string", "pattern": "^app\\.[a-z-]+\\.[a-z0-9-]+(\\.[a-z0-9-]+)*$" },
+          "type": { "$ref": "tokens.schema.json#/$defs/typeName" },
+          "targets": { "type": "array", "items": { "type": "string" } },
+          "fallback": { "$ref": "#/$defs/fallback" },
+          "meaning": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "derive": {
+      "type": "array",
+      "description": "Values the app needs that the profile generates from roles, such as IceTome's 11-stop primary scale or IceRom's Vuetify palette",
+      "items": {
+        "type": "object", "required": ["target", "from"],
+        "properties": {
+          "target": { "type": "string" },
+          "from": { "$ref": "#/$defs/fallback" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "slots": { "type": "array", "items": { "type": "string" } },
+    "soundEvents": { "type": "array", "items": { "type": "string" } },
+    "options": {
+      "type": "object",
+      "description": "Each component option the app supports and the values it can show",
+      "additionalProperties": { "type": "array", "items": { "type": ["string", "number", "boolean"] } }
+    },
+    "layoutPresets": {
+      "type": "array",
+      "items": {
+        "type": "object", "required": ["id"],
+        "properties": { "id": { "type": "string" }, "parameters": { "type": "object" }, "screens": { "type": "array", "items": { "type": "string" } } },
+        "additionalProperties": false
+      }
+    },
+    "screens": { "type": "array", "items": { "type": "string" }, "description": "Screen ids scripted actions may name" },
+    "regions": { "type": "array", "items": { "type": "string" }, "description": "Region ids actions and animations may target; reserved commands' elements are never regions" },
+    "states": { "type": "array", "items": { "type": "string" }, "description": "State names `set-state` may set" },
+    "animationHooks": { "type": "array", "items": { "type": "string" }, "description": "Where the app plays pack animations, such as `focus.enter`, `screen.enter`, `card.appear`" },
+    "effects": { "type": "array", "items": { "type": "string" }, "description": "Engine effect names the app's receiver provides" },
+    "capabilities": {
+      "type": "object",
+      "description": "Each capability family the app supports and its version",
+      "additionalProperties": { "type": "integer", "minimum": 1 }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "fallback": {
+      "oneOf": [
+        { "type": "object", "required": ["role"], "properties": { "role": { "type": "string" } }, "additionalProperties": false },
+        { "type": "object", "required": ["value"], "properties": { "value": true }, "additionalProperties": false },
+        { "type": "object", "required": ["derive"], "properties": {
+          "derive": { "enum": ["alpha", "over", "mix", "contrast-pick", "copy", "scale"] },
+          "of": { "type": "string" }, "toward": { "type": "string" }, "base": { "type": "string" }, "against": { "type": "string" },
+          "amount": { "type": "number" }, "candidates": { "type": "array" },
+          "steps": { "type": "array", "items": { "type": "number" }, "description": "For `scale`: mix amounts toward white (negative) or black (positive), one per stop" }
+        }, "additionalProperties": false }
+      ]
+    }
+  }
+}

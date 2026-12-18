@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://icetheme.invalid/schema/0.1/policy.schema.json",
+  "title": "IceTheme policy (policy/icetheme-policy.json)",
+  "type": "object",
+  "required": ["policy", "spec", "trustLevels", "archive", "ids", "css", "svg", "preview", "sound", "motion", "actions", "reservedCommands", "checker"],
+  "properties": {
+    "$schema": { "type": "string" }, "policy": { "type": "string" }, "spec": { "type": "string" }, "description": { "type": "string" },
+    "trustLevels": { "type": "object", "required": ["untrusted", "trusted", "built-in"], "additionalProperties": false, "patternProperties": { ".*": { "type": "object", "required": ["meaning", "capabilities", "css"], "properties": { "meaning": { "type": "string" }, "capabilities": { "type": "array", "items": { "type": "string" } }, "css": { "enum": ["strict", "extended"] } }, "additionalProperties": false } } },
+    "archive": { "type": "object", "required": ["maxBytes", "maxUncompressedBytes", "maxCompressionRatio", "maxFiles", "pathPattern", "allowedExtensions"] },
+    "ids": { "type": "object" },
+    "css": { "type": "object", "required": ["strict", "extended"] },
+    "svg": { "type": "object", "required": ["forbiddenElements", "forbiddenAttributes"] },
+    "preview": { "type": "object", "required": ["path", "maxBytes", "requires", "forbids"] },
+    "sound": { "type": "object" },
+    "motion": { "type": "object", "required": ["maxFlashesPerSecond", "safeProperties"] },
+    "actions": { "type": "object", "required": ["minTrust", "maxStepsPerAction", "maxActions"] },
+    "reservedCommands": { "type": "array", "items": { "type": "string" } },
+    "checker": {
+      "type": "object", "required": ["states", "rules"],
+      "properties": {
+        "states": { "const": ["draft", "submitted", "published", "built-in"] },
+        "rules": { "type": "array", "items": { "type": "object", "required": ["id", "meaning", "severity", "fix"], "properties": { "id": { "type": "string", "pattern": "^[a-z-]+$" }, "meaning": { "type": "string" }, "fix": { "type": "string" }, "severity": { "type": "object", "required": ["draft", "submitted", "published", "built-in"], "additionalProperties": { "enum": ["error", "warning"] } } }, "additionalProperties": false } }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

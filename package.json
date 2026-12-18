@@ -1,0 +1,18 @@
+{
+  "name": "icetheme",
+  "version": "0.1.0-draft",
+  "private": true,
+  "description": "IceSuite's theme pack system: spec, compiler, web app and receivers",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "validate": "node scripts/validate-spec.mjs"
+  },
+  "devDependencies": {
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1"
+  }
+}

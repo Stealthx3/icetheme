@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://icetheme.invalid/schema/0.1/roles.schema.json",
+  "title": "IceTheme shared roles (spec/roles.json)",
+  "type": "object",
+  "required": ["spec", "roles"],
+  "properties": {
+    "$schema": { "type": "string" }, "spec": { "type": "string" }, "description": { "type": "string" },
+    "derivations": { "type": "object", "additionalProperties": { "type": "string" } },
+    "roles": {
+      "type": "array", "minItems": 40, "maxItems": 40,
+      "items": {
+        "type": "object", "required": ["id", "group", "type", "meaning"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z]+(\\.[a-z-]+)+$" },
+          "group": { "enum": ["surfaces", "text", "accent", "lines-focus-states", "status", "shape", "type", "elevation", "motion"] },
+          "type": { "$ref": "tokens.schema.json#/$defs/typeName" },
+          "meaning": { "type": "string" },
+          "required": { "const": true },
+          "fallback": { "$ref": "app-profile.schema.json#/$defs/fallback" }
+        },
+        "oneOf": [ { "required": ["required"] }, { "required": ["fallback"] } ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

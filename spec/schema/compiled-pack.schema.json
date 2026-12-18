@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://icetheme.invalid/schema/0.1/compiled-pack.schema.json",
+  "title": "IceTheme compiled pack (compiled.json)",
+  "description": "What receivers load. Every reference, fallback and derivation is resolved; values are flat. `variants` hold one full token map per combination of the modifiers the pack uses (except `receiver` and `motion`); `overlays` hold each receiver's changes on top of a variant, including unit conversion. Receivers pick a variant, apply their overlay, then the app profile and the user's overrides (receiver rule 4). The hash covers the canonical JSON of the document with `hash` removed, plus every asset's own hash.",
+  "type": "object",
+  "required": ["format", "spec", "compiler", "pack", "hash", "modifiers", "variants", "overlays", "coverage"],
+  "properties": {
+    "format": { "const": "icetheme-compiled" },
+    "spec": { "type": "string" },
+    "compiler": {
+      "type": "object", "required": ["name", "version"],
+      "properties": { "name": { "type": "string" }, "version": { "type": "string" } },
+      "additionalProperties": false
+    },
+    "pack": {
+      "type": "object", "required": ["id", "name", "version"],
+      "properties": {
+        "id": { "type": "string" }, "name": { "type": "string" }, "version": { "type": "string" },
+        "author": { "type": "string" }, "license": { "type": "string" },
+        "extends": { "type": "string", "description": "The parent pack's id and version, already merged in" }
+      },
+      "additionalProperties": false
+    },
+    "hash": { "$ref": "#/$defs/sha256" },
+    "modifiers": {
+      "type": "object",
+      "description": "Each modifier the pack uses, its contexts and its default",
+      "additionalProperties": {
+        "type": "object", "required": ["contexts", "default"],
+        "properties": { "contexts": { "type": "array", "minItems": 1, "items": { "type": "string" } }, "default": { "type": "string" } },
+        "additionalProperties": false
+      }
+    },
+    "variants": {
+      "type": "object", "minProperties": 1, "maxProperties": 64,
+      "propertyNames": { "pattern": "^(default|[a-z.-]+=[a-z0-9-]+(,[a-z.-]+=[a-z0-9-]+)*)$" },
+      "description": "Keyed `default` or `modifier=context,…` with modifiers in resolver order, for example `scheme=light,preset=high-contrast`",
+      "additionalProperties": { "$ref": "#/$defs/tokenMap" }
+    },
+    "overlays": {
+      "type": "object",
+      "propertyNames": { "enum": ["web", "qml", "compose"] },
+      "additionalProperties": {
+        "type": "object",
+        "description": "Per variant key, the tokens whose value differs for this receiver",
+        "additionalProperties": { "$ref": "#/$defs/tokenMap" }
+      }
+    },
+    "animations": {
+      "type": "object",
+      "description": "Every animation, flattened: timing from its transition token, keyframes with references resolved, and its reduced alternative's id or `none`",
+      "additionalProperties": {
+        "type": "object", "required": ["duration", "delay", "timingFunction", "keyframes", "cost", "reduced"],
+        "properties": {
+          "duration": { "type": "number", "description": "Milliseconds" },
+          "delay": { "type": "number", "description": "Milliseconds" },
+          "timingFunction": { "$ref": "tokens.schema.json#/$defs/cubicBezier" },
+          "keyframes": { "type": "array" },
+          "iterations": { "anyOf": [ { "type": "integer" }, { "const": "infinite" } ] },
+          "direction": { "type": "string" },
+          "fill": { "type": "string" },
+          "cost": { "enum": ["light", "heavy"] },
+          "reduced": { "type": "string" },
+          "trigger": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "effects": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object", "required": ["use", "intensity", "fallback"],
+        "properties": { "use": { "type": "string" }, "intensity": { "type": "number" }, "parameters": { "type": "object" }, "fallback": { "type": "string" }, "cost": { "enum": ["light", "heavy"] } },
+        "additionalProperties": false
+      }
+    },
+    "slots": { "type": "object", "additionalProperties": { "anyOf": [ { "$ref": "#/$defs/asset" }, { "type": "array", "items": { "$ref": "#/$defs/asset" } } ] } },
+    "sounds": { "type": "object", "additionalProperties": { "$ref": "#/$defs/asset" } },
+    "haptics": { "type": "object", "additionalProperties": { "type": "string" } },
+    "fonts": {
+      "type": "array",
+      "items": {
+        "type": "object", "required": ["family", "files"],
+        "properties": {
+          "family": { "type": "string" }, "weight": { "type": ["integer", "string"] }, "style": { "type": "string" },
+          "files": { "type": "object", "propertyNames": { "enum": ["web", "qml", "compose"] }, "additionalProperties": { "$ref": "#/$defs/asset" }, "description": "The font converted for each receiver" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "options": { "type": "object", "additionalProperties": { "type": ["string", "number", "boolean"] } },
+    "layout": { "type": "object" },
+    "actions": { "type": "array", "description": "The pack's scripted actions, checked against the policy; empty below trusted" },
+    "extensions": {
+      "type": "object", "propertyNames": { "enum": ["web", "qml", "compose", "shaders"] },
+      "additionalProperties": { "type": "array", "items": { "$ref": "#/$defs/asset" } }
+    },
+    "preferences": { "type": "array" },
+    "preview": {
+      "type": "object", "required": ["layout"],
+      "properties": { "layout": { "$ref": "#/$defs/asset" }, "layoutByReceiver": { "type": "object", "additionalProperties": { "$ref": "#/$defs/asset" } } },
+      "additionalProperties": false
+    },
+    "coverage": {
+      "type": "object", "required": ["roles", "families"],
+      "properties": {
+        "roles": {
+          "type": "object", "description": "Where each shared role's value came from in the default variant",
+          "additionalProperties": { "enum": ["set", "fallback", "derived"] }
+        },
+        "families": {
+          "type": "object", "description": "Each capability family the pack uses and the version it needs",
+          "additionalProperties": { "type": "integer", "minimum": 1 }
+        },
+        "minTrust": { "enum": ["untrusted", "trusted", "built-in"], "description": "The lowest trust level that may apply the whole pack" }
+      },
+      "additionalProperties": false
+    },
+    "checks": {
+      "type": "array",
+      "description": "The checker's findings that did not stop compilation (warnings), with rule ids",
+      "items": { "$ref": "fit-report.schema.json#/$defs/finding" }
+    }
+  },
+  "additionalProperties": false,
+
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "asset": {
+      "type": "object", "required": ["path", "hash", "bytes"],
+      "properties": { "path": { "type": "string" }, "hash": { "$ref": "#/$defs/sha256" }, "bytes": { "type": "integer", "minimum": 0 }, "media": { "type": "string" } },
+      "additionalProperties": false
+    },
+    "tokenMap": {
+      "type": "object",
+      "description": "Token path (dotted, `$root` dropped) to resolved value. Colours keep the DTCG object form; dimensions and durations keep value and unit (the compose overlay gives `dp` and `sp`, the qml overlay `px` at 1x).",
+      "propertyNames": { "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)*$" },
+      "additionalProperties": { "$ref": "#/$defs/resolved" }
+    },
+    "resolved": {
+      "type": "object", "required": ["type", "value"],
+      "properties": {
+        "type": { "$ref": "tokens.schema.json#/$defs/typeName" },
+        "value": true
+      },
+      "additionalProperties": false
+    }
+  }
+}

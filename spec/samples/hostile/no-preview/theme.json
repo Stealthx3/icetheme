@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../schema/theme.schema.json",
+  "spec": "0.1.0-draft",
+  "id": "hostile-no-preview",
+  "name": "Minimal",
+  "version": "1.0.0",
+  "author": {
+    "name": "IceSuite"
+  },
+  "license": "CC0-1.0",
+  "targets": {
+    "receivers": [
+      "web",
+      "qml",
+      "compose"
+    ]
+  },
+  "tokens": [
+    "tokens/base.tokens.json"
+  ]
+}

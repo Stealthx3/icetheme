@@ -1,0 +1,1 @@
+{ "actions": [ { "id": "hello", "on": { "trigger": "screen.open", "screen": "home" }, "steps": [ { "play-sound": { "event": "open" } }, { "set-state": { "name": "dim", "value": "off" } } ] } ] }

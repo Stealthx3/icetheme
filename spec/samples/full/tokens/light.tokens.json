@@ -1,0 +1,9 @@
+{
+  "color": {
+    "$type": "color",
+    "background": { "$value": { "colorSpace": "srgb", "components": [0.961, 0.973, 0.988], "hex": "#f5f8fc" } },
+    "surface": { "$root": { "$value": { "colorSpace": "srgb", "components": [1, 1, 1], "hex": "#ffffff" } } },
+    "text": { "$root": { "$value": { "colorSpace": "srgb", "components": [0.071, 0.098, 0.141], "hex": "#121924" } } },
+    "accent": { "$root": { "$value": { "colorSpace": "srgb", "components": [0.071, 0.396, 0.639], "hex": "#1265a3" } } }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://icetheme.invalid/schema/0.1/registry.schema.json",
+  "title": "IceTheme capability registry (spec/registry/capabilities.json)",
+  "type": "object",
+  "required": ["spec", "families"],
+  "properties": {
+    "$schema": { "type": "string" }, "spec": { "type": "string" }, "description": { "type": "string" },
+    "families": {
+      "type": "array", "minItems": 25, "maxItems": 25,
+      "items": {
+        "type": "object", "required": ["id", "version", "minTrust", "covers", "fallback", "expected"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z][a-z-]*$" },
+          "version": { "type": "integer", "minimum": 1 },
+          "minTrust": { "enum": ["untrusted", "trusted", "built-in"] },
+          "covers": { "type": "string" }, "fallback": { "type": "string" },
+          "expected": { "type": "array", "items": { "enum": ["web", "qml", "compose"] } },
+          "optional": { "type": "boolean" }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

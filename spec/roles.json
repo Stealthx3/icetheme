@@ -1,0 +1,64 @@
+{
+  "$schema": "./schema/roles.schema.json",
+  "spec": "0.1.0-draft",
+  "description": "The 40 shared roles every receiver understands (approved at the Phase 0 gate, 17 December 2026). A role's path is its token path in a pack; roles that have sub-roles are written as `$root` tokens in token files (for example `color.text.$root`). Fallbacks are filled by the compiler, in the order given by `dependsOn`, so a receiver never meets a hole.",
+  "derivations": {
+    "alpha": "The `of` colour with its alpha multiplied by `amount`.",
+    "over": "The `of` colour at `amount` opacity composited over the `base` colour; the result is opaque.",
+    "mix": "The `of` colour mixed `amount` of the way toward `toward`, in OKLab.",
+    "contrast-pick": "Whichever of `candidates` has the higher WCAG contrast ratio against `against`.",
+    "copy": "The value of `of`, unchanged."
+  },
+  "roles": [
+    { "id": "color.background", "group": "surfaces", "type": "color", "meaning": "The app's backdrop behind everything", "required": true },
+    { "id": "color.surface", "group": "surfaces", "type": "color", "meaning": "Cards, panels, rows", "fallback": { "derive": "copy", "of": "color.background" } },
+    { "id": "color.surface.raised", "group": "surfaces", "type": "color", "meaning": "Something lifted off a surface: dialogs, menus, focused panels", "fallback": { "derive": "copy", "of": "color.surface" } },
+    { "id": "color.surface.overlay", "group": "surfaces", "type": "color", "meaning": "Floating chrome: toasts, tooltips, popovers", "fallback": { "derive": "copy", "of": "color.surface.raised" } },
+    { "id": "color.scrim", "group": "surfaces", "type": "color", "meaning": "Dims what is behind a modal or over media", "fallback": { "value": { "colorSpace": "srgb", "components": [0, 0, 0], "alpha": 0.6, "hex": "#000000" } } },
+
+    { "id": "color.text", "group": "text", "type": "color", "meaning": "Body and heading text on surfaces", "required": true },
+    { "id": "color.text.muted", "group": "text", "type": "color", "meaning": "Secondary text: metadata, captions", "fallback": { "derive": "alpha", "of": "color.text", "amount": 0.72 } },
+    { "id": "color.text.subtle", "group": "text", "type": "color", "meaning": "Tertiary text: hints, placeholders, faint labels", "fallback": { "derive": "alpha", "of": "color.text", "amount": 0.5 } },
+    { "id": "color.text.on-accent", "group": "text", "type": "color", "meaning": "Text and icons on an accent fill", "fallback": { "derive": "contrast-pick", "against": "color.accent", "candidates": [
+      { "colorSpace": "srgb", "components": [1, 1, 1], "hex": "#ffffff" },
+      { "colorSpace": "srgb", "components": [0, 0, 0], "hex": "#000000" } ] } },
+
+    { "id": "color.accent", "group": "accent", "type": "color", "meaning": "The pack's main brand colour: primary buttons, active items, progress", "required": true },
+    { "id": "color.accent.hover", "group": "accent", "type": "color", "meaning": "The accent under a pointer or while pressed", "fallback": { "derive": "mix", "of": "color.accent", "toward": "color.text", "amount": 0.08 } },
+    { "id": "color.accent.subtle", "group": "accent", "type": "color", "meaning": "A quiet accent fill: selected chips, highlighted rows, containers", "fallback": { "derive": "over", "of": "color.accent", "base": "color.surface", "amount": 0.16 } },
+    { "id": "color.accent.secondary", "group": "accent", "type": "color", "meaning": "A second brand colour for highlights and gradients", "fallback": { "derive": "copy", "of": "color.accent" } },
+
+    { "id": "color.border", "group": "lines-focus-states", "type": "color", "meaning": "Outlines and dividers", "fallback": { "derive": "alpha", "of": "color.text", "amount": 0.12 } },
+    { "id": "color.border.strong", "group": "lines-focus-states", "type": "color", "meaning": "Input outlines, high-emphasis edges", "fallback": { "derive": "alpha", "of": "color.text", "amount": 0.3 } },
+    { "id": "color.focus", "group": "lines-focus-states", "type": "color", "meaning": "The focus indicator (ring, glow or outline, as the focus effect draws it)", "fallback": { "derive": "copy", "of": "color.accent" } },
+    { "id": "color.state.hover", "group": "lines-focus-states", "type": "color", "meaning": "A neutral layer under a pointer or held focus", "fallback": { "derive": "alpha", "of": "color.text", "amount": 0.08 } },
+    { "id": "color.state.selected", "group": "lines-focus-states", "type": "color", "meaning": "A neutral layer marking the current or chosen item", "fallback": { "derive": "copy", "of": "color.accent.subtle" } },
+
+    { "id": "color.status.success", "group": "status", "type": "color", "meaning": "Done, verified, healthy", "fallback": { "value": { "colorSpace": "srgb", "components": [0.1804, 0.6196, 0.3569], "hex": "#2e9e5b" } } },
+    { "id": "color.status.warning", "group": "status", "type": "color", "meaning": "Needs attention", "fallback": { "value": { "colorSpace": "srgb", "components": [0.7882, 0.5412, 0.0627], "hex": "#c98a10" } } },
+    { "id": "color.status.error", "group": "status", "type": "color", "meaning": "Failed, destructive", "fallback": { "value": { "colorSpace": "srgb", "components": [0.8157, 0.2627, 0.2275], "hex": "#d0433a" } } },
+    { "id": "color.status.info", "group": "status", "type": "color", "meaning": "Neutral information", "fallback": { "derive": "copy", "of": "color.accent" } },
+
+    { "id": "radius.small", "group": "shape", "type": "dimension", "meaning": "Chips, tags, small controls", "fallback": { "value": { "value": 4, "unit": "px" } } },
+    { "id": "radius.medium", "group": "shape", "type": "dimension", "meaning": "Buttons, inputs", "fallback": { "value": { "value": 8, "unit": "px" } } },
+    { "id": "radius.large", "group": "shape", "type": "dimension", "meaning": "Panels, dialogs", "fallback": { "value": { "value": 12, "unit": "px" } } },
+    { "id": "radius.card", "group": "shape", "type": "dimension", "meaning": "Cover and media cards", "fallback": { "derive": "copy", "of": "radius.medium" } },
+    { "id": "size.focus.width", "group": "shape", "type": "dimension", "meaning": "Thickness of the focus indicator", "fallback": { "value": { "value": 2, "unit": "px" } } },
+    { "id": "opacity.disabled", "group": "shape", "type": "number", "meaning": "Opacity of disabled controls and their text (0 to 1)", "fallback": { "value": 0.4 } },
+
+    { "id": "font.body", "group": "type", "type": "fontFamily", "meaning": "The text face for everything but display text", "fallback": { "value": ["system-ui", "sans-serif"] } },
+    { "id": "font.display", "group": "type", "type": "fontFamily", "meaning": "The face for titles and hero text", "fallback": { "derive": "copy", "of": "font.body" } },
+    { "id": "type.display", "group": "type", "type": "typography", "meaning": "Hero and screen titles", "fallback": { "value": { "fontFamily": "{font.display}", "fontSize": { "value": 32, "unit": "px" }, "fontWeight": 700, "letterSpacing": { "value": 0, "unit": "px" }, "lineHeight": 1.2 } } },
+    { "id": "type.title", "group": "type", "type": "typography", "meaning": "Section, card and dialog titles", "fallback": { "value": { "fontFamily": "{font.display}", "fontSize": { "value": 20, "unit": "px" }, "fontWeight": 600, "letterSpacing": { "value": 0, "unit": "px" }, "lineHeight": 1.3 } } },
+    { "id": "type.body", "group": "type", "type": "typography", "meaning": "Running text and list rows", "fallback": { "value": { "fontFamily": "{font.body}", "fontSize": { "value": 16, "unit": "px" }, "fontWeight": 400, "letterSpacing": { "value": 0, "unit": "px" }, "lineHeight": 1.5 } } },
+    { "id": "type.label", "group": "type", "type": "typography", "meaning": "Buttons, tabs, captions, badges", "fallback": { "value": { "fontFamily": "{font.body}", "fontSize": { "value": 14, "unit": "px" }, "fontWeight": 500, "letterSpacing": { "value": 0, "unit": "px" }, "lineHeight": 1.4 } } },
+
+    { "id": "shadow.low", "group": "elevation", "type": "shadow", "meaning": "Resting cards and controls", "fallback": { "value": [] } },
+    { "id": "shadow.high", "group": "elevation", "type": "shadow", "meaning": "Dialogs, menus, focused cards", "fallback": { "derive": "copy", "of": "shadow.low" } },
+
+    { "id": "motion.duration.short", "group": "motion", "type": "duration", "meaning": "Hover, focus and state changes", "fallback": { "value": { "value": 120, "unit": "ms" } } },
+    { "id": "motion.duration.medium", "group": "motion", "type": "duration", "meaning": "Panels, page content, small moves", "fallback": { "value": { "value": 220, "unit": "ms" } } },
+    { "id": "motion.duration.long", "group": "motion", "type": "duration", "meaning": "Screen changes, large moves", "fallback": { "value": { "value": 400, "unit": "ms" } } },
+    { "id": "motion.easing.standard", "group": "motion", "type": "cubicBezier", "meaning": "The default curve", "fallback": { "value": [0.2, 0, 0, 1] } }
+  ]
+}

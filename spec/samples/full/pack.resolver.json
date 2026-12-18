@@ -1,0 +1,12 @@
+{
+  "version": "2025.10",
+  "name": "Full sample",
+  "sets": {
+    "base": { "sources": [ { "$ref": "tokens/base.tokens.json" }, { "$ref": "tokens/motion.tokens.json" }, { "$ref": "tokens/app.icerom.tokens.json" } ] }
+  },
+  "modifiers": {
+    "scheme": { "contexts": { "dark": [ { "$ref": "tokens/dark.tokens.json" } ], "light": [ { "$ref": "tokens/light.tokens.json" } ] }, "default": "dark" },
+    "preset": { "contexts": { "default": [ { "$ref": "#/sets/base" } ], "high-contrast": [ { "$ref": "tokens/high-contrast.tokens.json" } ] }, "default": "default" }
+  },
+  "resolutionOrder": [ { "$ref": "#/sets/base" }, { "$ref": "#/modifiers/scheme" }, { "$ref": "#/modifiers/preset" } ]
+}

@@ -1,0 +1,1 @@
+{ "color": { "$type": "color", "border": { "$root": { "$value": "{color.text.$root}" } }, "text": { "muted": { "$value": "{color.text.$root}" } } } }

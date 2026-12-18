@@ -7,3 +7,4 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
 ### Added
 - The IceTheme 1.0 plan (2nd edition), decision log, vendored standards and the Phase 0 inventory.
 - README sections (Goals, Screenshots with an architecture mockup, Features, Documentation).
+- Spec 0.1 draft (in progress): JSON Schemas for the manifest, token files, resolver, actions, compiled pack, fit report and app profile; the 40 shared roles as data; the vocabulary; the 25-family capability registry; the policy file; sample packs (minimal, full, 19 hostile) and `npm run validate`.

@@ -1,0 +1,32 @@
+{
+  "$schema": "../schema/registry.schema.json",
+  "spec": "0.1.0-draft",
+  "description": "The capability registry: 25 families a pack may use and a receiver may support. A receiver declares the families and versions it supports; the compiler reports a pack's coverage against them, and a receiver that lacks one applies its fallback and says so in the fit report. `minTrust` is the lowest trust level that may use the family.",
+  "families": [
+    { "id": "color", "version": 1, "minTrust": "untrusted", "covers": "Colour roles and app colour tokens", "fallback": "Role fallbacks from roles.json, then the receiver's built-in default", "expected": ["web", "qml", "compose"] },
+    { "id": "typography", "version": 1, "minTrust": "untrusted", "covers": "The four type roles and app type tokens", "fallback": "Role fallbacks", "expected": ["web", "qml", "compose"] },
+    { "id": "fonts", "version": 1, "minTrust": "untrusted", "covers": "Font files in `font.files` and the families that name them", "fallback": "The next family in the fontFamily list, ending at the system face", "expected": ["web", "qml", "compose"] },
+    { "id": "shape", "version": 1, "minTrust": "untrusted", "covers": "Radius roles, focus width, disabled opacity", "fallback": "Role fallbacks", "expected": ["web", "qml", "compose"] },
+    { "id": "density", "version": 1, "minTrust": "untrusted", "covers": "The `density` component option (spacing and layout sizes stay app-side)", "fallback": "`normal`", "expected": ["web", "qml", "compose"] },
+    { "id": "elevation", "version": 1, "minTrust": "untrusted", "covers": "Shadow roles", "fallback": "No shadow; surfaces separate by colour", "expected": ["web", "qml", "compose"] },
+    { "id": "motion-basics", "version": 1, "minTrust": "untrusted", "covers": "Duration and easing roles, `transition` tokens", "fallback": "Role fallbacks; zero under `motion: reduced`", "expected": ["web", "qml", "compose"] },
+    { "id": "animations", "version": 1, "minTrust": "untrusted", "covers": "Keyframe animations as data (`org.icesuite.animation`)", "fallback": "The animation's `reduced` alternative, else none", "expected": ["web", "qml", "compose"] },
+    { "id": "effects", "version": 1, "minTrust": "trusted", "covers": "Named engine effects (`org.icesuite.effect`)", "fallback": "The effect's own `fallback`, else none", "expected": ["web", "qml", "compose"] },
+    { "id": "focus-effects", "version": 1, "minTrust": "untrusted", "covers": "The `focus.effect` component option", "fallback": "`ring`", "expected": ["web", "qml", "compose"] },
+    { "id": "layout-presets", "version": 1, "minTrust": "untrusted", "covers": "Depth-1 layout presets and their parameters", "fallback": "The app's own default layout", "expected": ["web", "qml", "compose"] },
+    { "id": "component-options", "version": 1, "minTrust": "untrusted", "covers": "Card, shelf, navigation and surface options", "fallback": "Each option's default", "expected": ["web", "qml", "compose"] },
+    { "id": "image-slots", "version": 1, "minTrust": "untrusted", "covers": "`brand.*` and `cover.*` slots", "fallback": "The slot's fallback slot, then the app's built-in art", "expected": ["web", "qml", "compose"] },
+    { "id": "backgrounds", "version": 1, "minTrust": "untrusted", "covers": "`background.*` and `wallpaper` slots", "fallback": "`color.background`; a wallpaper is never applied without the user", "expected": ["web", "qml", "compose"] },
+    { "id": "sounds", "version": 1, "minTrust": "untrusted", "covers": "Sound events within the loudness limits", "fallback": "The app's built-in sound for the event, else silence", "expected": ["qml", "compose"] },
+    { "id": "music", "version": 1, "minTrust": "untrusted", "covers": "`music.*` slots", "fallback": "Silence", "expected": ["qml", "compose"] },
+    { "id": "haptics", "version": 1, "minTrust": "untrusted", "covers": "Haptic cues named by sound events", "fallback": "None", "expected": ["compose"], "optional": true },
+    { "id": "ambient-light", "version": 1, "minTrust": "trusted", "covers": "Ambient lighting colours derived from the pack", "fallback": "None", "expected": [], "optional": true },
+    { "id": "input-contexts", "version": 1, "minTrust": "untrusted", "covers": "The `input` modifier's contexts", "fallback": "The `pointer` context", "expected": ["web", "qml", "compose"] },
+    { "id": "scripted-actions", "version": 1, "minTrust": "trusted", "covers": "Declarative action steps on triggers, within the policy", "fallback": "No action; the app's own behaviour", "expected": ["web", "qml", "compose"] },
+    { "id": "web-css", "version": 1, "minTrust": "untrusted", "covers": "`extensions/web/` CSS, sanitized", "fallback": "Ignored and reported", "expected": ["web", "qml"] },
+    { "id": "qml-extensions", "version": 1, "minTrust": "built-in", "covers": "`extensions/qml/` components", "fallback": "Ignored and reported", "expected": ["qml"] },
+    { "id": "shaders", "version": 1, "minTrust": "trusted", "covers": "Precompiled backdrop shaders", "fallback": "`background.app`, then `color.background`", "expected": ["qml"], "optional": true },
+    { "id": "player-controls", "version": 1, "minTrust": "untrusted", "covers": "Themed player controls (`app.icefin.osd.*` today)", "fallback": "The app's built-in player look", "expected": ["qml"], "optional": true },
+    { "id": "preference-pages", "version": 1, "minTrust": "untrusted", "covers": "Options a pack exposes for the user to change (declared choices among its presets and component options)", "fallback": "No pack settings page", "expected": ["web", "qml", "compose"], "optional": true }
+  ]
+}

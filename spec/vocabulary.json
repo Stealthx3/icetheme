@@ -1,0 +1,103 @@
+{
+  "$schema": "./schema/vocabulary.schema.json",
+  "spec": "0.1.0-draft",
+  "description": "The shared names a pack may use outside its tokens: resolver modifiers and contexts, asset slots, sound events, component options, layout presets, receiver commands and scripted-action steps. App-only names go under `app.<app>.` and are declared by that app's profile.",
+
+  "apps": ["icerom", "icetome", "icefin", "icebreaker", "icetome-reader"],
+  "receivers": ["web", "qml", "compose"],
+
+  "modifiers": {
+    "scheme": { "contexts": ["dark", "light"], "default": "dark", "meaning": "Colour scheme" },
+    "preset": { "contexts": ["default"], "default": "default", "open": true, "meaning": "A pack's named variants (for example `default`, `high-contrast`, `oled`); the pack lists its own" },
+    "input": { "contexts": ["pointer", "keyboard", "gamepad", "remote", "touch"], "default": "pointer", "meaning": "The input mode in use" },
+    "motion": { "contexts": ["full", "reduced", "low"], "default": "full", "meaning": "`reduced` follows the system setting; `low` is a receiver's low-power mode" },
+    "time": { "contexts": ["day", "dusk", "night", "dawn"], "default": "day", "meaning": "Time of day, for packs that change with it" },
+    "receiver": { "contexts": ["web", "qml", "compose"], "default": "web", "meaning": "Values that differ by receiver; the compiler writes one overlay per context" }
+  },
+
+  "slots": [
+    { "id": "brand.logo", "kind": "image", "formats": ["svg", "png", "webp"], "meaning": "The full logo or wordmark" },
+    { "id": "brand.mark", "kind": "image", "formats": ["svg", "png", "webp"], "meaning": "The square mark, for small places and loading", "fallback": "brand.logo" },
+    { "id": "background.app", "kind": "image", "formats": ["svg", "png", "webp", "jpg"], "meaning": "The app's backdrop image; drawn under `color.background`'s scrim" },
+    { "id": "background.signin", "kind": "image", "formats": ["svg", "png", "webp", "jpg"], "meaning": "The sign-in screen's background; an animated SVG needs `background.signin.still`", "fallback": "background.app" },
+    { "id": "background.signin.still", "kind": "image", "formats": ["svg", "png", "webp", "jpg"], "meaning": "The still alternative used under reduced motion", "fallback": "background.signin" },
+    { "id": "cover.missing", "kind": "image-list", "max": 8, "formats": ["svg", "png", "webp"], "meaning": "Placeholders for items with no cover" },
+    { "id": "cover.unmatched", "kind": "image-list", "max": 8, "formats": ["svg", "png", "webp"], "meaning": "Placeholders for items not matched to metadata", "fallback": "cover.missing" },
+    { "id": "wallpaper", "kind": "image", "formats": ["png", "webp", "jpg"], "meaning": "A device wallpaper offered with the pack; applied only when the user chooses" },
+    { "id": "font.files", "kind": "font-list", "formats": ["woff2", "ttf", "otf"], "meaning": "Font files the pack's `fontFamily` values name; the compiler converts them per receiver" },
+    { "id": "music.ambient", "kind": "audio", "formats": ["ogg", "opus", "mp3"], "meaning": "Background music where the app plays it" },
+    { "id": "music.menu", "kind": "audio", "formats": ["ogg", "opus", "mp3"], "meaning": "Music for menus and settings", "fallback": "music.ambient" }
+  ],
+
+  "soundEvents": [
+    { "id": "navigate", "meaning": "Focus moves to another item" },
+    { "id": "focus", "meaning": "An item takes focus without navigation (for example on screen open)" },
+    { "id": "boundary", "meaning": "Navigation hits the edge of a list" },
+    { "id": "select", "meaning": "An item is activated" },
+    { "id": "back", "meaning": "The user goes back" },
+    { "id": "open", "meaning": "A panel, menu or dialog opens" },
+    { "id": "close", "meaning": "A panel, menu or dialog closes" },
+    { "id": "toggle", "meaning": "A switch or checkbox changes" },
+    { "id": "favorite", "meaning": "An item is added to favourites" },
+    { "id": "unfavorite", "meaning": "An item is removed from favourites" },
+    { "id": "error", "meaning": "Something failed" },
+    { "id": "download.start", "meaning": "A download starts" },
+    { "id": "download.complete", "meaning": "A download finishes" },
+    { "id": "download.cancel", "meaning": "A download is cancelled" },
+    { "id": "launch", "meaning": "A game, book or video is launched" },
+    { "id": "volume.preview", "meaning": "Played when the user sets the sound volume" }
+  ],
+
+  "componentOptions": [
+    { "id": "density", "values": ["compact", "normal", "spacious"], "default": "normal", "meaning": "Spacing and layout sizes; the app maps each value to its own sizes" },
+    { "id": "card.shape", "values": ["portrait", "square", "landscape", "native"], "default": "native", "meaning": "Cover card aspect; `native` keeps each item's own" },
+    { "id": "card.title", "values": ["below", "overlay", "hidden", "on-focus"], "default": "below", "meaning": "Where a card's title shows" },
+    { "id": "shelf.style", "values": ["row", "carousel", "stack"], "default": "row", "meaning": "How a shelf lays out its cards" },
+    { "id": "focus.effect", "values": ["ring", "glow", "outline", "fill", "scale", "lift"], "default": "ring", "meaning": "How the focused item is drawn; `color.focus` and `size.focus.width` style it" },
+    { "id": "navigation.position", "values": ["top", "side", "bottom", "hidden"], "default": "side", "meaning": "Where the main navigation sits" },
+    { "id": "surface.material", "values": ["solid", "translucent", "glass"], "default": "solid", "meaning": "How surfaces are filled; `glass` falls back to `translucent`, then `solid`" }
+  ],
+
+  "layoutPresets": [
+    { "id": "shelf", "meaning": "Rows of cards, one row per collection", "parameters": {
+      "rows.visible": { "type": "integer", "minimum": 1, "maximum": 6, "default": 3 },
+      "hero": { "type": "boolean", "default": false } } },
+    { "id": "grid", "meaning": "One scrolling grid of cards", "parameters": {
+      "columns": { "type": "string", "enum": ["auto", "3", "4", "5", "6", "8"], "default": "auto" },
+      "sidebar": { "type": "boolean", "default": true } } },
+    { "id": "hero", "meaning": "A large featured item over shelves", "parameters": {
+      "hero.height": { "type": "string", "enum": ["third", "half", "full"], "default": "half" },
+      "rows.visible": { "type": "integer", "minimum": 0, "maximum": 4, "default": 2 } } },
+    { "id": "detail", "meaning": "One item's page: art, title, metadata, actions", "parameters": {
+      "art.position": { "type": "string", "enum": ["left", "right", "background"], "default": "left" } } }
+  ],
+
+  "commands": [
+    { "id": "back", "reserved": true },
+    { "id": "home", "reserved": true },
+    { "id": "menu", "reserved": true },
+    { "id": "quit", "reserved": true },
+    { "id": "power", "reserved": true },
+    { "id": "accessibility", "reserved": true, "meaning": "Every accessibility switch: reduced motion, high contrast, text size, screen reader" },
+    { "id": "navigate", "reserved": false, "parameters": ["route"] },
+    { "id": "focus", "reserved": false, "parameters": ["target"] },
+    { "id": "move", "reserved": false, "parameters": ["direction"] },
+    { "id": "play-sound", "reserved": false, "parameters": ["event"] },
+    { "id": "play-animation", "reserved": false, "parameters": ["animation", "target"] },
+    { "id": "set-state", "reserved": false, "parameters": ["name", "value"] }
+  ],
+
+  "actionSteps": [
+    { "id": "play-animation", "parameters": { "animation": "animation id", "target": "region or slot id" } },
+    { "id": "play-sound", "parameters": { "event": "sound event id" } },
+    { "id": "play-music", "parameters": { "slot": "music slot id" } },
+    { "id": "hold-music", "parameters": {} },
+    { "id": "set-state", "parameters": { "name": "state name", "value": "string" } },
+    { "id": "move-focus", "parameters": { "target": "region id or `first` | `last` | `previous`" } },
+    { "id": "show", "parameters": { "region": "region id" } },
+    { "id": "hide", "parameters": { "region": "region id" } },
+    { "id": "wait", "parameters": { "duration": "duration value" } }
+  ],
+
+  "actionTriggers": ["screen.open", "screen.close", "focus.change", "select", "idle", "state.change"]
+}

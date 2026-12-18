@@ -1,0 +1,30 @@
+{
+  "format": "icetheme-compiled",
+  "spec": "0.1.0-draft",
+  "compiler": { "name": "icetheme", "version": "0.0.0-example" },
+  "pack": { "id": "minimal", "name": "Minimal", "version": "1.0.0", "author": "IceSuite", "license": "CC0-1.0" },
+  "hash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "modifiers": {},
+  "variants": {
+    "default": {
+      "color.background": { "type": "color", "value": { "colorSpace": "srgb", "components": [0.059, 0.078, 0.11], "hex": "#0f141c" } },
+      "color.surface": { "type": "color", "value": { "colorSpace": "srgb", "components": [0.059, 0.078, 0.11], "hex": "#0f141c" } },
+      "color.text": { "type": "color", "value": { "colorSpace": "srgb", "components": [0.906, 0.929, 0.957], "hex": "#e7edf4" } },
+      "color.text.muted": { "type": "color", "value": { "colorSpace": "srgb", "components": [0.906, 0.929, 0.957], "alpha": 0.72, "hex": "#e7edf4" } },
+      "color.accent": { "type": "color", "value": { "colorSpace": "srgb", "components": [0.369, 0.659, 0.949], "hex": "#5ea8f2" } },
+      "color.text.on-accent": { "type": "color", "value": { "colorSpace": "srgb", "components": [0, 0, 0], "hex": "#000000" } },
+      "radius.medium": { "type": "dimension", "value": { "value": 8, "unit": "px" } },
+      "motion.duration.short": { "type": "duration", "value": { "value": 120, "unit": "ms" } }
+    }
+  },
+  "overlays": {
+    "compose": { "default": { "radius.medium": { "type": "dimension", "value": { "value": 8, "unit": "dp" } } } }
+  },
+  "preview": { "layout": { "path": "preview/layout.svg", "hash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 1215, "media": "image/svg+xml" } },
+  "coverage": {
+    "roles": { "color.background": "set", "color.surface": "fallback", "color.text": "set", "color.text.muted": "fallback", "color.accent": "set", "color.text.on-accent": "derived" },
+    "families": { "color": 1, "typography": 1, "shape": 1, "motion-basics": 1 },
+    "minTrust": "untrusted"
+  },
+  "checks": []
+}

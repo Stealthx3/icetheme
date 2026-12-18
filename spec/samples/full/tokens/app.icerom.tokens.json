@@ -1,0 +1,1 @@
+{ "app": { "icerom": { "color": { "$type": "color", "favorite": { "$value": { "colorSpace": "srgb", "components": [0.949, 0.592, 0.29], "hex": "#f2974a" } }, "identity": { "$value": "{color.accent.secondary}" } } } } }

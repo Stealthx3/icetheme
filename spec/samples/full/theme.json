@@ -1,0 +1,31 @@
+{
+  "$schema": "../../schema/theme.schema.json",
+  "spec": "0.1.0-draft",
+  "id": "org.icesuite.sample-full",
+  "name": "Full sample",
+  "version": "0.1.0",
+  "description": "Uses every part of the format a trusted pack may use; the conformance suite's main sample.",
+  "author": { "name": "IceSuite" },
+  "license": "CC0-1.0",
+  "tags": ["sample", "dark", "light"],
+  "targets": { "receivers": ["web", "qml", "compose"], "apps": ["icerom", "icetome", "icefin", "icebreaker"] },
+  "resolver": "pack.resolver.json",
+  "slots": {
+    "brand.logo": "assets/brand/logo.svg",
+    "cover.missing": ["assets/brand/cover-missing.svg"]
+  },
+  "haptics": { "select": "click", "back": "tick" },
+  "options": { "density": "normal", "card.shape": "portrait", "focus.effect": "glow", "surface.material": "translucent" },
+  "layout": {
+    "preset": "shelf",
+    "parameters": { "rows.visible": 3, "hero": true },
+    "byApp": { "icerom": { "preset": "grid", "parameters": { "columns": "auto" } } }
+  },
+  "actions": "pack.actions.json",
+  "extensions": { "web": ["extensions/web/pack.css"] },
+  "preferences": [
+    { "id": "scheme", "label": "Light or dark", "controls": { "modifier": "scheme" } },
+    { "id": "density", "label": "Density", "controls": { "option": "density", "values": ["compact", "normal"] } }
+  ],
+  "preview": { "layout": "preview/layout.svg", "layoutByReceiver": { "compose": "preview/layout.compose.svg" } }
+}

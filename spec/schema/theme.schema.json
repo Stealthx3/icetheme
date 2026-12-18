@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://icetheme.invalid/schema/0.1/theme.schema.json",
+  "title": "IceTheme pack manifest (theme.json)",
+  "description": "Layer 1 of a pack: who made it, what it is for, and where its other layers are. Paths are relative to the pack's root and stay inside it. Trust is never set here: an administrator sets it, bound to the compiled pack's hash.",
+  "type": "object",
+  "required": ["spec", "id", "name", "version", "author", "license", "targets"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "spec": { "type": "string", "pattern": "^0\\.1\\.\\d+(-[a-z0-9.]+)?$", "description": "The spec version the pack was written for" },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$|^[a-z0-9-]+(\\.[a-z0-9-]+){2,}$", "description": "A short id (`glacier`) or a reverse-domain id (`org.example.glacier`)" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?$", "description": "Semantic version" },
+    "description": { "type": "string", "maxLength": 500 },
+    "author": {
+      "type": "object", "required": ["name"],
+      "properties": { "name": { "type": "string", "minLength": 1, "maxLength": 100 }, "url": { "type": "string", "format": "uri", "pattern": "^https://" } },
+      "additionalProperties": false
+    },
+    "license": { "type": "string", "description": "An SPDX licence expression covering the pack and its assets" },
+    "tags": { "type": "array", "maxItems": 16, "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z0-9-]{1,32}$" } },
+    "extends": { "$ref": "#/$defs/packRef", "description": "A parent pack; this pack's layers override its parent's" },
+    "imports": { "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/packRef" }, "description": "Motion-library packs whose animations this pack references as `{<pack id>.<animation>}`" },
+    "targets": {
+      "type": "object", "minProperties": 1,
+      "properties": {
+        "receivers": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["web", "qml", "compose"] } },
+        "apps": { "type": "array", "uniqueItems": true, "items": { "enum": ["icerom", "icetome", "icefin", "icebreaker", "icetome-reader"] } }
+      },
+      "additionalProperties": false
+    },
+    "tokens": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/tokenPath" }, "default": ["tokens/base.tokens.json"], "description": "Token files, merged in order; used when the pack has no resolver" },
+    "resolver": { "$ref": "#/$defs/path", "type": "string", "pattern": "\\.resolver\\.json$", "description": "The DTCG resolver document for the pack's contexts, such as `pack.resolver.json`" },
+    "slots": {
+      "type": "object",
+      "propertyNames": { "pattern": "^([a-z0-9-]+(\\.[a-z0-9-]+)*|app\\.[a-z-]+(\\.[a-z0-9-]+)+)$" },
+      "additionalProperties": { "anyOf": [ { "$ref": "#/$defs/assetPath" }, { "type": "array", "minItems": 1, "maxItems": 8, "items": { "$ref": "#/$defs/assetPath" } } ] },
+      "description": "Asset slots from the vocabulary (`brand.logo`, `cover.missing`, `music.ambient`, …) or an app's (`app.icerom.isotype`)"
+    },
+    "sounds": {
+      "type": "object",
+      "propertyNames": { "pattern": "^([a-z]+(\\.[a-z]+)?|app\\.[a-z-]+\\.sound\\.[a-z0-9.-]+)$" },
+      "additionalProperties": { "$ref": "#/$defs/assetPath" },
+      "description": "Sound events from the vocabulary, or `app.<app>.sound.<event>`"
+    },
+    "haptics": {
+      "type": "object",
+      "additionalProperties": { "enum": ["none", "tick", "click", "double-click", "heavy-click", "buzz"] },
+      "description": "A haptic cue per sound event, for receivers with haptics"
+    },
+    "fonts": {
+      "type": "array", "maxItems": 16,
+      "items": {
+        "type": "object", "required": ["family", "src"],
+        "properties": {
+          "family": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "src": { "$ref": "#/$defs/assetPath" },
+          "weight": { "anyOf": [ { "type": "integer", "minimum": 1, "maximum": 1000 }, { "type": "string", "pattern": "^\\d{1,4} \\d{1,4}$" } ] },
+          "style": { "enum": ["normal", "italic"] },
+          "license": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "options": {
+      "type": "object",
+      "propertyNames": { "pattern": "^([a-z]+(\\.[a-z]+)?|app\\.[a-z-]+\\.[a-z0-9.-]+)$" },
+      "additionalProperties": { "type": ["string", "number", "boolean"] },
+      "description": "Component options (`density`, `card.shape`, `focus.effect`, …) and their values"
+    },
+    "layout": {
+      "type": "object", "required": ["preset"],
+      "properties": {
+        "preset": { "type": "string", "pattern": "^([a-z]+|app\\.[a-z-]+\\.layout\\.[a-z0-9-]+)$" },
+        "parameters": { "type": "object", "additionalProperties": { "type": ["string", "number", "boolean"] } },
+        "byApp": {
+          "type": "object",
+          "propertyNames": { "enum": ["icerom", "icetome", "icefin", "icebreaker", "icetome-reader"] },
+          "additionalProperties": { "$ref": "#/properties/layout" }
+        }
+      },
+      "additionalProperties": false
+    },
+    "actions": { "$ref": "#/$defs/path", "type": "string", "pattern": "\\.actions\\.json$", "description": "Scripted actions (trusted and above)" },
+    "extensions": {
+      "type": "object",
+      "properties": {
+        "web": { "type": "array", "items": { "$ref": "#/$defs/path", "type": "string", "pattern": "^extensions/web/.+\\.css$" } },
+        "qml": { "type": "array", "items": { "$ref": "#/$defs/path", "type": "string", "pattern": "^extensions/qml/.+\\.qml$" } },
+        "compose": { "type": "array", "items": { "$ref": "#/$defs/path", "type": "string", "pattern": "^extensions/compose/.+\\.json$" } },
+        "shaders": { "type": "array", "items": { "$ref": "#/$defs/path", "type": "string", "pattern": "^extensions/shaders/.+\\.qsb$" } }
+      },
+      "additionalProperties": false
+    },
+    "preferences": {
+      "type": "array", "maxItems": 16,
+      "description": "Choices the pack offers the user (capability `preference-pages`); each picks among the pack's presets or an option's values",
+      "items": {
+        "type": "object", "required": ["id", "label", "controls"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+          "label": { "type": "string", "maxLength": 64 },
+          "controls": { "oneOf": [
+            { "type": "object", "required": ["modifier"], "properties": { "modifier": { "enum": ["preset", "scheme", "time"] } }, "additionalProperties": false },
+            { "type": "object", "required": ["option"], "properties": { "option": { "type": "string" }, "values": { "type": "array", "items": { "type": "string" } } }, "additionalProperties": false }
+          ] }
+        },
+        "additionalProperties": false
+      }
+    },
+    "preview": {
+      "type": "object", "required": ["layout"],
+      "properties": {
+        "layout": { "$ref": "#/$defs/path", "type": "string", "pattern": "^preview/[a-z0-9.-]+\\.svg$" },
+        "layoutByReceiver": {
+          "type": "object",
+          "propertyNames": { "enum": ["web", "qml", "compose"] },
+          "additionalProperties": { "$ref": "#/$defs/path", "type": "string", "pattern": "^preview/[a-z0-9.-]+\\.svg$" }
+        }
+      },
+      "additionalProperties": false,
+      "description": "Required for a submitted, published or built-in pack (checker rule `preview-layout`); a warning while a pack is a draft"
+    }
+  },
+  "additionalProperties": false,
+
+  "$defs": {
+    "path": { "type": "string", "pattern": "^(?!/)(?!.*(^|/)\\.)(?!.*//)[a-z0-9][a-z0-9._/-]*$", "maxLength": 200 },
+    "tokenPath": { "allOf": [ { "$ref": "#/$defs/path" }, { "type": "string", "pattern": "\\.tokens(\\.json)?$" } ] },
+    "assetPath": { "allOf": [ { "$ref": "#/$defs/path" }, { "type": "string", "pattern": "^assets/" } ] },
+    "packRef": {
+      "type": "object", "required": ["id"],
+      "properties": {
+        "id": { "type": "string" },
+        "version": { "type": "string", "description": "A semver range, such as `^1.2.0`" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

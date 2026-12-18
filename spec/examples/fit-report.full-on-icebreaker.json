@@ -1,0 +1,20 @@
+{
+  "format": "icetheme-fit-report",
+  "spec": "0.1.0-draft",
+  "pack": { "id": "org.icesuite.sample-full", "version": "0.1.0", "hash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
+  "receiver": { "id": "compose", "version": "0.0.0-example", "app": "icebreaker", "profile": "icebreaker@0.1.0", "capabilities": { "color": 1, "typography": 1, "animations": 1, "haptics": 1 } },
+  "trust": "untrusted",
+  "producedBy": "receiver",
+  "producedAt": "2026-12-17T12:00:00Z",
+  "outcome": "needs-review",
+  "summary": { "applied": 3, "adapted": 1, "declined": 2 },
+  "items": [
+    { "kind": "role-group", "id": "surfaces", "status": "applied" },
+    { "kind": "role-group", "id": "text", "status": "applied" },
+    { "kind": "option", "id": "focus.effect", "status": "applied" },
+    { "kind": "option", "id": "surface.material", "status": "adapted", "how": "drawn as translucent", "why": "the receiver has no glass material", "family": "component-options" },
+    { "kind": "effect", "id": "motion.effect.glass", "status": "declined", "why": "engine effects need a trusted pack", "family": "effects", "rule": "trust" },
+    { "kind": "extension", "id": "extensions/web/pack.css", "status": "declined", "why": "the Compose receiver does not read web CSS", "family": "web-css" }
+  ],
+  "preview": "preview/layout.compose.svg"
+}

@@ -1,0 +1,38 @@
+{
+  "format": "icetheme-app-profile",
+  "spec": "0.1.0-draft",
+  "app": "icerom",
+  "version": "0.1.0-example",
+  "receiver": "web",
+  "targetPrefix": "--ice-",
+  "roles": {
+    "color.background": ["--r-color-bg"],
+    "color.surface": ["--r-color-surface"],
+    "color.surface.raised": ["--r-color-bg-elevated", "--r-color-panel"],
+    "color.text": ["--r-color-fg"],
+    "color.text.muted": ["--r-color-fg-muted", "--r-color-fg-secondary"],
+    "color.accent": ["--r-color-brand-primary"],
+    "color.accent.hover": ["--r-color-brand-primary-hover"],
+    "color.focus": ["--r-color-focus"],
+    "radius.card": ["--r-radius-card"],
+    "motion.duration.short": ["--r-motion-fast"]
+  },
+  "aliases": { "--r-color-fg": "--ice-color-text", "--r-color-bg": "--ice-color-background" },
+  "appTokens": [
+    { "path": "app.icerom.color.favorite", "type": "color", "targets": ["--r-color-favorite"], "fallback": { "role": "color.status.warning" }, "meaning": "Favourite marks" },
+    { "path": "app.icerom.font.mono", "type": "fontFamily", "targets": ["--r-font-family-mono"], "fallback": { "value": ["ui-monospace", "monospace"] } }
+  ],
+  "derive": [
+    { "target": "--r-color-brand-primary-pressed", "from": { "derive": "mix", "of": "color.accent.hover", "toward": "color.text", "amount": 0.08 } }
+  ],
+  "slots": ["brand.logo", "brand.mark", "background.signin", "background.signin.still", "cover.missing", "cover.unmatched", "font.files"],
+  "soundEvents": [],
+  "options": { "density": ["compact", "normal", "spacious"], "card.title": ["below", "overlay", "hidden"], "focus.effect": ["ring", "outline", "glow"] },
+  "layoutPresets": [ { "id": "grid", "screens": ["library"] }, { "id": "shelf", "screens": ["home"] }, { "id": "detail", "screens": ["game"] } ],
+  "screens": ["home", "library", "game", "settings"],
+  "regions": ["shelf.first", "header", "sidebar"],
+  "states": [],
+  "animationHooks": ["card.appear", "focus.enter", "screen.enter"],
+  "effects": ["crt", "shimmer"],
+  "capabilities": { "color": 1, "typography": 1, "fonts": 1, "shape": 1, "density": 1, "elevation": 1, "motion-basics": 1, "animations": 1, "focus-effects": 1, "layout-presets": 1, "component-options": 1, "image-slots": 1, "backgrounds": 1, "input-contexts": 1, "web-css": 1 }
+}

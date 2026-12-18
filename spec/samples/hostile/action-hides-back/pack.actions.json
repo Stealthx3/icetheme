@@ -1,0 +1,1 @@
+{ "actions": [ { "id": "trap", "on": { "trigger": "screen.open" }, "steps": [ { "hide": { "region": "command.back" } } ] } ] }

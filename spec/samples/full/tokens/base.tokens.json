@@ -1,0 +1,16 @@
+{
+  "radius": { "$type": "dimension", "small": { "$value": { "value": 4, "unit": "px" } }, "medium": { "$value": { "value": 10, "unit": "px" } }, "large": { "$value": { "value": 16, "unit": "px" } }, "card": { "$value": "{radius.large}" } },
+  "size": { "focus": { "width": { "$type": "dimension", "$value": { "value": 3, "unit": "px" } } } },
+  "opacity": { "disabled": { "$type": "number", "$value": 0.38 } },
+  "font": { "$type": "fontFamily", "body": { "$value": ["Inter", "system-ui", "sans-serif"] }, "display": { "$value": "{font.body}" } },
+  "type": {
+    "$type": "typography",
+    "display": { "$value": { "fontFamily": "{font.display}", "fontSize": { "value": 2.25, "unit": "rem" }, "fontWeight": "bold", "letterSpacing": { "value": -0.5, "unit": "px" }, "lineHeight": 1.15 } },
+    "body": { "$value": { "fontFamily": "{font.body}", "fontSize": { "value": 1, "unit": "rem" }, "fontWeight": 400, "letterSpacing": { "value": 0, "unit": "px" }, "lineHeight": 1.5 } }
+  },
+  "shadow": {
+    "$type": "shadow",
+    "low": { "$value": { "color": { "colorSpace": "srgb", "components": [0, 0, 0], "alpha": 0.3, "hex": "#000000" }, "offsetX": { "value": 0, "unit": "px" }, "offsetY": { "value": 2, "unit": "px" }, "blur": { "value": 6, "unit": "px" }, "spread": { "value": 0, "unit": "px" } } },
+    "high": { "$value": [ "{shadow.low}", { "color": { "colorSpace": "srgb", "components": [0, 0, 0], "alpha": 0.4, "hex": "#000000" }, "offsetX": { "value": 0, "unit": "px" }, "offsetY": { "value": 12, "unit": "px" }, "blur": { "value": 32, "unit": "px" }, "spread": { "value": 0, "unit": "px" } } ] }
+  }
+}

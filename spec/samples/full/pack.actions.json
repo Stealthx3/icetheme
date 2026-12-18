@@ -1,0 +1,6 @@
+{
+  "actions": [
+    { "id": "home-intro", "on": { "trigger": "screen.open", "screen": "home" }, "steps": [ { "play-sound": { "event": "open" } }, { "play-animation": { "animation": "{motion.animation.card-rise}", "target": "shelf.first" } } ] },
+    { "id": "idle-dim", "on": { "trigger": "idle", "after": { "value": 60, "unit": "s" } }, "steps": [ { "set-state": { "name": "dim", "value": "on" } } ] }
+  ]
+}
