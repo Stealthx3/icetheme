@@ -46,6 +46,14 @@ function report(findings: CheckFinding[], json: boolean) {
   console.log(`${e} error(s), ${w} warning(s)`);
 }
 
+/** The absolute path for a compiled-pack file under `out`, or null when it would land outside `out` (or on compiled.json). */
+export function insideOut(out: string, rel: string): string | null {
+  if (!rel || path.isAbsolute(rel) || rel.includes('\\') || rel.includes('\0')) return null;
+  const file = path.resolve(out, ...rel.split('/'));
+  if (!file.startsWith(out + path.sep) || file === path.join(out, 'compiled.json')) return null;
+  return file;
+}
+
 function writeJson(file: string, data: unknown) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`);
@@ -72,8 +80,11 @@ export function main(argv: string[]): number {
         const r = compile(openSource(args[0]), { state, trust, audio: !flags['no-audio'] });
         report(r.findings, false);
         if (!r.ok) return 1;
-        const out = flags.out;
-        for (const [rel, buf] of r.files) { const f = path.join(out, ...rel.split('/')); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, buf); }
+        const out = path.resolve(flags.out);
+        const targets = [...r.files].map(([rel, buf]) => ({ rel, buf, file: insideOut(out, rel) }));
+        const bad = targets.filter((t) => t.file === null);
+        if (bad.length) { for (const t of bad) console.error(`icetheme: refusing to write ${t.rel}: it resolves outside --out`); return 1; }
+        for (const t of targets) { fs.mkdirSync(path.dirname(t.file!), { recursive: true }); fs.writeFileSync(t.file!, t.buf); }
         writeJson(path.join(out, 'compiled.json'), r.compiled);
         console.log(`compiled ${r.compiled!.pack.id} ${r.compiled!.pack.version}: ${Object.keys(r.compiled!.variants).length} variant(s), overlays for ${Object.keys(r.compiled!.overlays).join(', ') || 'none'}; ${r.compiled!.hash}`);
         return 0;
@@ -129,4 +140,4 @@ export function main(argv: string[]): number {
   }
 }
 
-process.exitCode = main(process.argv.slice(2));
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) process.exitCode = main(process.argv.slice(2));

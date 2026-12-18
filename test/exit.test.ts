@@ -57,3 +57,10 @@ test('the CLI exits 1 on a refused pack and 2 on bad usage', () => {
   assert.equal(cli('compile').status, 2);
   assert.equal(cli('check', glacier, '--state', 'nonsense').status, 2);
 });
+
+test('compile writes only inside --out', async () => {
+  const { insideOut } = await import('../src/cli.ts');
+  const o = path.resolve(out, 'guard');
+  assert.equal(insideOut(o, 'assets/a.png'), path.join(o, 'assets', 'a.png'));
+  for (const bad of ['../x', 'assets/../../x', '/etc/passwd', '', 'compiled.json', 'a\\b']) assert.equal(insideOut(o, bad), null, bad);
+});
