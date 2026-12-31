@@ -135,9 +135,11 @@ A receiver **MUST** build the values it applies in this order, each layer overri
 
    `src/webplan.ts` (`blockPlan`) is the reference plan, tested in `test/webplan.test.ts`.
 
-   **Refuse, don't escape.** A string from a profile or compiled pack that breaks the schema's patterns refuses the whole pack. A receiver **MUST NOT** try to escape or repair it. Two notes for implementers:
+   **Refuse, don't escape.** A string from a profile or compiled pack that breaks the schema's patterns refuses the whole pack. A receiver **MUST NOT** try to escape or repair it. Notes for implementers:
 
    - **Font family names are the one free text that reaches CSS.** A receiver **MUST** write each as a serialised CSS string (CSSOM's "serialize a string": quoted, with `"`, `\` and control characters escaped) or set it through the CSSOM or `FontFace`, never by joining strings. Generic families stay unquoted keywords. The system names `-apple-system` and `BlinkMacSystemFont` are plain identifiers and stay unquoted too, as style sheets write them.
+   - **An id is not a CSS name.** A token path holds dots, so `@keyframes motion.enter` is invalid. A receiver that writes an animation or effect id into CSS **MUST** write `ice-<pack id>__<id>`, with every dot as `_`: `ice-glacier__motion_enter`. Pack ids and token paths can't hold a `_`, so two ids never get the same name, in one pack or across two, and none meets the app's own. `cssName()` in `src/webplan.ts` is the reference.
+   - **Everything else that is free text stays out of CSS.** Option values, layout parameters, haptics, preference labels, a pack's name, author and licence are never written into a style sheet. Where the page needs one (an option as an attribute), the receiver sets it through the DOM.
    - **`$` isn't always the end of the string.** The schema's patterns are ECMAScript, where `$` matches only at the very end. In other engines (QML's C++ side with `QRegularExpression`, Kotlin's `Regex`) `$` also matches before a final newline, so `name\n` would pass. QML and Compose receivers match the whole string (`QRegularExpression::anchoredPattern` or `\z`; `matchEntire`).
 
    If an app styles a pinned element itself with higher specificity, its own value wins there.

@@ -119,7 +119,8 @@ function compileChecked(source: PackSource, opts: CompileOptions): CompileResult
       effects[p] = {
         use: ef.use,
         intensity: dflt.resolution.get(p)!.value as number,
-        ...(ef.parameters ? { parameters: ef.parameters } : {}),
+        // a reference stays the token's path, so the receiver takes the active variant's value
+        ...(ef.parameters ? { parameters: Object.fromEntries(Object.entries(ef.parameters).map(([k, v]) => [k, aliasTarget(v) ?? v])) } : {}),
         fallback: ef.fallback === 'none' ? 'none' : aliasTarget(ef.fallback)!,
         ...(ef.cost ? { cost: ef.cost } : {}),
       };

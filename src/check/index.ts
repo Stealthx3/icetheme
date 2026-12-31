@@ -105,6 +105,10 @@ function checkColorObjects(model: PackModel, add: Add) {
     Object.values(c).forEach((x) => visit(x, where));
   };
   for (const d of model.union.values()) { visit(d.value, `${d.file}#${d.path}`); visit(d.ext, `${d.file}#${d.path}`); }
+  for (const v of model.variants) for (const d of v.resolution.defs.values()) for (const [k, p] of Object.entries<any>((d.ext['org.icesuite.effect'] as any)?.parameters ?? {})) {
+    const to = aliasTarget(p), type = to ? v.resolution.get(to)?.type : undefined; // rule refs reports a missing one
+    if (type && !['color', 'number', 'dimension', 'duration'].includes(type)) add('schema', `${d.path}: effect parameter ${k} refers to a ${type}; it takes a color, number, dimension or duration`, d.file);
+  }
   for (const v of model.variants) for (const d of v.resolution.defs.values()) { // a relative length needs a dimension to fall back to
     const type = d.ext['org.icesuite.relative'] ? v.resolution.get(d.path)?.type : undefined;
     if (type && type !== 'dimension') add('schema', `${d.path}: org.icesuite.relative goes on a dimension, not a ${type}`, d.file);

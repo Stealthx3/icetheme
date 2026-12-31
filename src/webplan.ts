@@ -163,6 +163,11 @@ export function blockPlan(doc: any, profile: any, receiver: ReceiverLike = 'web'
 
 /** CSSOM's "serialize a string": the only way a family name, the one free text that reaches CSS, is written. */
 export const cssString = (s: string) => `"${s.replace(/[\u0000-\u001f\u007f"\\]/g, (c) => (c === '\0' ? '\ufffd' : c === '"' || c === '\\' ? `\\${c}` : `\\${c.charCodeAt(0).toString(16)} `))}"`;
+/**
+ * The CSS name of a pack's animation or effect (R4): `ice-<pack>__<id>`, dots as `_`. Neither a pack id nor a token
+ * path may hold a `_`, so two different ones never get the same name.
+ */
+export const cssName = (packId: string, id: string) => `ice-${packId.replace(/\./g, '_')}__${id.replace(/\./g, '_')}`;
 const SYSTEM_NAMES = new Set(['-apple-system', 'blinkmacsystemfont']);
 
 /**

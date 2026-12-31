@@ -194,7 +194,7 @@
         "fill": { "enum": ["none", "forwards", "backwards", "both"] },
         "cost": { "enum": ["light", "heavy"] },
         "reduced": { "anyOf": [ { "const": "none" }, { "$ref": "#/$defs/alias" } ], "description": "`none`, or a reference to another animation token used under `motion: reduced`" },
-        "trigger": { "type": "string", "description": "When the app plays it, from the profile's animation hooks (for example `focus.enter`, `screen.enter`)" }
+        "trigger": { "type": "string", "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)*$", "description": "When the app plays it, from the profile's animation hooks (for example `focus.enter`, `screen.enter`)" }
       },
       "additionalProperties": false
     },
@@ -205,7 +205,7 @@
       "required": ["use", "fallback"],
       "properties": {
         "use": { "type": "string", "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9-]+)*$", "description": "A registered effect name, such as `glass`, `crt`, `shimmer` or `parallax`; app-only effects are `app.<app>.<name>`" },
-        "parameters": { "type": "object", "additionalProperties": { "type": ["number", "string", "boolean"] } },
+        "parameters": { "type": "object", "propertyNames": { "pattern": "^[A-Za-z][A-Za-z0-9-]*$" }, "additionalProperties": { "anyOf": [ { "type": ["number", "boolean"] }, { "$ref": "#/$defs/colorOrRef" } ] }, "description": "Numbers, booleans, colours, or a reference to a `color`, `number`, `dimension` or `duration` token. No free text" },
         "fallback": { "anyOf": [ { "const": "none" }, { "$ref": "#/$defs/alias" } ], "description": "Another effect token, an animation token, or `none`" },
         "cost": { "enum": ["light", "heavy"] }
       },

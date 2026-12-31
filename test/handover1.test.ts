@@ -14,7 +14,7 @@ import { compile, compiledBytes } from '../src/compile.ts';
 import { main } from '../src/cli.ts';
 import { fitReport, fitGotWorse, verifyCompiled } from '../src/fit.ts';
 import { validateProfile, profileCheck, readCatalog } from '../src/profile.ts';
-import { documentValues } from '../src/webplan.ts';
+import { cssName, documentValues } from '../src/webplan.ts';
 import { ROOT, registry } from '../src/spec.ts';
 
 const read = (rel: string) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
@@ -323,4 +323,39 @@ test('row 15: a colour the app works out itself is no target, and its role is no
     [{ ...ink, from: ['color.nope'] }, /not a colour role/], [{ ...ink, from: ['color.text.on-accent'] }, /can't be worked out from the role/],
   ] as [any, RegExp][]) assert.match(errors(p([bad])), message);
   assert.match(errors(p([ink, { ...ink, name: 'b' }])), /twice/);
+});
+
+// ---- free text that a receiver might write into CSS ----
+
+test('an animation or effect id becomes a valid CSS name that no other id gets', () => {
+  assert.equal(cssName('glacier', 'motion.enter'), 'ice-glacier__motion_enter');
+  const packs = ['a-b', 'a.b.c', 'a-b.c.d', 'a.b-c.d'], ids = ['enter', 'a.b', 'a-b', 'a.b.c', 'a-b.c', 'a.b-c', 'b.c', '-', '--.a'];
+  const names = packs.flatMap((p) => ids.map((i) => cssName(p, i)));
+  assert.equal(new Set(names).size, names.length);
+  for (const n of names) assert.match(n, /^ice-[a-z0-9_-]+$/);
+});
+
+test('triggers, animation hooks, effect parameters and the pack id hold no free text', () => {
+  const evil = 'x;}body{display:none';
+  const source = (parameters: any, trigger = 'card.appear') => sample(() => {}, {}, (t) => {
+    t.fx = { glow: { $type: 'number', $value: 1, $extensions: { 'org.icesuite.effect': { use: 'glass', fallback: 'none', parameters } } } };
+    t.enter = { $type: 'transition', $value: { duration: { value: 1, unit: 'ms' }, delay: { value: 0, unit: 'ms' }, timingFunction: [0, 0, 1, 1] }, $extensions: { 'org.icesuite.animation': { keyframes: [{ offset: 0, opacity: 0 }, { offset: 1, opacity: 1 }], cost: 'light', reduced: 'none', trigger } } };
+  });
+  const problems = (s: ReturnType<typeof sample>) => s.check().filter((f) => f.severity === 'error' && f.rule !== 'trust').map((f) => f.message).join('\n');
+  const red = { colorSpace: 'srgb', components: [1, 0, 0] };
+  const good = source({ blur: 24, on: true, tint: red, edge: '{color.accent}' });
+  assert.equal(problems(good), '');
+  const { compiled } = good.compile();
+  assert.deepEqual(compiled.effects['fx.glow'].parameters, { blur: 24, on: true, tint: red, edge: 'color.accent' });
+  assert.deepEqual(verifyCompiled(compiled), []);
+  assert.notEqual(problems(source({ a: evil })), '');
+  assert.notEqual(problems(source({ [evil]: 1 })), '');
+  assert.notEqual(problems(source({}, evil)), '');
+  assert.match(problems(source({ a: '{font.body}' })), /refers to a fontFamily/);
+  assert.notEqual(problems(source({ a: '{color.nope}' })), '');
+  for (const fn of [(d: any) => { d.effects['fx.glow'].parameters.a = evil; }, (d: any) => { d.effects['fx.glow'].parameters[evil] = 1; }, (d: any) => { d.effects['fx.glow'].parameters.a = { x: evil }; }, (d: any) => { d.animations.enter.trigger = evil; }, (d: any) => { d.pack.id = evil; }]) {
+    const d = structuredClone(compiled); fn(d);
+    assert.ok(verifyCompiled(d).some((p) => p.rule === 'schema'), String(fn));
+  }
+  assert.notEqual(errors({ ...profile, animationHooks: [evil] }), '');
 });

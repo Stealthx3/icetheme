@@ -188,6 +188,7 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
   - **Audio (11):** optional for the web receiver, played by the app's own player. A declined or missing sound or music keeps the app's own, on every receiver; the registry said silence for music.
   - **App-computed colours (15):** final values first, then the app's own work, in one switch. `appComputed` lists them; a role one stands in for stays `applied`, with the fact in `how` (by claude).
   - **Pins:** also written for scope elements inside the pinned one, raised by repeating `:root` so no block above beats them (by claude).
+  - **Names in CSS:** `ice-<pack id>__<id>`, dots as `_`. An effect parameter that refers to a token keeps its path in the compiled pack, so it follows the active variant (by claude).
   - **Asking again (R9):** only when an item or finding got worse than in the report the user accepted for the same pack hash. Until they answer, the built-in default is drawn (by claude).
   - **App fonts (13):** a profile's `appFonts` names what the app itself supplies.
 

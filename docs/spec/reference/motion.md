@@ -21,7 +21,7 @@ A keyframe animation **rides on a `transition` token**: the token's value gives 
 | `cost` | yes | `light` or `heavy`. `heavy` when it animates `blur`, shadows or backdrop filters (policy `heavyProperties`) |
 | `iterations` | no | 1–100 or `infinite`; an infinite animation needs `reduced` |
 | `direction`, `fill` | no | As in CSS and the Web Animations API |
-| `trigger` | no | Where the app plays it, from the app profile's `animationHooks` (`focus.enter`, `screen.enter`, `card.appear`) |
+| `trigger` | no | Where the app plays it, from the app profile's `animationHooks` (`focus.enter`, `screen.enter`, `card.appear`). 0.2: written like a token path |
 
 Policy limits: at most 3 flashes a second (WCAG 2.3.1, rule `flash`), at most 10 seconds per animation. Family `animations`, all trust levels.
 
@@ -29,13 +29,15 @@ Policy limits: at most 3 flashes a second (WCAG 2.3.1, rule `flash`), at most 10
 
 An engine effect **rides on a `number` token** whose value is the effect's intensity (0–1); `$extensions["org.icesuite.effect"]` gives `use` (a registered name such as `glass`, `crt`, `shimmer`, `parallax`, or `app.<app>.<name>`), `parameters`, `fallback` (another effect, an animation, or `none`) and `cost`. Effects are drawn by the receiver's own code, never the pack's. Family `effects`, **trusted and above**.
 
+**0.2:** a parameter is a number, a boolean, a colour, or a reference to a `color`, `number`, `dimension` or `duration` token (`"tint": "{color.accent}"`). Free text is refused.
+
 ## Motion libraries
 
 A pack lists motion-library packs in `imports` and references their animations with the library's pack id as prefix: `{org.icesuite.motion.card-rise}`. The compiler copies what is used into the compiled pack.
 
 ## In the compiled pack
 
-`animations` holds each animation flattened: `duration` and `delay` in milliseconds, `timingFunction`, resolved `keyframes`, `cost`, `reduced` (an animation id or `none`) and `trigger`. `effects` holds `use`, `intensity`, `parameters`, `fallback` and `cost`.
+`animations` holds each animation flattened: `duration` and `delay` in milliseconds, `timingFunction`, resolved `keyframes`, `cost`, `reduced` (an animation id or `none`) and `trigger`. `effects` holds `use`, `intensity`, `parameters`, `fallback` and `cost`. A parameter that refers to a token holds its path, and the receiver takes the active variant's value. Ids are token paths; receiver standard R4 says how one becomes a CSS name.
 
 ## Receivers
 

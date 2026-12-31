@@ -88,7 +88,7 @@
     "screens": { "type": "array", "items": { "type": "string" }, "description": "Screen ids scripted actions may name" },
     "regions": { "type": "array", "items": { "type": "string" }, "description": "Region ids actions and animations may target; reserved commands' elements are never regions" },
     "states": { "type": "array", "items": { "type": "string" }, "description": "State names `set-state` may set" },
-    "animationHooks": { "type": "array", "items": { "type": "string" }, "description": "Where the app plays pack animations, such as `focus.enter`, `screen.enter`, `card.appear`" },
+    "animationHooks": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)*$" }, "description": "Where the app plays pack animations, such as `focus.enter`, `screen.enter`, `card.appear`" },
     "effects": { "type": "array", "items": { "type": "string" }, "description": "Engine effect names the app's receiver provides" },
     "capabilities": {
       "type": "object",
