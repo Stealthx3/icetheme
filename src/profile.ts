@@ -44,6 +44,9 @@ function knownContexts(m: string): Set<string> | null {
 /** The role ids a fallback or derivation names. */
 const rolesIn = (f: any): string[] => (f ? ['role', 'of', 'toward', 'base', 'against'].map((k) => f[k]).filter((x) => typeof x === 'string') : []);
 
+/** Whether a value has the resolved shape of a token type, as a compiled pack would hold it. */
+const valueOf = (value: unknown, type: string) => !validate('compiled-pack.schema.json#/$defs/resolved', { type, value }).length;
+
 /** The schema, then what the schema can't say: every id and name the profile uses exists. Empty when valid. */
 export function validateProfile(profile: any): ProfileProblem[] {
   if (profile === null || typeof profile !== 'object' || Array.isArray(profile)) return [{ rule: 'schema', message: 'an app profile is a JSON object' }];
@@ -96,8 +99,12 @@ export function validateProfile(profile: any): ProfileProblem[] {
   (profile.appTokens ?? []).forEach((a: any, j: number) => {
     if (!own(a.path)) bad(`app token ${a.path} is outside app.${app}.`, `/appTokens/${j}/path`);
     for (const r of rolesIn(a.fallback)) if (!roleType.has(r)) bad(`unknown role ${r} in ${a.path}'s fallback`, `/appTokens/${j}/fallback`);
+    if (a.fallback && 'value' in a.fallback && !valueOf(a.fallback.value, a.type)) bad(`${a.path}'s fallback value isn't a ${a.type}`, `/appTokens/${j}/fallback/value`);
   });
-  (profile.derive ?? []).forEach((d: any, j: number) => { for (const r of rolesIn(d.from)) if (!roleType.has(r)) bad(`unknown role ${r} in derive ${j}`, `/derive/${j}/from`); });
+  (profile.derive ?? []).forEach((d: any, j: number) => {
+    if ('value' in d.from && !['color', 'dimension', 'number'].some((t) => valueOf(d.from.value, t))) bad(`derive ${j}'s value is no colour, dimension or number`, `/derive/${j}/from/value`);
+    for (const r of rolesIn(d.from)) if (!roleType.has(r)) bad(`unknown role ${r} in derive ${j}`, `/derive/${j}/from`);
+  });
   const writes = new Set(targets.map((t) => t.name)), stood = new Set<string>();
   (profile.appComputed ?? []).forEach((c: any, j: number) => { // exchange row 15
     const at = `/appComputed/${j}`;

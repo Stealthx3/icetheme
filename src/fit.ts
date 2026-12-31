@@ -353,6 +353,9 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
     for (const [k, a] of Object.entries<any>(doc.animations ?? {})) push('animation', k, 'animations', () => (profile && a.trigger && !(profile.animationHooks ?? []).includes(a.trigger) ? { kind: 'animation', id: k, status: 'declined', why: `${app} has no ${a.trigger} hook`, family: 'animations' } : null));
     for (const [k, e] of Object.entries<any>(doc.effects ?? {})) push('effect', k, 'effects', () => {
       const known: string[] = [...(receiver.effects ?? []), ...(profile?.effects ?? [])];
+      // a parameter that names a token some variant lacks has no value to give the effect
+      const lost = Object.values<any>(e.parameters ?? {}).filter((x) => typeof x === 'string' && Object.keys(doc.variants).some((v) => !(x in doc.variants[v]) && !(x in (doc.overlays?.[rid]?.[v] ?? {}))));
+      if (lost.length) return { kind: 'effect', id: k, status: 'declined', why: `the pack has no ${lost.join(', ')}, which the effect needs`, family: 'effects' };
       if (known.includes(e.use)) return null;
       return { kind: 'effect', id: k, status: e.fallback === 'none' ? 'declined' : 'adapted', ...(e.fallback !== 'none' ? { how: `fallback ${e.fallback}` } : {}), why: `the ${rid} receiver has no ${e.use} effect`, family: 'effects' } as FitItem;
     });

@@ -7,13 +7,13 @@ import path from 'node:path';
 import type { PackModel, Finding } from '../model.ts';
 import { leavesPack, manifestPaths, resolutionFor } from '../model.ts';
 import { aliasesIn, aliasTarget, roleById, type Resolution, type Resolved } from '../tokens.ts';
-import { contrast, composite, srgbColor, type Color } from '../color.ts';
+import { contrast, composite, luminance, srgbColor, toSrgb, type Color } from '../color.ts';
 import { fromWoff2, readSfnt } from '../fonts.ts';
 import { policy, roles, vocabulary, ruleById, capabilitiesOf, type State, type Trust } from '../spec.ts';
 import { familiesUsed } from '../families.ts';
 import { cssProblems } from './css.ts';
 import { svgProblems, svgSize, pngSize } from './svg.ts';
-import { parseWav, measurePcm, measureWithFfmpeg, type Loudness } from '../audio.ts';
+import { isAudio, parseWav, measurePcm, measureWithFfmpeg, type Loudness } from '../audio.ts';
 import { MAX_VARIANTS } from '../resolver.ts';
 
 export interface CheckOptions { state: State; trust: Trust; /** Measure audio (default true). */ audio?: boolean }
@@ -216,6 +216,8 @@ function checkVocabulary(model: PackModel, add: Add) {
     if (s.kind === 'image-list' && Array.isArray(v) && s.max && v.length > s.max) add('schema', `slot ${k} takes at most ${s.max} files`, 'theme.json#slots');
   }
   for (const k of [...Object.keys(m.sounds ?? {}), ...Object.keys(m.haptics ?? {})]) if (!isApp(k) && !vocabulary.soundEvents.some((s: any) => s.id === k)) add('schema', `unknown sound event ${k}`, 'theme.json');
+  // sounds and music are what their names say, before any player opens them (R7)
+  for (const { path: p, field } of manifestPaths(m)) if (/^(sounds|slots)\./.test(field) && ['ogg', 'opus', 'mp3', 'wav'].includes(path.posix.extname(p).slice(1).toLowerCase()) && !leavesPack(p) && model.source.has(p) && !isAudio(path.posix.extname(p).slice(1), model.source.read(p))) add('schema', `${p} is not the audio its name says`, `theme.json#${field}`);
   for (const mod of [...model.plan.modifiers, ...(model.plan.receiver ? [model.plan.receiver] : [])]) {
     const v = vocabulary.modifiers[mod.name];
     if (!v || v.open) continue;
@@ -240,13 +242,25 @@ const UNDER: Record<string, string[]> = {
  * The opaque colours a surface role really shows as (exchange row 3): a translucent one is composited over everything
  * it may lie on. A translucent backdrop has the app's image or window behind it, so it counts over black and over white.
  */
-export function groundsOf(id: string, col: (id: string) => Color | null): Color[] {
+export const groundsOf = (id: string, col: (id: string) => Color | null): Color[] => stacksOf(id, col).flat();
+
+/** `groundsOf`, one entry per thing the surface may lie on: a single colour, or the two extremes of everything it can show as. */
+function stacksOf(id: string, col: (id: string) => Color | null): Color[][] {
   const c = col(id);
   if (!c) return [];
-  if ((c.alpha ?? 1) >= 1) return [c];
-  const under = (UNDER[id] ?? []).flatMap((u) => groundsOf(u, col));
-  const below = under.length ? under : [srgbColor([0, 0, 0]), srgbColor([1, 1, 1])];
-  return below.map((b) => srgbColor(composite(c, b)));
+  if ((c.alpha ?? 1) >= 1) return [[c]];
+  const under = (UNDER[id] ?? []).flatMap((u) => stacksOf(u, col));
+  const below = under.length ? under : [[srgbColor([0, 0, 0]), srgbColor([1, 1, 1])]];
+  return below.map((stack) => stack.map((b) => srgbColor(composite(c, b))));
+}
+
+/** The worst contrast of `fg` on a surface role. Between two extremes the surface can take any luminance, so text whose own lies there can vanish: 1:1. */
+export function worstContrast(fg: Color, bg: string, col: (id: string) => Color | null): number {
+  const own = luminance(toSrgb(fg));
+  return Math.min(...stacksOf(bg, col).map((stack) => {
+    const lit = stack.map((b) => luminance(toSrgb(b)));
+    return stack.length > 1 && own >= Math.min(...lit) && own <= Math.max(...lit) ? 1 : Math.min(...stack.map((b) => contrast(fg, b)));
+  }));
 }
 
 function checkContrast(model: PackModel, add: Add) {
@@ -265,9 +279,9 @@ function checkContrast(model: PackModel, add: Add) {
     ];
     for (const [fg, bg, min, applies] of pairs) {
       if (!applies) continue;
-      const a = col(fg), grounds = groundsOf(bg, col);
-      if (!a || !grounds.length) continue;
-      const ratio = Math.min(...grounds.map((b) => contrast(a, b)));
+      const a = col(fg);
+      if (!a || !col(bg)) continue;
+      const ratio = worstContrast(a, bg, col);
       if (ratio + 1e-9 < min) add('contrast', `${fg} on ${bg} is ${ratio.toFixed(2)}:1, needs ${min}:1${v.key === 'default' ? '' : ` (variant ${v.key})`}`, 'tokens');
     }
   }
@@ -457,8 +471,11 @@ export function faceFor(list: string[], shipped: Set<string>, systemFonts = fals
   return list.find((f) => shipped.has(f.toLowerCase())) ?? (systemFonts ? list[0] : list.find((f) => isGeneric(f))) ?? null;
 }
 
-/** Whether an SPDX expression lets copies go without a text or notice: some `OR` choice whose every part does. */
-const noticeFree = (expression: string) => expression.replace(/[()]/g, ' ').split(/\sOR\s/i).some((choice) => choice.split(/\sAND\s/i).every((x) => (policy.licenses.noticeFree as string[]).includes(x.trim())));
+/**
+ * Whether an SPDX expression lets copies go without a text or notice: some `OR` choice whose every part does. A bracketed
+ * expression that mixes AND and OR isn't worked out, so it always needs its file: `(MIT OR CC0-1.0) AND MIT` isn't free.
+ */
+const noticeFree = (expression: string) => !(/[()]/.test(expression) && /\sAND\s/i.test(expression) && /\sOR\s/i.test(expression)) && expression.replace(/[()]/g, ' ').split(/\sOR\s/i).some((choice) => choice.split(/\sAND\s/i).every((x) => (policy.licenses.noticeFree as string[]).includes(x.trim())));
 
 /** Rule `license-files` (exchange rows 2 and 8): what a licence wants in every copy is in the pack, so compiled packs carry it. */
 function checkLicenseFiles(model: PackModel, add: Add) {

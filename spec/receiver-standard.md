@@ -172,6 +172,8 @@ A receiver **MUST** build the values it applies in this order, each layer overri
 
 The plan's wording "base, receiver overlay, active contexts" is the same order: the compiler has already folded the pack's contexts into its variants, so the receiver picks the variant first.
 
+**0.2: effect parameters.** A parameter that is a string names a token, whose value comes from the active variant and the receiver's overlay. If any variant lacks that token, the receiver **MUST** decline the effect and play nothing for it.
+
 **0.2: gradients.** A gradient token has no direction; the app gives it. Where neither the profile's `angle` nor the app's own drawing gives one, every receiver (web, QML and Compose) draws it from top to bottom, the first stop at the top. That is CSS's own default (180 degrees).
 
 **0.2: relative lengths.** A `dimension` with `relative` is written on the web as that length (`1.1em`, `50%`), and its `value` is ignored. Every other receiver uses `value` and reports the length as `adapted`.
@@ -192,7 +194,7 @@ The plan's wording "base, receiver overlay, active contexts" is the same order: 
   - the app's own brand art is `adapted`.
 - **0.2, fonts:** family names are compared without regard to case. A **pack font** is one this receiver registered from the pack; one it declined or couldn't load doesn't count.
   - **A receiver whose platform picks a font for each character (the web)** **MUST** write the pack's whole list, in order, and after it the app's own list: the value the target has without a pack. It changes only the names of pack fonts, to their namespaced ones (R7); a declined font keeps its original name. Ending the list early would lose characters, since a list may start with a font that has only flags, as IceRom's does. Ending it without the app's list would give the browser's default where nothing in it is installed.
-  - **A receiver that must pick one family (QML, whose `font.family` takes a single name, and Compose)** takes the first pack font in the list, or a font the app itself supplies (`appFonts` in its profile), then the first installed family if it can load fonts by name (`systemFonts`), then the first generic family, then the app's own font. It skips a declined font.
+  - **A receiver that must pick one family (QML, whose `font.family` takes a single name, and Compose)** takes the first pack font in the list, or a font the app itself supplies (`appFonts` in its profile, read only when `systemFonts` is false), then the first installed family if it can load fonts by name (`systemFonts`), then the first generic family, then the app's own font. It skips a declined font.
   - `fontStack()` in `src/webplan.ts` is the web reference.
 
 ### R6. Reduced motion
@@ -212,6 +214,7 @@ The plan's wording "base, receiver overlay, active contexts" is the same order: 
 - Extension CSS **MUST** be sanitized again on load with the policy's rules for the pack's trust level, and every SVG asset with the SVG rules; a file that fails is declined, never partly applied.
 - QML extensions load only from `built-in` packs; precompiled shaders (`.qsb`, never source) from `trusted` packs and above. Both load only on the QML receiver.
 - **0.2, text:** any string from a pack shown to a person (a pack's name, a preference label, a licence text) **MUST** be shown as plain text. In QML, `Text` defaults to `AutoText`, which renders rich text and can load remote images, so the receiver sets `textFormat: Text.PlainText`. On the web it uses `textContent`, never `innerHTML`.
+- **0.2, sounds:** before a sound or music file goes to the app's player, the receiver **MUST** check that it starts as the format its extension says: `OggS` for `.ogg` and `.opus`; `RIFF`, then `WAVE` at byte 8, for `.wav`; `ID3` or an MPEG Layer III frame header for `.mp3`. Players look at the content and not the name, so a playlist saved as `.ogg` could send one to an outside address. A file that fails is declined. `isAudio()` in `src/audio.ts` is the reference.
 - **0.2, licences:** a receiver **MUST** make a pack's licence texts (`licenseFiles`, `fonts[].licenseFile`) readable from the pack's details, beside its name and author. It draws nothing else from them.
 - **0.2, fonts:** a pack's fonts **MUST** be registered under a name of the receiver's own making (namespaced per pack), so a pack can never replace a font the app relies on, such as its icon font.
 

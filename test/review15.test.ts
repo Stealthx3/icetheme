@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { verifyCompiled, limitProblems, fitReport, fitGotWorse } from '../src/fit.ts';
 import { MEDIA } from '../src/compile.ts';
@@ -10,6 +11,10 @@ import { ROOT, policy, vocabulary } from '../src/spec.ts';
 import { packHash } from '../src/hash.ts';
 import { sample } from './helpers.ts';
 import { validateProfile } from '../src/profile.ts';
+import { documentValues } from '../src/webplan.ts';
+import { worstContrast } from '../src/check/index.ts';
+import { isAudio } from '../src/audio.ts';
+import { main } from '../src/cli.ts';
 import { pinCases, planOf } from './pin-cases.ts';
 import { element, drawn } from './css-match.ts';
 
@@ -188,4 +193,75 @@ test('7: a contrast that rose is better, not new; one that fell is worse, howeve
   const bad = structuredClone(doc); bad.variants.default['color.text'] = { type: 'color', value: { colorSpace: 'srgb', components: [0.5, 0.5, 0.5] } }; bad.hash = packHash(bad);
   const found = fitReport(bad, web, { profile: { ...example, fixedPairs: [{ role: 'color.text', against: '#808080', layer: 'role-on-top', where: 'test', why: 'test' }] }, trust: 'untrusted' }).findings;
   assert.ok(found?.length && found.every((f: any) => typeof f.ratio === 'number' && f.variant), JSON.stringify(found));
+});
+
+test('8 and 9: nothing in a profile that reaches the page is free text, and the browser bar follows what is drawn', () => {
+  const p = read('spec/examples/app-profile.icerom.json'), said = (more: any) => validateProfile({ ...p, ...more }).map((x) => x.message).join('\n');
+  for (const ok of ['--ice-', '--x-1-', '---']) assert.doesNotMatch(said({ targetPrefix: ok, aliases: undefined }), /targetPrefix/, ok);
+  for (const bad of ['--', '--ice', 'ice-', '--ice-;}x{-', '--Ice-']) assert.match(said({ targetPrefix: bad, aliases: undefined }), /targetPrefix must match pattern/, bad);
+  const bar = p.appTokens.find((a: any) => a.targets?.includes('meta:theme-color'));
+  const withFallback = (fallback: any) => ({ appTokens: p.appTokens.map((a: any) => (a === bar ? { ...bar, fallback } : a)) });
+  const red = { colorSpace: 'srgb', components: [1, 0, 0] };
+  assert.equal(said(withFallback({ value: red })), '');
+  for (const bad of ['red;}', 4, { ...red, hex: '"><script>' }, { value: 1, unit: 'px' }]) assert.match(said(withFallback({ value: bad })), /fallback value isn't a color/, JSON.stringify(bad));
+  assert.match(said({ derive: [{ target: '--r-x', from: { value: 'x;}body{' } }] }), /no colour, dimension or number/);
+  assert.match(said(withFallback({ derive: 'contrast-pick', against: 'color.accent', candidates: ['x;}'] })), /must/);
+  const doc = sample(() => {}).compile().compiled;
+  for (const v of Object.values<any>(doc.variants)) delete v[bar.path];
+  assert.equal(documentValues(doc, { ...p, ...withFallback({ value: { ...red, hex: '#00ff00' } }) })['meta:theme-color'], '#ff0000', 'from the components');
+  const fixed = { ...p, ...withFallback({ role: 'color.background' }), contexts: { ...p.contexts, scheme: { source: 'fixed', value: 'light' } } };
+  const light = documentValues(doc, { ...p, ...withFallback({ role: 'color.background' }) }, { scheme: 'light' })['meta:theme-color'];
+  assert.notEqual(light, documentValues(doc, { ...p, ...withFallback({ role: 'color.background' }) }, { scheme: 'dark' })['meta:theme-color']);
+  assert.equal(documentValues(doc, fixed, { scheme: 'dark' })['meta:theme-color'], light, 'an app fixed at light');
+});
+
+test('10: a bracketed licence that mixes AND and OR needs its file', () => {
+  const found = (license: string) => sample((m) => { m.license = license; }).check().filter((f) => f.rule === 'license-files').length;
+  assert.equal(found('(CC0-1.0 OR 0BSD)'), 0);
+  assert.equal(found('MIT AND 0BSD OR CC0-1.0'), 0, 'AND binds first without brackets');
+  for (const l of ['(MIT OR CC0-1.0) AND MIT', 'MIT AND (CC0-1.0 OR MIT)', 'CC0-1.0 OR (MIT AND 0BSD)']) assert.equal(found(l), 1, l);
+});
+
+test('11: icetheme verify looks at the size before it reads', () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ice-verify-')), 'compiled.json');
+  fs.writeFileSync(file, ''); fs.truncateSync(file, policy.receiver.maxCompiledBytes + 1);
+  const said: string[] = [], log = console.log, read = fs.readFileSync;
+  let opened = false;
+  console.log = (x: string) => { said.push(x); };
+  (fs as any).readFileSync = (f: any, ...rest: any[]) => { if (f === file) opened = true; return (read as any)(f, ...rest); };
+  try { assert.equal(main(['verify', file]), 1); } finally { console.log = log; (fs as any).readFileSync = read; }
+  assert.match(said.join('\n'), /over the \d+-byte limit/);
+  assert.equal(opened, false);
+});
+
+test('12: a sound is what its name says, not a playlist', () => {
+  const playlist = '#EXTM3U\nhttp://192.0.2.1/x\n';
+  const said = (file: string, data: string | Buffer) => errorsOf(sample((m) => { m.sounds.select = file; }, { [file]: data }));
+  assert.match(said('assets/sounds/x.ogg', playlist), /x\.ogg is not the audio its name says/);
+  assert.match(errorsOf(sample((m) => { m.slots['music.ambient'] = 'assets/x.mp3'; }, { 'assets/x.mp3': playlist })), /not the audio/);
+  const mp3 = [[0xff, 0xfb, 0x90, 0], [0xff, 0xf3, 0x40, 0]];
+  for (const [ext, bytes] of [['ogg', 'OggS'], ['opus', 'OggS'], ['wav', 'RIFF1234WAVE'], ['mp3', 'ID3\x04'], ...mp3.map((b) => ['mp3', String.fromCharCode(...b)])]) assert.ok(isAudio(ext, Buffer.from(bytes, 'latin1')), ext);
+  for (const [ext, bytes] of [['ogg', 'RIFF1234WAVE'], ['wav', 'RIFF1234AVI '], ['mp3', playlist], ['mp3', '\xff\xfe#\x00E\x00'], ['mp3', ''], ['m3u', playlist]]) assert.ok(!isAudio(ext, Buffer.from(bytes, 'latin1')), `${ext} ${bytes}`);
+});
+
+test('14: an effect whose parameter names a token the pack lacks is declined', () => {
+  const doc = sample(() => {}, {}, (t) => { t.fx = { glow: { $type: 'number', $value: 1, $extensions: { 'org.icesuite.effect': { use: 'glass', fallback: 'none', cost: 'light', parameters: { edge: '{color.accent}' } } } } }; }).compile().compiled;
+  const receiver = { ...read('spec/examples/receiver.web.json'), effects: ['glass'] };
+  receiver.capabilities.effects = 1;
+  const item = (d: any) => fitReport(d, receiver, { trust: 'built-in' }).items.find((i: any) => i.kind === 'effect' && i.id === 'fx.glow');
+  assert.equal(item(doc).status, 'applied');
+  const lacking = structuredClone(doc); lacking.effects['fx.glow'].parameters.edge = 'color.nope'; lacking.hash = packHash(lacking);
+  assert.deepEqual([item(lacking).status, /has no color\.nope/.test(item(lacking).why)], ['declined', true]);
+});
+
+test('contrast: text whose luminance a translucent backdrop can reach counts as 1:1', () => {
+  const grey = (x: number, alpha = 1) => ({ colorSpace: 'srgb', components: [x, x, x], alpha });
+  const on = (bg: any) => (id: string) => (id === 'color.background' ? bg : null);
+  // half-transparent black shows anything from black to mid grey
+  assert.equal(worstContrast(grey(0.3), 'color.background', on(grey(0, 0.5))), 1);
+  assert.ok(worstContrast(grey(1), 'color.background', on(grey(0, 0.5))) > 3);
+  assert.ok(worstContrast(grey(0.3), 'color.background', on(grey(0))) > 1.5, 'an opaque one shows only itself');
+  // two opaque surfaces have nothing between them
+  const cards: Record<string, any> = { 'color.background': grey(0), 'color.surface': grey(1), 'color.surface.raised': grey(0.5, 0.2) };
+  assert.ok(worstContrast(grey(0.5), 'color.surface.raised', (id) => cards[id] ?? null) > 1.2);
 });

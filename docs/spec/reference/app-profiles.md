@@ -33,7 +33,7 @@ An **app profile** describes one app as **data only**: which shared roles and ap
 | `fixedPairs` | 0.2: roles drawn against one of the app's own fixed colours, which rule `contrast-app` checks |
 | `partial` | 0.2: parts of the app a pack reaches only partly, reported as `adapted: partial`. With `when` (`{layout}` or `{option: {id: value}}`), only when the pack picks that layout preset or option value, such as an IceFin Player theme not yet converted. Without `when`, always |
 | `appComputed` | 0.2: colours the app works out itself from the final values, such as IceBreaker's `accentInk`: `{name, role?, from, when?, why}`. None is a target, except one marked `when: "user-override"`, which the app works out only while the user overrides one of `from` (IceBreaker's `cs.primaryContainer`). A `role` it stands in for has no targets and doesn't count as missing; the fit report names it in `how`, and says `adapted` when the pack gives that role itself. The app computes once for the active contexts and once for each pin. The order is receiver standard R4 |
-| `appFonts` | 0.2: font families the app itself always supplies, such as IceRom's `Twemoji Country Flags`. Fit reports don't count them as missing |
+| `appFonts` | 0.2: font families the app itself always supplies, such as IceRom's `Twemoji Country Flags`. Fit reports don't count them as missing. Read only where the receiver's `systemFonts` is false |
 | `neutralArt` | 0.2: slots for which the app can draw neutral art in the pack's colours when a pack leaves them empty. Not the `brand.*` slots: the app's logo and icon always stay unless the pack supplies one |
 
 ## Targets

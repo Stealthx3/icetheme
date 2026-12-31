@@ -7,6 +7,22 @@ import { spawnSync } from 'node:child_process';
 export interface Pcm { sampleRate: number; channels: Float64Array[] }
 export interface Loudness { integratedLufs: number; truePeakDbtp: number; seconds: number; method: 'native' | 'ffmpeg' }
 
+/**
+ * Whether a file starts as the audio format its extension says (R7). Players look at the content, not the name: a
+ * playlist saved as `.ogg` could send one to an address outside the pack.
+ */
+export function isAudio(ext: string, buf: Uint8Array): boolean {
+  const at = (from: number, s: string) => [...s].every((ch, i) => buf[from + i] === ch.charCodeAt(0));
+  switch (ext.toLowerCase()) {
+    case 'ogg': case 'opus': return at(0, 'OggS');
+    case 'wav': return at(0, 'RIFF') && at(8, 'WAVE');
+    // an ID3v2 tag, or an MPEG audio frame: 11 sync bits, a known version, Layer III (UTF-16 text starts FF FE, which
+    // would read as Layer I), and no reserved bit rate or sample rate
+    case 'mp3': return at(0, 'ID3') || (buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0 && (buf[1] & 0x18) !== 0x08 && (buf[1] & 0x06) === 0x02 && (buf[2] & 0xf0) !== 0xf0 && (buf[2] & 0x0c) !== 0x0c);
+    default: return false;
+  }
+}
+
 export function parseWav(buf: Buffer): Pcm {
   if (buf.length < 12 || buf.toString('ascii', 0, 4) !== 'RIFF' || buf.toString('ascii', 8, 12) !== 'WAVE') throw new Error('not a RIFF/WAVE file');
   let fmt: { format: number; channels: number; rate: number; bits: number } | null = null;

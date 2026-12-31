@@ -6,7 +6,7 @@ _Spec 0.1: 17 December 2026, approved by the owner on 18 December. Spec 0.2: fro
 
 - **App profiles:** target objects, `readsPrefix`, `contexts`, `web.scopes`, `pins`, `keepAppValues`, `fixedPairs`, `partial`, `neutralArt`.
 - **Fit reports:** role coverage, `context` and `region` items, `findings`.
-- **Checker rules:** `contrast-app` and `font-files`.
+- **Checker rules:** `contrast-app`, `font-files`, `license-files` and `relative-length`.
 - **Receiver standard:**
   - R2 met by a structural check, or by the host process;
   - R4's "theme default" for user preferences;

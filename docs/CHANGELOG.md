@@ -17,6 +17,15 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
   - **Row 15, colours the app works out:** the receiver settles the final values first, hands them to the app, and only then does the app compute from them, again after every change. Profiles list such colours in `appComputed`, so fit reports don't count them as missing.
   - **Row 17, pins:** a pin's `values` give a target from an app token that a pack may set per mode; the pinned context's value stands in without it. The fit report names it, and a fixed pair with `screen` (and `target`) is checked with what is drawn there. The user's own choices are written after the pins and win there too. A later pin wins over an earlier one.
   - **Free text and CSS (coordinator):** `cssName` in `src/webplan.ts` turns an animation or effect id into a CSS name no other id gets; a `trigger` and a profile's `animationHooks` are written like token paths; an effect's `parameters` take numbers, booleans, colours and references only, no free text, and at most 16 of them; compiled pack ids follow the manifest's pattern.
+  - **From the review of H1:**
+    - **Pins** reach a scope's element however the two selectors interleave, the root element included; `npm run browser-test` proves it in a real Chrome, in CI too.
+    - **Compiled packs** type every asset by its place (extension and `media`), and `layout`, `preferences`, `actions`, `haptics` and all names by the manifest's rules. They name at most 1024 assets. `checks` may only be the empty list the 0.1 compiler wrote.
+    - **Lengths:** `%` only on `radius.*` and `app.*`, no negative radius or focus width, and rule `relative-length` warns about one nobody draws.
+    - **Fit reports** list what an `adapted` item is `missing`, and findings carry `variant` and `ratio`; `fitGotWorse` compares those, per receiver and app.
+    - **`appComputed`** takes `when: "user-override"`, and no longer hides a role the pack sets itself.
+    - **Sounds** must start as the format their name says (`isAudio` in `src/audio.ts`).
+    - **Contrast:** text whose luminance a translucent backdrop can reach counts as 1:1.
+    - **Smaller:** an overlay's relative length or an effect's token reference stamps a pack 0.2; `targetPrefix` and profile fallback values are checked; `icetheme verify` checks the size first; a bracketed licence with both AND and OR needs its file; an effect naming a token the pack lacks is declined.
   - **From the third reading of #7:** a pin reaches the scope elements inside it; the compiler and `icetheme fit` apply the receivers' size limits; `motion` can be fixed or pinned only at `reduced`; a scope has one `&` at most; and R9 says when to ask the user again (`fitGotWorse` in `src/fit.ts`).
   - **Left from the second reading of #7:** an empty `wallpaper` slot no longer counts as adapted, and `font-files` sees fonts named only in a `receiver` context.
 - Spec 0.2, part 1: app profiles and fit reports (spike gaps G1, G3, G4, G5, G6, G7, G8, G15).

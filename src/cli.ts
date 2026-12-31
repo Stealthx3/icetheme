@@ -138,7 +138,8 @@ export function main(argv: string[]): number {
       }
       case 'verify': {
         need(1);
-        const { problems } = verifyCompiledBytes(fs.readFileSync(args[0]), path.dirname(args[0]));
+        const over = limitProblems({}, fs.statSync(args[0]).size); // before it is read, as a receiver would
+        const problems = over.length ? over : verifyCompiledBytes(fs.readFileSync(args[0]), path.dirname(args[0])).problems;
         for (const p of problems) console.log(`error   ${p.rule.padEnd(14)} ${p.message}`);
         console.log(problems.length ? `${problems.length} problem(s)` : 'compiled pack verified');
         return problems.length ? 1 : 0;

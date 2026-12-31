@@ -183,7 +183,7 @@ test('row 9: only em and %, and only on a dimension', () => {
 // ---- row 11: audio on the web ----
 
 test('row 11: an app that turns audio on gets a pack\'s sounds and music on the web; elsewhere the app keeps its own', () => {
-  const doc = sample((m) => { m.slots['music.ambient'] = 'assets/ambient.ogg'; }, { 'assets/ambient.ogg': 'not decoded here' }).compile().compiled;
+  const doc = sample((m) => { m.slots['music.ambient'] = 'assets/ambient.ogg'; }, { 'assets/ambient.ogg': 'OggS, not decoded here' }).compile().compiled;
   assert.ok('select' in doc.sounds);
   const audio = (p: any) => Object.fromEntries(fitReport(doc, web, { profile: p, trust: 'untrusted' }).items.filter((i: any) => i.id === 'music.ambient' || i.id === 'select' && i.kind === 'sound').map((i: any) => [i.id, i]));
   const plays = { ...profile, slots: [...profile.slots, 'music.ambient'], soundEvents: ['select'], capabilities: { ...profile.capabilities, sounds: 1, music: 1 } };

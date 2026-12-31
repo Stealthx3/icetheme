@@ -16,7 +16,7 @@
 import { selectableContexts, type ReceiverLike } from './fit.ts';
 import { isGeneric } from './check/index.ts';
 import { targetsOf, isDocumentTarget } from './profile.ts';
-import { asSrgb, composite, derive, srgbColor, type Color } from './color.ts';
+import { composite, derive, srgbColor, toSrgb, type Color } from './color.ts';
 
 export interface Block {
   kind: 'base' | 'variant' | 'user' | 'pin';
@@ -193,9 +193,12 @@ function fallbackColor(f: any, col: (id: string) => Color | null): Color | null 
 /**
  * The document targets' values for the active contexts (exchange row 6): `meta:theme-color` is one opaque `#rrggbb`.
  * They aren't in any block, since they aren't CSS: the receiver sets them by script and again whenever a context
- * changes. A translucent colour is drawn over the same variant's `color.background`, whose own alpha is ignored.
+ * changes. A context the profile fixes counts as active whatever `active` says. A translucent colour is drawn over the
+ * same variant's `color.background`, whose own alpha is ignored. The hex is made from the components: a colour's own
+ * `hex` is only a hint for people, and may not match them.
  */
-export function documentValues(doc: any, profile: any, active: Record<string, string> = {}): Record<string, string> {
+export function documentValues(doc: any, profile: any, chosen: Record<string, string> = {}): Record<string, string> {
+  const active = { ...chosen, ...Object.fromEntries(Object.entries<any>(profile?.contexts ?? {}).filter(([, c]) => c.source === 'fixed').map(([m, c]) => [m, c.value])) };
   const key = Object.entries<any>(doc.modifiers ?? {}).map(([m, d]) => [m, d.contexts.includes(active[m]) ? active[m] : d.default, d.default]).filter(([, c, d]) => c !== d).map(([m, c]) => `${m}=${c}`).join(',') || 'default';
   const tokens = { ...(doc.variants?.[key] ?? doc.variants?.default), ...(doc.overlays?.web?.[key] ?? {}) };
   const col = (id: string): Color | null => (tokens[id]?.type === 'color' ? tokens[id].value : null);
@@ -204,7 +207,7 @@ export function documentValues(doc: any, profile: any, active: Record<string, st
     const at = t.path.split('/');
     const value = (t.kind === 'derive' ? null : col(t.from)) ?? fallbackColor(t.kind === 'derive' ? profile.derive[at[2]].from : t.kind === 'appToken' ? profile.appTokens[at[2]].fallback : null, col);
     const under = col('color.background');
-    if (value) out[t.name] = ((value.alpha ?? 1) < 1 && under ? srgbColor(composite(value, { ...under, alpha: 1 })) : asSrgb({ ...value, alpha: 1 })).hex!;
+    if (value) out[t.name] = srgbColor((value.alpha ?? 1) < 1 && under ? composite(value, under) : toSrgb(value)).hex!;
   }
   return out;
 }
