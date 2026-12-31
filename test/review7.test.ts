@@ -120,6 +120,17 @@ function fullWith(fn: (tokens: any) => void) {
   return compile(directorySource(dir), { state: 'draft', trust: 'untrusted', audio: false });
 }
 
+test('third reading: animation and effect ids are token paths, and so are the ids they point at', () => {
+  const evil = 'x{}body{display:none}';
+  const animation = (more: any = {}) => ({ duration: 1, delay: 0, timingFunction: [0, 0, 1, 1], keyframes: [{ offset: 0, opacity: 0 }, { offset: 1, opacity: 1 }], cost: 'light', reduced: 'none', ...more });
+  const effect = (more: any = {}) => ({ use: 'glass', intensity: 1, fallback: 'none', ...more });
+  assert.equal(refused((d) => { d.animations = { 'motion.enter': animation({ reduced: 'motion.fade' }), 'motion.fade': animation() }; d.effects = { 'app.icerom.glow': effect({ fallback: 'motion.fade' }) }; }), '');
+  for (const fn of [
+    (d: any) => { d.animations = { [evil]: animation() }; }, (d: any) => { d.animations = { a: animation({ reduced: evil }) }; },
+    (d: any) => { d.effects = { [evil]: effect() }; }, (d: any) => { d.effects = { a: effect({ fallback: evil }) }; }, (d: any) => { d.effects = { a: effect({ use: evil }) }; },
+  ]) assert.match(refused(fn), /compiled pack:/, String(fn));
+});
+
 test('second reading, 3: the compiler refuses to write such a value, with the type on the token or on its group', () => {
   const evil = { color: '{color.text}', width: { value: 1, unit: 'px' }, style: 'solid;}x{' };
   for (const line of [{ thin: { $type: 'border', $value: evil } }, { $type: 'border', thin: { $value: evil } }]) {

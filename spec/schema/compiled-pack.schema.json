@@ -50,7 +50,8 @@
     },
     "animations": {
       "type": "object",
-      "description": "Every animation, flattened: timing from its transition token, keyframes with references resolved, and its reduced alternative's id or `none`",
+      "description": "Every animation, flattened: timing from its transition token, keyframes with references resolved, and its reduced alternative's id or `none`. An id is a token path, since a receiver may write it into CSS (`@keyframes`)",
+      "propertyNames": { "$ref": "#/$defs/tokenPath" },
       "additionalProperties": {
         "type": "object", "required": ["duration", "delay", "timingFunction", "keyframes", "cost", "reduced"],
         "properties": {
@@ -62,7 +63,7 @@
           "direction": { "enum": ["normal", "reverse", "alternate", "alternate-reverse"] },
           "fill": { "enum": ["none", "forwards", "backwards", "both"] },
           "cost": { "enum": ["light", "heavy"] },
-          "reduced": { "type": "string" },
+          "reduced": { "$ref": "#/$defs/tokenPath" },
           "trigger": { "type": "string" }
         },
         "additionalProperties": false
@@ -70,9 +71,10 @@
     },
     "effects": {
       "type": "object",
+      "propertyNames": { "$ref": "#/$defs/tokenPath" },
       "additionalProperties": {
         "type": "object", "required": ["use", "intensity", "fallback"],
-        "properties": { "use": { "type": "string" }, "intensity": { "type": "number" }, "parameters": { "type": "object" }, "fallback": { "type": "string" }, "cost": { "enum": ["light", "heavy"] } },
+        "properties": { "use": { "$ref": "#/$defs/tokenPath" }, "intensity": { "type": "number" }, "parameters": { "type": "object" }, "fallback": { "$ref": "#/$defs/tokenPath" }, "cost": { "enum": ["light", "heavy"] } },
         "additionalProperties": false
       }
     },
@@ -138,10 +140,11 @@
       "properties": { "path": { "type": "string", "maxLength": 200, "pattern": "^(?!(.*/)?(con|prn|aux|nul|com[0-9]|lpt[0-9])(\\.|/|$))(?!(.*/)?\\.)(?!.*\\.(/|$))(?!.*//)(?!.*/$)[a-z0-9][a-z0-9._/-]*$" }, "hash": { "$ref": "#/$defs/sha256" }, "bytes": { "type": "integer", "minimum": 0 }, "media": { "type": "string" } },
       "additionalProperties": false
     },
+    "tokenPath": { "type": "string", "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)*$", "description": "A dotted token path, the form of every id a compiled pack gives (`none` included)" },
     "tokenMap": {
       "type": "object",
       "description": "Token path (dotted, `$root` dropped) to resolved value. Colours keep the DTCG object form; dimensions and durations keep value and unit (the compose overlay gives `dp` and `sp`, the qml overlay `px` at 1x).",
-      "propertyNames": { "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)*$" },
+      "propertyNames": { "$ref": "#/$defs/tokenPath" },
       "additionalProperties": { "$ref": "#/$defs/resolved" }
     },
     "resolved": {
