@@ -14,7 +14,8 @@
     "validate": "tsc -p . && node scripts/validate-spec.mjs",
     "icetheme": "node dist/src/cli.js",
     "exit-test": "tsc -p . && node --test dist/test/exit.test.js dist/test/samples.test.js",
-    "spike-test": "tsc -p . && node --test spike/receiver-web/*.test.mjs"
+    "spike-test": "tsc -p . && node --test spike/receiver-web/*.test.mjs",
+    "convert": "node dist/src/convert/cli.js"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
@@ -23,6 +24,7 @@
     "typescript": "^7.1.2"
   },
   "bin": {
-    "icetheme": "dist/src/cli.js"
+    "icetheme": "dist/src/cli.js",
+    "icetheme-convert": "dist/src/convert/cli.js"
   }
 }

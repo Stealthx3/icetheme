@@ -1,0 +1,861 @@
+{
+  "$schema": "../spec/schema/app-profile.schema.json",
+  "$comment": "IceRom's real profile (theme thread). Written for romm-themeable e1ca4a757 (themeable 2.0.5, RomM 5.4.1). It covers every --r- token any of IceRom's ten built-in packs changes (57), the Vuetify palette and the cover colours; the 116 tokens no pack changes (layout sizes, spacing, z-index) stay the app's. Moves to icesuite-theme-profiles in Phase 6.",
+  "format": "icetheme-app-profile",
+  "spec": "0.2.0-draft",
+  "app": "icerom",
+  "version": "0.1.0",
+  "receiver": "web",
+  "targetPrefix": "--ice-",
+  "readsPrefix": false,
+  "roles": {
+    "color.background": [
+      "--r-color-bg"
+    ],
+    "color.surface": [
+      "--r-color-surface"
+    ],
+    "color.surface.raised": [
+      "--r-color-bg-elevated"
+    ],
+    "color.surface.overlay": [
+      "--r-color-toast-bg"
+    ],
+    "color.text": [
+      "--r-color-fg"
+    ],
+    "color.text.muted": [
+      "--r-color-fg-muted"
+    ],
+    "color.text.subtle": [
+      "--r-color-fg-faint"
+    ],
+    "color.accent": [
+      "--r-color-brand-primary"
+    ],
+    "color.accent.hover": [
+      "--r-color-brand-primary-hover"
+    ],
+    "color.accent.secondary": [
+      "--r-color-brand-secondary"
+    ],
+    "color.border": [
+      "--r-color-border"
+    ],
+    "color.border.strong": [
+      "--r-color-border-strong"
+    ],
+    "color.focus": [
+      "--r-color-focus"
+    ],
+    "color.state.hover": [
+      "--r-color-surface-hover"
+    ],
+    "color.status.success": [
+      "--r-color-success"
+    ],
+    "color.status.warning": [
+      "--r-color-warning"
+    ],
+    "color.status.error": [
+      "--r-color-danger"
+    ],
+    "color.status.info": [
+      "--r-color-info"
+    ],
+    "radius.small": [
+      "--r-radius-sm"
+    ],
+    "radius.medium": [
+      "--r-radius-md"
+    ],
+    "radius.large": [
+      "--r-radius-lg"
+    ],
+    "radius.card": [
+      "--r-radius-card"
+    ],
+    "size.focus.width": [
+      "--r-focus-ring-width"
+    ],
+    "font.body": [
+      "--r-font-family-sans"
+    ],
+    "font.display": [
+      "--r-font-family-display"
+    ],
+    "type.display": [
+      {
+        "name": "--r-font-size-3xl",
+        "part": "fontSize"
+      }
+    ],
+    "type.title": [
+      {
+        "name": "--r-font-size-xl",
+        "part": "fontSize"
+      }
+    ],
+    "type.body": [
+      {
+        "name": "--r-font-size-md",
+        "part": "fontSize"
+      }
+    ],
+    "type.label": [
+      {
+        "name": "--r-font-size-sm",
+        "part": "fontSize"
+      }
+    ],
+    "shadow.low": [
+      "--r-elev-1"
+    ],
+    "shadow.high": [
+      "--r-elev-3"
+    ],
+    "motion.duration.short": [
+      "--r-motion-fast"
+    ],
+    "motion.duration.medium": [
+      "--r-motion-med"
+    ],
+    "motion.duration.long": [
+      "--r-motion-slow"
+    ],
+    "motion.easing.standard": [
+      "--r-motion-ease-out"
+    ]
+  },
+  "appTokens": [
+    {
+      "path": "app.icerom.color.heading",
+      "type": "color",
+      "targets": [
+        "--r-color-fg-heading"
+      ],
+      "fallback": {
+        "role": "color.text"
+      },
+      "meaning": "Headings"
+    },
+    {
+      "path": "app.icerom.color.text-secondary",
+      "type": "color",
+      "targets": [
+        "--r-color-fg-secondary"
+      ],
+      "fallback": {
+        "role": "color.text.muted"
+      },
+      "meaning": "Secondary text, between text and muted"
+    },
+    {
+      "path": "app.icerom.color.text-faint-hard",
+      "type": "color",
+      "targets": [
+        "--r-color-fg-faint-hard"
+      ],
+      "fallback": {
+        "derive": "alpha",
+        "of": "color.text",
+        "amount": 0.05
+      },
+      "meaning": "Barely visible text and rules"
+    },
+    {
+      "path": "app.icerom.color.panel",
+      "type": "color",
+      "targets": [
+        "--r-color-panel"
+      ],
+      "fallback": {
+        "derive": "over",
+        "of": "color.surface.raised",
+        "base": "color.background",
+        "amount": 1
+      },
+      "meaning": "Opaque side panels and drawers"
+    },
+    {
+      "path": "app.icerom.color.panel-border",
+      "type": "color",
+      "targets": [
+        "--r-color-panel-border"
+      ],
+      "fallback": {
+        "role": "color.border"
+      }
+    },
+    {
+      "path": "app.icerom.color.auth-glass",
+      "type": "color",
+      "targets": [
+        "--r-color-auth-glass"
+      ],
+      "fallback": {
+        "derive": "alpha",
+        "of": "color.background",
+        "amount": 0.85
+      },
+      "meaning": "The sign-in card's glass"
+    },
+    {
+      "path": "app.icerom.color.tooltip-bg",
+      "type": "color",
+      "targets": [
+        "--r-color-tooltip-bg"
+      ],
+      "fallback": {
+        "role": "color.surface.overlay"
+      }
+    },
+    {
+      "path": "app.icerom.color.tooltip-border",
+      "type": "color",
+      "targets": [
+        "--r-color-tooltip-border"
+      ],
+      "fallback": {
+        "role": "color.border"
+      }
+    },
+    {
+      "path": "app.icerom.color.danger-fg",
+      "type": "color",
+      "targets": [
+        "--r-color-danger-fg"
+      ],
+      "fallback": {
+        "role": "color.status.error"
+      },
+      "meaning": "Error text"
+    },
+    {
+      "path": "app.icerom.color.warning-fg",
+      "type": "color",
+      "targets": [
+        "--r-color-warning-fg"
+      ],
+      "fallback": {
+        "role": "color.status.warning"
+      },
+      "meaning": "Warning text"
+    },
+    {
+      "path": "app.icerom.color.favorite",
+      "type": "color",
+      "targets": [
+        "--r-color-fav"
+      ],
+      "fallback": {
+        "value": {
+          "colorSpace": "srgb",
+          "components": [
+            1.0,
+            0.3098,
+            0.4196
+          ],
+          "hex": "#ff4f6b"
+        }
+      },
+      "meaning": "Favourite marks"
+    },
+    {
+      "path": "app.icerom.color.switch-knob-on",
+      "type": "color",
+      "targets": [
+        "--r-color-switch-knob-on"
+      ],
+      "fallback": {
+        "derive": "contrast-pick",
+        "against": "color.accent",
+        "candidates": [
+          {
+            "colorSpace": "srgb",
+            "components": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "hex": "#ffffff"
+          },
+          {
+            "colorSpace": "srgb",
+            "components": [
+              0.0667,
+              0.0667,
+              0.0902
+            ],
+            "hex": "#111117"
+          }
+        ]
+      },
+      "meaning": "A switch's knob when on"
+    },
+    {
+      "path": "app.icerom.color.title-shadow",
+      "type": "color",
+      "targets": [
+        "--r-color-title-shadow"
+      ],
+      "fallback": {
+        "value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "hex": "#000000",
+          "alpha": 0.5
+        }
+      },
+      "meaning": "Shadow behind titles over art"
+    },
+    {
+      "path": "app.icerom.color.brand-accent",
+      "type": "color",
+      "targets": [
+        "--r-color-brand-accent"
+      ],
+      "fallback": {
+        "role": "color.accent.secondary"
+      },
+      "meaning": "RomM's warm accent"
+    },
+    {
+      "path": "app.icerom.color.brand-accent-hover",
+      "type": "color",
+      "targets": [
+        "--r-color-brand-accent-hover"
+      ],
+      "fallback": {
+        "derive": "mix",
+        "of": "color.accent.secondary",
+        "toward": "color.text",
+        "amount": 0.3
+      }
+    },
+    {
+      "path": "app.icerom.color.brand-primary-pressed",
+      "type": "color",
+      "targets": [
+        "--r-color-brand-primary-pressed"
+      ],
+      "fallback": {
+        "derive": "mix",
+        "of": "color.accent",
+        "toward": "color.background",
+        "amount": 0.25
+      }
+    },
+    {
+      "path": "app.icerom.color.brand-secondary-hover",
+      "type": "color",
+      "targets": [
+        "--r-color-brand-secondary-hover"
+      ],
+      "fallback": {
+        "derive": "mix",
+        "of": "color.accent.secondary",
+        "toward": "color.text",
+        "amount": 0.3
+      }
+    },
+    {
+      "path": "app.icerom.color.brand-secondary-pressed",
+      "type": "color",
+      "targets": [
+        "--r-color-brand-secondary-pressed"
+      ],
+      "fallback": {
+        "derive": "mix",
+        "of": "color.accent.secondary",
+        "toward": "color.background",
+        "amount": 0.25
+      }
+    },
+    {
+      "path": "app.icerom.color.canvas-deep",
+      "type": "color",
+      "targets": [
+        "--r-color-canvas-bg-deep"
+      ],
+      "fallback": {
+        "role": "color.background"
+      },
+      "meaning": "Behind the game player"
+    },
+    {
+      "path": "app.icerom.color.cover-placeholder",
+      "type": "color",
+      "targets": [
+        "--r-color-cover-placeholder"
+      ],
+      "fallback": {
+        "derive": "over",
+        "of": "color.surface.raised",
+        "base": "color.background",
+        "amount": 1
+      },
+      "meaning": "A cover while it loads"
+    },
+    {
+      "path": "app.icerom.color.cover-placeholder-bright",
+      "type": "color",
+      "targets": [
+        "--r-color-cover-placeholder-bright"
+      ],
+      "fallback": {
+        "derive": "over",
+        "of": "color.surface",
+        "base": "color.background",
+        "amount": 1
+      },
+      "meaning": "A cover while it loads, lighter"
+    },
+    {
+      "path": "app.icerom.color.crt-glow",
+      "type": "color",
+      "targets": [
+        "--r-color-crt-glow"
+      ],
+      "fallback": {
+        "value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.4902,
+            1.0,
+            0.7059
+          ],
+          "hex": "#7dffb4"
+        }
+      },
+      "meaning": "The CRT effect's glow"
+    },
+    {
+      "path": "app.icerom.color.overlay-border",
+      "type": "color",
+      "targets": [
+        "--r-color-overlay-border"
+      ],
+      "fallback": {
+        "value": {
+          "colorSpace": "srgb",
+          "components": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "hex": "#ffffff",
+          "alpha": 0.12
+        }
+      },
+      "meaning": "Borders over cover art"
+    },
+    {
+      "path": "app.icerom.color.overlay-border-strong",
+      "type": "color",
+      "targets": [
+        "--r-color-overlay-border-strong"
+      ],
+      "fallback": {
+        "value": {
+          "colorSpace": "srgb",
+          "components": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "hex": "#ffffff",
+          "alpha": 0.25
+        }
+      }
+    },
+    {
+      "path": "app.icerom.color.overlay-text",
+      "type": "color",
+      "targets": [
+        "--r-color-overlay-fg"
+      ],
+      "fallback": {
+        "value": {
+          "colorSpace": "srgb",
+          "components": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "hex": "#ffffff",
+          "alpha": 0.95
+        }
+      },
+      "meaning": "Text over cover art"
+    },
+    {
+      "path": "app.icerom.color.overlay-text-muted",
+      "type": "color",
+      "targets": [
+        "--r-color-overlay-fg-muted"
+      ],
+      "fallback": {
+        "value": {
+          "colorSpace": "srgb",
+          "components": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "hex": "#ffffff",
+          "alpha": 0.45
+        }
+      }
+    },
+    {
+      "path": "app.icerom.color.overlay-text-secondary",
+      "type": "color",
+      "targets": [
+        "--r-color-overlay-fg-secondary"
+      ],
+      "fallback": {
+        "value": {
+          "colorSpace": "srgb",
+          "components": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "hex": "#ffffff",
+          "alpha": 0.85
+        }
+      }
+    },
+    {
+      "path": "app.icerom.size.focus-offset",
+      "type": "dimension",
+      "targets": [
+        "--r-focus-ring-offset"
+      ],
+      "fallback": {
+        "value": {
+          "value": 3,
+          "unit": "px"
+        }
+      },
+      "meaning": "Gap between an item and its focus ring"
+    },
+    {
+      "path": "app.icerom.radius.art",
+      "type": "dimension",
+      "targets": [
+        "--r-radius-art"
+      ],
+      "fallback": {
+        "role": "radius.medium"
+      }
+    },
+    {
+      "path": "app.icerom.radius.chip",
+      "type": "dimension",
+      "targets": [
+        "--r-radius-chip"
+      ],
+      "fallback": {
+        "role": "radius.small"
+      }
+    },
+    {
+      "path": "app.icerom.radius.xl",
+      "type": "dimension",
+      "targets": [
+        "--r-radius-xl"
+      ],
+      "fallback": {
+        "role": "radius.large"
+      }
+    },
+    {
+      "path": "app.icerom.radius.xs",
+      "type": "dimension",
+      "targets": [
+        "--r-radius-xs"
+      ],
+      "fallback": {
+        "role": "radius.small"
+      }
+    },
+    {
+      "path": "app.icerom.vuetify.primary",
+      "type": "color",
+      "targets": [
+        {
+          "name": "--v-theme-primary",
+          "format": "rgb-channels-comma"
+        }
+      ],
+      "fallback": {
+        "role": "color.accent"
+      },
+      "meaning": "RomM's v1 screens (Vuetify)"
+    },
+    {
+      "path": "app.icerom.vuetify.secondary",
+      "type": "color",
+      "targets": [
+        {
+          "name": "--v-theme-secondary",
+          "format": "rgb-channels-comma"
+        }
+      ],
+      "fallback": {
+        "role": "color.accent.secondary"
+      }
+    },
+    {
+      "path": "app.icerom.vuetify.accent",
+      "type": "color",
+      "targets": [
+        {
+          "name": "--v-theme-accent",
+          "format": "rgb-channels-comma"
+        }
+      ],
+      "fallback": {
+        "role": "color.accent.secondary"
+      }
+    },
+    {
+      "path": "app.icerom.vuetify.background",
+      "type": "color",
+      "targets": [
+        {
+          "name": "--v-theme-background",
+          "format": "rgb-channels-comma"
+        }
+      ],
+      "fallback": {
+        "derive": "over",
+        "of": "color.background",
+        "base": "color.background",
+        "amount": 1
+      }
+    },
+    {
+      "path": "app.icerom.vuetify.surface",
+      "type": "color",
+      "targets": [
+        {
+          "name": "--v-theme-surface",
+          "format": "rgb-channels-comma"
+        }
+      ],
+      "fallback": {
+        "derive": "over",
+        "of": "color.surface",
+        "base": "color.background",
+        "amount": 1
+      }
+    },
+    {
+      "path": "app.icerom.vuetify.toplayer",
+      "type": "color",
+      "targets": [
+        {
+          "name": "--v-theme-toplayer",
+          "format": "rgb-channels-comma"
+        }
+      ],
+      "fallback": {
+        "derive": "over",
+        "of": "color.surface.raised",
+        "base": "color.background",
+        "amount": 1
+      }
+    },
+    {
+      "path": "app.icerom.vuetify.success",
+      "type": "color",
+      "targets": [
+        {
+          "name": "--v-theme-success",
+          "format": "rgb-channels-comma"
+        }
+      ],
+      "meaning": "Left to Vuetify's own colour unless a pack sets it"
+    },
+    {
+      "path": "app.icerom.vuetify.warning",
+      "type": "color",
+      "targets": [
+        {
+          "name": "--v-theme-warning",
+          "format": "rgb-channels-comma"
+        }
+      ]
+    },
+    {
+      "path": "app.icerom.vuetify.error",
+      "type": "color",
+      "targets": [
+        {
+          "name": "--v-theme-error",
+          "format": "rgb-channels-comma"
+        }
+      ]
+    },
+    {
+      "path": "app.icerom.vuetify.info",
+      "type": "color",
+      "targets": [
+        {
+          "name": "--v-theme-info",
+          "format": "rgb-channels-comma"
+        }
+      ]
+    },
+    {
+      "path": "app.icerom.cover.base",
+      "type": "color",
+      "targets": [
+        "--themeable-cover-base"
+      ],
+      "meaning": "Generated placeholder covers; RomM's own colours unless a pack sets them"
+    },
+    {
+      "path": "app.icerom.cover.shade",
+      "type": "color",
+      "targets": [
+        "--themeable-cover-shade"
+      ]
+    },
+    {
+      "path": "app.icerom.cover.warm",
+      "type": "color",
+      "targets": [
+        "--themeable-cover-warm"
+      ]
+    },
+    {
+      "path": "app.icerom.cover.icon",
+      "type": "color",
+      "targets": [
+        "--themeable-cover-icon"
+      ]
+    }
+  ],
+  "contexts": {
+    "scheme": {
+      "source": "app",
+      "values": {
+        "dark": {
+          "condition": ".r-v2-dark"
+        },
+        "light": {
+          "condition": ".r-v2-light"
+        }
+      }
+    },
+    "preset": {
+      "source": "platform",
+      "platform": "contrast",
+      "values": {
+        "high-contrast": {
+          "media": [
+            "(prefers-contrast: more)",
+            "(forced-colors: active)"
+          ]
+        }
+      }
+    },
+    "input": {
+      "source": "app",
+      "values": {
+        "keyboard": {
+          "condition": "[data-input=\"key\"]"
+        },
+        "gamepad": {
+          "condition": "[data-input=\"pad\"]"
+        }
+      }
+    }
+  },
+  "web": {
+    "scopes": [
+      ":root[data-ice-pack].r-v2&",
+      ":root[data-ice-pack]& .r-v2",
+      {
+        "template": ":root[data-ice-pack] .v-theme--{scheme}",
+        "for": [
+          "scheme",
+          "preset"
+        ]
+      }
+    ]
+  },
+  "pins": [
+    {
+      "screen": "login",
+      "selector": ".r-v2-auth",
+      "contexts": {
+        "scheme": "dark"
+      },
+      "targets": [
+        "--r-color-bg",
+        "--r-color-surface",
+        "--r-color-bg-elevated",
+        "--r-color-panel",
+        "--r-color-auth-glass"
+      ],
+      "why": "IceRom's sign-in screen is always dark and keeps its light text in both modes"
+    }
+  ],
+  "keepAppValues": {
+    "input": [
+      "--r-focus-ring-width"
+    ]
+  },
+  "fixedPairs": [
+    {
+      "role": "color.accent",
+      "against": "#ffffff",
+      "layer": "fixed-on-top",
+      "min": 3,
+      "where": "white label text on solid primary buttons (hard-coded)"
+    }
+  ],
+  "slots": [
+    "brand.logo",
+    "brand.mark",
+    "background.signin",
+    "background.signin.still",
+    "cover.missing",
+    "cover.unmatched",
+    "font.files"
+  ],
+  "soundEvents": [],
+  "options": {},
+  "layoutPresets": [],
+  "screens": [
+    "login",
+    "home",
+    "library",
+    "game",
+    "settings"
+  ],
+  "regions": [],
+  "states": [],
+  "animationHooks": [],
+  "effects": [],
+  "capabilities": {
+    "color": 1,
+    "typography": 1,
+    "fonts": 1,
+    "shape": 1,
+    "elevation": 1,
+    "motion-basics": 1,
+    "image-slots": 1,
+    "backgrounds": 1,
+    "input-contexts": 1
+  }
+}
