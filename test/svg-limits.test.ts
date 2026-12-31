@@ -233,7 +233,7 @@ test('an SVG that sheets name is read once for the whole pack, and never when it
   const files = Object.fromEntries([['css/a.css', 'a{background:url(../x.svg)}'], ['css/b.css', 'b{background:url(../x.svg)}'], ['x.svg', MOVING['still.svg']!]].map(([k, v]) => [k, Buffer.from(v)]));
   let read = 0;
   const doc = { slots: { logo: { path: 'x.svg', media: 'image/svg+xml' } }, extensions: { web: [{ path: 'css/a.css', media: 'text/css' }, { path: 'css/b.css', media: 'text/css' }] } };
-  assert.deepEqual(declinedFiles(doc, (p) => { if (p === 'x.svg') read++; return files[p]; }, 'untrusted'), []);
+  assert.deepEqual(declinedFiles(doc, (p) => { if (p === 'x.svg') read++; return files[p]; }, 'trusted'), []);
   assert.equal(read, 2, 'once for itself, once for both sheets');
 });
 

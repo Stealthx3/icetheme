@@ -82,7 +82,7 @@ inline constexpr std::array<FamilyInfo, 25> kFamilies{{
     {"ambient-light", 1, Trust::Trusted, true},
     {"input-contexts", 1, Trust::Untrusted, false},
     {"scripted-actions", 1, Trust::Trusted, false},
-    {"web-css", 1, Trust::Untrusted, false},
+    {"web-css", 1, Trust::Trusted, false},
     {"qml-extensions", 1, Trust::BuiltIn, false},
     {"shaders", 1, Trust::Trusted, true},
     {"player-controls", 1, Trust::Untrusted, true},

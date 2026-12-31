@@ -34,7 +34,7 @@ The registry lists **25 capability families**. A pack uses families; a receiver 
 | `ambient-light` (optional) | trusted | — | None |
 | `input-contexts` | untrusted | all three | The `pointer` context |
 | `scripted-actions` (provisional) | trusted | all three | No action |
-| `web-css` | untrusted | web, qml | Ignored and reported |
+| `web-css` | trusted | web, qml | Ignored and reported |
 | `qml-extensions` | built-in | qml | Ignored and reported |
 | `shaders` (optional) | trusted | qml | `background.app`, then `color.background` |
 | `player-controls` (optional) | untrusted | qml | The app's player look |

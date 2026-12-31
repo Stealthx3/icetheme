@@ -145,9 +145,9 @@ Reference: [scripted actions](reference/scripted-actions.md).
 
 ## Extensions
 
-**For pack creators.** When tokens and options can't say it, extension CSS can, for web apps: style through the `--ice-` variables, keep `url()` inside your pack, and don't `@import`. Expect CSS that depends on an app's class names to break when the app changes. QML extensions are for apps' own built-in packs.
+**For pack creators.** When tokens and options can't say it, extension CSS can, for web apps. **An administrator has to trust your pack first:** until then the app leaves your style sheets out and says so, and everything else in the pack works. So let tokens, options and slots carry the look, and use CSS for the last touch. Style through the `--ice-` variables, keep `url()` inside your pack, and don't `@import`. Expect CSS that depends on an app's class names to break when the app changes. QML extensions are for apps' own built-in packs.
 
-**For receiver authors.** Sanitize extension CSS again at load time with the policy for the pack's trust level, inject it after your own styles, then re-assert the reserved commands.
+**For receiver authors.** Leave out every style sheet of an untrusted pack, and report it with rule `trust`. Sanitize the others again at load time with the policy for the pack's trust level, inject it after your own styles, then re-assert the reserved commands.
 
 Reference: [extensions](reference/extensions.md).
 
@@ -204,7 +204,7 @@ Reference: [app profiles](reference/app-profiles.md).
 
 ## Policy and trust
 
-**For pack creators.** Packs start untrusted. Untrusted packs get tokens, assets, sanitized CSS, data animations, options, layouts and sounds. Trusted packs (an administrator's decision, bound to the exact compiled pack) add engine effects, scripted actions and shaders. Built-in packs ship with an app.
+**For pack creators.** Packs start untrusted. Untrusted packs get tokens, assets, data animations, options, layouts and sounds. Trusted packs (an administrator's decision, bound to the exact compiled pack) add style sheets of their own, engine effects, scripted actions and shaders. Built-in packs ship with an app.
 
 **For receiver authors.** Read limits from `policy/icetheme-policy.json`; don't copy them into code. You may be stricter; declare it.
 

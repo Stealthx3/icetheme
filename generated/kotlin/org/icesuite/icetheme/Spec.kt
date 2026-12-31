@@ -96,7 +96,7 @@ enum class Family(val id: String, val version: Int, val minTrust: Trust, val opt
     AMBIENT_LIGHT("ambient-light", 1, Trust.TRUSTED, true),
     INPUT_CONTEXTS("input-contexts", 1, Trust.UNTRUSTED, false),
     SCRIPTED_ACTIONS("scripted-actions", 1, Trust.TRUSTED, false),
-    WEB_CSS("web-css", 1, Trust.UNTRUSTED, false),
+    WEB_CSS("web-css", 1, Trust.TRUSTED, false),
     QML_EXTENSIONS("qml-extensions", 1, Trust.BUILT_IN, false),
     SHADERS("shaders", 1, Trust.TRUSTED, true),
     PLAYER_CONTROLS("player-controls", 1, Trust.UNTRUSTED, true),

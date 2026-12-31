@@ -1,0 +1,1 @@
+{"receiver":"web","since":"0.2","trust":"trusted","files":{"assets/a1.svg":{"declines":false,"why":"A drawing in a slot"},"extensions/web/a2.css":{"declines":false,"why":"A harmless style sheet"},"extensions/web/a3.css":{"declines":false,"why":"One with `@property`, which trusted packs may use"}},"why":"The same pack, trusted, keeps its style sheets"}

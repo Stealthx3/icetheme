@@ -10,8 +10,8 @@ One versioned file holds every security and safety rule, so every app enforces t
 
 | Level | Who sets it | Families it adds | CSS |
 | --- | --- | --- | --- |
-| **untrusted** | Default for any pack a user adds | `color`, `typography`, `fonts`, `shape`, `density`, `elevation`, `motion-basics`, `animations`, `focus-effects`, `layout-presets`, `component-options`, `image-slots`, `backgrounds`, `sounds`, `music`, `haptics`, `input-contexts`, `web-css`, `player-controls`, `preference-pages` | strict |
-| **trusted** | An administrator, bound to the compiled pack's SHA-256 hash | `effects`, `ambient-light`, `scripted-actions`, `shaders` | extended |
+| **untrusted** | Default for any pack a user adds | `color`, `typography`, `fonts`, `shape`, `density`, `elevation`, `motion-basics`, `animations`, `focus-effects`, `layout-presets`, `component-options`, `image-slots`, `backgrounds`, `sounds`, `music`, `haptics`, `input-contexts`, `player-controls`, `preference-pages` | none is used |
+| **trusted** | An administrator, bound to the compiled pack's SHA-256 hash | `effects`, `ambient-light`, `scripted-actions`, `web-css`, `shaders` | extended |
 | **built-in** | Shipped inside the app or signed by its publisher | `qml-extensions` | extended |
 
 Each level allows everything the levels before it allow. The policy and the registry's `minTrust` agree family by family (`npm run validate` checks). Trust is never set by the pack. A changed pack has a new hash and starts untrusted. So does the same pack compiled anew by another version of the compiler, since the hash covers that version.

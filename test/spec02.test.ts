@@ -10,7 +10,8 @@ import { directorySource } from '../src/source.ts';
 import { loadModel } from '../src/model.ts';
 import { check, faceFor, familySet } from '../src/check/index.ts';
 import { compile } from '../src/compile.ts';
-import { fitReport, verifyCompiled } from '../src/fit.ts';
+import { fitReport, untrustedView, verifyCompiled } from '../src/fit.ts';
+import { declinedFiles } from '../src/sanitize.ts';
 import { validateProfile } from '../src/profile.ts';
 import { SPEC_VERSION, SPEC_MINORS, ROOT, validate } from '../src/spec.ts';
 import { packHash } from '../src/hash.ts';
@@ -121,4 +122,19 @@ test('a receiver\'s declaration names the suite it passed, and no draft of it', 
   assert.deepEqual(validate('receiver.schema.json', declaration), [], 'it may be left out');
   for (const v of ['1.0.0', '1.12.3']) assert.deepEqual(errors(v), [], v);
   for (const v of ['1.0.0-draft', '1.0', '01.0.0', 1, '']) assert.notDeepEqual(errors(v), [], String(v));
+});
+
+test('a pack that nobody trusted goes without its style sheets, everywhere the same, and loses nothing else', () => {
+  const sheet = 'extensions/web/pack.css', built = compile(directorySource(path.join(ROOT, 'spec/samples/full')), { state: 'draft', trust: 'untrusted', audio: false });
+  assert.ok(built.ok);
+  const doc = built.compiled as any;
+  assert.match(untrustedView(doc)!, /1 extension file/);
+  for (const id of ['web', 'qml']) {
+    const receiver = JSON.parse(fs.readFileSync(path.join(ROOT, `spec/examples/receiver.${id}.json`), 'utf8'));
+    const item = (trust: 'untrusted' | 'trusted') => { const r = fitReport(doc, receiver, { trust }) as any; assert.notEqual(r.outcome, 'refused'); return r.items.find((i: any) => i.id === sheet); };
+    assert.deepEqual([item('untrusted').status, item('untrusted').rule, item('trusted').status], ['declined', 'trust', 'applied'], id);
+  }
+  const declined = (trust: 'untrusted' | 'trusted') => declinedFiles(doc, (p) => built.files.get(p)!, trust).map((f) => [f.path, f.rule]);
+  assert.deepEqual(declined('untrusted'), [[sheet, 'trust']]);
+  assert.deepEqual(declined('trusted'), []);
 });

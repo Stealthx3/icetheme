@@ -7,12 +7,12 @@
   "trustLevels": {
     "untrusted": {
       "meaning": "Default for any pack a user adds",
-      "capabilities": ["color", "typography", "fonts", "shape", "density", "elevation", "motion-basics", "animations", "focus-effects", "layout-presets", "component-options", "image-slots", "backgrounds", "sounds", "music", "haptics", "input-contexts", "web-css", "player-controls", "preference-pages"],
+      "capabilities": ["color", "typography", "fonts", "shape", "density", "elevation", "motion-basics", "animations", "focus-effects", "layout-presets", "component-options", "image-slots", "backgrounds", "sounds", "music", "haptics", "input-contexts", "player-controls", "preference-pages"],
       "css": "strict"
     },
     "trusted": {
       "meaning": "Set by an administrator, bound to the compiled pack's SHA-256 hash",
-      "capabilities": ["*untrusted", "effects", "ambient-light", "scripted-actions", "shaders"],
+      "capabilities": ["*untrusted", "effects", "ambient-light", "scripted-actions", "web-css", "shaders"],
       "css": "extended"
     },
     "built-in": {

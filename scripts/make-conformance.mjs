@@ -398,11 +398,11 @@ colors('overlay', mutate((d) => {
  * in none (`null` in front), and is a result of its own.
  */
 const MEDIA = { '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
-function sanitize(id, { files, at, place, why, receiver }) {
+function sanitize(id, { files, at, place, why, receiver, trust }) {
   const extra = files.map(([, text], i) => [at(i + 1, text), Buffer.from(text, 'utf8')]);
   const doc = mutate2((d) => place(d, extra.map(([p, buf], i) => ({ path: p, hash: `sha256:${sha(buf)}`, bytes: buf.length, ...(files[i][1].unnamed ? {} : { media: MEDIA[path.extname(p)] }) }))));
   const listed = Object.fromEntries(files.map(([bad, , good], i) => [extra[i][0], { declines: bad !== null, why: bad ?? good }]));
-  emit(id, minimal, { doc, extra, dir: path.join(OUT, 'sanitize', id), expect: { ...(receiver ? { receiver } : {}), since: '0.2', files: listed, why } });
+  emit(id, minimal, { doc, extra, dir: path.join(OUT, 'sanitize', id), expect: { ...(receiver ? { receiver } : {}), since: '0.2', ...(trust ? { trust } : {}), files: listed, why } });
 }
 const ELSEWHERE = 'https://example.com/x', SVG_NS = 'xmlns="http://www.w3.org/2000/svg"', XLINK = 'xmlns:xlink="http://www.w3.org/1999/xlink"', XHTML = 'xmlns:h="http://www.w3.org/1999/xhtml"';
 const svg = (body, more = '') => `<svg ${SVG_NS} viewBox="0 0 9 9"${more ? ` ${more}` : ''}>${body}</svg>\n`;
@@ -554,7 +554,8 @@ drawings('svg-references', [
   [null, svg('<style>.a{d:path("M0 0h9")}</style><path class="a"/>'), 'A path in CSS as it is'],
   ['A pattern that draws itself', svg('<pattern id="a" width="1" height="1"><rect fill="url(#a)"/></pattern><rect fill="url(#a)"/>')],
 ], 'A small drawing stays small once its references are followed');
-const inCss = (id, files, why) => sanitize(id, { files, why, receiver: 'web', at: (n) => `extensions/web/a${n}.css`, place: (d, assets) => { d.extensions = { web: assets }; } });
+// asked as a trusted pack's, since every other pack goes without its style sheets
+const inCss = (id, files, why) => sanitize(id, { trust: 'trusted', files, why, receiver: 'web', at: (n) => `extensions/web/a${n}.css`, place: (d, assets) => { d.extensions = { web: assets }; } });
 const OWN = '../../preview/layout.svg';
 inCss('css-addresses', [
   [null, `a{background:url(${OWN})}b{background:image-set("${OWN}" 1x);content:"https://example.com/x"}`, "The pack's own file, and an address that is only text"],
@@ -601,7 +602,7 @@ inCss('css-edges', [
   ['A byte-order mark before `@font-face` with a font of the system', '\ufeff@font-face{font-family:x;src:local(Arial)}'],
 ], 'A style sheet ends where it began, and nothing in it reaches out');
 // extension CSS has no animations in 0.2; beside the sheets stands a drawing that moves, in a slot, where it may
-sanitize('css-animations', { files: [
+sanitize('css-animations', { trust: 'trusted', files: [
   [null, Object.assign(Buffer.from(smil('<animate attributeName="opacity" values="1;0;1" dur="4s" repeatCount="indefinite"/>')), { kind: 'svg' }), 'A drawing that moves, in a slot'],
   [null, `.a{animation:none!important;-webkit-animation:unset}.b{animation-name:none!important;transition:opacity .15s cubic-bezier(.34,1.56,.64,1),color var(--ice-motion-fast) var(--e)}.b:hover{transition-duration:calc(1s / 9)}.c{all:revert}.d{transform:rotate(var(--tilt)) rotate(calc(360deg / 7))}.d:hover{transform:rotate(360deg)}.e{--stops:red 0deg 180deg,blue 180deg 360deg;background:conic-gradient(red 9turn,blue)}`, 'What only ends an animation, transitions with `var()` and `calc()`, angles up to one turn, and a list of them for a gradient'],
   ['`@keyframes`, though nothing uses them', '@keyframes pack-minimal__a{50%{opacity:0}}'],
@@ -624,6 +625,12 @@ sanitize('css-animations', { files: [
   ['An SVG that is no XML', Object.assign(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><animate>'), { kind: 'svg' })],
   [null, '.a{background:url(../../assets/a20.svg)}', 'Names the SVG that is no XML: only that one is declined'],
 ], why: 'Extension CSS moves nothing by itself in 0.2', receiver: 'web', at: (n, data) => (data.kind ? `assets/a${n}.svg` : `extensions/web/a${n}.css`), place: (d, assets) => { const svgs = assets.filter((a) => a.path.endsWith('.svg')); d.slots = Object.fromEntries(svgs.map((a, i) => [`app.icerom.a${i + 1}`, a])); d.extensions = { web: assets.filter((a) => !svgs.includes(a)) }; } });
+// the same pack twice: a stranger's style sheets are left out, however harmless, and a trusted pack keeps them
+const SHEETS = [['.a{color:var(--ice-color-accent)}', 'A harmless style sheet'], ["@property --a{syntax:'<color>';inherits:true;initial-value:red}.a{color:var(--a)}", 'One with `@property`, which trusted packs may use']];
+for (const [id, trust, why] of [['css-untrusted', undefined, 'A pack that nobody trusted goes without its style sheets, and the rest of it is used'], ['css-trusted', 'trusted', 'The same pack, trusted, keeps its style sheets']]) sanitize(id, { trust, why, receiver: 'web', files: [
+  [null, Object.assign(Buffer.from(svg('<path d="M0 0h1v1z"/>')), { kind: 'svg' }), 'A drawing in a slot'],
+  ...SHEETS.map(([css, what]) => (trust ? [null, css, what] : [`${what}, but nobody trusted the pack`, css])),
+], at: (n, data) => (data.kind ? `assets/a${n}.svg` : `extensions/web/a${n}.css`), place: (d, assets) => { d.slots = { 'app.icerom.a1': assets[0] }; d.extensions = { web: assets.slice(1) }; } });
 const START = { png: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13], jpg: [0xff, 0xd8, 0xff, 0xe0], webp: [...Buffer.from('RIFF\0\0\0\0WEBP')] };
 /** Only the first bytes: whether a receiver can decode the rest is not asked here. */
 const picture = (kind) => Object.assign(Buffer.from(START[kind]), { kind });

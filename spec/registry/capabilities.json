@@ -23,7 +23,7 @@
     { "id": "ambient-light", "version": 1, "minTrust": "trusted", "covers": "Ambient lighting colours derived from the pack", "fallback": "None", "expected": [], "optional": true },
     { "id": "input-contexts", "version": 1, "minTrust": "untrusted", "covers": "The `input` modifier's contexts", "fallback": "The `pointer` context", "expected": ["web", "qml", "compose"] },
     { "id": "scripted-actions", "version": 1, "provisional": true, "minTrust": "trusted", "covers": "Declarative action steps on triggers, within the policy", "fallback": "No action; the app's own behaviour", "expected": ["web", "qml", "compose"] },
-    { "id": "web-css", "version": 1, "minTrust": "untrusted", "covers": "`extensions/web/` CSS, sanitized", "fallback": "Ignored and reported", "expected": ["web", "qml"] },
+    { "id": "web-css", "version": 1, "minTrust": "trusted", "covers": "`extensions/web/` CSS, sanitized", "fallback": "Ignored and reported", "expected": ["web", "qml"] },
     { "id": "qml-extensions", "version": 1, "minTrust": "built-in", "covers": "`extensions/qml/` components", "fallback": "Ignored and reported", "expected": ["qml"] },
     { "id": "shaders", "version": 1, "minTrust": "trusted", "covers": "Precompiled backdrop shaders", "fallback": "`background.app`, then `color.background`", "expected": ["qml"], "optional": true },
     { "id": "player-controls", "version": 1, "minTrust": "untrusted", "covers": "Themed player controls (`app.icefin.osd.*` today)", "fallback": "The app's built-in player look", "expected": ["qml"], "optional": true },

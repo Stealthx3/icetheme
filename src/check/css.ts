@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// The CSS sanitizer's checks (policy `css`, strict for untrusted packs, extended above). `css-read.ts` reads the
+// The CSS sanitizer's checks (policy `css`, strict, and extended for trusted packs). `css-read.ts` reads the
 // style sheet as a browser does; here is what its addresses may be.
 import path from 'node:path';
 import { policy } from '../spec.ts';

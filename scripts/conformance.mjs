@@ -180,7 +180,7 @@ for (const f of files.filter((x) => x.endsWith('/expect.json'))) {
   else if (kind === 'sanitize') { // asked once; each file is a result of its own, so one gap doesn't hide another
     let answer;
     const each = (part, judge) => consider(kind, `${id}#${part}`, partly(part), async () => {
-      const r = await (answer ??= inCopy(({ compiled }) => ask({ op: 'sanitize', compiled, trust: 'untrusted' }))());
+      const r = await (answer ??= inCopy(({ compiled }) => ask({ op: 'sanitize', compiled, trust: expect.trust ?? 'untrusted' }))());
       if (typeof r === 'string') return r; // the files weren't written
       const listed = r.error === undefined && Array.isArray(r.declined) && r.declined.every((x) => typeof x === 'string') ? r.declined : null;
       return judge(listed, r.error ?? show(r));

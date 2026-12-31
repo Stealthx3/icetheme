@@ -1,0 +1,1 @@
+@property --a{syntax:'<color>';inherits:true;initial-value:red}.a{color:var(--a)}

@@ -28,7 +28,7 @@ Every receiver ships a **harness**: a command that loads compiled packs the way 
 | `{"id", "op": "profile", "profile": "<absolute path to profile.json>"}` | As for `load`: `accepted` when the profile may be used, else `refused`. A receiver whose app checks its profile at build time answers with that check (`icetheme profile-check`) |
 | `{"id", "op": "lengths", "receiver": "web", "compiled": "<path>", "profile": "<path>", "contexts": {"scheme": "light"}, "pin"?: 0}` | `{"id", "lengths": {"--card": "50%", …}}`: the text the receiver writes into each target of a `dimension` token for these contexts, or, with `pin` (an index into the profile's `pins`), inside that pin. Web only, **provisional** |
 | `{"id", "op": "colors", "receiver": "qml", "compiled": "<path>", "contexts": {"scheme": "light"}, "tokens": ["color.background", …]}` | `{"id", "colors": {"color.background": "#0033ff", …}}`: what the receiver draws for each of these tokens in these contexts, as lowercase `#rrggbb` in sRGB. Every receiver, **provisional**. `receiver`, here and in `lengths`, is the one whose values are meant. It is always the harness's own, except for the reference harness, which stands for all three |
-| `{"id", "op": "sanitize", "compiled": "<path>", "trust": "untrusted"}` | `{"id", "declined": ["assets/a2.svg", …]}`: the paths of the pack's SVGs, other pictures and web style sheets that R7 declines, whether or not the app would use them. The harness answers by the policy, not by stricter rules of its own (`stricter` in the declaration): one that declines more fails the good files. Every receiver, **provisional** |
+| `{"id", "op": "sanitize", "compiled": "<path>", "trust": "untrusted" \| "trusted"}` | `{"id", "declined": ["assets/a2.svg", …]}`: the paths of the pack's SVGs, other pictures and web style sheets that R7 declines at this trust level, whether or not the app would use them. The harness answers by the policy, not by stricter rules of its own (`stricter` in the declaration): one that declines more fails the good files. Every receiver, **provisional** |
 
 A `load` reads the file's bytes itself, the way the receiver would (assets sit beside `compiled.json`), and runs R2. A case passes when:
 
@@ -80,6 +80,7 @@ A harness can't skip: an answer without the result fails.
 | `allows` | Another rule a right receiver may name as well, each with the reason. Without it, `refuses` must be the only one |
 | `receiver` | The receiver, or receivers, the case is for; also on one entry of `checks` |
 | `since` | `0.2`: a rule that a receiver which declares only 0.1 needn't know. Written by hand, for vectors too |
+| `trust` | For `sanitize`: the pack's trust level in the request. Left out, it is `untrusted` |
 | `make`, `link` | What the runner puts beside the case (see below) |
 | `checks` | For lengths and colours: what to ask and what to expect |
 | `why` | What the case is about |
