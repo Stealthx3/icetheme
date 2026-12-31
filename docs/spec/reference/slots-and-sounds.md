@@ -18,7 +18,7 @@ A **slot** is a named place for an asset. The manifest maps slot ids to files un
 | `cover.missing` | image list (≤8) | svg, png, webp | the app's neutral art in the pack's colours, or its own |
 | `cover.unmatched` | image list (≤8) | svg, png, webp | `cover.missing` |
 | `wallpaper` | image | png, webp, jpg | never applied without the user |
-| `font.files` | font list | woff2, ttf, otf | the next family in the `fontFamily` list |
+| `font.files` | font list | woff2, ttf, otf | the rest of the `fontFamily` list, then the app's own font (receiver standard R5) |
 | `music.ambient` | audio | ogg, opus, mp3 | silence |
 | `music.menu` | audio | ogg, opus, mp3 | `music.ambient` |
 

@@ -137,7 +137,7 @@ A receiver **MUST** build the values it applies in this order, each layer overri
 
    **Refuse, don't escape.** A string from a profile or compiled pack that breaks the schema's patterns refuses the whole pack. A receiver **MUST NOT** try to escape or repair it. Two notes for implementers:
 
-   - **Font family names are the one free text that reaches CSS.** A receiver **MUST** write each as a serialised CSS string (CSSOM's "serialize a string": quoted, with `"`, `\` and control characters escaped) or set it through the CSSOM or `FontFace`, never by joining strings. Generic families stay keywords.
+   - **Font family names are the one free text that reaches CSS.** A receiver **MUST** write each as a serialised CSS string (CSSOM's "serialize a string": quoted, with `"`, `\` and control characters escaped) or set it through the CSSOM or `FontFace`, never by joining strings. Generic families stay unquoted keywords. The system names `-apple-system` and `BlinkMacSystemFont` are plain identifiers and stay unquoted too, as style sheets write them.
    - **`$` isn't always the end of the string.** The schema's patterns are ECMAScript, where `$` matches only at the very end. In other engines (QML's C++ side with `QRegularExpression`, Kotlin's `Regex`) `$` also matches before a final newline, so `name\n` would pass. QML and Compose receivers match the whole string (`QRegularExpression::anchoredPattern` or `\z`; `matchEntire`).
 
    If an app styles a pinned element itself with higher specificity, its own value wins there.
@@ -162,7 +162,10 @@ The plan's wording "base, receiver overlay, active contexts" is the same order: 
 - The fit report lists each empty slot the profile uses, with what it got:
   - the pack's own fallback slot, the app's logo, `color.background` or neutral art are information (`applied` with `how`), so a pack can still be clean;
   - the app's own brand art is `adapted`.
-- **0.2, fonts:** a font list ends at the first family the pack ships, then the first generic family, then the app's own font. A receiver that can load installed fonts by name (`systemFonts`) may stop at the first installed family.
+- **0.2, fonts:** family names are compared without regard to case. A **pack font** is one this receiver registered from the pack; one it declined or couldn't load doesn't count.
+  - **A receiver whose platform picks a font for each character (the web)** **MUST** write the pack's whole list, in order, and after it the app's own list: the value the target has without a pack. It changes only the names of pack fonts, to their namespaced ones (R7); a declined font keeps its original name. Ending the list early would lose characters, since a list may start with a font that has only flags, as IceRom's does. Ending it without the app's list would give the browser's default where nothing in it is installed.
+  - **A receiver that must pick one family (QML, whose `font.family` takes a single name, and Compose)** takes the first pack font in the list, then the first installed family if it can load fonts by name (`systemFonts`), then the first generic family, then the app's own font. It skips a declined font.
+  - `fontStack()` in `src/webplan.ts` is the web reference.
 
 ### R6. Reduced motion
 

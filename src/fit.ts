@@ -8,7 +8,7 @@ import { packHash, sha256 } from './hash.ts';
 import { validate, compiledSchemaFor, SPEC_VERSION, SPEC_MINORS, roles, registry, vocabulary, trustAtLeast, capabilitiesOf, policy, ruleById, type Trust, type State } from './spec.ts';
 import { contrast, composite, type Color } from './color.ts';
 import { PLATFORM_SETTINGS } from './profile.ts';
-import { fontListsIn, faceFor, isGeneric } from './check/index.ts';
+import { fontListsIn, faceFor, familySet, isGeneric } from './check/index.ts';
 import { strictJsonBytes } from './json.ts';
 
 export interface Problem { rule: string; message: string }
@@ -230,10 +230,10 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
         whys.push(`${app} takes one part of ${r.id}, a list of ${v.length} shadow layers`);
       }
       if (g === 'type' && receiver.systemFonts === false) { // G16: a named system font this receiver can't load
-        const shipped = new Set<string>((doc.fonts ?? []).map((f: any) => f.family));
+        const shipped = familySet((doc.fonts ?? []).filter((f: any) => f.files?.[rid])); // only what this receiver can register
         const lists = Object.keys(doc.variants ?? {}).flatMap((k) => fontListsIn(Object.entries<any>({ ...doc.variants[k], ...(doc.overlays?.[rid]?.[k] ?? {}) })));
         const swaps = new Map<string, string>();
-        for (const [, list] of lists) if (!shipped.has(list[0]) && !isGeneric(list[0])) swaps.set(list[0], faceFor(list, shipped) ?? `${app}'s own font`);
+        for (const [, list] of lists) if (!shipped.has(list[0].toLowerCase()) && !isGeneric(list[0])) swaps.set(list[0], faceFor(list, shipped) ?? `${app}'s own font`);
         if (swaps.size) { hows.push([...swaps].map(([f, to]) => `${to} for ${f}`).join(', ')); whys.push(`the ${rid} receiver can't load system fonts by name, and the pack doesn't ship ${[...swaps.keys()].join(', ')}`); }
       }
       return hows.length ? { kind: 'role-group', id: g, status: 'adapted', how: hows.join('; '), why: whys.join('; '), family: GROUP_FAMILY[g] } : null;

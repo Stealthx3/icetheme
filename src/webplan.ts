@@ -13,6 +13,7 @@
 // neither (a pack preferences page, reduced motion under R6, a platform setting the receiver reads in script),
 // and in a scope that can't carry the page's condition. So every scope gets every variant.
 import { selectableContexts, type ReceiverLike } from './fit.ts';
+import { isGeneric } from './check/index.ts';
 
 export interface Block {
   kind: 'base' | 'variant' | 'user' | 'pin';
@@ -111,6 +112,21 @@ export function blockPlan(doc: any, profile: any, receiver: ReceiverLike = 'web'
     }
   }
   return blocks;
+}
+
+/** CSSOM's "serialize a string": the only way a family name, the one free text that reaches CSS, is written. */
+export const cssString = (s: string) => `"${s.replace(/[\u0000-\u001f\u007f"\\]/g, (c) => (c === '\0' ? '\ufffd' : c === '"' || c === '\\' ? `\\${c}` : `\\${c.charCodeAt(0).toString(16)} `))}"`;
+const SYSTEM_NAMES = new Set(['-apple-system', 'blinkmacsystemfont']);
+
+/**
+ * A `font-family` value on the web (R5): the pack's whole list in order, then the app's own list, because the browser
+ * picks a font for each character. `registered` maps the pack fonts this receiver registered to their namespaced names;
+ * a declined one isn't in it and keeps its original name.
+ */
+export function fontStack(list: string[], registered: Record<string, string> = {}, appList: string[] = []): string {
+  const names = new Map(Object.entries(registered).map(([family, name]) => [family.toLowerCase(), name]));
+  const own = (f: string) => (isGeneric(f) || SYSTEM_NAMES.has(f.toLowerCase()) ? f : cssString(f));
+  return [...list.map((f) => (names.has(f.toLowerCase()) ? cssString(names.get(f.toLowerCase())!) : own(f))), ...appList.map(own)].join(', ');
 }
 
 function cmp(a: number[], b: number[]): number {

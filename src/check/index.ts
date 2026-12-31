@@ -393,19 +393,22 @@ export function fontListsIn(tokens: Iterable<[string, { type: string; value: any
   return out;
 }
 
-/** The face a font list ends at (review of #7): the first family the pack ships, then the first generic family, then null (the app's own font). */
+/** The families of `fonts`, for comparing names without regard to case. */
+export const familySet = (fonts: any): Set<string> => new Set((Array.isArray(fonts) ? fonts : []).map((f: any) => f?.family).filter((x: unknown): x is string => typeof x === 'string').map((x) => x.toLowerCase()));
+
+/** The one face a receiver that must pick a single family takes (R5): the first the pack ships, then the first generic one, then null (the app's own font). */
 export function faceFor(list: string[], shipped: Set<string>, systemFonts = false): string | null {
-  return list.find((f) => shipped.has(f)) ?? (systemFonts ? list[0] : list.find((f) => isGeneric(f))) ?? null;
+  return list.find((f) => shipped.has(f.toLowerCase())) ?? (systemFonts ? list[0] : list.find((f) => isGeneric(f))) ?? null;
 }
 
 /** Rule `font-files` (spike gap G16): a family named first is generic or shipped in the pack. */
 function checkFontFiles(model: PackModel, add: Add) {
-  const shipped = new Set<string>((Array.isArray(model.manifest?.fonts) ? model.manifest.fonts : []).map((f: any) => f?.family).filter((x: unknown): x is string => typeof x === "string"));
+  const shipped = familySet(model.manifest?.fonts);
   const seen = new Set<string>();
   for (const v of model.variants) { // every variant, and every typography token's family as well as fontFamily tokens
     for (const [p, list] of fontListsIn([...v.resolution.defs.keys()].map((k) => [k, v.resolution.get(k)] as [string, any]))) {
       const first = list[0];
-      if (isGeneric(first) || shipped.has(first) || seen.has(first)) continue;
+      if (isGeneric(first) || shipped.has(first.toLowerCase()) || seen.has(first)) continue;
       seen.add(first);
       const face = faceFor(list, shipped);
       add('font-files', `${p}${v.key === 'default' ? '' : ` (variant ${v.key})`} names "${first}" first, but the pack doesn't ship it; where it isn't installed, or on a receiver that can't load system fonts by name, ${face ? `"${face}"` : "the app's own font"} is used`, 'tokens');

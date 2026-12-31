@@ -66,6 +66,7 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
     - a stored pack is checked again at every start (R9), never on its stored report's trust;
     - asset paths in the manifest and compiled packs are lowercase with no trailing dots or Windows device names, symbolic links are refused on every component, and the policy gains `receiver.maxTotalAssetBytes` (128 MiB);
     - `icetheme fit` and `profile-check` read strict JSON; the frozen 0.1 schemas refer only to frozen copies.
+  - **The third reading of #7:** a web receiver writes the pack's whole font list and the app's own after it (`fontStack` in `src/webplan.ts`, exchange row 12), and only a receiver that must pick one family ends it early; names are compared without case.
   - **After #3's second review:** R4 gives the full web write order and specificity rule; §5 corrects the Qt accessor and adds reduced motion.
   - **Adapted to the rulings on #3:** declarations claim only platform settings the vocabulary backs; R4 states the precedence and the web default block; §5 cites a source page per claim; a 0.1-only receiver refuses a 0.2 pack on purpose.
 - The Phase 3 spike (`spike/`), the Phase 0 baselines and the gap list; GitHub CI.

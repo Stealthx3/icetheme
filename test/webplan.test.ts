@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { directorySource } from '../src/source.ts';
 import { compile } from '../src/compile.ts';
-import { blockPlan, specificity, atLeast } from '../src/webplan.ts';
+import { blockPlan, specificity, atLeast, fontStack, cssString } from '../src/webplan.ts';
 import { ROOT } from '../src/spec.ts';
 import { packHash } from '../src/hash.ts';
 
@@ -176,4 +176,28 @@ test('specificity counts ids, classes, attributes, pseudo-classes and types', ()
   assert.deepEqual(specificity(':root[data-ice-pack].r-v2.r-v2-dark'), [0, 4, 0]);
   assert.deepEqual(specificity(':root[data-ice-pack] .v-theme--dark'), [0, 3, 0]);
   assert.deepEqual(specificity('html #a > p.b'), [1, 1, 2]);
+});
+
+// ---- font lists (exchange row 12) ----
+
+const iceromList = '"Twemoji Country Flags", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, "Inter", "Roboto", sans-serif';
+
+test('row 12: the web writes a font list whole and in order: IceRom\'s own list', () => {
+  const list = compiled('packs/icerom-default').variants.default['font.body'].value;
+  assert.equal(list.length, 8);
+  assert.equal(fontStack(list), iceromList);
+});
+
+test('row 12: only registered pack fonts are renamed, whatever their case; the app\'s own list follows', () => {
+  const app = ['Inter', 'sans-serif'];
+  assert.equal(fontStack(['Flags', 'pack SANS', 'serif'], { 'Pack Sans': 'ice-p1-pack-sans' }, app), '"Flags", "ice-p1-pack-sans", serif, "Inter", sans-serif');
+  assert.equal(fontStack(['Pack Sans'], {}, app), '"Pack Sans", "Inter", sans-serif', 'a declined font keeps its name, and the app\'s list still follows');
+  assert.equal(fontStack(['SANS-serif']), 'SANS-serif', 'a generic family stays a keyword');
+});
+
+test('row 12: a family name can\'t leave its string', () => {
+  assert.equal(cssString('a"; } body { display: none'), '"a\\"; } body { display: none"');
+  assert.equal(cssString('a\\'), '"a\\\\"');
+  assert.equal(cssString('\\a "'), '"\\\\a \\""'); // a backslash of its own is never read as an escape
+  assert.equal(cssString('a\nb\0'), '"a\\a b\ufffd"');
 });

@@ -8,11 +8,12 @@ import path from 'node:path';
 import os from 'node:os';
 import { directorySource } from '../src/source.ts';
 import { loadModel } from '../src/model.ts';
-import { check } from '../src/check/index.ts';
+import { check, faceFor, familySet } from '../src/check/index.ts';
 import { compile } from '../src/compile.ts';
 import { fitReport, verifyCompiled } from '../src/fit.ts';
 import { validateProfile } from '../src/profile.ts';
 import { SPEC_VERSION, SPEC_MINORS, ROOT, validate } from '../src/spec.ts';
+import { packHash } from '../src/hash.ts';
 import { samples } from './helpers.ts';
 
 const read = (rel: string) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
@@ -35,6 +36,13 @@ test('G16: font-files warns, in every state, about a family named first that the
   assert.equal(f[0].severity, 'warning');
   assert.match(f[0].message, /"Inter" first, but the pack doesn't ship it/);
   assert.deepEqual(fontFindings(path.join(samples, 'minimal')), []);
+});
+
+test('row 12: names are compared without case, and only a font this receiver can register counts as shipped', () => {
+  assert.equal(faceFor(['Inter', 'DEJAVU sans', 'serif'], familySet([{ family: 'DejaVu Sans' }])), 'DEJAVU sans');
+  const type = (change: (d: any) => void) => { const d = structuredClone(glacier); change(d); d.hash = packHash(d); return fitReport(d, compose, { trust: 'untrusted' }).items.find((i: any) => i.id === 'type')!; };
+  assert.equal(type((d) => { for (const f of d.fonts) f.family = f.family.toUpperCase(); }).status, 'applied');
+  assert.equal(type((d) => { for (const f of d.fonts) delete f.files.compose; }).status, 'adapted');
 });
 
 test('G16: a receiver without system fonts adapts typography for an unshipped family; others apply it', () => {
