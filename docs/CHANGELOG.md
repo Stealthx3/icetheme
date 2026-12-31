@@ -20,6 +20,11 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
   - **Stamp:** a pack that 0.1's own schema refuses is stamped 0.2, even when it uses nothing else from 0.2.
   - **A failed apply** has its own rule, `apply`. The policy is version 0.2.0, and so is the compiler.
   - **The receiver standard** lists what the conformance suite covers, which rule each refusal names, how depth counts and how numbers are written.
+- What writing a pack with effects and scripted actions showed (`docs/themes/behaviour-example.md`):
+  - **Rule `motion-modes`:** an animation or effect that isn't the same in every mode is refused, in drafts too. The compiled pack holds each once, so light mode would have played the dark colours. Only an effect's parameters that name a token follow the mode.
+  - **Scripted actions in the fit report:** an action is `adapted` when the app can't do some of its steps, and `declined` when it can do none or never reaches its trigger. Before, only regions were looked up.
+  - **Test:** every pack and profile here goes through the conformance suite's reference harness, which the suite itself never does.
+  - **Messages:** a schema error starts at the mistake and lists the allowed values, a missing `cost` says what to write, and music that can't be measured without ffmpeg is no longer called too loud.
 - The conformance suite's core (G10, G17), with a version of its own (`spec/conformance/suite.json`).
   - **Canonical-JSON vectors** (`spec/conformance/jcs-vectors.json`).
   - **Load and profile cases** that receivers must accept or refuse (`load/`, `profile/`): malformed documents and CSS text, names that lead nowhere, asset paths, sizes, limits and hashes. Each refused pack is wrong in one way only.

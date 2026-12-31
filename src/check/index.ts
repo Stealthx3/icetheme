@@ -6,12 +6,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { PackModel, Finding } from '../model.ts';
-import { leavesPack, manifestPaths, resolutionFor } from '../model.ts';
+import { flattenFiles, leavesPack, manifestPaths, resolutionFor } from '../model.ts';
 import { aliasesIn, aliasTarget, roleById, type Resolution, type Resolved } from '../tokens.ts';
 import { contrast, composite, luminance, srgbColor, toSrgb, type Color } from '../color.ts';
 import { fromWoff2, readSfnt } from '../fonts.ts';
 import { policy, roles, vocabulary, ruleById, capabilitiesOf, type State, type Trust } from '../spec.ts';
 import { familiesUsed } from '../families.ts';
+import { ANIMATION, EFFECT, durationMs, motionDifferences, type Mode } from '../motion.ts';
 import { cssProblems } from './css.ts';
 import { svgProblems, svgSize, pngSize } from './svg.ts';
 import { isAudio, parseWav, measurePcm, measureWithFfmpeg, type Loudness } from '../audio.ts';
@@ -20,11 +21,11 @@ import { MAX_VARIANTS } from '../resolver.ts';
 export interface CheckOptions { state: State; trust: Trust; /** Measure audio (default true). */ audio?: boolean }
 export interface CheckFinding { rule: string; severity: 'error' | 'warning'; message: string; path?: string; fix: string }
 
-export const durationMs = (d: any): number | null => (d && typeof d.value === 'number' ? (d.unit === 's' ? d.value * 1000 : d.value) : null);
+export { durationMs };
 
 export function check(model: PackModel, opts: CheckOptions): CheckFinding[] {
   const found: Finding[] = [...model.findings];
-  const add = (rule: string, message: string, where?: string) => found.push({ rule, message, path: where });
+  const add: Add = (rule, message, where, fix) => { found.push({ rule, message, path: where, ...(fix ? { fix } : {}) }); };
   /** Run one rule's checks; anything it throws on (malformed input) becomes a finding of that rule. */
   const guard = (rule: string, fn: () => void, where?: string) => {
     try { fn(); } catch (e) { add(rule, `could not be checked: ${(e as Error).message}`.slice(0, 300), where); }
@@ -64,6 +65,7 @@ export function check(model: PackModel, opts: CheckOptions): CheckFinding[] {
   if (model.variants.length) {
     guard('contrast', () => checkContrast(model, add));
     guard('flash', () => checkMotion(model, add));
+    guard('motion-modes', () => checkMotionModes(model, add));
   }
   guard('trust', () => checkTrust(model, opts.trust, add));
   guard('reserved', () => checkActions(model, add));
@@ -146,12 +148,12 @@ function finish(found: Finding[], opts: CheckOptions): CheckFinding[] {
     if (seen.has(key)) continue;
     seen.add(key);
     const rule = ruleById(f.rule);
-    out.push({ rule: f.rule, severity: rule.severity[opts.state], message: f.message, ...(f.path ? { path: f.path } : {}), fix: rule.fix });
+    out.push({ rule: f.rule, severity: rule.severity[opts.state], message: f.message, ...(f.path ? { path: f.path } : {}), fix: f.fix ?? rule.fix });
   }
   return out;
 }
 
-type Add = (rule: string, message: string, where?: string) => void;
+type Add = (rule: string, message: string, where?: string, fix?: string) => void;
 
 // ---------------------------------------------------------------- archive
 function checkArchive(model: PackModel, add: Add) {
@@ -299,7 +301,9 @@ function checkContrast(model: PackModel, add: Add) {
 
 function checkMotion(model: PackModel, add: Add) {
   const r = (model.variants.find((v) => v.key === 'default') ?? model.variants[0]).resolution;
-  const anims = [...model.union.values()].filter((d) => d.ext['org.icesuite.animation']);
+  // a token only some modes make an animation or effect is `motion-modes`' to report, not a broken reference
+  const is = (t: string | null, ...kinds: string[]) => !!t && [model.union, ...model.variants.map((v) => v.resolution.defs)].some((defs) => kinds.some((k) => defs.get(t)?.ext[k]));
+  const anims = [...model.union.values()].filter((d) => d.ext[ANIMATION] && r.defs.has(d.path));
   for (const d of anims) {
     const an = d.ext['org.icesuite.animation'];
     const where = `${d.file}#${d.path}`;
@@ -314,8 +318,8 @@ function checkMotion(model: PackModel, add: Add) {
     else if (an.reduced !== 'none') {
       const t = aliasTarget(an.reduced);
       const alt = t ? model.union.get(t) : undefined;
-      if (!alt || !alt.ext['org.icesuite.animation']) add('refs', `reduced alternative ${an.reduced} is not an animation token`, where);
-      else {
+      if (!is(t, ANIMATION)) add('refs', `reduced alternative ${an.reduced} is not an animation token`, where);
+      else if (alt?.ext[ANIMATION]) {
         const ra = alt.ext['org.icesuite.animation'];
         if (moves(ra)) add('motion-reduced', `reduced alternative ${t} moves (translate, scale or rotate)`, where);
         if (ra.iterations === 'infinite') add('motion-reduced', `reduced alternative ${t} repeats forever`, where);
@@ -331,12 +335,24 @@ function checkMotion(model: PackModel, add: Add) {
   }
   for (const d of [...model.union.values()].filter((x) => x.ext['org.icesuite.effect'])) {
     const ef = d.ext['org.icesuite.effect'];
-    if (ef.cost !== 'light' && ef.cost !== 'heavy') add('motion-cost', 'effect not marked light or heavy', `${d.file}#${d.path}`);
+    if (ef.cost !== 'light' && ef.cost !== 'heavy') add('motion-cost', `the effect has no \`cost\`: a submitted pack marks each one \`light\` or \`heavy\`, so that low-power mode can pass over the heavy ones`, `${d.file}#${d.path}`);
     if (ef.fallback && ef.fallback !== 'none') {
-      const t = aliasTarget(ef.fallback), alt = t ? model.union.get(t) : undefined;
-      if (!alt || !(alt.ext['org.icesuite.effect'] || alt.ext['org.icesuite.animation'])) add('refs', `effect fallback ${ef.fallback} is not an effect or animation token`, `${d.file}#${d.path}`);
+      if (!is(aliasTarget(ef.fallback), EFFECT, ANIMATION)) add('refs', `effect fallback ${ef.fallback} is not an effect or animation token`, `${d.file}#${d.path}`);
     }
   }
+}
+
+/** An animation or effect is compiled once, so it must be the same in every mode, the receivers' own contexts included. */
+function checkMotionModes(model: PackModel, add: Add) {
+  const moving = [...model.tokenFiles.keys()].some((f) => [...flattenFiles(model, [f]).values()].some((d) => d.ext[ANIMATION] || d.ext[EFFECT]));
+  if (!moving) return;
+  const modes: Mode[] = [];
+  for (const v of model.variants) {
+    const name = v.key === 'default' ? 'the default mode' : v.key;
+    modes.push({ name, resolution: v.resolution });
+    if (model.receiverOrder) for (const r of ['web', 'qml', 'compose']) modes.push({ name: `${name} on ${r}`, resolution: resolutionFor(model, model.receiverOrder(r, v.ctx)) });
+  }
+  for (const d of motionDifferences(modes)) add('motion-modes', d.message, `${d.file}#${d.path}`);
 }
 
 /** The most flashes (pairs of large swings) in any one-second window, over enough of the timeline to see it repeat. */
@@ -444,7 +460,7 @@ function checkLoudness(model: PackModel, add: Add) {
     if (leavesPack(c.rel) || !model.source.has(c.rel)) continue;
     let l: Loudness | null;
     try { l = measure(model, c.rel); } catch (e) { add('loudness', `cannot measure: ${(e as Error).message}`, c.rel); continue; }
-    if (!l) { add('loudness', 'not measured: compressed audio needs ffmpeg on the checking machine', c.rel); continue; }
+    if (!l) { add('loudness', "couldn't be measured without ffmpeg, which compressed audio needs; this says nothing about how loud it is", c.rel, 'Install ffmpeg where the check runs, then check again'); continue; }
     if (l.integratedLufs > S.maxIntegratedLufs) add('loudness', `integrated loudness ${l.integratedLufs.toFixed(1)} LUFS, above ${S.maxIntegratedLufs} LUFS`, c.rel);
     if (l.truePeakDbtp > S.maxTruePeakDbtp) add('loudness', `true peak ${l.truePeakDbtp.toFixed(1)} dBTP, above ${S.maxTruePeakDbtp} dBTP`, c.rel);
     const max = c.music ? S.maxMusicSeconds : S.maxEventSeconds;

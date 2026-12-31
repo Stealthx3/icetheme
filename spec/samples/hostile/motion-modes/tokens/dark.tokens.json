@@ -1,0 +1,18 @@
+{
+  "color": {
+    "$type": "color",
+    "accent": {
+      "$root": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.369,
+            0.659,
+            0.949
+          ],
+          "hex": "#5ea8f2"
+        }
+      }
+    }
+  }
+}

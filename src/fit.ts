@@ -376,13 +376,38 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
         items.push({ kind: 'effect', id: k, status: plays ? 'adapted' : 'declined', ...(plays ? { how: `fallback ${plays}` } : {}), why, family: 'effects', ...(b?.rule ? { rule: b.rule } : {}) });
       }
     }
-    // scripted actions (targets: regions and slots the profile declares; reserved commands never)
+    // scripted actions: what the app has no screen, region, state, sound event or slot for (reserved commands never)
     for (const a of doc.actions ?? []) push('action', a.id, 'scripted-actions', () => {
       if (!profile) return null;
-      const targets = (a.steps ?? []).flatMap((s: any) => Object.values<any>(s).map((v) => v?.target ?? v?.region).filter(Boolean));
-      const declared = new Set<string>([...(profile.regions ?? []), ...(profile.slots ?? []), 'first', 'last', 'previous']);
-      const bad = targets.filter((t: string) => !declared.has(t));
-      return bad.length ? { kind: 'action', id: a.id, status: 'declined', why: `${app} does not declare ${bad.join(', ')}`, family: 'scripted-actions' } : null;
+      const item = (rest: object) => ({ kind: 'action', id: a.id, family: 'scripted-actions', ...rest }) as FitItem;
+      const has = (list: string, id: string) => (profile[list] ?? []).includes(id);
+      const lacks = (what: string, list: string, id?: string) => (id === undefined || has(list, id) ? null : `no ${id} ${what}`);
+      const never = [lacks('screen', 'screens', a.on?.screen), lacks('region', 'regions', a.on?.region), lacks('state', 'states', a.on?.state)].filter(Boolean);
+      if (never.length) return item({ status: 'declined', why: `${app} has ${never.join(' and ')}, so the action never starts` });
+      const place = (id: string) => (has('slots', id) ? null : lacks('region or slot', 'regions', id));
+      const music = (profile.slots ?? []).some((s: string) => /^(app\.[a-z0-9-]+\.)?music\./.test(s));
+      const can: Record<string, (v: any) => string | null> = {
+        'play-animation': (v) => (blocked('animations') ? 'no animations' : place(v.target)),
+        'play-sound': (v) => lacks('sound', 'soundEvents', v.event),
+        'play-music': (v) => lacks('slot', 'slots', v.slot),
+        'hold-music': () => (music ? null : 'no music'),
+        'set-state': (v) => lacks('state', 'states', v.name),
+        'move-focus': (v) => (['first', 'last', 'previous'].includes(v.target) ? null : place(v.target)),
+        show: (v) => lacks('region', 'regions', v.region),
+        hide: (v) => lacks('region', 'regions', v.region),
+      };
+      const missing = new Set<string>(), whys = new Set<string>();
+      let works = 0;
+      for (const step of a.steps ?? []) for (const [name, v] of Object.entries<any>(step)) {
+        if (!can[name]) continue; // `wait` does nothing by itself
+        const why = can[name](v);
+        if (!why) { works++; continue; }
+        missing.add(`${name} ${v.animation ? `${v.animation.replace(/[{}]/g, '')} on ` : ''}${v.event ?? v.slot ?? v.name ?? v.target ?? v.region ?? ''}`.trim());
+        whys.add(why);
+      }
+      if (!missing.size) return null;
+      const why = `${app} has ${[...whys].join(' and ')}`;
+      return works ? item({ status: 'adapted', how: `without ${[...missing].join(', ')}`, why, missing: [...missing] }) : item({ status: 'declined', why });
     });
     // extensions: each receiver reads its own kind
     const extFamily: Record<string, string> = { web: 'web-css', qml: 'qml-extensions', shaders: 'shaders' };

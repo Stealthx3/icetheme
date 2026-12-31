@@ -8,7 +8,8 @@ import { validate, SPEC_MINORS } from './spec.ts';
 import { strictJson } from './json.ts';
 
 
-export interface Finding { rule: string; message: string; path?: string }
+/** `fix` replaces the rule's own hint where that one would mislead. */
+export interface Finding { rule: string; message: string; path?: string; fix?: string }
 
 export interface Variant { key: string; ctx: Record<string, string>; files: string[]; resolution: Resolution }
 
