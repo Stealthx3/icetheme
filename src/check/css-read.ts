@@ -107,14 +107,14 @@ export interface CssRules {
   atRules: Set<string>;
   properties: Set<string>;
   maxSelector: number;
+  /** Functions that take no address, in small letters. In any other a string is one, and no value from elsewhere may stand. */
+  plainFunctions: Set<string>;
   maxRules: number;
   /** An address, from `url()` or a string in a function that takes one. */
   address: (value: string, at: number, inFontFace: boolean) => void;
   add: (message: string, at?: number, rule?: 'reserved') => void;
 }
 
-/** Functions whose strings are addresses. */
-const ADDRESS = /^(?:url|src|image|(?:-webkit-)?image-set)$/i;
 /** Functions that put in a value from elsewhere, so that nobody can see here what the address will be. A name of the pack's own (`--x()`) is one too. */
 const SUBSTITUTES = /^(?:var|env|attr|inherit|--.*)$/i;
 const RESERVED = /data-ice-(?:command|reserved)/i;
@@ -123,7 +123,7 @@ const CLOSES: Record<string, string> = { '(': ')', '[': ']', '{': '}' };
 /** One walk over a style sheet or a declaration's value, telling `rules` about everything the policy doesn't allow. */
 export function walkCss(s: string, rules: CssRules): void {
   const tokens = cssTokens(s), { add } = rules;
-  const open: { close: string; address: boolean; face: boolean; /** A rule's block, and not one inside brackets. */ rule: boolean }[] = [];
+  const open: { close: string; /** The function around it that may take an address. */ address: string | null; face: boolean; /** A rule's block, and not one inside brackets. */ rule: boolean }[] = [];
   let count = 0, first = -1, before: Token | null = null; // the last token that isn't a space
   let forms: number[] = [], reserved = -1; // the prelude so far, which is a selector once a `{` ends it; `first` is its first token that counts
   const next = (k: number) => { while (tokens[k]?.type === 'space') k++; return k; };
@@ -142,7 +142,7 @@ export function walkCss(s: string, rules: CssRules): void {
     return name === 'type' && compared && (what?.type === 'ident' || what?.type === 'string') && /^\s*password/i.test(what.value) ? 'compared' : null;
   };
   tokens.forEach((t, k) => {
-    const top = open.at(-1), inside = Boolean(top?.address), face = Boolean(top?.face), v = t.value, low = v.toLowerCase();
+    const top = open.at(-1), inside = top?.address ?? null, face = Boolean(top?.face), v = t.value, low = v.toLowerCase();
     const outer = !top || top.rule; // where rules and declarations stand, not inside brackets
     if (first < 0 && t.type !== 'space' && t.type !== 'comment-mark') first = k;
     switch (t.type) {
@@ -155,8 +155,9 @@ export function walkCss(s: string, rules: CssRules): void {
       case 'function':
         if (low === 'expression') add('expression( not allowed', t.at);
         if (low === 'local' && face) add('@font-face src: local() not allowed', t.at);
-        if (inside && SUBSTITUTES.test(v)) add(`${low}() inside a function that takes an address`, t.at);
-        open.push({ close: ')', address: (inside && low !== 'type') || ADDRESS.test(v), face, rule: false }); // `type("image/png")` in an image set names no file
+        if (inside && SUBSTITUTES.test(v)) add(`${low.slice(0, 80)}() inside ${inside.slice(0, 80)}(), which may take an address`, t.at);
+        // `type("image/png")` in an image set names no file, and `local()` is refused by its name
+        open.push({ close: ')', address: low === 'type' || low === 'local' ? null : inside ?? (rules.plainFunctions.has(low) ? null : low), face, rule: false });
         break;
       case 'delim':
         if (v === ':' && before?.type === 'ident') {
@@ -167,7 +168,7 @@ export function walkCss(s: string, rules: CssRules): void {
         if (v === '[') { const f = form(k); if (f === 'compared') add('selector reads form values', t.at); else if (f) forms.push(t.at); }
         if (v === '{' && outer) {
           const at = tokens[first].type === 'at'; // at the latest the `{` itself
-          open.push({ close: '}', address: false, face: face || (at && tokens[first].value.toLowerCase() === 'font-face'), rule: true });
+          open.push({ close: '}', address: null, face: face || (at && tokens[first].value.toLowerCase() === 'font-face'), rule: true });
           if (first < k && !at) {
             const prelude = tokens.slice(first, k), last = prelude.findLast((x) => x.type !== 'space')!;
             if (!prelude.every((x) => x.type === 'space' || (x.type === 'ident' && /^(from|to)$/i.test(x.value)) || (x.type === 'number' && x.value.endsWith('%')) || (x.type === 'delim' && x.value === ','))) count++;

@@ -272,26 +272,38 @@ The plan's wording "base, receiver overlay, active contexts" is the same order: 
   - **Whatever has two readings is declined,** whichever one a standard takes. Browsers don't follow CSS Syntax Level 3 everywhere, and an XML parser and an HTML parser differ too, so a check that follows one of them misses what the other sees.
   - **SVG** is read as XML. The check **MUST** decline a file that isn't well-formed, isn't UTF-8, or has a DTD, an entity of its own, a processing instruction, CDATA outside `<style>`, a reference to U+0080–U+009F (HTML reads those as other characters), or a comment that begins with `>` or `->` or holds `--` (HTML and XML end those in different places). It **MUST** decline every element, attribute and namespace that the policy's `svg` section doesn't list, a `<style>` whose `type` is anything but `text/css`, and a `<` in a style sheet.
   - **An address in an SVG** **MUST** be `#` and a name, so that it points into the same file. That holds for `href` and `xlink:href`, whose value is what XML gives (CSS escapes mean nothing there), and for every address in CSS. An animation **MUST NOT** set `href`, `style`, `id` or `class`.
-  - **CSS** is read as tokens, after CSS Syntax Level 3: line ends first (CR LF, CR and form feed each become one line feed), then tokens. An unquoted `url(` is one token, and a decoded escape is part of a name or a string, never a bracket or a quote. In an SVG, the text of a `<style>` is joined around comments and CDATA before it is read, and every attribute that takes CSS is read too, each value of an animation's `values` on its own. An attribute is read twice: as XML gives it (a tab or line end is a space, one written as a reference stays) and as HTML gives it (all of them stay).
+  - **CSS** is read as tokens, after CSS Syntax Level 3: line ends first (CR LF, CR and form feed each become one line feed), then tokens. An unquoted `url(` is one token, and a decoded escape is part of a name or a string, never a bracket or a quote. In an SVG, the text of a `<style>` is joined around comments and CDATA before it is read, and attributes are read too (next point). An attribute is read twice: as XML gives it (a tab or line end is a space, one written as a reference stays) and as HTML gives it (all of them stay).
+  - **Which attributes are CSS:** every listed one, except
+    - those with a rule of their own: `xmlns` and its two prefixes, `href`, `xlink:href`, `attributeName`, and `type` on a `<style>`;
+    - those that only hold text (`svg.plainText` in the policy): `aria-label`, `id`, `class`, `data-name`, `lang` and `xml:lang`;
+    - any value without `(`, `\` and `:`. No address, escape or property can stand in it, so `font-family="O'Reilly"` passes although its string never ends.
+
+    An animation's `values` are first split at each `;`, and each part is such a value of its own.
   - **What CSS has two readings for,** and the check therefore **MUST** decline:
     - outside strings and comments, a character beyond ASCII that CSS Syntax Level 3 doesn't count to a name, such as `×` or a no-break space. Browsers do count it;
     - a unicode range with a letter, digit, `-`, `_`, `\` or `(` right after it (`u+aurl(`). Browsers may read a name there;
     - `/*` inside an unquoted `url(`;
     - a string, a comment, a bracket, a block or an address that is still open at the end, a closing bracket without its opening one, and a backslash as the last character;
     - in extension CSS, `</style`.
-  - **An address in CSS** is what stands in `url()`, open or closed, and every string inside `url()`, `src()`, `image()`, `image-set()` and `-webkit-image-set()`. A string in `type()` names a format and no address. Inside these functions the check **MUST** decline `var()`, `env()`, `attr()`, `inherit()` and functions of the pack's own (`--name()`), since nobody can see there what the address will be.
+  - **An address in CSS** is what stands in `url()`, open or closed, and every string inside a function that may take one. That is **every function the policy doesn't list as harmless** (`css.strict.plainFunctions`, compared without regard to case), at any depth inside it. So `image-set("…")`, `src("…")` and an old `-moz-image-rect("…")` are caught, and so is one that nobody here has heard of.
+    - Inside such a function the check **MUST** also decline `var()`, `env()`, `attr()`, `inherit()` and functions of the pack's own (`--name()`), since nobody can see there what the address will be.
+    - A string in `type()` names a format and no address, also inside `image-set()`.
+    - An unlisted function with neither a string nor one of these in it passes.
   - **An address in extension CSS** **MUST** be a file the pack names, written as a plain relative path (letters, digits, `.`, `_`, `-` and single `/`), which `#` and a name may follow, or a `data:image/svg+xml` in UTF-8 that passes the SVG rules. A browser drops tabs, line feeds and CRs from an address, so the check does too.
   - Elements, functions and blocks may nest as deep as the file is long, so the check's work **MUST** grow with the file's size and not with its square.
   - `declinedFiles()` in `src/sanitize.ts` is the reference, and `spec/conformance/sanitize/` holds the cases.
 - **0.2, other pictures:** a PNG, JPEG or WebP **MUST** start as its `media` says: `89 50 4E 47 0D 0A 1A 0A`, `FF D8 FF`, or `RIFF` with `WEBP` at byte 8. Some decoders look at the content and not the name, so an SVG that calls itself a `.png` could be drawn unchecked. A file that fails is declined. `isPicture()` in `src/check/svg.ts` is the reference.
 - **0.2, loading extension CSS:** the sheet **MUST** be loaded as a style sheet of its own, never joined with other CSS, wrapped in a rule or written into HTML text.
-- **0.2, a second wall:** a web receiver's own page **SHOULD** have a content security policy that allows images, fonts and styles only from where the app needs them. A gap in the check is then a gap in one wall of two.
+- **0.2, a second wall:** a web receiver's own page **SHOULD** have a content security policy that allows images, fonts and styles only from where the app needs them, such as `img-src 'self' data:; font-src 'self'; style-src 'self'`. Without `data:` for images, a `data:image/svg+xml` in extension CSS stays blank. A gap in the check is then a gap in one wall of two.
 - **0.2, serving a pack's files:** someone can also open a file by its own address, and then no `<img>` stands around it. So where a pack's files are served over HTTP, every response **MUST** carry:
   - `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox`
   - `X-Content-Type-Options: nosniff`
-  - as `Content-Type` the asset's `media` from the compiled pack, never a guess from the name or the content.
+  - as `Content-Type` the asset's `media` from the compiled pack, never a guess from the name or the content. Style sheets and SVGs add `; charset=utf-8`, or a page in another encoding would pass its own on to them.
 
   The policy holds for a file that is opened as a page. Where the app's own page uses the file as a picture, font or style sheet, the page's policy holds. The suite can't see headers, so it has no case for this.
+  - **A scheme of the app's own** (`app://…`) sends the same headers.
+  - **`blob:` addresses** carry no headers, and a `blob:` file opened as a page runs as part of the app. So only a file that passed the check **MAY** get one, and then the page **MUST** have a policy of its own as described above.
+  - **A declined file** **MUST NOT** be served at all, also when a style sheet that passed names it.
 - **0.2, drawing an SVG:** a receiver **MUST** draw a pack's SVG as an image (`<img>`, a CSS image, a decoded picture) and **MUST NOT** put it into the app's page as markup. A style sheet in it would reach the whole page there, and could hide a reserved command (R8).
 - QML extensions load only from `built-in` packs; precompiled shaders (`.qsb`, never source) from `trusted` packs and above. Both load only on the QML receiver.
 - **0.2, text:** any string from a pack shown to a person (a pack's name, a preference label, a licence text) **MUST** be shown as plain text. In QML, `Text` defaults to `AutoText`, which renders rich text and can load remote images, so the receiver sets `textFormat: Text.PlainText`. On the web it uses `textContent`, never `innerHTML`.

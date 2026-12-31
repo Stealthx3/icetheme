@@ -9,19 +9,23 @@ import { tokenize, TokenType, type CSSToken } from '@csstools/css-tokenizer';
 import { cssText, cssTokens } from '../src/check/css-read.ts';
 
 const PIECES = ['url(', 'URL(', 'src(', 'image-set(', 'a', 'x1', 'e2', '-', '--', '_', '1', '.5', '+', 'u+', 'U+a', 'u+1?', '%', '#', '@', 'import', ':', ';', ',', '{', '}', '[', ']', '(', ')', ')', '"', '"', "'", "'", '/*', '*/', '/', '*', '\\', '\\', '\\75', '\\0', '\\d ', ' ', ' ', '\t', '\n', '\r', '\r\n', '\f', '\0', '<!--', '-->', '<', '!', '×', '\u00a0', '\u2003', '\u0080', 'é', '\ufeff', '\u{1f600}', '\ud800', '\u0001', 'https://b', '#a', 'data:,'];
-const KINDS: Partial<Record<TokenType, string>> = { [TokenType.Function]: 'function', [TokenType.String]: 'string', [TokenType.URL]: 'url', [TokenType.AtKeyword]: 'at', [TokenType.OpenParen]: '(', [TokenType.CloseParen]: ')', [TokenType.OpenSquare]: '[', [TokenType.CloseSquare]: ']', [TokenType.OpenCurly]: '{', [TokenType.CloseCurly]: '}', [TokenType.Semicolon]: ';', [TokenType.Colon]: ':', [TokenType.BadString]: 'bad-string', [TokenType.BadURL]: 'bad-url' };
-/** The tokens that decide what an address is and where it stands, each with its place. */
-const others = (css: string, unicodeRangesAllowed: boolean) => tokenize({ css, unicodeRangesAllowed }, { onParseError: () => {} }).flatMap(([type, , start, end]: CSSToken) => (KINDS[type] ? [`${KINDS[type]} ${start}-${end + 1}`] : []));
-const ours = (tokens: ReturnType<typeof cssTokens>) => tokens.flatMap((t) => (/^(?:function|string|url|at)$/.test(t.type) ? [`${t.type} ${t.at}-${t.end}`] : t.type === 'delim' && /^[()[\]{};:]$/.test(t.value) ? [`${t.value} ${t.at}-${t.end}`] : []));
+const KINDS: Partial<Record<TokenType, string>> = { [TokenType.Function]: 'function', [TokenType.Ident]: 'ident', [TokenType.String]: 'string', [TokenType.URL]: 'url', [TokenType.AtKeyword]: 'at', [TokenType.OpenParen]: '(', [TokenType.CloseParen]: ')', [TokenType.OpenSquare]: '[', [TokenType.CloseSquare]: ']', [TokenType.OpenCurly]: '{', [TokenType.CloseCurly]: '}', [TokenType.Semicolon]: ';', [TokenType.Colon]: ':', [TokenType.BadString]: 'bad-string', [TokenType.BadURL]: 'bad-url' };
 /** As a browser counts names: every character outside ASCII is a letter. */
 const asBrowsers = (s: string) => s.replace(/[^\0-\x7f]/g, 'é');
+
+/** The tokens that decide what an address is and where it stands, each with its place and, where it has one, its decoded value. */
+const others = (css: string, unicodeRangesAllowed: boolean) => tokenize({ css, unicodeRangesAllowed }, { onParseError: () => {} }).flatMap(([type, , start, end, more]: CSSToken) => (KINDS[type] ? [`${KINDS[type]} ${start}-${end + 1}${more && 'value' in more && KINDS[type]!.length > 1 ? ` ${asBrowsers(String(more.value))}` : ''}`] : []));
+const ours = (tokens: ReturnType<typeof cssTokens>) => tokens.flatMap((t) => (/^(?:ident|function|string|url|at)$/.test(t.type) ? [`${t.type} ${t.at}-${t.end} ${asBrowsers(t.value)}`] : t.type === 'delim' && /^[()[\]{};:]$/.test(t.value) ? [`${t.value} ${t.at}-${t.end}`] : []));
+
+/** Where the reader sees a unicode range (`u+a`), others see the name `u`, a plus sign and perhaps a name: no address, no bracket. */
+const ranges = (tokens: ReturnType<typeof cssTokens>) => tokens.filter((t) => t.type === 'number' && /^u\+/i.test(t.value));
 
 /** What the two readings make of a text that our reader finds nothing wrong with; null when it refuses the text. */
 function differences(source: string): string[] | null {
   const s = cssText(source), tokens = cssTokens(s);
   if (tokens.some((t) => /^(?:bad-|flaw)/.test(t.type))) return null;
-  const mine = ours(tokens).join();
-  return [['the standard', s, false], ['the standard with unicode ranges', s, true], ['a browser', asBrowsers(s), false]].flatMap(([who, css, ranges]) => (others(css as string, ranges as boolean).join() === mine ? [] : [who as string]));
+  const mine = ours(tokens).join(), spans = ranges(tokens), within = (x: string) => { const at = Number(/^ident (\d+)/.exec(x)?.[1] ?? -1); return spans.some((r) => r.at <= at && at < r.end); };
+  return [['the standard', s, false], ['the standard with unicode ranges', s, true], ['a browser', asBrowsers(s), false]].flatMap(([who, css, allowed]) => (others(css as string, allowed as boolean).filter((x) => !within(x)).join() === mine ? [] : [who as string]));
 }
 
 test('whatever the CSS reader accepts reads the same to the standard and to browsers', () => {

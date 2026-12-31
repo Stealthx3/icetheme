@@ -430,6 +430,11 @@ drawings('svg-addresses', [
   ['`u+a` before `url(`: a unicode range to some, and part of a name to browsers', svg(`<rect style="fill:u+aurl(#a/*)'*/);stroke:url(${ELSEWHERE}#a);--y:'"/>`)],
   ['`×` before `url(`, which browsers count to a name', svg(`<rect style="fill:×url(#a/*)'*/);stroke:url(${ELSEWHERE}#a);--y:'"/>`)],
   ['A line end written as a reference beside a real one, which XML alone turns into a space', svg(`<rect style="--x:\\&#10;url(#a/*)&quot;*/&quot;\\\nurl(#b/*)'*/);fill:url(${ELSEWHERE}#a);--y:'"/>`)],
+  // each of these breaks one rule only
+  ['`/*` in an unquoted `url()`', svg('<rect fill="url(#a/*b)"/>')],
+  ['`×` outside a string', svg('<rect style="--x:×"/>')],
+  ['A unicode range with an escape right after it', svg('<rect style="--x:u+a\\62(x)"/>')],
+  ['A string in a function nobody listed', svg('', `style="background:some-new-image('${ELSEWHERE}')"`)],
 ], 'An SVG may only point into itself, however an address is written');
 drawings('svg-elements', [
   [null, svg('<g color-rendering="auto"/>', 'xmlns:svg="http://www.w3.org/2000/svg"'), "The SVG namespace under a prefix that nothing uses, as Inkscape's plain export has it"],
@@ -444,6 +449,7 @@ drawings('svg-elements', [
   ['An element nobody listed', svg(`<audio src="${ELSEWHERE}"/>`)],
   ['An attribute nobody listed', svg(`<rect src="${ELSEWHERE}"/>`)],
   ['Not an SVG: the root has another namespace', '<svg xmlns="http://www.w3.org/1999/xhtml"><rect/></svg>\n'],
+  [null, svg('<text font-family="O\'Reilly" aria-label="a) b×c: (\'">a</text><text font-family="D’Nealian">b</text>'), 'Attributes that are no CSS: only text, or without a bracket, a backslash and a colon'],
 ], 'Only the elements, attributes and namespaces the policy lists');
 drawings('svg-xml', [
   [null, `\ufeff<?xml version="1.0" encoding="UTF-8"?>\n${svg('<rect/>')}`, 'A byte-order mark and a declaration are XML'],
@@ -482,12 +488,22 @@ inCss('css-addresses', [
   ['`×` before `url(`, which browsers count to a name', `a{--x:×url(${OWN}/*)"*/);background:url(${ELSEWHERE});--y:"}`],
   ['A selector that reads what a user types', 'input[value^=a]{color:red}'],
   ['The same behind a `;` in brackets', 'input[value]:not(:is(;)){color:red}'],
+  ['`-moz-image-rect()`, which Firefox knew up to 119', `a{background-image:-moz-image-rect("${ELSEWHERE}",0,9,9,0)}`],
+  ['The same with the address from a custom property', `a{--u:"${ELSEWHERE}";background-image:-moz-image-rect(var(--u),0,9,9,0)}`],
+  ['A string in a function nobody listed', `a{background:some-new-image("${ELSEWHERE}")}`],
+  ['A harmless function inside one that takes addresses', `a{--u:"${ELSEWHERE}";background:image-set(calc(var(--u)) 1x)}`],
+  [null, 'a{content:counter(x,"a") attr(data-x,"b");clip-path:path("M0 0h9v9z");width:calc(1px + var(--w));background:-webkit-linear-gradient(top,red,blue)}a:not([data-x="y"]){color:rgb(var(--c))}', 'Strings and `var()` in functions that take no address, and an unlisted function without either'],
+  ['`×` outside a string', 'a{--x:×}'],
+  ['A unicode range with an escape right after it', 'a{--x:u+a\\62(x)}'],
 ], "A style sheet's addresses may only be the pack's own files, read as a browser reads them");
 inCss('css-edges', [
   [null, '\ufeff@media (min-width:1px){a{content:"} </ style> ×"}}/* } */', 'Balanced, with a byte-order mark, and brackets only in a string and a comment'],
   ['A `}` that closes nothing, and would leave whatever stands around the sheet', 'a{color:red}}b{color:red}'],
   ['A block never closed', 'a{color:red'],
   ['A string never closed', 'a{color:red}b{content:"x}'],
+  ['A `(` never closed', 'a{color:red}b{color:rgb(1,2,3'],
+  ['A `url(` never closed', `a{background:url(${OWN}`],
+  ['A backslash at the end', 'a{color:red}\\'],
   ['A comment never closed, which would swallow what follows the sheet', 'a{color:red}/*'],
   ['`</style`, even in a string', 'a{content:"</style><b>"}'],
   ['A byte-order mark before `@font-face` with a font of the system', '\ufeff@font-face{font-family:x;src:local(Arial)}'],

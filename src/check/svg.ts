@@ -11,8 +11,6 @@ import { readXml, XmlError, type XmlElement } from './xml.ts';
 const SVG_NS = 'http://www.w3.org/2000/svg', XLINK_NS = 'http://www.w3.org/1999/xlink';
 /** What a drawing may declare. No element may use a prefix, but Inkscape writes the second one. */
 const NAMESPACES: Record<string, string> = { xmlns: SVG_NS, 'xmlns:svg': SVG_NS, 'xmlns:xlink': XLINK_NS };
-/** Attributes a browser never reads as CSS, whose text may hold a bracket or an apostrophe. */
-const PLAIN_TEXT = new Set(['aria-label', 'id', 'class', 'data-name', 'lang', 'xml:lang']);
 /** Attributes that are no drawing's property, so no animation may set them. */
 const NOT_ANIMATED = /^(?:href|xlink:href|style|id|class|data-name|lang|role|type|media|version|baseProfile|focusable|attribute.*|xml.*|aria-.*)$/;
 
@@ -51,7 +49,7 @@ export function pngSize(buf: Uint8Array): { width: number; height: number } | nu
 export function svgProblems(src: string): string[] {
   const { elements, attributes, maxBytes, maxDepth } = policy.svg;
   if (Buffer.byteLength(src) > maxBytes) return [`larger than ${maxBytes} bytes; not read further`];
-  const out = new Set<string>(), allowed = new Set<string>(elements), listed = new Set<string>(attributes);
+  const out = new Set<string>(), allowed = new Set<string>(elements), listed = new Set<string>(attributes), plain = new Set<string>(policy.svg.plainText);
   let all: XmlElement[];
   try { all = readXml(src, ['style'], maxDepth); } catch (e) { if (e instanceof XmlError) return [`not XML that every parser reads alike: ${e.message}`]; throw e; }
   const rules = { ...cssRules('svg'), add: (m: string) => { out.add(m); }, address: (v: string) => { if (!inside(v)) out.add(`url(${v.trim().slice(0, 80)}) is not in the drawing; only #id is`); } };
@@ -69,9 +67,9 @@ export function svgProblems(src: string): string[] {
       if (name === 'xlink:href' && !xlink.has(el)) out.add('xlink:href without its namespace');
       if (name === 'href' || name === 'xlink:href') { if (!inside(value)) out.add(`external reference ${value.trim().slice(0, 80)}`); } else if (name === 'attributeName') {
         if (!listed.has(value) || NOT_ANIMATED.test(value)) out.add(`animation that sets ${value.trim().slice(0, 80)}`);
-      } else if (name === 'type' && el.name === 'style') { if (value !== 'text/css') out.add('a style sheet that is not CSS'); } else if (!PLAIN_TEXT.has(name) && /[(\\:]/.test(value)) {
-        // no address without a bracket, no escape without a backslash, no property without a colon
-        for (const one of name === 'values' ? value.split(';') : [value]) css(one); // an animation's values are read one by one
+      } else if (name === 'type' && el.name === 'style') { if (value !== 'text/css') out.add('a style sheet that is not CSS'); } else if (!plain.has(name)) {
+        // an animation's values are read one by one; no address without a bracket, no escape without a backslash, no property without a colon
+        for (const one of name === 'values' ? value.split(';') : [value]) if (/[(\\:]/.test(one)) css(one);
       }
     }
     if (el.name === 'style') { if (el.text.includes('<')) out.add('`<` in a style sheet'); css(el.text); }

@@ -296,3 +296,10 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
   - **No limit on a selector's length inside an SVG,** because drawing programs list many classes in one rule.
 
   — _why:_ refusing what is unclear can be relaxed later, and a gap can't be taken back
+- **2026-12-31** · decision · After the second review of icetheme#36 (coordinating session; the owner's veto is open):
+  - **The list of functions is turned round.** A string in a function counts as an address unless the policy lists that function as harmless. The list of functions that take addresses had missed `-moz-image-rect()`. _By claude:_ the same holds for `var()` in such a function, since the address can stand in a custom property.
+  - **R7 says which attributes are read as CSS,** so that two receivers that follow it agree.
+  - **Headers:** also for a scheme of the app's own. A `blob:` address only for a file that passed the check, and then the page needs a policy. A declined file isn't served.
+  - **Chrome with style sheets that passed,** to see that nothing is asked for, comes later (`docs/REFINEMENTS.md`, row 14).
+
+  — _why:_ a list of what is harmless fails on the safe side when a browser adds something

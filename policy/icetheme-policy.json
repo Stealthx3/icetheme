@@ -62,7 +62,18 @@
       "forbiddenAtRules": ["@import", "@namespace", "@charset", "@property", "@document"],
       "forbiddenFunctions": ["expression", "javascript:", "vbscript:"],
       "forbiddenProperties": ["behavior", "-moz-binding", "content-visibility"],
-      "url": "Only the pack's own assets, as plain relative paths that stay inside the archive, in `url()` and in the strings of `src()`, `image()` and `image-set()`; no `var()`, `env()`, `attr()` or `inherit()` inside them; no `data:` except `data:image/svg+xml` that passes the SVG sanitizer",
+      "plainFunctions": [
+        "calc", "min", "max", "clamp", "round", "mod", "rem", "abs", "sign", "sin", "cos", "tan", "asin", "acos", "atan", "atan2", "pow", "sqrt", "hypot", "log", "exp",
+        "var", "env", "attr", "counter", "counters", "symbols", "format", "tech", "type",
+        "rgb", "rgba", "hsl", "hsla", "hwb", "lab", "lch", "oklab", "oklch", "color", "color-mix", "light-dark", "contrast-color",
+        "linear-gradient", "radial-gradient", "conic-gradient", "repeating-linear-gradient", "repeating-radial-gradient", "repeating-conic-gradient",
+        "matrix", "matrix3d", "perspective", "rotate", "rotatex", "rotatey", "rotatez", "rotate3d", "scale", "scalex", "scaley", "scalez", "scale3d", "skew", "skewx", "skewy", "translate", "translatex", "translatey", "translatez", "translate3d",
+        "blur", "brightness", "contrast", "drop-shadow", "grayscale", "hue-rotate", "invert", "opacity", "saturate", "sepia",
+        "circle", "ellipse", "inset", "polygon", "rect", "xywh", "path", "shape", "ray", "cubic-bezier", "steps", "linear", "repeat", "minmax", "fit-content",
+        "not", "is", "where", "has", "lang", "dir", "host", "host-context", "slotted", "part", "nth-child", "nth-last-child", "nth-of-type", "nth-last-of-type",
+        "selector", "style", "scroll-state", "font-format", "font-tech"
+      ],
+      "url": "Only the pack's own assets, as plain relative paths that stay inside the archive. An address is what stands in `url()` and every string inside a function that `plainFunctions` doesn't list; no `var()`, `env()`, `attr()` or `inherit()` inside such a function; no `data:` except `data:image/svg+xml` that passes the SVG sanitizer",
       "fonts": "`@font-face` sources only from the pack's own `font.files`",
       "selectors": {
         "maxLength": 300,
@@ -100,8 +111,9 @@
       "font-family", "font-size", "font-size-adjust", "font-stretch", "font-style", "font-variant", "font-weight", "letter-spacing", "word-spacing", "text-anchor", "text-decoration", "dominant-baseline", "alignment-baseline", "baseline-shift", "direction", "unicode-bidi", "writing-mode"
     ],
     "textOnly": ["title", "desc", "style"],
+    "plainText": ["aria-label", "id", "class", "data-name", "lang", "xml:lang"],
     "namespaces": "SVG as the default one, and XLink under the prefix `xlink` for `xlink:href`. `xmlns:svg` may stand there with the SVG namespace, since Inkscape writes it; no other, and no prefix before an element's name",
-    "references": "`href`, `xlink:href` and every address in CSS (`url()`, `src()`, `image()`, `image-set()`) only as `#id`; style sheets and attributes follow `css.strict`, but a selector may be longer than `selectors.maxLength`",
+    "references": "`href`, `xlink:href` and every address in CSS (as in `css.strict`) only as `#id`; style sheets and attributes follow `css.strict`, except the attributes in `plainText`, but a selector may be longer than `selectors.maxLength`",
     "xml": "Well-formed XML 1.0 in UTF-8, declined where an HTML parser would read it otherwise; no DTD, entity of its own or processing instruction; CDATA only in `<style>`",
     "animation": "SMIL and CSS animation allowed in artwork, but not in previews. The `flash` rule doesn't read them: it looks at the pack's own animations",
     "maxDepth": 256,

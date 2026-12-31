@@ -1,0 +1,1 @@
+a{content:counter(x,"a") attr(data-x,"b");clip-path:path("M0 0h9v9z");width:calc(1px + var(--w));background:-webkit-linear-gradient(top,red,blue)}a:not([data-x="y"]){color:rgb(var(--c))}

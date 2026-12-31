@@ -119,6 +119,14 @@ const HOSTILE_CSS: Record<string, string> = {
   'an address never closed': 'a{background:url(../../assets/a.png',
   'a backslash at the end': 'a{color:red}\\',
   'the end of an HTML style element': 'a{content:"</STYLE><script src=x>"}',
+  // a function that isn't on the list of harmless ones may take an address (second review of icetheme#36)
+  'a function of older Firefox': `a{background-image:-moz-image-rect("${OUT}",0,9,9,0)}`,
+  'the same with the address in a property': `a{--u:"${OUT}";background-image:-moz-image-rect(var(--u),0,9,9,0)}`,
+  'the same inside a harmless function': `a{--x:calc(-moz-image-rect("${OUT}",0,9,9,0))}`,
+  'a filter of a picture': `a{background:filter("${OUT}",blur(0))}`,
+  'a function nobody knows': `a{background:some-new-image("${OUT}")}`,
+  'the same with brackets': `a{background:some-new-image(("${OUT}"))}`,
+  'a harmless function inside one that takes addresses': `a{--u:"${OUT}";background:image-set(calc(var(--u)) 1x)}`,
   'a pack file and more than a name after it': 'a{background:url(../../assets/a.png#x/../../y)}',
 };
 test('extension CSS with an outside address is refused, however it is written', () => {
@@ -138,6 +146,21 @@ test('what drawings and style sheets need passes', () => {
   })) assert.deepEqual(svgProblems(src), [], what);
   for (const src of ['a{background:image-set("../../assets/a.png" type("image/png"), url(../../assets/a.png) type("image/avif") 2x)}', `a{background:url("data:image/svg+xml;utf8,${svg('<rect/>').replaceAll('"', "'")}")}`, 'a{background:url(../../assets/a.png#play)}', '\ufeffa{color:red}', '@font-face{font-family:x;src:url(../../assets/f.woff2);unicode-range:U+0000-00FF,U+4??,u+131}', 'a{content:"\u00d7 \u201c"}/* \u2014 */', '.caf\u00e9{color:red}', 'a{background:url( ../../assets/a.png )}', "a{background:image-set(url('../../assets/a.png') 1x, \"../../assets/a.png\" 2x)}", 'a{color:var(--x);background:linear-gradient(red,blue)}', 'a{content:"https://evil.invalid"}', `a{background:url("data:image/svg+xml,${encodeURIComponent(svg('<rect/>'))}")}`,
     `a{background:url(data:image/svg+xml;base64,${Buffer.from(svg('<rect/>')).toString('base64')})}`, `a::before{content:"\\201c"}${CR}${LF}.b\\:c{color:red}`]) assert.deepEqual(css(src), [], src);
+});
+
+test('a string in a function that takes no address is no address', () => {
+  for (const src of ['a{content:counter(x,"a") counters(x,". ") attr(data-x,"none")}', 'a{list-style:symbols(cyclic "*" "+")}', 'a{clip-path:path("M0 0h9v9z");offset-path:PATH("M0 0h9")}', '@font-face{font-family:x;src:url(../../assets/f.woff2) format("woff2") tech(variations)}', 'a:lang("en"):not([data-x="y"]):is(.b,[title="c"]){color:red}', '@supports selector(:is([a="b"])){a{color:red}}', '@container style(--x:"y"){a{color:red}}', 'a{color:var(--c,"x");width:calc(1px + var(--w));background:linear-gradient(rgb(var(--r)),color-mix(in srgb,var(--a),red));transform:translateX(var(--x));filter:blur(var(--b))}', 'a{background:-webkit-linear-gradient(top,red,blue)}']) assert.deepEqual(css(src), [], src);
+});
+
+test('an attribute without a bracket, a backslash or a colon is no CSS to read', () => {
+  for (const body of ['<text font-family="O\'Reilly">a</text>', '<text font-family="D\u2019Nealian">a</text>', '<text aria-label="a) b\u00d7c: (\'" id="a(b" class="b:c">a</text>', '<rect><animate attributeName="fill" values="O\'Reilly;url(#a)"/></rect>']) assert.deepEqual(svgProblems(svg(body)), [], body);
+  assert.ok(svgProblems(svg('<text font-family="O\'Reilly:">a</text>')).length);
+});
+
+test('a refusal says what to write instead', () => {
+  const inline = (body: string) => css(`a{background:url("data:image/svg+xml;utf8,${svg(body).replaceAll('"', "'")}")}`).join('; ');
+  assert.match(inline('<style>a{fill:red}</style>'), /%3C\/style/);
+  assert.match(inline("<stop offset='50%'/>"), /%25/);
 });
 
 test('every SVG in the packs and good samples passes', () => {
