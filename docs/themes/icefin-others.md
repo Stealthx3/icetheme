@@ -14,6 +14,10 @@ _Theme thread · 31 December 2026 · status: converted, compared by values; draf
 | Mosaic | 0.3.1 | 138 | 236 | 14 | 39 | 3 contrast, 4 loudness |
 | Orbit | 0.3.1 | 120 | 183 | 2 | 33 | 2 contrast, 3 loudness |
 
+![The layout previews of the five themes, light above dark](icefin-others.svg)
+
+Drawn by `icetheme preview`'s own code from each pack's colours. In all but Mosaic the first mode is dark as well. These are not screens: hard-coded colours, such as Mosaic's white panels, don't show here.
+
 To convert one again, with its name for `<theme>`:
 
 ```bash
