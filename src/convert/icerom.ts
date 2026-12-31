@@ -217,7 +217,7 @@ export function convertIceRom(theme: IceRomTheme, stock: IceRomStock, profile: a
     resolutionOrder: [{ $ref: '#/sets/base' }, { $ref: '#/modifiers/scheme' }, ...(widths ? [{ $ref: '#/modifiers/input' }] : [])],
   }));
   const manifest: Record<string, unknown> = {
-    $schema: '../../spec/schema/theme.schema.json', spec: '0.2.0-draft', id: theme.id, name: theme.name, version: semver(theme.version),
+    $schema: '../../spec/schema/theme.schema.json', spec: '0.2.0', id: theme.id, name: theme.name, version: semver(theme.version),
     ...(theme.description ? { description: theme.description.slice(0, 500) } : {}),
     author: { name: theme.author ?? 'IceRom' }, license: opts.license,
     ...(opts.licenseText || copied.length ? { licenseFiles: [...(opts.licenseText ? [LICENSE_TEXT] : []), ...(copied.length ? [NOTICE] : [])] } : {}),

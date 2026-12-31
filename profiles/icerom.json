@@ -2,7 +2,7 @@
   "$schema": "../spec/schema/app-profile.schema.json",
   "$comment": "IceRom's real profile (theme thread). Written for romm-themeable e1ca4a757 (themeable 2.0.5, RomM 5.4.1). It covers every --r- token any of IceRom's ten built-in packs changes (58), the Vuetify palette with its text colours and the cover colours; the 116 tokens no pack changes (layout sizes, spacing, z-index) stay the app's. Moves to icesuite-theme-profiles in Phase 6.",
   "format": "icetheme-app-profile",
-  "spec": "0.2.0-draft",
+  "spec": "0.2.0",
   "app": "icerom",
   "version": "0.3.0",
   "receiver": "web",

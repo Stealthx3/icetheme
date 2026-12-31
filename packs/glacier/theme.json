@@ -1,6 +1,6 @@
 {
   "$schema": "../../spec/schema/theme.schema.json",
-  "spec": "0.2.0-draft",
+  "spec": "0.2.0",
   "id": "glacier",
   "name": "Glacier",
   "version": "0.1.3",

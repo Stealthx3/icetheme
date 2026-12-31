@@ -2,7 +2,7 @@
   "$schema": "../spec/schema/app-profile.schema.json",
   "$comment": "IceBreaker's real profile (theme thread), for the Compose receiver. Written for icebreaker-client 6756ee9. Targets are the slots its theme code fills: Material's ColorScheme (cs.*), LocalArgosyTheme (argosy.*), LocalLauncherTheme (launcher.*), the accents both are worked out from (palette.*) and Material's text styles (typography.*). None of IceBreaker's own settings is overridden: an accent, tint, font or size the user picked wins (R4), and IceBreaker recomputes what depends on it. Moves to icesuite-theme-profiles in Phase 6.",
   "format": "icetheme-app-profile",
-  "spec": "0.2.0-draft",
+  "spec": "0.2.0",
   "app": "icebreaker",
   "version": "0.2.0",
   "receiver": "compose",

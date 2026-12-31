@@ -2,7 +2,7 @@
   "$schema": "../spec/schema/app-profile.schema.json",
   "$comment": "IceFin Player's real profile (theme thread), for its WebEngine page. Written for icefin-player d7d0fb44, where Tokens.cpp writes every theme token as --icefin-<group>-<name>, and each colour's R G B as …-channel. app.icefin.plaza.* are the colours patches/icefin-player/ names in Plaza's stylesheet; IceFin reads them once it carries that patch. Moves to icesuite-theme-profiles in Phase 6.",
   "format": "icetheme-app-profile",
-  "spec": "0.2.0-draft",
+  "spec": "0.2.0",
   "app": "icefin",
   "version": "0.2.0",
   "receiver": "web",
