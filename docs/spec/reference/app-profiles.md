@@ -65,13 +65,13 @@ No braces, semicolons, at-signs, slashes, backslashes or apostrophes get through
 | `app` | The app's own switch: its light/dark setting, its input-mode detection |
 | `platform` | A system setting the receiver reads, named in `platform`. The settings, and what each receiver can read, are the vocabulary's `platformSettings` (`contrast`, `reduced-motion`), recorded from each platform's own documentation with their sources. Qt WebEngine has its own entry (`qml-webengine`). A setting selects only the contexts it stands for (`selects`: contrast selects `high-contrast`); a setting a receiver can't read, or whose reading is undocumented, leaves the pack's default |
 | `preference` | A pack preferences page (family `preference-pages`) |
-| `fixed` | Always `value` |
+| `fixed` | Always `value`. `motion` can only be fixed (or pinned) at `reduced`, since every app follows the user's reduced-motion setting (R6) |
 
 A modifier left out is picked on a pack preferences page when the app has one. Otherwise it stays at the pack's default, and the fit report says so. `motion` always follows the system's reduced-motion setting (R6).
 
 **On the web**, an `app` or `platform` context gives each context value a `condition`, a `media` query or both:
 
-- A `condition` is a compound-selector fragment the app puts on its root element, such as `.r-v2-dark`. It replaces `&` in each of `web.scopes`.
+- A `condition` is a compound-selector fragment the app puts on its root element, such as `.r-v2-dark`. It replaces `&` in each of `web.scopes`, which may have one `&` each.
 - A `{name}` in a scope stands for the page's own state for modifier `name`, so `.v-theme--{scheme}` becomes `.v-theme--dark`. A block for no particular context of `name` takes the app's fixed value or every listed one, whatever the pack has.
 - Every scope starts with `:root`, where the receiver marks the active contexts.
 - A `media` value is one query, or a list of queries any of which selects the context: `["(prefers-contrast: more)", "(forced-colors: active)"]` selects a `high-contrast` preset. A query joins features with `and` only; commas are refused, because joining `A, B` with another condition would change its meaning. Each modifier's media wraps the block in its own nested `@media`.

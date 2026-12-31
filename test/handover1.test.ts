@@ -12,7 +12,7 @@ import { check, groundsOf } from '../src/check/index.ts';
 import { contrast, type Color } from '../src/color.ts';
 import { compile, compiledBytes } from '../src/compile.ts';
 import { main } from '../src/cli.ts';
-import { fitReport, verifyCompiled } from '../src/fit.ts';
+import { fitReport, fitGotWorse, verifyCompiled } from '../src/fit.ts';
 import { validateProfile, profileCheck, readCatalog } from '../src/profile.ts';
 import { documentValues } from '../src/webplan.ts';
 import { ROOT, registry } from '../src/spec.ts';
@@ -266,4 +266,35 @@ test('icetheme fit applies the compiled pack\'s size limit before reading it', (
   const [code, said] = fit();
   assert.equal(code, 2);
   assert.match(String(said), /over the 4194304-byte limit/);
+});
+
+test('motion can be fixed or pinned only at reduced (R6)', () => {
+  const fixed = (value: string) => errors({ ...profile, contexts: { ...profile.contexts, motion: { source: 'fixed', value } } });
+  const pinned = (value: string) => errors({ ...profile, pins: [{ selector: '.x', contexts: { motion: value }, why: 'test' }] });
+  assert.equal(fixed('reduced') + pinned('reduced'), '');
+  for (const v of ['full', 'low']) { assert.match(fixed(v), /only be fixed at reduced/); assert.match(pinned(v), /only fix motion at reduced/); }
+});
+
+test('a web scope has one & at most', () => {
+  const scoped = (t: string) => errors({ ...profile, web: { scopes: [t] } });
+  assert.equal(scoped(':root& .app'), '');
+  assert.match(scoped(':root& .app&'), /more than one &/);
+});
+
+test('R9: at a later start the user is asked again only if the result got worse', () => {
+  const doc = sample(() => {}).compile().compiled;
+  const report = () => fitReport(doc, web, { profile, trust: 'untrusted' });
+  const accepted = report();
+  const after = (fn: (r: any) => void) => { const r = structuredClone(accepted); fn(r); return fitGotWorse(accepted, r); };
+  const first = (status: string) => (r: any) => r.items.find((i: any) => i.status === status);
+  assert.deepEqual(fitGotWorse(accepted, report()), []);
+  assert.deepEqual(after((r) => { first('declined')(r).status = 'applied'; }), [], 'better is not worse');
+  assert.equal(after((r) => { first('applied')(r).status = 'adapted'; })!.length, 1);
+  assert.equal(after((r) => { first('adapted')(r).status = 'declined'; })!.length, 1);
+  assert.equal(after((r) => { r.items.push({ kind: 'sound', id: 'new', status: 'declined', why: 'x' }); })!.length, 1, 'an item the accepted report lacks counts as applied there');
+  assert.equal(after((r) => { r.findings = [...(r.findings ?? []), { rule: 'contrast-app', severity: 'warning', message: 'new' }]; })!.length, 1);
+  // a lower trust level shows up in the items, whatever the stored report says about trust
+  assert.match(fitGotWorse(fitReport(doc, web, { trust: 'trusted' }), fitReport(doc, web, { trust: 'untrusted' }))!.join('\n'), /applied before, declined now/);
+  // nothing to compare with: ask as for a new pack
+  for (const none of [undefined, {}, { ...accepted, outcome: 'refused' }, { ...accepted, pack: { ...accepted.pack, hash: 'sha256:0' } }]) assert.equal(fitGotWorse(none, accepted), null);
 });

@@ -172,7 +172,7 @@ The plan's wording "base, receiver overlay, active contexts" is the same order: 
 ### R6. Reduced motion
 
 - A receiver **MUST** follow the platform's reduced-motion setting where the vocabulary records it can read it, and **MUST** let the user turn reduced motion on within the app.
-- **0.2: the app's own switch always counts.** Turning reduced motion on in the app **MUST** reduce motion even where the profile chooses the context by `media` and the system asks for full motion. Either one is enough.
+- **0.2: the app's own switch always counts.** Turning reduced motion on in the app **MUST** reduce motion even where the profile chooses the context by `media` and the system asks for full motion. Either one is enough. So a profile **MUST NOT** fix or pin `motion` at anything but `reduced`.
 - **0.2, live changes:** a change to the contrast or reduced-motion setting while the app runs **MUST** be followed at once, with no new fit report.
 - **0.2:** a receiver **MUST** read only the settings in the vocabulary's `platformSettings` that it declares. A source not in the vocabulary (the desktop portal for Qt 6.8, say) may be added there with its documentation; until then the app's own switch stands in.
 - Under reduced motion it **MUST** pick the `motion=reduced` variant when the pack has one, play each animation's `reduced` alternative instead of the animation (or nothing for `none`), and use each engine effect's `fallback`.
@@ -202,6 +202,10 @@ The plan's wording "base, receiver overlay, active contexts" is the same order: 
 - It **MUST** tell the user in plain words which pack was refused and why.
 - **0.2:** it **MUST** keep the last good compiled pack across restarts, so it falls back to that pack at the next start too.
 - **0.2: a stored pack is checked again at every start.** Before drawing it, the receiver **MUST** run R2 and R7 on the stored copy as if it were new, against its current `spec` list, policy and trust bindings, and write a new fit report. A pack refused then is dropped for the **built-in default**, and the user is told. The stored report is a record only: a receiver **MUST NOT** take the trust level, or any other result, from it.
+- **0.2: the user is asked again only when the result got worse.** The receiver keeps the report the user accepted, with the pack's hash. At a later start with the same pack, it asks only if something they accepted as `applied` is now `adapted` or `declined`, something `adapted` is now `declined`, or a check has a new finding. An item the accepted report doesn't have counts as `applied` there. It then asks as in step 5 of section 6, says what got worse, and draws the built-in default until the user answers. Otherwise it applies the pack without asking, and the new report is only recorded.
+  - Without a readable accepted report for that hash, it asks as for a new pack.
+  - The accepted report decides only whether to ask. What is applied always comes from the new checks.
+  - `fitGotWorse()` in `src/fit.ts` is the reference.
 
 ## 5. Platform settings (0.2)
 
@@ -239,7 +243,7 @@ The rules in the order a receiver meets them:
 2. Validate, hash and find the trust level (R2); on failure, write a refused fit report and stop (R9).
 3. Sanitize extension CSS and SVG assets again (R7), so a file that fails is in the report.
 4. Build the fit report: for each part, applied, adapted (R3, R5) or declined (R3, trust, R7).
-5. If the report is not `clean`, show it beside the layout preview and wait for the user (or, at build time, the administrator). An app **MAY** confirm a `clean` pack for the user.
+5. If the report is not `clean`, show it beside the layout preview and wait for the user (or, at build time, the administrator). An app **MAY** confirm a `clean` pack for the user. For a stored pack at a later start, ask only as R9 says.
 6. Build the values in layer order (R4), with reduced or low motion if active (R6).
 7. Apply atomically (R9), then re-assert reserved commands (R8).
 

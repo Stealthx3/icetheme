@@ -37,7 +37,7 @@ Before a pack is applied, a **fit report** says what will happen to each part of
 ## Outcomes
 
 - **`clean`:** everything applied. **An app may confirm a pack for the user only when the outcome is `clean`.**
-- **`needs-review`:** something was adapted or declined, or a check against the profile found something. The user sees the report beside the layout preview and decides; at build time the administrator does.
+- **`needs-review`:** something was adapted or declined, or a check against the profile found something. The user sees the report beside the layout preview and decides; at build time the administrator does. At later starts with the same pack they are asked again only if the result got worse (0.2, receiver standard R9).
 - **`refused`:** the pack is not applied at all (receiver rule R2 or R9): wrong spec version, a hash mismatch, an invalid document or a failed apply.
 
 ## Checker rules

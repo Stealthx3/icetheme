@@ -377,4 +377,19 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
   };
 }
 
+/**
+ * What got worse since the report the user accepted (R9): empty when a receiver may apply the stored pack without
+ * asking again, null when the accepted report can't be compared (none, or another pack's), so it asks as for a new pack.
+ */
+export function fitGotWorse(accepted: any, now: any): string[] | null {
+  if (accepted?.format !== 'icetheme-fit-report' || !Array.isArray(accepted.items) || accepted.outcome === 'refused' || !accepted.pack?.hash || accepted.pack.hash !== now.pack.hash) return null;
+  const RANK: Record<string, number> = { applied: 0, adapted: 1, declined: 2 };
+  // an id can appear twice, so the worst of each is what counts
+  const worst = (items: any[]) => { const m = new Map<string, number>(); for (const i of items) { const k = `${i.kind} ${i.id}`; m.set(k, Math.max(m.get(k) ?? 0, RANK[i.status] ?? 0)); } return m; };
+  const before = worst(accepted.items);
+  const out = [...worst(now.items)].filter(([k, r]) => r > (before.get(k) ?? 0)).map(([k, r]) => `${k}: ${Object.keys(RANK)[before.get(k) ?? 0]} before, ${Object.keys(RANK)[r]} now`);
+  const seen = new Set((Array.isArray(accepted.findings) ? accepted.findings : []).map((f: any) => `${f.rule} ${f.message}`));
+  return [...out, ...(now.findings ?? []).filter((f: any) => !seen.has(`${f.rule} ${f.message}`)).map((f: any) => `${f.rule}: ${f.message}`), ...(now.refusals ?? []).map((f: any) => `${f.rule}: ${f.message}`)];
+}
+
 export { trustAtLeast };

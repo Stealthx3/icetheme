@@ -90,7 +90,7 @@
         "properties": {
           "source": { "enum": ["app", "platform", "preference", "fixed"], "description": "`app`: the app's own switch (its light/dark setting, its input-mode detection); `platform`: a system setting the receiver reads; `preference`: a pack preferences page; `fixed`: always `value`" },
           "platform": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$", "description": "For `platform`: a setting in the vocabulary's `platformSettings` (`contrast`, `reduced-motion`), which also records what each receiver can read" },
-          "value": { "$ref": "#/$defs/contextName", "description": "For `fixed`: the context always used" },
+          "value": { "$ref": "#/$defs/contextName", "description": "For `fixed`: the context always used. `motion` can only be fixed at `reduced`" },
           "values": {
             "type": "object",
             "description": "Web, for `app` and `platform`: how each context shows on the page. A pack context with no entry is never selected",
@@ -116,7 +116,7 @@
       "type": "object",
       "description": "Web only (spec 0.2): where the receiver writes its values",
       "properties": {
-        "scopes": { "type": "array", "minItems": 1, "items": { "oneOf": [{ "$ref": "#/$defs/scopeTemplate" }, { "type": "object", "required": ["template", "for"], "properties": { "template": { "$ref": "#/$defs/scopeTemplate" }, "for": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/modifierName" }, "description": "The modifiers whose conditions the app's page shows at this scope: `&` takes only these. Every other modifier still reaches the scope, through the receiver's attribute on the root element" } }, "additionalProperties": false }] }, "description": "Selector templates for the receiver's blocks, each starting with `:root`. `&` marks where the active contexts' conditions go; `{name}` becomes the active context of modifier `name` (`.v-theme--{scheme}` → `.v-theme--dark`). Each template has at least one of the two. Default `[\":root&\"]` A template may be an object `{template, for}` naming the modifiers it follows" }
+        "scopes": { "type": "array", "minItems": 1, "items": { "oneOf": [{ "$ref": "#/$defs/scopeTemplate" }, { "type": "object", "required": ["template", "for"], "properties": { "template": { "$ref": "#/$defs/scopeTemplate" }, "for": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/modifierName" }, "description": "The modifiers whose conditions the app's page shows at this scope: `&` takes only these. Every other modifier still reaches the scope, through the receiver's attribute on the root element" } }, "additionalProperties": false }] }, "description": "Selector templates for the receiver's blocks, each starting with `:root`. `&`, at most once, marks where the active contexts' conditions go; `{name}` becomes the active context of modifier `name` (`.v-theme--{scheme}` → `.v-theme--dark`). Each template has at least one of the two. Default `[\":root&\"]`. A template may be an object `{template, for}`, where `for` lists the modifiers whose conditions the page shows at this scope; every other modifier still reaches it" }
       },
       "additionalProperties": false
     },
@@ -129,7 +129,7 @@
           "screen": { "type": "string", "description": "A screen id from `screens`" },
           "selector": { "$ref": "#/$defs/selector", "description": "Web: the element the pin covers; the receiver writes the pinned variant's values under it. A web pin needs one" },
           "targets": { "type": "array", "items": { "$ref": "#/$defs/targetName" }, "description": "Only these targets are pinned (default: every target); each must be a target the profile writes" },
-          "contexts": { "$ref": "#/$defs/contextMap", "description": "Modifier → the context used, such as `{\"scheme\": \"dark\"}`" },
+          "contexts": { "$ref": "#/$defs/contextMap", "description": "Modifier → the context used, such as `{\"scheme\": \"dark\"}`. `motion` can only be `reduced`" },
           "why": { "type": "string" }
         },
         "additionalProperties": false

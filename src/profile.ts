@@ -113,6 +113,7 @@ export function validateProfile(profile: any): ProfileProblem[] {
     const at = `/contexts/${m}`;
     if (!modifierOk(m)) bad(`unknown modifier ${m}`, at);
     if (c.source === 'fixed') contextOk(m, c.value, `${at}/value`);
+    if (c.source === 'fixed' && m === 'motion' && c.value !== 'reduced') bad(`motion can only be fixed at reduced, not ${c.value}: every app follows the user's reduced-motion setting (R6)`, `${at}/value`);
     if (c.source === 'platform') {
       const setting = PLATFORM_SETTINGS.find((s) => s.id === c.platform);
       if (!setting) bad(`unknown platform setting ${c.platform} (known: ${PLATFORM_SETTINGS.map((s) => s.id).join(', ')})`, `${at}/platform`);
@@ -149,6 +150,7 @@ export function validateProfile(profile: any): ProfileProblem[] {
     const t: string = typeof scope === 'string' ? scope : scope.template;
     const follows: string[] | null = typeof scope === 'string' ? null : scope.for;
     if (!/^:root(?![\w-])/.test(t)) bad(`web scope ${t} must start with :root: the receiver marks the active contexts on the root element`, at);
+    if (t.split('&').length > 2) bad(`web scope ${t} has more than one &: the app shows its contexts on one element`, at);
     if (!balanced(t)) bad(`web scope ${t} has unbalanced brackets or quotes`, at);
     const names = (t.match(/\{([a-z.0-9-]+)\}/g) ?? []).map((x: string) => x.slice(1, -1));
     if (!t.includes('&') && !names.length) bad(`web scope ${t} has neither & nor a {modifier} placeholder, so every variant would land on it`, at);
@@ -175,7 +177,10 @@ export function validateProfile(profile: any): ProfileProblem[] {
     if (p.screen && !(profile.screens ?? []).includes(p.screen)) bad(`pin names screen ${p.screen}, which is not in screens`, `/pins/${i}/screen`);
     if (p.selector && !web) bad('a pin selector is web only', `/pins/${i}/selector`);
     for (const t of p.targets ?? []) if (!written.has(t)) bad(`pin target ${t} is not a target the profile writes`, `/pins/${i}/targets`);
-    for (const [m, c] of Object.entries<string>(p.contexts)) contextOk(m, c, `/pins/${i}/contexts/${m}`);
+    for (const [m, c] of Object.entries<string>(p.contexts)) {
+      contextOk(m, c, `/pins/${i}/contexts/${m}`);
+      if (m === 'motion' && c !== 'reduced') bad(`a pin can only fix motion at reduced, not ${c}: every screen follows the user's reduced-motion setting (R6)`, `/pins/${i}/contexts/motion`);
+    }
   });
   for (const [m, list] of Object.entries<string[]>(profile.keepAppValues ?? {})) {
     if (!modifierOk(m)) bad(`unknown modifier ${m}`, `/keepAppValues/${m}`);
