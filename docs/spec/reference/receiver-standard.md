@@ -1,6 +1,6 @@
 # Receiver standard
 
-_Spec 0.2 draft · reference · status: started_
+_Spec 0.2 · reference · status: started_
 
 **Defined by:** [`spec/receiver-standard.md`](../../../spec/receiver-standard.md) (normative), [`spec/schema/receiver.schema.json`](../../../spec/schema/receiver.schema.json) · **Example:** [`spec/examples/receiver.web.json`](../../../spec/examples/receiver.web.json) · **Guide:** [Receiver standard](../guide.md#receiver-standard) · plan §6.2
 

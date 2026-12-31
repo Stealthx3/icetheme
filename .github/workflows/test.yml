@@ -43,9 +43,9 @@ jobs:
       # files back for as long as the check looks.
       - name: Frozen spec, policy and suite
         env:
-          # The commit on main whose copy of the check holds all others. The pull request that freezes 0.2 sets it; whoever
+          # The commit on main whose copy of the check holds all others. Set when 0.2 was frozen; whoever
           # loosens a rule of the check on purpose moves it, in a change of its own after that one is merged.
-          PIN: ''
+          PIN: c95d91b6921cfc4e9b76dd01873881ed2f491f92
           BASE: ${{ github.event_name == 'push' && github.event.before || 'HEAD^1' }}
         run: |
           if [ -z "$PIN" ]; then

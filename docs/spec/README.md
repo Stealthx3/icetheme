@@ -1,6 +1,6 @@
-# IceTheme spec 0.2 (draft)
+# IceTheme spec 0.2
 
-_Spec 0.1: 17 December 2026, approved by the owner on 18 December. Spec 0.2: from 31 December 2026, the owner's decisions on the Phase 3 gaps (24 December), in parts. Schemas are MIT; these documents are CC BY 4.0._
+_Spec 0.1: 17 December 2026, approved by the owner on 18 December. Spec 0.2: from 31 December 2026, the owner's decisions on the Phase 3 gaps (24 December), in parts; **frozen as 0.2.0 on 31 December 2026**, with the conformance suite 1.0.0. Schemas are MIT; these documents are CC BY 4.0._
 
 **What 0.2 changes** (it adds to 0.1, and 0.1 packs, profiles and compiled packs stay valid, except for the few listed at the end):
 

@@ -1,6 +1,6 @@
 # Fit report
 
-_Spec 0.2 draft · reference · status: started_
+_Spec 0.2 · reference · status: started_
 
 **Defined by:** [`spec/schema/fit-report.schema.json`](../../../spec/schema/fit-report.schema.json) · **Example:** [`spec/examples/fit-report.full-on-icebreaker.json`](../../../spec/examples/fit-report.full-on-icebreaker.json) · **Guide:** [Fit report](../guide.md#fit-report) · plan §4.6
 

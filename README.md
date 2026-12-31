@@ -30,7 +30,7 @@
 
 ## Documentation
 
-- The spec (0.1 draft): [docs/spec/README.md](docs/spec/README.md), with a reference page per item, the [guide](docs/spec/guide.md) and the [receiver standard](spec/receiver-standard.md); `npm run validate` checks it
+- The spec (0.2, frozen): [docs/spec/README.md](docs/spec/README.md), with a reference page per item, the [guide](docs/spec/guide.md) and the [receiver standard](spec/receiver-standard.md); `npm run validate` checks it
 - The compiler and its CLI: [docs/compiler/README.md](docs/compiler/README.md); `npm test` runs its tests
 - The plan: [docs/plan/IceTheme-1.0-plan.md](docs/plan/IceTheme-1.0-plan.md)
 - Decision & action log: [docs/DECISIONS.md](docs/DECISIONS.md)

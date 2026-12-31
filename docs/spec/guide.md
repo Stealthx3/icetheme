@@ -1,6 +1,6 @@
 # IceTheme guide
 
-_Spec 0.2 draft · guide · every section started, none finished_
+_Spec 0.2 · guide · every section started, none finished_
 
 This guide is for two readers: **pack creators**, who write theme packs, and **receiver authors**, who build the libraries apps use to load them. Each section matches one spec item; the exact fields are on its [reference page](reference/), and the index is [`README.md`](README.md). Sections grow as the receivers (Phase 4) land; the compiler's commands are in [docs/compiler](../compiler/README.md).
 

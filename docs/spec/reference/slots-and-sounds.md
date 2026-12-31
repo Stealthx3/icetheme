@@ -1,6 +1,6 @@
 # Slots, sounds, music, fonts and haptics
 
-_Spec 0.2 draft · reference · status: started_
+_Spec 0.2 · reference · status: started_
 
 **Defined by:** `slots`, `sounds`, `haptics`, `fonts` in [`theme.schema.json`](../../../spec/schema/theme.schema.json); `slots` and `soundEvents` in [`vocabulary.json`](../../../spec/vocabulary.json); `sound` and `archive` in the [policy](../../../policy/icetheme-policy.json) · **Guide:** [Slots and sounds](../guide.md#slots-and-sounds) · **Layer:** 4 of 5
 
