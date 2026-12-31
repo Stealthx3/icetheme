@@ -1,1 +1,1 @@
-{ "state": "submitted", "trust": "untrusted", "fails": ["trust"] }
+{ "state": "submitted", "trust": "untrusted", "fails": [], "warns": ["trust"] }

@@ -24,7 +24,7 @@ A style sheet (CSS) is the way for a theme to change what the normal settings ca
 
 - **A yes means:** no style sheet of a theme can animate anything. A theme's normal animations stay, since we can count those. Soft transitions, such as a button that fades when you point at it, stay too.
 - **A no means:** the freeze waits until we have a way to count them, and three tries haven't found one.
-- **What it costs:** none of our 14 themes loses anything. But an IceRom theme that someone made with animations in its own CSS (`extraCss`) loses that whole style sheet until the animation is taken out. Beside question 3, this is the one place where today's IceRom themes lose something.
+- **What it costs:** none of our own themes loses anything. But an IceRom theme that someone made with animations in its own CSS (`extraCss`) loses that whole style sheet until the animation is taken out. Beside question 3, this is the one place where today's IceRom themes lose something.
 - **What can't be undone:** nothing. Allowing them later breaks no theme. Forbidding them later would.
 
 ### 3. May a theme from a stranger bring its own style sheet at all?

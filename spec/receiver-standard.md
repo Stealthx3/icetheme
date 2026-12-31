@@ -29,6 +29,8 @@ A receiver **conforms** to spec 0.2 (or 0.1) when it publishes a declaration (§
 
 **The suite has its own version**, apart from the spec's (`version` in `spec/conformance/suite.json`). It holds the cases, the [harness protocol](harness-protocol.md) and what counts as a pass. A case that tests a rule already in the spec may be added under the same spec version; a new rule may not. A receiver says in its declaration which version of the suite it passed (`suite`, §3).
 
+**0.2: a rule marked 0.2 binds a receiver that declares 0.2 for every pack it loads**, whatever minor the pack is stamped with, unless the rule says otherwise. Most packs need nothing new and are stamped 0.1, so a receiver that held only the others to these rules would leave out most of its checks.
+
 **0.2: this text decides over the reference code.** Some rules name a function in the compiler as the reference, to show one way to do it. Where the code does something else, the code is wrong and gets a fix. Where the text can't be meant as it stands, the text is corrected in a patch of this standard, which says what a receiver has to change ([versions and corrections](../docs/spec/README.md#versions-and-corrections)).
 
 **0.2: effects and scripted actions are provisional**, until one app uses them. The registry marks both families (`provisional`), and a fit report **MUST** mark each of their items (`provisional: true`).
@@ -363,6 +365,7 @@ The plan's wording "base, receiver overlay, active contexts" is the same order: 
   - It checks the stored report against the fit-report schema before reading it. Without a valid accepted report for that hash, receiver and app, it asks as for a new pack.
   - The accepted report decides only whether to ask. What is applied always comes from the new checks.
   - `fitGotWorse()` in `src/fit.ts` is the reference.
+- **0.2: trust can change while a pack is applied.** When it is withdrawn, the receiver **MUST** at once run R2 step 3 and R7 again with the new level and apply the result, all or nothing as above. It **MUST NOT** keep any result from the higher level: no style sheet, effect, scripted action, shader or QML extension that the new level doesn't allow, and none from a cache. While it asks the user, it draws the pack without what the new checks decline.
 
 ## 5. Platform settings (0.2)
 

@@ -142,7 +142,8 @@ for (const dir of packs) {
   const sev = (rule) => policy.checker.rules.find((r) => r.id === rule).severity[expect.state];
   const errors = [...new Set(findings.filter((f) => f.severity === 'error').map((f) => f.rule))].sort();
   const want = [...expect.fails].sort();
-  if (JSON.stringify(errors) === JSON.stringify(want)) { console.log(`  pass ${label}${want.length ? ` (refused: ${want.join(', ')})` : ''}`); if (VERBOSE) findings.forEach((f) => console.log(`         ${f.rule}: ${f.message} [${f.path}]`)); }
+  for (const rule of expect.warns ?? []) if (!findings.some((f) => f.rule === rule && f.severity === 'warning')) fail(`${label}: no warning of ${rule}`);
+  if (JSON.stringify(errors) === JSON.stringify(want)) { console.log(`  pass ${label}${want.length ? ` (refused: ${want.join(', ')})` : expect.warns ? ` (warned: ${expect.warns.join(', ')})` : ''}`); if (VERBOSE) findings.forEach((f) => console.log(`         ${f.rule}: ${f.message} [${f.path}]`)); }
   else { fail(`${label}: errors [${errors.join(', ')}], expected [${want.join(', ')}]`); findings.forEach((f) => console.log(`         ${f.rule} (${sev(f.rule)}): ${f.message} [${f.path}]`)); }
 }
 

@@ -28,7 +28,7 @@ _Theme thread · 31 December 2026 · on main at 7517be0 · for the freeze of spe
 
 ## Awkward
 
-11. **Trust is hard to write for.** `--trust` decides whether a submitted pack compiles, but a user who adds that pack gets it as untrusted, with every effect at its fallback and no actions. Nothing tells the author that this is what most users see. The CLI's fit report shows it only with `--trust untrusted`. *Seen.*
+11. **Trust is hard to write for.** `--trust` decides whether a submitted pack compiles, but a user who adds that pack gets it as untrusted, with every effect at its fallback and no actions. Nothing tells the author that this is what most users see. The CLI's fit report shows it only with `--trust untrusted`. *Seen.* **Settled, 31 Dec:** `icetheme compile` says what users get without trust, and a submitted pack compiles at every trust level, with a warning of rule `trust`.
 12. **A default context can't be empty.** It needs a file, so authors fill it. `full` lists its base set again, which puts the base's values back over light mode's: a light-mode duration is lost there. The example uses a file with one value instead. *Seen.*
 13. **One app's modifier looks like a fault in every other app.** IceFin's and IceBreaker's reports say "adapted: always covers" for `app.icerom.shelf`, so the pack needs review there. Another app's tokens are rightly left out. A modifier of an app that doesn't exist passes. *Seen.*
 14. **Music takes no WAV, though sounds do**, so a made tone needs an encoder. `ogg` doesn't say which codec. *Seen; the codec: read.*
