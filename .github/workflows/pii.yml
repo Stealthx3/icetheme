@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: MIT
+# The PII scans, on every push to main and every pull request: the files, then the history. They run the devkit
+# version .icesuite.json pins, from its GitHub release, with the public rules in .pii-redaction.json only. The
+# private list of real values never comes here, so the local scan before a push stays the stricter one.
+#
+# The history scan reads main and the pull request's own commits, not every branch. Merged branches keep their
+# commits: eb9bfcb on ci/screens-test has a made-up version number that reads as an address and would fail every
+# run from now on. A finding in a pull request's own commits does fail it, even when a later commit fixes the file.
+name: pii
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pii-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pii:
+    name: PII scans (tree and history)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: Get the devkit
+        run: |
+          v=$(node -p "require('./.icesuite.json').devkit")
+          npm install --global --ignore-scripts "https://github.com/Stealthx3/icesuite-devkit/releases/download/v$v/icesuite-devkit-$v.tgz"
+      - name: Files
+        run: icesuite pii scan
+      # The scan reads every branch a repository has, so it gets a new one that holds only the checked-out commit and
+      # what came before it: main, or main with this pull request merged in.
+      - name: History
+        run: |
+          git init --quiet "$RUNNER_TEMP/history"
+          cd "$RUNNER_TEMP/history"
+          git fetch --quiet --no-tags "$GITHUB_WORKSPACE" HEAD
+          git checkout --quiet --detach FETCH_HEAD
+          echo "$(git rev-list --all --count) commits"
+          icesuite pii history
