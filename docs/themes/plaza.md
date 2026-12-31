@@ -1,6 +1,6 @@
 # Plaza (IceFin Player)
 
-_Theme thread · second of the three proof themes (plan §9) · status: inventory started (licence and contrast first)_
+_Theme thread · second of the three proof themes (plan §9) · status: converted, compared by values; one value waits for H1, and the clone test waits for the web receiver_
 
 **Source, pinned.** `icefin-player` at `d7d0fb44`, read only with `git show`: `themes/plaza/` (theme.json, tokens.json, styles.css, 14 scripts, 5 sounds, 14 music files).
 
@@ -48,6 +48,13 @@ npm run convert -- icefin --repo ../icefin-player --ref d7d0fb44 --theme plaza -
 - **Not exact yet:** `shape.cardRadius` is 1.1em and the pack says 1.1rem, the same only where the text is at the page's base size (row 9, agreed for H1). Three OSD radii (1.6em, 1.2em, 50%) and the OSD header's gradient (row 7) are left to IceFin's own theme, so they don't change.
 - **Fit report:** `needs-review`. IceFin has no variables for some roles, and the 14 music slots and 5 sounds are declined because the web receiver has no audio yet (row 11). Plaza on IceFin still plays its own today.
 - **Checker:** 0 errors at `draft`. Submitted, it would be refused for Plaza's own contrast and for its music's loudness (row 10), so it stays a draft.
+
+## Where a pack's colours don't win
+
+The pack's `:root[data-ice-pack]` outranks the plain `:root` IceFin's engine writes its tokens under. Two parts of IceFin go around it. **Plaza uses neither**, but the themes that do need IceFin's help (exchange row 14):
+
+- **Time-of-day palettes** (`ui.timePalette`) set `--icefin-*` as inline styles on the root element, which beat any stylesheet. Only Tide uses them.
+- **The native backdrop** takes its colours from the theme in C++, not from the page. Only Tide and Media Center have one.
 
 ## Not yet proven
 
