@@ -15,7 +15,7 @@ import { documentValues } from '../src/webplan.ts';
 import { worstContrast } from '../src/check/index.ts';
 import { isAudio } from '../src/audio.ts';
 import { main } from '../src/cli.ts';
-import { pinCases, planOf } from './pin-cases.ts';
+import { fieldOf, pinCases, planOf, written } from './pin-cases.ts';
 import { element, drawn } from './css-match.ts';
 
 const read = (rel: string) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
@@ -61,6 +61,17 @@ test('3: the user\'s choice wins inside a pin, and the pin keeps everything else
     const plan = planOf(c, ['--accent']), on = (t: string) => drawn(plan.filter((b) => !b.targets || b.targets.includes(t)), c.page.map(element));
     assert.equal(on('--accent')?.kind, 'user', c.name);
     assert.equal(on('--other')?.key, c.draws, c.name);
+  }
+});
+
+test('row 17: a pin\'s app token is drawn on the same pages, under the user\'s choice', () => {
+  for (const c of pinCases) for (const token of ['light', 'dark'] as const) {
+    const on = (t: string, user?: string[]) => { const b = drawn(planOf(c, user, token).filter((x) => t in written(x)), c.page.map(element)); return b && written(b)[t]; };
+    const name = `${c.name}, token set in ${token} mode`;
+    assert.equal(on('--field'), fieldOf(c, token), name);
+    assert.equal(on('--other'), c.draws, name);
+    assert.equal(on('--field', ['--field']), 'user', name);
+    assert.equal(on('--field', ['--accent']), fieldOf(c, token), name);
   }
 });
 

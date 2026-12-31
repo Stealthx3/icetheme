@@ -9,18 +9,19 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { pinCases, planOf } from '../dist/test/pin-cases.js';
+import { fieldOf, pinCases, planOf, written } from '../dist/test/pin-cases.js';
 
 const browser = [process.env.CHROME, 'google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'].filter(Boolean).find((b) => spawnSync(b, ['--version']).status === 0);
 if (!browser) { console.error('browser-pins: no Chrome or Chromium found; set CHROME'); process.exit(2); }
 
-const css = (blocks) => blocks.map((b) => {
-  const values = { '--accent': b.kind === 'user' ? 'user' : b.key, '--other': b.key };
-  return `${b.selectors.join(',\n')} { ${Object.entries(values).filter(([t]) => !b.targets || b.targets.includes(t)).map(([t, v]) => `${t}: "${v}";`).join(' ')} }`;
-}).join('\n');
+const css = (blocks) => blocks.map((b) => `${b.selectors.join(',\n')} { ${Object.entries(written(b)).map(([t, v]) => `${t}: "${v}";`).join(' ')} }`).join('\n');
 /** The page's elements from the root to the probed one, as [tag, id, class]. */
 const elements = (page) => page.map((c) => { const [, tag, id = '', classes] = /^([a-z][a-z0-9]*)(?:#([\w-]+))?((?:\.[\w-]+)*)$/.exec(c); return [tag, id, classes.replace(/\./g, ' ').trim()]; });
-const cases = pinCases.map((c) => ({ name: c.name, css: css(planOf(c, ['--accent'])), page: elements(c.page), wants: { '--accent': '"user"', '--other': JSON.stringify(c.draws) } }));
+// each page without an app token, then with one the pack sets in light or in dark mode (row 17)
+const cases = pinCases.flatMap((c) => [undefined, 'light', 'dark'].map((token) => ({
+  name: token ? `${c.name}, token set in ${token} mode` : c.name, css: css(planOf(c, ['--accent'], token)), page: elements(c.page),
+  wants: { '--accent': '"user"', '--other': JSON.stringify(c.draws), '--field': JSON.stringify(fieldOf(c, token)) },
+})));
 
 /** Runs in the browser: one frame per case, since a pin may be on the root element. */
 function run(list) {
@@ -56,6 +57,6 @@ try {
     const { cases: n, failed } = JSON.parse(text);
     failed.forEach((f) => console.log(`FAIL ${f}`));
     console.log(`browser-pins (${spawnSync(browser, ['--version'], { encoding: 'utf8' }).stdout.trim()}): ${n} cases, ${failed.length} failures`);
-    process.exitCode = failed.length || n !== pinCases.length ? 1 : 0;
+    process.exitCode = failed.length || n !== cases.length ? 1 : 0;
   }
 } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
