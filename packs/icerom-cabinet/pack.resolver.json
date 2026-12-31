@@ -1,0 +1,38 @@
+{
+  "version": "2025.10",
+  "name": "Cabinet",
+  "sets": {
+    "base": {
+      "sources": [
+        {
+          "$ref": "tokens/base.tokens.json"
+        }
+      ]
+    }
+  },
+  "modifiers": {
+    "scheme": {
+      "contexts": {
+        "dark": [
+          {
+            "$ref": "tokens/dark.tokens.json"
+          }
+        ],
+        "light": [
+          {
+            "$ref": "tokens/light.tokens.json"
+          }
+        ]
+      },
+      "default": "dark"
+    }
+  },
+  "resolutionOrder": [
+    {
+      "$ref": "#/sets/base"
+    },
+    {
+      "$ref": "#/modifiers/scheme"
+    }
+  ]
+}

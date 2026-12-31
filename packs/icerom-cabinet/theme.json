@@ -1,0 +1,41 @@
+{
+  "$schema": "../../spec/schema/theme.schema.json",
+  "spec": "0.1.0-draft",
+  "id": "icerom-cabinet",
+  "name": "Cabinet",
+  "version": "1.0.0",
+  "description": "Arcade: classic cabinet red, yellow and black with a starfield",
+  "author": {
+    "name": "romm-themeable"
+  },
+  "license": "AGPL-3.0-only",
+  "targets": {
+    "receivers": [
+      "web"
+    ],
+    "apps": [
+      "icerom"
+    ]
+  },
+  "resolver": "pack.resolver.json",
+  "slots": {
+    "brand.mark": "assets/brand-mark.svg",
+    "brand.logo": "assets/brand-logo.svg",
+    "app.icerom.loading-logo": "assets/app-icerom-loading-logo.svg",
+    "background.signin": "assets/background-signin.svg",
+    "background.signin.still": "assets/background-signin-still.svg",
+    "cover.missing": [
+      "assets/cover-missing-1.svg",
+      "assets/cover-missing-2.svg",
+      "assets/cover-missing-3.svg"
+    ],
+    "cover.unmatched": [
+      "assets/cover-unmatched-1.svg",
+      "assets/cover-unmatched-2.svg",
+      "assets/cover-unmatched-3.svg"
+    ]
+  },
+  "preview": {
+    "layout": "preview/layout.svg"
+  }
+}

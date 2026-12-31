@@ -48,6 +48,20 @@ const THEMES: Record<string, { pending: string[]; /** One palette in both modes.
     ['color.background', 'default', byte, [255, 255, 255]], ['app.icerom.color.canvas-deep', 'default', byte, [0, 0, 0]],
     ['color.surface.raised', 'default', (v) => [...byte(v), v.alpha], [0, 0, 0, 0.03]], ['size.focus.width', 'default', (v) => v, { value: 3, unit: 'px' }],
     ['app.icerom.vuetify.primary', 'scheme=light', (v) => v.hex, '#0b3fa8']] },
+  cabinet: { pending: ['tab and app icons', 'browser-bar colour', 'avatar gradient'], hand: [
+    ['color.background', 'default', byte, [7, 7, 7]], ['color.background', 'scheme=light', byte, [255, 247, 224]],
+    ['font.display', 'default', (v) => v, ['Impact', 'Arial Black', 'Haettenschweiler', 'Franklin Gothic Heavy', 'sans-serif']],
+    ['app.icerom.color.favorite', 'default', (v) => v.hex, '#ffcc00'], ['app.icerom.color.favorite', 'scheme=light', (v) => v.hex, '#c8102e'],
+    ['radius.medium', 'default', (v) => v, { value: 4, unit: 'px' }]] },
+  handheld: { pending: ['tab and app icons', 'browser-bar colour', 'avatar gradient'], hand: [
+    ['color.background', 'default', byte, [11, 26, 11]], ['color.background', 'scheme=light', byte, [196, 207, 161]],
+    ['app.icerom.color.panel', 'scheme=light', (v) => [...byte(v), v.alpha], [184, 196, 145, 0.98]], ['radius.card', 'default', (v) => v, { value: 2, unit: 'px' }],
+    ['color.accent', 'scheme=light', (v) => v.hex, '#306230']] },
+  // Ember leaves its light surfaces and the sign-in card to IceRom's stock values, so those are read from tokens.css
+  ember: { pending: ['tab and app icons', 'browser-bar colour', 'avatar gradient'], hand: [
+    ['color.background', 'default', byte, [18, 10, 7]], ['color.background', 'scheme=light', byte, [251, 245, 241]],
+    ['color.surface', 'default', (v) => [...byte(v), v.alpha], [255, 214, 190, 0.08]], ['color.surface', 'scheme=light', (v) => [...byte(v), v.alpha], [0, 0, 0, 0.035]],
+    ['app.icerom.color.canvas-deep', 'default', byte, [13, 17, 23]], ['radius.card', 'default', (v) => v, { value: 18, unit: 'px' }]] },
 };
 
 for (const [id, { pending, hand, oneMode }] of Object.entries(THEMES)) {

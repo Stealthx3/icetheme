@@ -2,13 +2,13 @@
 
 **Worktree:** `icetheme-wt-themes`, beside the main checkout (never the receiver thread's checkout). One fresh branch from `main` per PR.
 
-**PRs:** #8 to #14 and #16 (Aurora, Phosphor, Signal) are merged. The two high-contrast themes are `feat/icerom-high-contrast`. H1 is #15 (the receiver thread's).
+**PRs:** #8 to #14, #16 and #17 are merged (five of IceRom's ten built-ins). Cabinet, Handheld and Ember are `feat/icerom-builtins-3`. H1 is #15 (the receiver thread's).
 
 **Exchange rows sent:** 2 and 8 (licence files, `licenseFiles` ruled by the coordinator), 3 (contrast on translucent surfaces, a receiver fault), and 5–7 (icons, browser-bar colour, gradient angle; the coordinator agrees with the proposals, pending the receiver thread). Row 4: IceRom's light status colours, an app limit. Coordinator's ruling: fixed in IceRom in R1, then reconvert; the pack stays a draft.
 
 **Now:** all three proof themes are converted, by values: `packs/icerom-default`, `packs/icefin-plaza`, `packs/icebreaker-default`. All stay drafts for their apps' own contrast (rows 4, 10, 16).
 **Next, in order:**
-1. IceRom's remaining built-ins, two or three per PR (`docs/themes/icerom-builtins.md`): Cabinet, Handheld, Ember, Neon and Carbon are left. Then stop and tell the coordinator.
+1. IceRom's remaining built-ins, two or three per PR (`docs/themes/icerom-builtins.md`): Neon and Carbon are left. Then stop and tell the coordinator.
 2. When H1 merges, one PR for the packs (H1's final forms, from the receiver thread):
    - **Licences:** manifest `licenseFiles`, `.txt` files under `assets/`, so `license.txt` and `notice.txt` move there in icerom-default, icefin-plaza and icebreaker-default (converters, packs and tests). Glacier needs its CC-BY-4.0 text as well as its fonts' `licenseFile`. Missing files are an error once submitted.
    - **IceRom:** `app.icerom.color.browser-bar` on the target `meta:theme-color` (default pack `#2a0145`); the avatar gradient as `{"format": "linear-gradient", "angle": 135}`; `appFonts` for "Twemoji Country Flags".
