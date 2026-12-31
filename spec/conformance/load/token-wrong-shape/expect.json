@@ -1,0 +1,1 @@
+{"refuses":["schema"],"why":"A colour token whose value is a string, not a colour object (hash recomputed)"}

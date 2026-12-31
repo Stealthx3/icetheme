@@ -33,7 +33,7 @@ Every brief carries the §4.1 usage block; agents spawn no agents of their own.
 | icesuite pii scan | ../icesuite-devkit (`icesuite pii scan`) | shared | hand-checking files and commits for personal data |
 | icesuite repo-check | ../icesuite-devkit (`icesuite repo-check check`) | shared | hand-checking layout, README and decision log |
 | schema validation | scripts/ (from Phase 1) | project | reading packs against the spec by hand |
-| conformance runner | scripts/ (from Phase 4) | project | checking each receiver against the nine rules by hand |
+| conformance runner | `scripts/conformance.mjs` (`npm run conformance`), harness protocol in `docs/spec/reference/conformance.md` | project | checking each receiver against the nine rules by hand |
 
 Candidates to watch: extracting an app's theme variables from a pinned commit (`git show` + grep for `--r-`, palette keys, `tokens.json`), if Phase 4 has to re-inventory an app; the role-mapping table check (every R/T/F/B mapping in `shared-roles.md` still names a variable that exists).
 

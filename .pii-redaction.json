@@ -6,7 +6,8 @@
   },
   "allow": [
     "and",
-    "3.2.2.3"
+    "3.2.2.3",
+    "3.2.2.2"
   ],
   "skip": [
     "docs/standards/PII-REDACTION-STANDARD.md"

@@ -1,0 +1,30 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: MIT
+// The reference conformance harness: the compiler's own R2 checks behind the harness protocol (one JSON
+// request per line on stdin, one JSON response per line on stdout; docs/spec/reference/conformance.md).
+// It proves the suite against the compiler; each receiver ships a harness of its own that speaks the same.
+import readline from 'node:readline';
+import fs from 'node:fs';
+import path from 'node:path';
+import { canonicalize } from '../dist/src/jcs.js';
+import { strictJson } from '../dist/src/json.js';
+import { verifyCompiledBytes } from '../dist/src/fit.js';
+import { SPEC_MINORS } from '../dist/src/spec.js';
+
+const reply = (o) => process.stdout.write(`${JSON.stringify(o)}\n`);
+for await (const line of readline.createInterface({ input: process.stdin })) {
+  if (!line.trim()) continue;
+  let req;
+  try { req = JSON.parse(line); } catch { reply({ error: 'bad request' }); continue; }
+  const { id, op } = req;
+  try {
+    if (op === 'hello') reply({ id, protocol: 1, receiver: 'reference', spec: SPEC_MINORS });
+    else if (op === 'canonicalize') {
+      const r = strictJson(req.json);
+      reply(r.ok ? { id, canonical: canonicalize(r.value) } : { id, refused: r.problem });
+    } else if (op === 'load') {
+      const { problems } = verifyCompiledBytes(fs.readFileSync(req.compiled), path.dirname(req.compiled));
+      reply(problems.length ? { id, outcome: 'refused', refusals: [...new Set(problems.map((p) => p.rule))], detail: problems.map((p) => p.message).slice(0, 3) } : { id, outcome: 'applied', refusals: [] });
+    } else reply({ id, error: `unknown op ${op}` });
+  } catch (e) { reply({ id, error: String(e?.message ?? e) }); }
+}

@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: MIT
 # The compiler, spec and spike tests on every push and pull request. Every action is pinned by its full
 # commit SHA (the release tag is in the comment); the token can read the repository and nothing else.
-# The conformance suite joins this workflow when it lands.
 name: test
 
 on:
@@ -37,5 +36,7 @@ jobs:
         run: npm test
       - name: Spec checks
         run: npm run validate
+      - name: Conformance core (reference harness)
+        run: node scripts/conformance.mjs
       - name: Spike receiver checks
         run: npm run spike-test

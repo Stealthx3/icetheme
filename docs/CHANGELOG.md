@@ -11,6 +11,12 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
   - **Rule `contrast-app`.**
   - **Commands:** `icetheme fit` validates the profile and takes `--state`; new `icetheme profile-check`.
   - **Example profile:** rewritten for IceRom 5.4.1 and checked against its names.
+- The conformance suite's core (G10, G17).
+  - **Canonical-JSON vectors** (`spec/conformance/jcs-vectors.json`).
+  - **23 load cases** that receivers must apply or refuse (`spec/conformance/load/`).
+  - **The harness protocol** (JSON lines: `hello`, `canonicalize`, `load`), the runner `npm run conformance`, and the reference harness; CI runs it.
+  - **Strict JSON** for compiled packs and pack sources: no duplicate names, UTF-8, no lone surrogates.
+  - **Compiled-pack schema:** token values must have their type's resolved shape.
 - Spec 0.2, part 2: the receiver standard and fonts (spike gaps G5, G9, G10, G12, G13, G16).
   - **Receiver standard:** R2 step 1 by a structural check, and steps 1–2 by the host process; R4's "theme default"; R5's neutral art, with the logo kept; §5 platform settings, recorded from each platform's documentation.
   - **Receiver declarations:** `systemFonts` and `platformSettings`.

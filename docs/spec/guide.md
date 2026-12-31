@@ -245,7 +245,7 @@ Reference: [receiver standard](reference/receiver-standard.md).
 
 **For pack creators.** The sample packs in `spec/samples/` are working examples: `minimal` is the smallest submitted pack, `full` uses most of what a trusted pack may (sounds and fonts are still to come). The `hostile/` ones show what the checker refuses.
 
-**For receiver authors.** Your receiver conforms when it passes the suite for every family it declares. Run `npm run validate` after any change to the spec files.
+**For receiver authors.** Your receiver conforms when it passes the suite for every family it declares. Start with the core: write a small harness that speaks the protocol (one JSON request per line in, one response per line out: `hello`, `canonicalize`, `load`). Then run `node scripts/conformance.mjs --harness "<your command>"`. The core covers RFC 8785 number formatting, which is where implementations differ, and every way a compiled pack must be refused. Run `npm run validate` after any change to the spec files.
 
 Reference: [conformance](reference/conformance.md).
 

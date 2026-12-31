@@ -8,6 +8,7 @@ import { packHash, sha256 } from './hash.ts';
 import { validate, SPEC_VERSION, SPEC_MINORS, roles, registry, vocabulary, trustAtLeast, capabilitiesOf, policy, ruleById, type Trust, type State } from './spec.ts';
 import { contrast, type Color } from './color.ts';
 import { GENERIC_FAMILIES } from './check/index.ts';
+import { strictJsonBytes } from './json.ts';
 
 export interface Problem { rule: string; message: string }
 type Status = 'applied' | 'adapted' | 'declined';
@@ -43,6 +44,13 @@ export function verifyCompiled(doc: any, assetsDir?: string, specs: string[] = S
     if (sha256(fs.readFileSync(f)) !== asset.hash) out.push({ rule: 'integrity', message: `${where}: ${rel} does not match its hash` });
   }
   return out;
+}
+
+/** R2 from the file's bytes: strict JSON (UTF-8, no duplicate names, no lone surrogates), then verifyCompiled. */
+export function verifyCompiledBytes(buf: Uint8Array, assetsDir?: string, specs: string[] = SPEC_MINORS): { doc: any; problems: Problem[] } {
+  const r = strictJsonBytes(buf);
+  if (!r.ok) return { doc: null, problems: [{ rule: 'schema', message: `compiled pack: ${r.problem}` }] };
+  return { doc: r.value, problems: verifyCompiled(r.value, assetsDir, specs) };
 }
 
 const GROUP_FAMILY: Record<string, string> = { surfaces: 'color', text: 'color', accent: 'color', 'lines-focus-states': 'color', status: 'color', shape: 'shape', type: 'typography', elevation: 'elevation', motion: 'motion-basics' };
