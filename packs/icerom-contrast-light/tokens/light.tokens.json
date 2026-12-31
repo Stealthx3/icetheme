@@ -1,0 +1,35 @@
+{
+  "app": {
+    "icerom": {
+      "color": {
+        "auth-glass": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.9608,
+              0.9608,
+              0.9804
+            ],
+            "alpha": 0.85,
+            "hex": "#f5f5fa"
+          }
+        }
+      },
+      "vuetify": {
+        "toplayer": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.8941,
+              0.9137,
+              0.9412
+            ],
+            "hex": "#e4e9f0"
+          }
+        }
+      }
+    }
+  }
+}

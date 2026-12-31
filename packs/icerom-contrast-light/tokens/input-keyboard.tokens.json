@@ -1,0 +1,13 @@
+{
+  "size": {
+    "focus": {
+      "width": {
+        "$type": "dimension",
+        "$value": {
+          "value": 3.5,
+          "unit": "px"
+        }
+      }
+    }
+  }
+}
