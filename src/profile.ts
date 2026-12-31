@@ -4,7 +4,7 @@
 import { validate, roles, registry, vocabulary } from './spec.ts';
 
 export interface ProfileProblem { rule: 'schema' | 'target'; message: string; path?: string }
-export interface Target { name: string; part?: string; format?: string; angle?: number; from: string; path: string; kind: 'role' | 'appToken' | 'derive' | 'alias' }
+export interface Target { name: string; part?: string; format?: string; angle?: number; relative?: false; from: string; path: string; kind: 'role' | 'appToken' | 'derive' | 'alias' }
 
 const COMPOSITE_PARTS: Record<string, string[]> = {
   typography: ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing'],
@@ -23,7 +23,7 @@ export const DOCUMENT_TARGETS: any[] = vocabulary.documentTargets ?? [];
 export const isDocumentTarget = (name: string) => name.startsWith('meta:');
 export const PLATFORM_SETTINGS: any[] = vocabulary.platformSettings ?? [];
 
-const asTarget = (t: any): { name: string; part?: string; format?: string; angle?: number } => (typeof t === 'string' ? { name: t } : t);
+const asTarget = (t: any): { name: string; part?: string; format?: string; angle?: number; relative?: false } => (typeof t === 'string' ? { name: t } : t);
 
 /** Every target the profile writes, with the role, app token, derivation or alias it comes from. */
 export function targetsOf(profile: any): Target[] {
@@ -73,6 +73,10 @@ export function validateProfile(profile: any): ProfileProblem[] {
   for (const t of targets) {
     const type = roleType.get(t.from) ?? profile.appTokens?.find((a: any) => a.path === t.from)?.type;
     if (t.part && type && !(COMPOSITE_PARTS[type] ?? []).includes(t.part)) bad(`${t.name}: a ${type} has no part ${t.part}`, t.path);
+    if (t.relative === false) {
+      if (!web) bad(`${t.name}: relative is web only; no other receiver draws em or %`, t.path);
+      if ((type && type !== 'dimension') || t.part) bad(`${t.name}: relative goes with a whole dimension`, t.path);
+    }
     if (t.angle !== undefined && t.format !== 'linear-gradient') bad(`${t.name}: angle goes with format linear-gradient`, t.path);
     if (t.format === 'linear-gradient') { // exchange row 7: the app fixes the direction, the pack gives the stops
       if (!web) bad(`${t.name}: format linear-gradient is web only; take the parts first and last`, t.path);
@@ -157,15 +161,6 @@ export function validateProfile(profile: any): ProfileProblem[] {
   // web scopes: each tells apart the values of every modifier the profile selects on the page (ruling 7)
   if (profile.web && !web) bad('`web` is for web profiles only', '/web');
   if (profile.readsPrefix && !web) bad('`readsPrefix` is for web profiles only', '/readsPrefix');
-  const balanced = (x: string) => {
-    let depth = 0, quoted = false;
-    for (const ch of x) {
-      if (ch === '"') quoted = !quoted;
-      else if (!quoted && ch === '[') depth++;
-      else if (!quoted && ch === ']') { if (--depth < 0) return false; }
-    }
-    return depth === 0 && !quoted;
-  };
   const mediaKey = (m: any) => [m ?? []].flat().slice().sort().join('|');
   (profile.web?.scopes ?? []).forEach((scope: any, i: number) => {
     const at = `/web/scopes/${i}`;
@@ -173,13 +168,13 @@ export function validateProfile(profile: any): ProfileProblem[] {
     const follows: string[] | null = typeof scope === 'string' ? null : scope.for;
     if (!/^:root(?![\w-])/.test(t)) bad(`web scope ${t} must start with :root: the receiver marks the active contexts on the root element`, at);
     if (t.split('&').length > 2) bad(`web scope ${t} has more than one &: the app shows its contexts on one element`, at);
-    if (!balanced(t)) bad(`web scope ${t} has unbalanced brackets or quotes`, at);
     const names = (t.match(/\{([a-z.0-9-]+)\}/g) ?? []).map((x: string) => x.slice(1, -1));
     if (!t.includes('&') && !names.length) bad(`web scope ${t} has neither & nor a {modifier} placeholder, so every variant would land on it`, at);
     for (const m of names) {
       if (!modifierOk(m)) bad(`web scope ${t} names unknown modifier {${m}}`, at);
       else if (!profile.contexts?.[m]?.values && profile.contexts?.[m]?.source !== 'fixed') bad(`web scope ${t} uses {${m}}, but contexts.${m} lists no values (or fixed value) to expand it to`, at);
     }
+    for (const m of names) for (const v of Object.keys(profile.contexts?.[m]?.values ?? {})) if (/^\d/.test(v) && new RegExp(`[.#]-?\\{${m.replaceAll('.', '\\.')}\\}`).test(t)) bad(`web scope ${t} would start a CSS name with the digit of ${m}'s ${v}`, at);
     for (const m of follows ?? []) if (!modifierOk(m)) bad(`web scope ${t} follows unknown modifier ${m}`, at);
     for (const [m, c] of Object.entries<any>(profile.contexts ?? {})) {
       if (!c.values || (follows && !follows.includes(m))) continue;

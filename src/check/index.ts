@@ -109,6 +109,11 @@ function checkColorObjects(model: PackModel, add: Add) {
     const to = aliasTarget(p), type = to ? v.resolution.get(to)?.type : undefined; // rule refs reports a missing one
     if (type && !['color', 'number', 'dimension', 'duration'].includes(type)) add('schema', `${d.path}: effect parameter ${k} refers to a ${type}; it takes a color, number, dimension or duration`, d.file);
   }
+  // a shared role keeps its own type in every variant and for every receiver: apps read it as that type
+  for (const v of resolutionsOf(model)) for (const role of roles.roles) {
+    const d = v.resolution.defs.get(role.id), type = d ? v.resolution.get(role.id)?.type : undefined;
+    if (type && type !== role.type) add('schema', `${role.id} is a ${role.type} role, not a ${type}`, d!.file);
+  }
   checkLengths(model, add);
 }
 
@@ -226,6 +231,8 @@ function checkVocabulary(model: PackModel, add: Add) {
   for (const p of m.preferences ?? []) {
     const c = p?.controls ?? {};
     if (c.modifier && !model.plan.modifiers.some((x) => x.name === c.modifier)) add('schema', `preference ${p.id} controls modifier ${c.modifier}, which the pack does not use`, 'theme.json#preferences');
+    const known = vocabulary.componentOptions.find((o: any) => o.id === c.option)?.values;
+    for (const v of known ? c.values ?? [] : []) if (!known.includes(v)) add('schema', `preference ${p.id}: ${v} is not a value of ${c.option} (${known.join(', ')})`, 'theme.json#preferences');
     if (c.option && !(c.option in (m.options ?? {}))) add('schema', `preference ${p.id} controls option ${c.option}, which the pack does not set`, 'theme.json#preferences');
   }
 }

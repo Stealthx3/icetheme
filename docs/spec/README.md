@@ -15,7 +15,7 @@ _Spec 0.1: 17 December 2026, approved by the owner on 18 December. Spec 0.2: fro
 - **Receiver declarations:** `systemFonts` and `platformSettings`.
 - **The compiler** writes `0.2.0-draft` and reads packs written for 0.1 or 0.2.
 - **Commands:** `icetheme profile-check`; `fit` validates profiles.
-- **Refused in 0.2, though 0.1 took it.** No pack in this repository is refused as a draft. The same holds for packs 0.1 already compiled:
+- **Refused in 0.2, though 0.1 took it.** No pack or app profile in this repository is refused as a draft. The same holds for packs 0.1 already compiled:
   - a negative `radius.*` or `size.focus.width`;
   - an effect parameter that is free text, more than 16 parameters on one effect, or a parameter name or `trigger` that can't be written in CSS;
   - a modifier context whose name starts or ends with a hyphen;
@@ -23,6 +23,9 @@ _Spec 0.1: 17 December 2026, approved by the owner on 18 December. Spec 0.2: fro
   - a path with a Windows device name or a trailing dot;
   - a sound or music file that isn't the format its extension says;
   - a compiled pack over the receivers' limits: document size, asset size, or 1024 assets;
+  - a shared role with another type than its own, such as `radius.medium` as a number;
+  - an `app.*` option, layout parameter or preference value that isn't a plain name of at most 64 characters, a layout parameter whose name isn't one, or a preference that offers a value its shared option doesn't have;
+  - in compiled packs not made by our compiler: a file whose `media` doesn't match its extension, or a shared option or layout value outside the vocabulary;
   - once submitted, a pack or font whose licence wants its text in every copy and that doesn't ship it.
 
 The spec is the pack format, the compiled-pack and fit-report formats, the policy, the capability registry and the receiver standard. Packs are Design Tokens Community Group format 2025.10 files with the Resolver module; IceTheme's additions sit under `org.icesuite.*`.

@@ -71,14 +71,14 @@
     "options": {
       "type": "object",
       "propertyNames": { "pattern": "^([a-z]+(\\.[a-z]+)?|app\\.[a-z-]+\\.[a-z0-9.-]+)$" },
-      "additionalProperties": { "type": ["string", "number", "boolean"] },
+      "additionalProperties": { "$ref": "#/$defs/plainValue" },
       "description": "Component options (`density`, `card.shape`, `focus.effect`, …) and their values"
     },
     "layout": {
       "type": "object", "required": ["preset"],
       "properties": {
         "preset": { "type": "string", "pattern": "^([a-z]+|app\\.[a-z-]+\\.layout\\.[a-z0-9-]+)$" },
-        "parameters": { "type": "object", "additionalProperties": { "type": ["string", "number", "boolean"] } },
+        "parameters": { "type": "object", "maxProperties": 32, "propertyNames": { "maxLength": 64, "pattern": "^[a-z][a-z0-9]*([.-][a-z0-9]+)*$" }, "additionalProperties": { "$ref": "#/$defs/plainValue" } },
         "byApp": {
           "type": "object",
           "propertyNames": { "enum": ["icerom", "icetome", "icefin", "icebreaker", "icetome-reader"] },
@@ -108,7 +108,7 @@
           "label": { "type": "string", "maxLength": 64 },
           "controls": { "oneOf": [
             { "type": "object", "required": ["modifier"], "properties": { "modifier": { "enum": ["preset", "scheme", "time"] } }, "additionalProperties": false },
-            { "type": "object", "required": ["option"], "properties": { "option": { "type": "string" }, "values": { "type": "array", "items": { "type": "string" } } }, "additionalProperties": false }
+            { "type": "object", "required": ["option"], "properties": { "option": { "type": "string", "pattern": "^([a-z]+(\\.[a-z]+)?|app\\.[a-z-]+\\.[a-z0-9.-]+)$" }, "values": { "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/plainValue", "type": "string" } } }, "additionalProperties": false }
           ] }
         },
         "additionalProperties": false
@@ -131,6 +131,7 @@
   "additionalProperties": false,
 
   "$defs": {
+    "plainValue": { "type": ["string", "number", "boolean"], "maxLength": 64, "pattern": "^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$", "description": "An option's or layout parameter's value. Spec 0.2: a string is a plain name of at most 64 letters, digits, `.`, `_` and `-`, never free text" },
     "path": { "type": "string", "pattern": "^(?!(.*/)?(con|prn|aux|nul|com[0-9]|lpt[0-9])(\\.|/|$))(?!(.*/)?\\.)(?!.*\\.(/|$))(?!.*//)(?!.*/$)[a-z0-9][a-z0-9._/-]*$", "maxLength": 200 },
     "tokenPath": { "allOf": [ { "$ref": "#/$defs/path" }, { "type": "string", "pattern": "\\.tokens(\\.json)?$" } ] },
     "assetPath": { "allOf": [ { "$ref": "#/$defs/path" }, { "type": "string", "pattern": "^assets/" } ] },

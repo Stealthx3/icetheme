@@ -109,8 +109,8 @@
       }
     },
     "licenseFiles": { "type": "array", "minItems": 1, "maxItems": 16, "items": { "$ref": "#/$defs/licenseText" }, "description": "Spec 0.2: the pack's licence texts and notices (plain text); receivers show them with the pack's details and draw nothing from them" },
-    "options": { "$ref": "theme.schema.json#/properties/options" },
-    "layout": { "$ref": "theme.schema.json#/properties/layout" },
+    "options": { "allOf": [ { "$ref": "theme.schema.json#/properties/options" }, { "$ref": "#/$defs/knownOptions" } ] },
+    "layout": { "allOf": [ { "$ref": "theme.schema.json#/properties/layout" }, { "$ref": "#/$defs/knownLayout" } ] },
     "actions": { "$ref": "actions.schema.json#/properties/actions", "description": "The pack's scripted actions, checked against the policy. The compiled pack does not depend on a trust level; receivers decline actions for packs below trusted (fit report, rule `trust`)" },
     "extensions": {
       "type": "object",
@@ -122,7 +122,7 @@
       },
       "additionalProperties": false
     },
-    "preferences": { "$ref": "theme.schema.json#/properties/preferences" },
+    "preferences": { "allOf": [ { "$ref": "theme.schema.json#/properties/preferences" }, { "type": "array", "items": { "type": "object", "properties": { "controls": { "$ref": "#/$defs/knownControls" } } } } ] },
     "preview": {
       "type": "object", "required": ["layout"],
       "properties": { "layout": { "$ref": "#/$defs/layoutPreview" }, "layoutByReceiver": { "type": "object", "propertyNames": { "enum": ["web", "qml", "compose"] }, "additionalProperties": { "$ref": "#/$defs/layoutPreview" } } },
@@ -152,7 +152,24 @@
     "asset": {
       "type": "object", "required": ["path", "hash", "bytes"],
       "description": "A file of the compiled pack, read only from beside `compiled.json`. Spec 0.2: the path follows the manifest's rule (lowercase, relative, no scheme, no segment that starts or ends with `.`, no Windows device name), and `bytes` must equal the file's size before its hash is checked",
-      "properties": { "path": { "type": "string", "maxLength": 200, "pattern": "^(?!(.*/)?(con|prn|aux|nul|com[0-9]|lpt[0-9])(\\.|/|$))(?!(.*/)?\\.)(?!.*\\.(/|$))(?!.*//)(?!.*/$)[a-z0-9][a-z0-9._/-]*$" }, "hash": { "$ref": "#/$defs/sha256" }, "bytes": { "type": "integer", "minimum": 0 }, "media": { "enum": ["image/svg+xml", "image/png", "image/webp", "image/jpeg", "font/woff2", "font/ttf", "font/otf", "audio/ogg", "audio/opus", "audio/mpeg", "audio/wav", "text/css", "text/x-qml", "application/octet-stream", "application/json"], "description": "Only the types the compiler writes; never one a browser would run as a page" } },
+      "properties": { "path": { "type": "string", "maxLength": 200, "pattern": "^(?!(.*/)?(con|prn|aux|nul|com[0-9]|lpt[0-9])(\\.|/|$))(?!(.*/)?\\.)(?!.*\\.(/|$))(?!.*//)(?!.*/$)[a-z0-9][a-z0-9._/-]*$" }, "hash": { "$ref": "#/$defs/sha256" }, "bytes": { "type": "integer", "minimum": 0 }, "media": { "enum": ["image/svg+xml", "image/png", "image/webp", "image/jpeg", "font/woff2", "font/ttf", "font/otf", "audio/ogg", "audio/opus", "audio/mpeg", "audio/wav", "text/css", "text/x-qml", "application/octet-stream", "application/json"], "description": "Only the types the compiler writes, never one a browser would run as a page, and always the one the file's extension means" } },
+      "allOf": [
+        { "if": { "properties": { "path": { "type": "string", "pattern": "\\.svg$" } } }, "then": { "properties": { "media": { "const": "image/svg+xml" } } } },
+        { "if": { "properties": { "path": { "type": "string", "pattern": "\\.png$" } } }, "then": { "properties": { "media": { "const": "image/png" } } } },
+        { "if": { "properties": { "path": { "type": "string", "pattern": "\\.webp$" } } }, "then": { "properties": { "media": { "const": "image/webp" } } } },
+        { "if": { "properties": { "path": { "type": "string", "pattern": "\\.jpe?g$" } } }, "then": { "properties": { "media": { "const": "image/jpeg" } } } },
+        { "if": { "properties": { "path": { "type": "string", "pattern": "\\.woff2$" } } }, "then": { "properties": { "media": { "const": "font/woff2" } } } },
+        { "if": { "properties": { "path": { "type": "string", "pattern": "\\.ttf$" } } }, "then": { "properties": { "media": { "const": "font/ttf" } } } },
+        { "if": { "properties": { "path": { "type": "string", "pattern": "\\.otf$" } } }, "then": { "properties": { "media": { "const": "font/otf" } } } },
+        { "if": { "properties": { "path": { "type": "string", "pattern": "\\.ogg$" } } }, "then": { "properties": { "media": { "const": "audio/ogg" } } } },
+        { "if": { "properties": { "path": { "type": "string", "pattern": "\\.opus$" } } }, "then": { "properties": { "media": { "const": "audio/opus" } } } },
+        { "if": { "properties": { "path": { "type": "string", "pattern": "\\.mp3$" } } }, "then": { "properties": { "media": { "const": "audio/mpeg" } } } },
+        { "if": { "properties": { "path": { "type": "string", "pattern": "\\.wav$" } } }, "then": { "properties": { "media": { "const": "audio/wav" } } } },
+        { "if": { "properties": { "path": { "type": "string", "pattern": "\\.css$" } } }, "then": { "properties": { "media": { "const": "text/css" } } } },
+        { "if": { "properties": { "path": { "type": "string", "pattern": "\\.qml$" } } }, "then": { "properties": { "media": { "const": "text/x-qml" } } } },
+        { "if": { "properties": { "path": { "type": "string", "pattern": "\\.qsb$" } } }, "then": { "properties": { "media": { "const": "application/octet-stream" } } } },
+        { "if": { "properties": { "path": { "type": "string", "pattern": "\\.json$" } } }, "then": { "properties": { "media": { "const": "application/json" } } } }
+      ],
       "additionalProperties": false
     },
     "iconFile": { "$ref": "#/$defs/asset", "type": "object", "properties": { "path": { "type": "string", "pattern": "\\.(svg|png)$" }, "media": { "type": "string", "pattern": "^image/" } } },
@@ -165,6 +182,49 @@
     "appSlotFile": { "$ref": "#/$defs/asset", "type": "object", "properties": { "path": { "type": "string", "pattern": "\\.(svg|png|webp|jpg|jpeg|ogg|opus|mp3|wav)$" }, "media": { "type": "string", "pattern": "^(image|audio)/" } } },
     "licenseText": { "$ref": "#/$defs/asset", "type": "object", "properties": { "path": { "type": "string", "pattern": "\\.(txt)$" }, "media": false }, "description": "A plain-text file; it has no `media`, and is shown only as plain text (receiver standard R7)" },
     "layoutPreview": { "$ref": "#/$defs/asset", "type": "object", "properties": { "path": { "type": "string", "pattern": "^preview/[a-z0-9.-]+\\.svg$" }, "media": { "const": "image/svg+xml" } } },
+    "knownOptions": {
+      "$comment": "spec/vocabulary.json's component options and their values; `npm run validate` checks that the two agree",
+      "type": "object",
+      "description": "Spec 0.2: a shared option takes only the vocabulary's values. An app's own (`app.*`) takes a plain name, a number or a boolean",
+      "propertyNames": { "pattern": "^(density|card\\.shape|card\\.title|shelf\\.style|focus\\.effect|navigation\\.position|surface\\.material|app\\..+)$" },
+      "properties": {
+        "density": { "enum": ["compact", "normal", "spacious"] },
+        "card.shape": { "enum": ["portrait", "square", "landscape", "native"] },
+        "card.title": { "enum": ["below", "overlay", "hidden", "on-focus"] },
+        "shelf.style": { "enum": ["row", "carousel", "stack"] },
+        "focus.effect": { "enum": ["ring", "glow", "outline", "fill", "scale", "lift"] },
+        "navigation.position": { "enum": ["top", "side", "bottom", "hidden"] },
+        "surface.material": { "enum": ["solid", "translucent", "glass"] }
+      }
+    },
+    "knownControls": {
+      "type": "object",
+      "properties": { "option": { "type": "string", "pattern": "^(density|card\\.shape|card\\.title|shelf\\.style|focus\\.effect|navigation\\.position|surface\\.material|app\\..+)$" } },
+      "allOf": [
+        { "if": { "required": ["option"], "properties": { "option": { "const": "density" } } }, "then": { "properties": { "values": { "type": "array", "items": { "enum": ["compact", "normal", "spacious"] } } } } },
+        { "if": { "required": ["option"], "properties": { "option": { "const": "card.shape" } } }, "then": { "properties": { "values": { "type": "array", "items": { "enum": ["portrait", "square", "landscape", "native"] } } } } },
+        { "if": { "required": ["option"], "properties": { "option": { "const": "card.title" } } }, "then": { "properties": { "values": { "type": "array", "items": { "enum": ["below", "overlay", "hidden", "on-focus"] } } } } },
+        { "if": { "required": ["option"], "properties": { "option": { "const": "shelf.style" } } }, "then": { "properties": { "values": { "type": "array", "items": { "enum": ["row", "carousel", "stack"] } } } } },
+        { "if": { "required": ["option"], "properties": { "option": { "const": "focus.effect" } } }, "then": { "properties": { "values": { "type": "array", "items": { "enum": ["ring", "glow", "outline", "fill", "scale", "lift"] } } } } },
+        { "if": { "required": ["option"], "properties": { "option": { "const": "navigation.position" } } }, "then": { "properties": { "values": { "type": "array", "items": { "enum": ["top", "side", "bottom", "hidden"] } } } } },
+        { "if": { "required": ["option"], "properties": { "option": { "const": "surface.material" } } }, "then": { "properties": { "values": { "type": "array", "items": { "enum": ["solid", "translucent", "glass"] } } } } }
+      ]
+    },
+    "knownLayout": {
+      "$comment": "spec/vocabulary.json's layout presets and their parameters; `npm run validate` checks that the two agree",
+      "type": "object",
+      "description": "Spec 0.2: a shared preset takes only its own parameters, within the vocabulary's limits. An app's own (`app.*`) takes plain names, numbers and booleans",
+      "properties": {
+        "preset": { "type": "string", "pattern": "^(shelf|grid|hero|detail|app\\..+)$" },
+        "byApp": { "type": "object", "additionalProperties": { "$ref": "#/$defs/knownLayout" } }
+      },
+      "allOf": [
+        { "if": { "properties": { "preset": { "const": "shelf" } } }, "then": { "properties": { "parameters": { "type": "object", "properties": { "rows.visible": {"type": "integer", "minimum": 1, "maximum": 6}, "hero": {"type": "boolean"} }, "additionalProperties": false } } } },
+        { "if": { "properties": { "preset": { "const": "grid" } } }, "then": { "properties": { "parameters": { "type": "object", "properties": { "columns": {"type": "string", "enum": ["auto", "3", "4", "5", "6", "8"]}, "sidebar": {"type": "boolean"} }, "additionalProperties": false } } } },
+        { "if": { "properties": { "preset": { "const": "hero" } } }, "then": { "properties": { "parameters": { "type": "object", "properties": { "hero.height": {"type": "string", "enum": ["third", "half", "full"]}, "rows.visible": {"type": "integer", "minimum": 0, "maximum": 4} }, "additionalProperties": false } } } },
+        { "if": { "properties": { "preset": { "const": "detail" } } }, "then": { "properties": { "parameters": { "type": "object", "properties": { "art.position": {"type": "string", "enum": ["left", "right", "background"]} }, "additionalProperties": false } } } }
+      ]
+    },
     "tokenPath": { "type": "string", "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)*$", "description": "A dotted token path, the form of every id a compiled pack gives (`none` included)" },
     "tokenMap": {
       "type": "object",
@@ -177,7 +237,18 @@
         { "$comment": "CSS drops the whole declaration for a negative radius or outline width",
           "patternProperties": { "^(radius\\.|size\\.focus\\.width$)": { "type": "object", "properties": {
             "value": { "if": { "type": "object" }, "then": { "type": "object", "properties": { "value": { "if": { "type": "number" }, "then": { "type": "number", "minimum": 0 } } } } },
-            "relative": { "type": "object", "properties": { "value": { "type": "number", "minimum": 0 } } } } } } }
+            "relative": { "type": "object", "properties": { "value": { "type": "number", "minimum": 0 } } } } } } },
+        { "$comment": "a shared role always has its own type (spec/roles.json; `npm run validate` checks that the two agree)",
+          "patternProperties": {
+          "^(color\\.background|color\\.surface|color\\.surface\\.raised|color\\.surface\\.overlay|color\\.scrim|color\\.text|color\\.text\\.muted|color\\.text\\.subtle|color\\.text\\.on-accent|color\\.accent|color\\.accent\\.hover|color\\.accent\\.subtle|color\\.accent\\.secondary|color\\.border|color\\.border\\.strong|color\\.focus|color\\.state\\.hover|color\\.state\\.selected|color\\.status\\.success|color\\.status\\.warning|color\\.status\\.error|color\\.status\\.info)$": { "type": "object", "properties": { "type": { "const": "color" } } },
+          "^(radius\\.small|radius\\.medium|radius\\.large|radius\\.card|size\\.focus\\.width)$": { "type": "object", "properties": { "type": { "const": "dimension" } } },
+          "^(opacity\\.disabled)$": { "type": "object", "properties": { "type": { "const": "number" } } },
+          "^(font\\.body|font\\.display)$": { "type": "object", "properties": { "type": { "const": "fontFamily" } } },
+          "^(type\\.display|type\\.title|type\\.body|type\\.label)$": { "type": "object", "properties": { "type": { "const": "typography" } } },
+          "^(shadow\\.low|shadow\\.high)$": { "type": "object", "properties": { "type": { "const": "shadow" } } },
+          "^(motion\\.duration\\.short|motion\\.duration\\.medium|motion\\.duration\\.long)$": { "type": "object", "properties": { "type": { "const": "duration" } } },
+          "^(motion\\.easing\\.standard)$": { "type": "object", "properties": { "type": { "const": "cubicBezier" } } }
+        } }
       ]
     },
     "resolved": {

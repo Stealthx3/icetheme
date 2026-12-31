@@ -38,11 +38,12 @@ An **app profile** describes one app as **data only**: which shared roles and ap
 
 ## Targets
 
-A target is a name: a CSS variable, a QML property or a Compose slot. From 0.2 it may also be an object `{name, part?, format?, angle?}`:
+A target is a name: a CSS variable, a QML property or a Compose slot. From 0.2 it may also be an object `{name, part?, format?, angle?, relative?}`:
 
 - **`part`** takes one part of a composite token: `fontFamily`, `fontSize`, `fontWeight`, `lineHeight` or `letterSpacing` of a `typography` token; `color`, `offsetX`, `offsetY`, `blur` or `spread` of a `shadow`; `duration`, `delay` or `timingFunction` of a `transition`; `first` or `last`, the end colours of a `gradient`. IceRom's eight font sizes take `fontSize` from the type roles this way.
 - **`format`** says how a colour is written: `value` (the receiver's usual form, the default), `rgb-channels` (`R G B`, 0–255, as IceFin Player's `--icefin-*-channel` variables) or `rgb-channels-comma` (`R,G,B`, as Vuetify's `--v-theme-*` variables). Alpha is dropped. Only colours (a shadow's `color` part and a gradient's end colours included) take a channel format.
 - **A gradient** has colour stops and, in DTCG, no direction: the app gives that. On the web, `{"name": "--r-color-avatar-gradient", "format": "linear-gradient", "angle": 135}` writes `linear-gradient(135deg, …)` with the pack's stops, positions as percentages. `angle` defaults to 180 (top to bottom), and a plain name on a gradient token means the same. A QML or Compose profile takes the parts `first` and `last`, or the stops as they are if the app draws the gradient itself; without a direction of its own, that too runs from top to bottom.
+- **`relative: false`** (web, on a `dimension`) says that the target takes no `em` or `%`: a border's width takes no `%`, and a script may expect pixels. The receiver writes the token's plain `value` there, and the fit report says `adapted`. Mark every such target an `app.*` or `radius.*` token feeds; nothing else can find out.
 - **A shadow with several layers** gives `part` its first layer. An empty shadow list leaves the target unset.
 
 **The browser bar (0.2).** `meta:theme-color` is the one target that isn't a style: a colour the web receiver puts in the page's `<meta name="theme-color">` and changes with the active variant. Give it as a plain name, on a colour role, an app token or a derivation. IceRom maps it from its own token, with the background as fallback: `{"path": "app.icerom.color.browser-bar", "type": "color", "targets": ["meta:theme-color"], "fallback": {"role": "color.background"}}`. A pin can't name it, since a pin covers an element and the bar belongs to the whole page.
@@ -55,7 +56,7 @@ A target is a name: a CSS variable, a QML property or a Compose slot. From 0.2 i
 - context names, and the `condition`, `media`, `scopes` and pin `selector` patterns;
 - in the compiled pack, modifier names and contexts.
 
-No braces, semicolons, at-signs, slashes, backslashes or apostrophes get through. A `condition` is a compound selector of classes, ids, attribute tests and argument-free pseudo-classes. A `media` query names only `prefers-contrast`, `forced-colors`, `prefers-color-scheme`, `prefers-reduced-motion` or `prefers-reduced-transparency`. Receivers refuse a pack or profile that breaks these patterns and never try to escape or repair it (R4). Font family names are the one free text that reaches CSS, and a receiver writes them as serialised CSS strings.
+No braces, semicolons, at-signs, slashes, backslashes or apostrophes get through. A `condition` is a compound selector of classes, ids and attribute tests, and a scope is built from the same parts. Neither takes a pseudo-class; receiver standard R4 says why, and how the list grows. A `media` query names only `prefers-contrast`, `forced-colors`, `prefers-color-scheme`, `prefers-reduced-motion` or `prefers-reduced-transparency`. Receivers refuse a pack or profile that breaks these patterns and never try to escape or repair it (R4). Font family names are the one free text that reaches CSS, and a receiver writes them as serialised CSS strings.
 
 ## Contexts
 
