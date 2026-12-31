@@ -2,7 +2,7 @@
 
 `plaza-named-colours.patch` gives every colour Plaza's stylesheet hard-codes a name (decision G1, option (a)). Its 213 colour literals become 61 tokens in `themes/plaza/tokens.json`, each holding today's value, so nothing looks different. The 16 `#000` values inside masks are opacities, not colours, and stay.
 
-`almanac-named-colours.patch` does the same for Almanac: 28 literals, of which 10 become colours the theme already has and 18 become 8 new tokens, all starting with `almanac`.
+`almanac-named-colours.patch` does the same for Almanac: 28 literals, of which 10 become colours the theme already has and 18 become 8 new tokens, all starting with `almanac`. Arcade, Baseline, Harbor, Mosaic and Orbit follow the same pattern; their numbers are in `docs/themes/icefin-others.md`.
 
 - **Written by the converter** from the tables in `src/convert/icefin-colours/`, never by hand.
 - **Applies to:** the `icefin-player` commit in each patch's `Applies-To` line.
