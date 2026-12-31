@@ -1,6 +1,6 @@
 # Compiled pack
 
-_Spec 0.1 draft · reference · status: started_
+_Spec 0.2 draft · reference · status: started_
 
 **Defined by:** [`spec/schema/compiled-pack.schema.json`](../../../spec/schema/compiled-pack.schema.json) · **Example:** [`spec/examples/compiled.minimal.json`](../../../spec/examples/compiled.minimal.json) · **Guide:** [Compiled pack](../guide.md#compiled-pack) · plan §4.5
 
@@ -11,7 +11,7 @@ The compiler resolves every reference, fallback, derivation and context in a pac
 | Field | Meaning |
 | --- | --- |
 | `format` | `icetheme-compiled` |
-| `spec` | The spec version it follows |
+| `spec` | The spec version of the compiler that wrote it (`0.2.0-draft` now). The compiled pack's shape is the same in 0.1 and 0.2, so receivers declare both minors (`"spec": ["0.1", "0.2"]`) |
 | `compiler` | `{name, version}` that made it |
 | `pack` | `{id, name, version, author?, license?, extends?}`; `extends` names the parent already merged in |
 | `hash` | `sha256:<64 hex>` (below) |

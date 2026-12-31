@@ -81,6 +81,7 @@ export function check(model: PackModel, opts: CheckOptions): CheckFinding[] {
     if (ext === 'woff2') { if (fromWoff2(buf) === null) add('schema', 'WOFF2 with transformed tables: give a TTF or OTF so every receiver gets a font', f); }
     else readSfnt(buf);
   }, f);
+  guard('font-files', () => checkFontFiles(model, add));
   guard('preview-layout', () => checkPreview(model, add));
   if (opts.audio !== false) guard('loudness', () => checkLoudness(model, add));
   return finish(found, opts);
@@ -375,3 +376,22 @@ function checkLoudness(model: PackModel, add: Add) {
 }
 
 export type { Resolved };
+
+/** CSS generic families: always available, so a pack may name one first without shipping a file. */
+export const GENERIC_FAMILIES = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui', 'ui-serif', 'ui-sans-serif', 'ui-monospace', 'ui-rounded', 'math', 'emoji', 'fangsong']);
+
+/** Rule `font-files` (spike gap G16): a family named first is generic or shipped in the pack. */
+function checkFontFiles(model: PackModel, add: Add) {
+  const shipped = new Set((Array.isArray(model.manifest?.fonts) ? model.manifest.fonts : []).map((f: any) => f?.family).filter((x: unknown) => typeof x === 'string'));
+  const v = model.variants[0];
+  if (!v) return;
+  const seen = new Set<string>();
+  for (const p of v.resolution.defs.keys()) {
+    const r = v.resolution.get(p);
+    const fam = r?.type === 'fontFamily' ? r.value : r?.type === 'typography' ? (r.value as any)?.fontFamily : undefined;
+    const first = Array.isArray(fam) ? fam[0] : fam;
+    if (typeof first !== 'string' || GENERIC_FAMILIES.has(first) || shipped.has(first) || seen.has(first)) continue;
+    seen.add(first);
+    add('font-files', `${p} names "${first}" first, but the pack doesn't ship it; where it isn't installed, or on a receiver that can't load system fonts by name, the app's own font is used`, 'tokens');
+  }
+}

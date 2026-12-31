@@ -5,8 +5,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { packHash, sha256 } from './hash.ts';
-import { validate, SPEC_VERSION, roles, registry, vocabulary, trustAtLeast, capabilitiesOf, policy, ruleById, type Trust, type State } from './spec.ts';
+import { validate, SPEC_VERSION, SPEC_MINORS, roles, registry, vocabulary, trustAtLeast, capabilitiesOf, policy, ruleById, type Trust, type State } from './spec.ts';
 import { contrast, type Color } from './color.ts';
+import { GENERIC_FAMILIES } from './check/index.ts';
 
 export interface Problem { rule: string; message: string }
 type Status = 'applied' | 'adapted' | 'declined';
@@ -27,7 +28,7 @@ export function assetsOf(doc: any): { where: string; asset: any }[] {
 }
 
 /** Schema, spec version, hash, and (with `assetsDir`) every asset's own hash. Empty when the pack may be used. */
-export function verifyCompiled(doc: any, assetsDir?: string, specs: string[] = [minor(SPEC_VERSION)]): Problem[] {
+export function verifyCompiled(doc: any, assetsDir?: string, specs: string[] = SPEC_MINORS): Problem[] {
   const out: Problem[] = [];
   const errors = validate('compiled-pack.schema.json', doc);
   for (const e of errors.slice(0, 10)) out.push({ rule: 'schema', message: `compiled pack: ${e}` });
@@ -120,6 +121,11 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
       if (missing.length) { hows.push(`only ${inGroup.filter((r) => drawn(r.id)).map((r) => r.id).join(', ')} drawn`); whys.push(`${app} has no target for ${missing.join(', ')}`); }
       const wide = inGroup.filter((r) => base[r.id]?.type === 'color' && base[r.id].value?.colorSpace && base[r.id].value.colorSpace !== 'srgb');
       if (rid !== 'web' && wide.length) { hows.push(`${wide.map((r) => r.id).join(', ')} converted to sRGB`); whys.push(`the ${rid} receiver draws in sRGB`); }
+      if (g === 'type' && receiver.systemFonts === false) { // G16: a named system font this receiver can't load
+        const shipped = new Set((doc.fonts ?? []).map((f: any) => f.family));
+        const named = [...new Set(['font.body', 'font.display'].map((id) => [base[id]?.value].flat()[0]).filter((f): f is string => typeof f === 'string' && !GENERIC_FAMILIES.has(f) && !shipped.has(f)))];
+        if (named.length) { hows.push(`${app}'s own font for ${named.join(', ')}`); whys.push(`the ${rid} receiver can't load system fonts by name, and the pack doesn't ship ${named.join(', ')}`); }
+      }
       return hows.length ? { kind: 'role-group', id: g, status: 'adapted', how: hows.join('; '), why: whys.join('; '), family: GROUP_FAMILY[g] } : null;
     });
     // contexts: how the app picks each of the pack's modifiers (G4, G5)
@@ -149,6 +155,16 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
     for (const a of apps) if (a === app) items.push({ kind: 'app-namespace', id: `app.${a}`, status: 'applied' });
     // slots and sounds
     for (const k of Object.keys(doc.slots ?? {})) push('slot', k, SLOT_FAMILY(k), () => (profile && !(profile.slots ?? []).includes(k) ? { kind: 'slot', id: k, status: 'declined', why: `${app} has no ${k} slot`, family: SLOT_FAMILY(k) } : null));
+    // slots the app has that the pack leaves empty (G13): neutral art in the pack's colours, or the app's own art
+    if (profile) for (const k of profile.slots ?? []) {
+      const v = vocabulary.slots.find((x: any) => x.id === k);
+      if (!v || !['image', 'image-list'].includes(v.kind) || k in (doc.slots ?? {}) || k === 'brand.logo' || k === 'brand.mark') continue;
+      let fb = v.fallback; while (fb && !(fb in (doc.slots ?? {}))) fb = vocabulary.slots.find((x: any) => x.id === fb)?.fallback;
+      if (fb) { items.push({ kind: 'slot', id: k, status: 'adapted', how: `the pack's ${fb}`, why: `the pack has no ${k}`, family: SLOT_FAMILY(k) }); continue; }
+      items.push((profile.neutralArt ?? []).includes(k)
+        ? { kind: 'slot', id: k, status: 'adapted', how: 'neutral art in the pack\'s colours', why: `the pack has no ${k}`, family: SLOT_FAMILY(k) }
+        : { kind: 'slot', id: k, status: 'adapted', how: `${app}'s own art`, why: `the pack has no ${k}, and ${app} has no neutral art for it`, family: SLOT_FAMILY(k) });
+    }
     for (const k of Object.keys(doc.sounds ?? {})) push('sound', k, 'sounds', () => (profile && !(profile.soundEvents ?? []).includes(k) ? { kind: 'sound', id: k, status: 'declined', why: `${app} plays no ${k} sound`, family: 'sounds' } : null));
     for (const f of doc.fonts ?? []) push('font', f.family, 'fonts', () => (f.files?.[rid] ? null : { kind: 'font', id: f.family, status: 'adapted', how: 'the next family in the fontFamily list', why: `no ${rid} file for this font`, family: 'fonts' }));
     // options

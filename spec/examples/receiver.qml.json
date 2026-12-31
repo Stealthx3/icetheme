@@ -3,7 +3,7 @@
   "format": "icetheme-receiver",
   "id": "qml",
   "version": "0.0.0-example",
-  "spec": ["0.1"],
+  "spec": ["0.1", "0.2"],
   "policy": "0.1.0-draft",
   "capabilities": {
     "color": 1, "typography": 1, "fonts": 1, "shape": 1, "density": 1, "elevation": 1,
@@ -12,5 +12,6 @@
     "scripted-actions": 1, "web-css": 1, "qml-extensions": 1, "shaders": 1, "player-controls": 1, "preference-pages": 1
   },
   "effects": ["glass", "parallax"],
+  "platformSettings": { "reduced-motion": "QStyleHints and the app's own switch", "contrast": "QAccessibilityHints::contrastPreference (Qt 6.10 or later); not read on Qt 6.8" },
   "stricter": []
 }

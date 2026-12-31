@@ -19,3 +19,4 @@ Each discovery made while converting a theme is one numbered row: the theme, wha
 
 | # | Date | Theme | Seen | Evidence | Kind | Answer | Version | By |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 2026-12-31 | Glacier | Glacier names "DejaVu Sans" first for `font.body` and `font.display` but ships no font file, so the compose receiver can't load it, and the web and QML receivers only find it where it's installed | `icetheme check packs/glacier`: warning `font-files`; `icetheme fit` on the compose receiver: role group `type` adapted, "the app's own font for DejaVu Sans" | format gap (G16): the new rule warns about it | For the theme thread: ship the font under `fonts` in `theme.json`, or put a generic family (`system-ui`) first. The exit test allows this one warning until then | spec 0.2 part 2 | receivers |

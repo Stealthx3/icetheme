@@ -27,6 +27,12 @@
       "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9-]+)*$" },
       "description": "Engine effect names the receiver itself provides (an app's profile may add `app.<app>.` effects)"
     },
+    "systemFonts": { "type": "boolean", "default": true, "description": "Spec 0.2: whether the receiver can load an installed font by its family name. When false, a family the pack doesn't ship falls to the app's own font, and fit reports mark typography `adapted` (rule `font-files`)" },
+    "platformSettings": {
+      "type": "object",
+      "description": "Spec 0.2: the system settings this receiver build reads, as `contexts` with source `platform` name them (`contrast`, `reduced-motion`), each with how it reads it. A setting left out is not read",
+      "additionalProperties": { "type": "string" }
+    },
     "stricter": {
       "type": "array",
       "items": { "type": "string" },

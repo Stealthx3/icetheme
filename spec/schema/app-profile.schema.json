@@ -54,6 +54,7 @@
       }
     },
     "slots": { "type": "array", "items": { "type": "string" } },
+    "neutralArt": { "type": "array", "items": { "type": "string" }, "description": "Spec 0.2: slots for which the app can draw neutral art in the pack's colours (backgrounds, sign-in art) when a pack leaves them empty, instead of its own brand art. The app's logo (`brand.logo`, `brand.mark`) always stays unless the pack supplies one" },
     "soundEvents": { "type": "array", "items": { "type": "string" } },
     "options": {
       "type": "object",

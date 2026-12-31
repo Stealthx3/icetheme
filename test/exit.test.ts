@@ -16,7 +16,9 @@ const glacier = path.join(ROOT, 'packs/glacier');
 test('Glacier is clean as a published, untrusted pack', () => {
   const r = cli('check', glacier, '--state', 'published', '--trust', 'untrusted', '--json');
   assert.equal(r.status, 0, r.stdout + r.stderr);
-  assert.deepEqual(JSON.parse(r.stdout), []);
+  // Spec 0.2's `font-files` warns that Glacier names DejaVu Sans without shipping it (exchange log row 1,
+  // for the theme thread, which owns packs/); every other finding still fails this test.
+  assert.deepEqual(JSON.parse(r.stdout).filter((f: any) => !(f.rule === 'font-files' && f.severity === 'warning')), []);
 });
 
 test('Glacier compiles, with overlays for qml and compose, and verifies', () => {
@@ -40,7 +42,11 @@ for (const rid of ['web', 'qml', 'compose']) {
     const fit = JSON.parse(fs.readFileSync(file, 'utf8'));
     assert.deepEqual(validate('fit-report.schema.json', fit), []);
     assert.notEqual(fit.outcome, 'refused');
-    assert.equal(fit.items.filter((i: any) => i.kind === 'role-group' && i.status !== 'applied').length, 0, 'every role group applies');
+    // Every role group applies, except that the compose receiver (systemFonts: false) can't load Glacier's
+    // unshipped DejaVu Sans by name and uses the app's font (spec 0.2, rule font-files, exchange log row 1).
+    const notApplied = fit.items.filter((i: any) => i.kind === 'role-group' && i.status !== 'applied');
+    assert.deepEqual(notApplied.map((i: any) => `${i.id}:${i.status}`), rid === 'compose' ? ['type:adapted'] : [], 'every role group applies');
+    if (rid === 'compose') assert.match(notApplied[0].how, /own font for DejaVu Sans/);
   });
 }
 

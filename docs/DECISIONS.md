@@ -76,3 +76,17 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
   - the IceRom example rewritten and checked against IceRom 5.4.1's names (`test/fixtures/catalog.icerom.txt`, which adds the cover and Vuetify variables its compiler writes).
 
   Every addition is optional, so 0.1 profiles stay valid. The spec version string stays `0.1.0-draft` until the compiled pack or the receiver standard changes in a later part, so existing packs need no edit — _by claude_, veto open
+- **2026-12-31** · decision · Spec 0.2, part 2: the receiver standard and fonts.
+  - **R2.** Step 1 is met by schema validation or by the receiver's own structural check, as long as it refuses every malformed-pack case in the conformance suite (G10). The receiver's host process may carry out steps 1 and 2 and hand over checked bytes through a channel the pack can't write to. A web receiver with no such host carries its own SHA-256 (G9).
+  - **R4.** User preferences a pack can also set get a "theme default" state, made the default; the upgrade rule is the owner's (G12).
+  - **R5.** Empty art slots follow their fallback slot, then the app's neutral art where its profile lists the slot in `neutralArt`, then its own art; `brand.logo` and `brand.mark` never take neutral art (G13).
+  - **§5, platform settings.** Receivers declare the settings they read in `platformSettings`. The table of what each platform documents, checked on 31 Dec against W3C, Qt, xdg-desktop-portal, Oracle, Android, gamescope and Microsoft docs (G5), says:
+    - the web reads `prefers-contrast`;
+    - Qt has a contrast API only from 6.10, not on Debian 13's 6.8;
+    - the desktop portal's `contrast` key is readable where the desktop implements it;
+    - Qt WebEngine, Compose Desktop on Linux and Steam Deck Game Mode document nothing.
+  - **Fonts.** Rule `font-files` warns in every state (G16). Receiver declarations gain `systemFonts` (the compose example is `false`), and the fit report adapts typography there.
+  - **Versions.** The compiler now writes spec `0.2.0-draft` and reads packs (`theme.json` pattern `0.1.x` or `0.2.x`) and compiled packs written for 0.1 or 0.2, since 0.2 only adds. The example receivers declare `["0.1", "0.2"]`. The hostile `spec-version` sample moves from `0.2.0` to `9.0.0`.
+  - **Exit test.** It allows Glacier's one `font-files` warning, which is exchange log row 1 for the theme thread; `packs/` is the theme thread's.
+
+  — _by claude_, veto open
