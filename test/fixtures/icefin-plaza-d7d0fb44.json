@@ -1,0 +1,1966 @@
+{
+ "app": "icefin",
+ "repository": "icefin-player",
+ "ref": "d7d0fb44",
+ "theme": "plaza",
+ "pending": [
+  {
+   "target": "--icefin-shape-cardRadius",
+   "value": "1.1em",
+   "why": "relative length (exchange row 9)",
+   "now": "1.1rem"
+  },
+  {
+   "target": "--icefin-osd-panelRadius",
+   "value": "1.6em",
+   "why": "relative length (exchange row 9)",
+   "now": "left to IceFin's own theme, so it is unchanged"
+  },
+  {
+   "target": "--icefin-osd-buttonRadius",
+   "value": "50%",
+   "why": "relative length (exchange row 9)",
+   "now": "left to IceFin's own theme, so it is unchanged"
+  },
+  {
+   "target": "--icefin-osd-menuRadius",
+   "value": "1.2em",
+   "why": "relative length (exchange row 9)",
+   "now": "left to IceFin's own theme, so it is unchanged"
+  },
+  {
+   "target": "--icefin-osd-headerBackground",
+   "value": "linear-gradient(180deg, rgb(58 65 72 / 0.80) 0%, rgb(58 65 7",
+   "why": "gradient direction (exchange row 7)",
+   "now": "left to IceFin's own theme, so it is unchanged"
+  }
+ ],
+ "targets": [
+  {
+   "target": {
+    "name": "--icefin-color-background"
+   },
+   "type": "color",
+   "path": "color.background",
+   "values": {
+    "light": "#ececec",
+    "dark": "#1c1e21"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-background-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "color.background",
+   "values": {
+    "light": "#ececec",
+    "dark": "#1c1e21"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-surface"
+   },
+   "type": "color",
+   "path": "color.surface",
+   "values": {
+    "light": "#ffffff",
+    "dark": "#2a2d31"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-surface-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "color.surface",
+   "values": {
+    "light": "#ffffff",
+    "dark": "#2a2d31"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-surfaceRaised"
+   },
+   "type": "color",
+   "path": "color.surface.raised",
+   "values": {
+    "light": "#f7f8f9",
+    "dark": "#33373c"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-surfaceRaised-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "color.surface.raised",
+   "values": {
+    "light": "#f7f8f9",
+    "dark": "#33373c"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-text"
+   },
+   "type": "color",
+   "path": "color.text",
+   "values": {
+    "light": "#3a4148",
+    "dark": "#eef0f2"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-text-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "color.text",
+   "values": {
+    "light": "#3a4148",
+    "dark": "#eef0f2"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-textSecondary"
+   },
+   "type": "color",
+   "path": "color.text.muted",
+   "values": {
+    "light": "rgba(58, 65, 72, 0.66)",
+    "dark": "rgba(238, 240, 242, 0.7)"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-textSecondary-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "color.text.muted",
+   "values": {
+    "light": "rgba(58, 65, 72, 0.66)",
+    "dark": "rgba(238, 240, 242, 0.7)"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-onAccent"
+   },
+   "type": "color",
+   "path": "color.text.on-accent",
+   "values": {
+    "light": "#ffffff",
+    "dark": "#062433"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-onAccent-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "color.text.on-accent",
+   "values": {
+    "light": "#ffffff",
+    "dark": "#062433"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-accent"
+   },
+   "type": "color",
+   "path": "color.accent",
+   "values": {
+    "light": "#34bdf2",
+    "dark": "#34bdf2"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-accent-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "color.accent",
+   "values": {
+    "light": "#34bdf2",
+    "dark": "#34bdf2"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-accentStrong"
+   },
+   "type": "color",
+   "path": "color.accent.hover",
+   "values": {
+    "light": "#1b8fd6",
+    "dark": "#1b8fd6"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-accentStrong-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "color.accent.hover",
+   "values": {
+    "light": "#1b8fd6",
+    "dark": "#1b8fd6"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-divider"
+   },
+   "type": "color",
+   "path": "color.border",
+   "values": {
+    "light": "#b7b6bb",
+    "dark": "#4a4e54"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-divider-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "color.border",
+   "values": {
+    "light": "#b7b6bb",
+    "dark": "#4a4e54"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-focus"
+   },
+   "type": "color",
+   "path": "color.focus",
+   "values": {
+    "light": "#34bdf2",
+    "dark": "#34bdf2"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-focus-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "color.focus",
+   "values": {
+    "light": "#34bdf2",
+    "dark": "#34bdf2"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-hover"
+   },
+   "type": "color",
+   "path": "color.state.hover",
+   "values": {
+    "light": "rgba(52, 189, 242, 0.16)",
+    "dark": "rgba(52, 189, 242, 0.2)"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-hover-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "color.state.hover",
+   "values": {
+    "light": "rgba(52, 189, 242, 0.16)",
+    "dark": "rgba(52, 189, 242, 0.2)"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-error"
+   },
+   "type": "color",
+   "path": "color.status.error",
+   "values": {
+    "light": "#e0514a",
+    "dark": "#e0514a"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-error-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "color.status.error",
+   "values": {
+    "light": "#e0514a",
+    "dark": "#e0514a"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-shape-cardRadius"
+   },
+   "type": "dimension",
+   "path": "radius.card",
+   "values": {
+    "light": "1.1em",
+    "dark": "1.1em"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-onFocus"
+   },
+   "type": "color",
+   "path": "app.icefin.color.on-focus",
+   "values": {
+    "light": "#ffffff",
+    "dark": "#062433"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-onFocus-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.color.on-focus",
+   "values": {
+    "light": "#ffffff",
+    "dark": "#062433"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-onError"
+   },
+   "type": "color",
+   "path": "app.icefin.color.on-error",
+   "values": {
+    "light": "#ffffff",
+    "dark": "#ffffff"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-onError-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.color.on-error",
+   "values": {
+    "light": "#ffffff",
+    "dark": "#ffffff"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-inputBackground"
+   },
+   "type": "color",
+   "path": "app.icefin.color.input-background",
+   "values": {
+    "light": "#ffffff",
+    "dark": "#2a2d31"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-inputBackground-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.color.input-background",
+   "values": {
+    "light": "#ffffff",
+    "dark": "#2a2d31"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-bar"
+   },
+   "type": "color",
+   "path": "app.icefin.color.bar",
+   "values": {
+    "light": "#d0d1d8",
+    "dark": "#26292d"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-bar-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.color.bar",
+   "values": {
+    "light": "#d0d1d8",
+    "dark": "#26292d"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-tileEmpty"
+   },
+   "type": "color",
+   "path": "app.icefin.color.tile-empty",
+   "values": {
+    "light": "#e3e6e9",
+    "dark": "#2f3338"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-tileEmpty-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.color.tile-empty",
+   "values": {
+    "light": "#e3e6e9",
+    "dark": "#2f3338"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-osd-panelBackground"
+   },
+   "type": "color",
+   "path": "app.icefin.osd.panel-background",
+   "values": {
+    "light": "rgba(255, 255, 255, 0.94)",
+    "dark": "rgba(42, 45, 49, 0.94)"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-osd-buttonBackground"
+   },
+   "type": "color",
+   "path": "app.icefin.osd.button-background",
+   "values": {
+    "light": "#f7f8f9",
+    "dark": "#33373c"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-osd-focusFill"
+   },
+   "type": "color",
+   "path": "app.icefin.osd.focus-fill",
+   "values": {
+    "light": "#ffffff",
+    "dark": "#2a2d31"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-osd-focusText"
+   },
+   "type": "color",
+   "path": "app.icefin.osd.focus-text",
+   "values": {
+    "light": "#3a4148",
+    "dark": "#eef0f2"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-osd-focusRing"
+   },
+   "type": "color",
+   "path": "app.icefin.osd.focus-ring",
+   "values": {
+    "light": "#34bdf2",
+    "dark": "#34bdf2"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-osd-progress"
+   },
+   "type": "color",
+   "path": "app.icefin.osd.progress",
+   "values": {
+    "light": "#34bdf2",
+    "dark": "#34bdf2"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-osd-text"
+   },
+   "type": "color",
+   "path": "app.icefin.osd.text",
+   "values": {
+    "light": "#3a4148",
+    "dark": "#eef0f2"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-osd-panelRadius"
+   },
+   "type": "dimension",
+   "path": "app.icefin.osd.panel-radius",
+   "values": {
+    "dark": null,
+    "light": null
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-osd-buttonRadius"
+   },
+   "type": "dimension",
+   "path": "app.icefin.osd.button-radius",
+   "values": {
+    "dark": null,
+    "light": null
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-osd-menuRadius"
+   },
+   "type": "dimension",
+   "path": "app.icefin.osd.menu-radius",
+   "values": {
+    "dark": null,
+    "light": null
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-osd-headerBackground"
+   },
+   "type": "gradient",
+   "path": "app.icefin.osd.header-background",
+   "values": {
+    "dark": null,
+    "light": null
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-blackout"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.blackout",
+   "values": {
+    "light": "#0b0c0e",
+    "dark": "#0b0c0e"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-blackout-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.blackout",
+   "values": {
+    "light": "#0b0c0e",
+    "dark": "#0b0c0e"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelDefault"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-default",
+   "values": {
+    "light": "#5cc8f5",
+    "dark": "#5cc8f5"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelDefault-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-default",
+   "values": {
+    "light": "#5cc8f5",
+    "dark": "#5cc8f5"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelBooks"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-books",
+   "values": {
+    "light": "#d9c3a5",
+    "dark": "#d9c3a5"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelBooks-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-books",
+   "values": {
+    "light": "#d9c3a5",
+    "dark": "#d9c3a5"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelBooksDeep"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-books-deep",
+   "values": {
+    "light": "#8a6b4f",
+    "dark": "#8a6b4f"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelBooksDeep-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-books-deep",
+   "values": {
+    "light": "#8a6b4f",
+    "dark": "#8a6b4f"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelBoxsets"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-boxsets",
+   "values": {
+    "light": "#a5b4fc",
+    "dark": "#a5b4fc"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelBoxsets-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-boxsets",
+   "values": {
+    "light": "#a5b4fc",
+    "dark": "#a5b4fc"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelBoxsetsDeep"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-boxsets-deep",
+   "values": {
+    "light": "#4c6ef5",
+    "dark": "#4c6ef5"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelBoxsetsDeep-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-boxsets-deep",
+   "values": {
+    "light": "#4c6ef5",
+    "dark": "#4c6ef5"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelDefaultDeep"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-default-deep",
+   "values": {
+    "light": "#1b8fd6",
+    "dark": "#1b8fd6"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelDefaultDeep-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-default-deep",
+   "values": {
+    "light": "#1b8fd6",
+    "dark": "#1b8fd6"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelExit"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-exit",
+   "values": {
+    "light": "#ff8787",
+    "dark": "#ff8787"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelExit-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-exit",
+   "values": {
+    "light": "#ff8787",
+    "dark": "#ff8787"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelExitDeep"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-exit-deep",
+   "values": {
+    "light": "#e03131",
+    "dark": "#e03131"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelExitDeep-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-exit-deep",
+   "values": {
+    "light": "#e03131",
+    "dark": "#e03131"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelFavourite"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-favourite",
+   "values": {
+    "light": "#ffd166",
+    "dark": "#ffd166"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelFavourite-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-favourite",
+   "values": {
+    "light": "#ffd166",
+    "dark": "#ffd166"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelFavouriteDeep"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-favourite-deep",
+   "values": {
+    "light": "#e09a00",
+    "dark": "#e09a00"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelFavouriteDeep-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-favourite-deep",
+   "values": {
+    "light": "#e09a00",
+    "dark": "#e09a00"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelFolder"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-folder",
+   "values": {
+    "light": "#b0bec5",
+    "dark": "#b0bec5"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelFolder-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-folder",
+   "values": {
+    "light": "#b0bec5",
+    "dark": "#b0bec5"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelFolderDeep"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-folder-deep",
+   "values": {
+    "light": "#607d8b",
+    "dark": "#607d8b"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelFolderDeep-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-folder-deep",
+   "values": {
+    "light": "#607d8b",
+    "dark": "#607d8b"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelHomevideos"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-homevideos",
+   "values": {
+    "light": "#9fe3e0",
+    "dark": "#9fe3e0"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelHomevideos-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-homevideos",
+   "values": {
+    "light": "#9fe3e0",
+    "dark": "#9fe3e0"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelHomevideosDeep"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-homevideos-deep",
+   "values": {
+    "light": "#2fa3a0",
+    "dark": "#2fa3a0"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelHomevideosDeep-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-homevideos-deep",
+   "values": {
+    "light": "#2fa3a0",
+    "dark": "#2fa3a0"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelLivetv"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-livetv",
+   "values": {
+    "light": "#5cc8f5",
+    "dark": "#5cc8f5"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelLivetv-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-livetv",
+   "values": {
+    "light": "#5cc8f5",
+    "dark": "#5cc8f5"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelLivetvDeep"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-livetv-deep",
+   "values": {
+    "light": "#1b8fd6",
+    "dark": "#1b8fd6"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelLivetvDeep-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-livetv-deep",
+   "values": {
+    "light": "#1b8fd6",
+    "dark": "#1b8fd6"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelMovies"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-movies",
+   "values": {
+    "light": "#ffb347",
+    "dark": "#ffb347"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelMovies-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-movies",
+   "values": {
+    "light": "#ffb347",
+    "dark": "#ffb347"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelMoviesDeep"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-movies-deep",
+   "values": {
+    "light": "#e2711d",
+    "dark": "#e2711d"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelMoviesDeep-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-movies-deep",
+   "values": {
+    "light": "#e2711d",
+    "dark": "#e2711d"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelMusic"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-music",
+   "values": {
+    "light": "#b388ff",
+    "dark": "#b388ff"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelMusic-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-music",
+   "values": {
+    "light": "#b388ff",
+    "dark": "#b388ff"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelMusicDeep"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-music-deep",
+   "values": {
+    "light": "#6a3fd1",
+    "dark": "#6a3fd1"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelMusicDeep-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-music-deep",
+   "values": {
+    "light": "#6a3fd1",
+    "dark": "#6a3fd1"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelNextup"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-nextup",
+   "values": {
+    "light": "#ff8fb1",
+    "dark": "#ff8fb1"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelNextup-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-nextup",
+   "values": {
+    "light": "#ff8fb1",
+    "dark": "#ff8fb1"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelNextupDeep"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-nextup-deep",
+   "values": {
+    "light": "#e64980",
+    "dark": "#e64980"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelNextupDeep-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-nextup-deep",
+   "values": {
+    "light": "#e64980",
+    "dark": "#e64980"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelPhotos"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-photos",
+   "values": {
+    "light": "#ffd59e",
+    "dark": "#ffd59e"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelPhotos-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-photos",
+   "values": {
+    "light": "#ffd59e",
+    "dark": "#ffd59e"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelPhotosDeep"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-photos-deep",
+   "values": {
+    "light": "#e8913a",
+    "dark": "#e8913a"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelPhotosDeep-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-photos-deep",
+   "values": {
+    "light": "#e8913a",
+    "dark": "#e8913a"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelPlaylists"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-playlists",
+   "values": {
+    "light": "#ffa8a8",
+    "dark": "#ffa8a8"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelPlaylists-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-playlists",
+   "values": {
+    "light": "#ffa8a8",
+    "dark": "#ffa8a8"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelPlaylistsDeep"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-playlists-deep",
+   "values": {
+    "light": "#e03131",
+    "dark": "#e03131"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelPlaylistsDeep-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-playlists-deep",
+   "values": {
+    "light": "#e03131",
+    "dark": "#e03131"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelSearch"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-search",
+   "values": {
+    "light": "#5cc8f5",
+    "dark": "#5cc8f5"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelSearch-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-search",
+   "values": {
+    "light": "#5cc8f5",
+    "dark": "#5cc8f5"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelSearchDeep"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-search-deep",
+   "values": {
+    "light": "#1b8fd6",
+    "dark": "#1b8fd6"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelSearchDeep-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-search-deep",
+   "values": {
+    "light": "#1b8fd6",
+    "dark": "#1b8fd6"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelTvshows"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-tvshows",
+   "values": {
+    "light": "#7ed957",
+    "dark": "#7ed957"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelTvshows-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-tvshows",
+   "values": {
+    "light": "#7ed957",
+    "dark": "#7ed957"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelTvshowsDeep"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-tvshows-deep",
+   "values": {
+    "light": "#2f9e44",
+    "dark": "#2f9e44"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-channelTvshowsDeep-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.channel-tvshows-deep",
+   "values": {
+    "light": "#2f9e44",
+    "dark": "#2f9e44"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-dangerLight"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.danger-light",
+   "values": {
+    "light": "#ff8787",
+    "dark": "#ff8787"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-dangerLight-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.danger-light",
+   "values": {
+    "light": "#ff8787",
+    "dark": "#ff8787"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-dim"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.dim",
+   "values": {
+    "light": "#282e36",
+    "dark": "#282e36"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-dim-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.dim",
+   "values": {
+    "light": "#282e36",
+    "dark": "#282e36"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-discDark"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.disc-dark",
+   "values": {
+    "light": "#b9c4cc",
+    "dark": "#b9c4cc"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-discDark-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.disc-dark",
+   "values": {
+    "light": "#b9c4cc",
+    "dark": "#b9c4cc"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-discLabel"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.disc-label",
+   "values": {
+    "light": "#7a8ea0",
+    "dark": "#7a8ea0"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-discLabel-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.disc-label",
+   "values": {
+    "light": "#7a8ea0",
+    "dark": "#7a8ea0"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-discLabelDeep"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.disc-label-deep",
+   "values": {
+    "light": "#3d4b58",
+    "dark": "#3d4b58"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-discLabelDeep-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.disc-label-deep",
+   "values": {
+    "light": "#3d4b58",
+    "dark": "#3d4b58"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-discLight"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.disc-light",
+   "values": {
+    "light": "#eef2f5",
+    "dark": "#eef2f5"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-discLight-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.disc-light",
+   "values": {
+    "light": "#eef2f5",
+    "dark": "#eef2f5"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-discMid"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.disc-mid",
+   "values": {
+    "light": "#c9d3da",
+    "dark": "#c9d3da"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-discMid-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.disc-mid",
+   "values": {
+    "light": "#c9d3da",
+    "dark": "#c9d3da"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-discShine"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.disc-shine",
+   "values": {
+    "light": "#f2f4f7",
+    "dark": "#f2f4f7"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-discShine-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.disc-shine",
+   "values": {
+    "light": "#f2f4f7",
+    "dark": "#f2f4f7"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-discSoft"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.disc-soft",
+   "values": {
+    "light": "#c3ced6",
+    "dark": "#c3ced6"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-discSoft-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.disc-soft",
+   "values": {
+    "light": "#c3ced6",
+    "dark": "#c3ced6"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-favouriteFrame"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.favourite-frame",
+   "values": {
+    "light": "#111111",
+    "dark": "#111111"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-favouriteFrame-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.favourite-frame",
+   "values": {
+    "light": "#111111",
+    "dark": "#111111"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-gloss"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.gloss",
+   "values": {
+    "light": "#ffffff",
+    "dark": "#ffffff"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-gloss-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.gloss",
+   "values": {
+    "light": "#ffffff",
+    "dark": "#ffffff"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-initials"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.initials",
+   "values": {
+    "light": "#a3b8c8",
+    "dark": "#a3b8c8"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-initials-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.initials",
+   "values": {
+    "light": "#a3b8c8",
+    "dark": "#a3b8c8"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-initialsDeep"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.initials-deep",
+   "values": {
+    "light": "#6f8798",
+    "dark": "#6f8798"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-initialsDeep-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.initials-deep",
+   "values": {
+    "light": "#6f8798",
+    "dark": "#6f8798"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-onArt"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.on-art",
+   "values": {
+    "light": "#ffffff",
+    "dark": "#ffffff"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-onArt-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.on-art",
+   "values": {
+    "light": "#ffffff",
+    "dark": "#ffffff"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-record"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.record",
+   "values": {
+    "light": "#2b1d4f",
+    "dark": "#2b1d4f"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-record-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.record",
+   "values": {
+    "light": "#2b1d4f",
+    "dark": "#2b1d4f"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-recordDark"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.record-dark",
+   "values": {
+    "light": "#120c22",
+    "dark": "#120c22"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-recordDark-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.record-dark",
+   "values": {
+    "light": "#120c22",
+    "dark": "#120c22"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-recordEdge"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.record-edge",
+   "values": {
+    "light": "#171025",
+    "dark": "#171025"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-recordEdge-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.record-edge",
+   "values": {
+    "light": "#171025",
+    "dark": "#171025"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-recordGroove"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.record-groove",
+   "values": {
+    "light": "#4a3880",
+    "dark": "#4a3880"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-recordGroove-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.record-groove",
+   "values": {
+    "light": "#4a3880",
+    "dark": "#4a3880"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-recordLabel"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.record-label",
+   "values": {
+    "light": "#ffd166",
+    "dark": "#ffd166"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-recordLabel-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.record-label",
+   "values": {
+    "light": "#ffd166",
+    "dark": "#ffd166"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-recordRing"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.record-ring",
+   "values": {
+    "light": "#2c2244",
+    "dark": "#2c2244"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-recordRing-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.record-ring",
+   "values": {
+    "light": "#2c2244",
+    "dark": "#2c2244"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-recordRingLight"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.record-ring-light",
+   "values": {
+    "light": "#3b2d63",
+    "dark": "#3b2d63"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-recordRingLight-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.record-ring-light",
+   "values": {
+    "light": "#3b2d63",
+    "dark": "#3b2d63"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-recording"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.recording",
+   "values": {
+    "light": "#e0514a",
+    "dark": "#e0514a"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-recording-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.recording",
+   "values": {
+    "light": "#e0514a",
+    "dark": "#e0514a"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-serverDown"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.server-down",
+   "values": {
+    "light": "#e03131",
+    "dark": "#e03131"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-serverDown-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.server-down",
+   "values": {
+    "light": "#e03131",
+    "dark": "#e03131"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-artShade"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.art-shade",
+   "values": {
+    "light": "#000000",
+    "dark": "#000000"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-artShade-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.art-shade",
+   "values": {
+    "light": "#000000",
+    "dark": "#000000"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-shadow"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.shadow",
+   "values": {
+    "light": "#000000",
+    "dark": "#000000"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-shadow-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.shadow",
+   "values": {
+    "light": "#000000",
+    "dark": "#000000"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-signInOther"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.sign-in-other",
+   "values": {
+    "light": "#f06595",
+    "dark": "#f06595"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-signInOther-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.sign-in-other",
+   "values": {
+    "light": "#f06595",
+    "dark": "#f06595"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-signInOtherDeep"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.sign-in-other-deep",
+   "values": {
+    "light": "#c2255c",
+    "dark": "#c2255c"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-signInOtherDeep-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.sign-in-other-deep",
+   "values": {
+    "light": "#c2255c",
+    "dark": "#c2255c"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-stackCardDeep"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.stack-card-deep",
+   "values": {
+    "light": "#5a1430",
+    "dark": "#5a1430"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-stackCardDeep-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.stack-card-deep",
+   "values": {
+    "light": "#5a1430",
+    "dark": "#5a1430"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-success"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.success",
+   "values": {
+    "light": "#2f9e44",
+    "dark": "#2f9e44"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-success-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.success",
+   "values": {
+    "light": "#2f9e44",
+    "dark": "#2f9e44"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-tvScreen"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.tv-screen",
+   "values": {
+    "light": "#2a3a4a",
+    "dark": "#2a3a4a"
+   }
+  },
+  {
+   "target": {
+    "name": "--icefin-color-tvScreen-channel",
+    "format": "rgb-channels"
+   },
+   "type": "color",
+   "path": "app.icefin.plaza.tv-screen",
+   "values": {
+    "light": "#2a3a4a",
+    "dark": "#2a3a4a"
+   }
+  }
+ ]
+}

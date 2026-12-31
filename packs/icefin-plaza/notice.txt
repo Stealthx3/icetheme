@@ -1,0 +1,29 @@
+Plaza (icefin-plaza): from IceFin Player
+
+Source: https://github.com/Stealthx3/icefin-player, commit d7d0fb449bd2895350e2e4ceb6bd22f997555138
+Licence: GPL-2.0-only (full text in license.txt)
+
+IceFin Player is free software under the GNU General Public License v2.0, as inherited from Jellyfin Desktop; copyright its contributors.
+Every sound and piece of music here is synthesised by IceFin Player's own scripts, with nothing recorded or sampled, so those scripts are its source.
+The files are unmodified.
+
+Files and the recipes that make them (paths in the source repository):
+  assets/sounds/focus.wav  <-  themes/plaza/sounds/focus.wav, made by scripts/icefin/theme-sounds.py
+  assets/sounds/select.wav  <-  themes/plaza/sounds/select.wav, made by scripts/icefin/theme-sounds.py
+  assets/sounds/back.wav  <-  themes/plaza/sounds/back.wav, made by scripts/icefin/theme-sounds.py
+  assets/sounds/navigate.wav  <-  themes/plaza/sounds/navigate.wav, made by scripts/icefin/theme-sounds.py
+  assets/sounds/error.wav  <-  themes/plaza/sounds/error.wav, made by scripts/icefin/theme-sounds.py
+  assets/music/ambient.ogg  <-  themes/plaza/music/ambient.ogg, made by scripts/icefin/theme_music/plaza.py with synth.py, rendered by scripts/icefin/theme-music.py
+  assets/music/startup.ogg  <-  themes/plaza/music/startup.ogg, made by scripts/icefin/theme_music/plaza.py with synth.py, rendered by scripts/icefin/theme-music.py
+  assets/music/resume.ogg  <-  themes/plaza/music/resume.ogg, made by scripts/icefin/theme_music/plaza.py with synth.py, rendered by scripts/icefin/theme-music.py
+  assets/music/nextup.ogg  <-  themes/plaza/music/nextup.ogg, made by scripts/icefin/theme_music/plaza.py with synth.py, rendered by scripts/icefin/theme-music.py
+  assets/music/movies.ogg  <-  themes/plaza/music/movies.ogg, made by scripts/icefin/theme_music/plaza.py with synth.py, rendered by scripts/icefin/theme-music.py
+  assets/music/tvshows.ogg  <-  themes/plaza/music/tvshows.ogg, made by scripts/icefin/theme_music/plaza.py with synth.py, rendered by scripts/icefin/theme-music.py
+  assets/music/music.ogg  <-  themes/plaza/music/music.ogg, made by scripts/icefin/theme_music/plaza.py with synth.py, rendered by scripts/icefin/theme-music.py
+  assets/music/livetv.ogg  <-  themes/plaza/music/livetv.ogg, made by scripts/icefin/theme_music/plaza.py with synth.py, rendered by scripts/icefin/theme-music.py
+  assets/music/homevideos.ogg  <-  themes/plaza/music/homevideos.ogg, made by scripts/icefin/theme_music/plaza.py with synth.py, rendered by scripts/icefin/theme-music.py
+  assets/music/photos.ogg  <-  themes/plaza/music/photos.ogg, made by scripts/icefin/theme_music/plaza.py with synth.py, rendered by scripts/icefin/theme-music.py
+  assets/music/books.ogg  <-  themes/plaza/music/books.ogg, made by scripts/icefin/theme_music/plaza.py with synth.py, rendered by scripts/icefin/theme-music.py
+  assets/music/boxsets.ogg  <-  themes/plaza/music/boxsets.ogg, made by scripts/icefin/theme_music/plaza.py with synth.py, rendered by scripts/icefin/theme-music.py
+  assets/music/playlists.ogg  <-  themes/plaza/music/playlists.ogg, made by scripts/icefin/theme_music/plaza.py with synth.py, rendered by scripts/icefin/theme-music.py
+  assets/music/folder.ogg  <-  themes/plaza/music/folder.ogg, made by scripts/icefin/theme_music/plaza.py with synth.py, rendered by scripts/icefin/theme-music.py

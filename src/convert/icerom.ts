@@ -205,11 +205,11 @@ export function convertIceRom(theme: IceRomTheme, stock: IceRomStock, profile: a
   return { files, expected: exp, problems, notes };
 }
 
-const json = (v: unknown) => `${JSON.stringify(v, null, 2)}\n`;
-const semver = (v?: string) => (v && /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(v) ? v : v && /^\d+\.\d+$/.test(v) ? `${v}.0` : '1.0.0');
+export const json = (v: unknown) => `${JSON.stringify(v, null, 2)}\n`;
+export const semver = (v?: string) => (v && /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(v) ? v : v && /^\d+\.\d+$/.test(v) ? `${v}.0` : '1.0.0');
 
 const ROLE_TYPES: [RegExp, string][] = [[/^color\./, 'color'], [/^(radius|size)\./, 'dimension'], [/^opacity\./, 'number'], [/^font\./, 'fontFamily'], [/^type\./, 'typography'], [/^shadow\./, 'shadow'], [/^motion\.duration\./, 'duration'], [/^motion\.easing\./, 'cubicBezier']];
-const roleType = (id: string) => ROLE_TYPES.find(([re]) => re.test(id))?.[1] ?? 'color';
+export const roleType = (id: string) => ROLE_TYPES.find(([re]) => re.test(id))?.[1] ?? 'color';
 
 /** One target's CSS as the DTCG value (or the part of a composite) it carries. */
 export function parsePart(type: string, t: Target, css: string): unknown {
@@ -226,7 +226,7 @@ export function parsePart(type: string, t: Target, css: string): unknown {
 }
 
 /** Dotted paths → a DTCG tree; a path with children below it goes under `$root`. */
-function toTree(map: Record<string, { type: string; value: unknown }>): Record<string, any> {
+export function toTree(map: Record<string, { type: string; value: unknown }>): Record<string, any> {
   const paths = Object.keys(map).sort();
   const out: Record<string, any> = {};
   for (const p of paths) {
