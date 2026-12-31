@@ -535,7 +535,7 @@
       "path": "app.icerom.size.focus-offset",
       "type": "dimension",
       "targets": [
-        "--r-focus-ring-offset"
+        { "name": "--r-focus-ring-offset", "relative": false }
       ],
       "fallback": {
         "value": {

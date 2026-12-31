@@ -109,6 +109,15 @@ test('the converter refuses to run without a licence', async () => {
   assert.throws(() => convertIceRom({ id: 'x', name: 'X' }, { ref: 'r', catalog: [], vuetify: { dark: {}, light: {} }, themeColor: '#000000' }, profile, () => Buffer.alloc(0), undefined as any), /licence/);
 });
 
+// Read by hand from both apps' styles: every other length a `radius.*` or `app.*` token feeds ends in a border-radius, which takes em and %.
+test('the profiles mark the one length that takes no %, the focus ring\'s offset', () => {
+  const marked = ['icerom', 'icefin'].flatMap((app) => {
+    const p = JSON.parse(fs.readFileSync(path.join(ROOT, `profiles/${app}.json`), 'utf8'));
+    return [...Object.values<any[]>(p.roles).flat(), ...p.appTokens.flatMap((a: any) => a.targets ?? [])].filter((t) => t.relative === false).map((t) => t.name);
+  });
+  assert.deepEqual(marked, ['--r-focus-ring-offset']);
+});
+
 test('the sign-in screen looks as it does today: its card stays, its fields follow the mode (exchange row 17)', () => {
   const c = compiled(), pin = profile.pins[0];
   assert.deepEqual(pin.values, { '--r-color-bg-elevated': 'app.icerom.color.signin-field' });

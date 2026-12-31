@@ -725,7 +725,8 @@
     },
     {
       "target": {
-        "name": "--r-focus-ring-offset"
+        "name": "--r-focus-ring-offset",
+        "relative": false
       },
       "type": "dimension",
       "path": "app.icerom.size.focus-offset",
