@@ -27,7 +27,7 @@ Every check the compiler runs has an **id, a severity per pack state and a fix h
 | `way-back` | Every layout preset and action sequence leaves `back` reachable: no action leaves focus in a region it hides; hidden navigation never pairs with a full-screen hero | error | error |
 | `trust` | The pack uses only what its trust level allows | warning | error |
 | `sanitize-css` | Extension CSS passes the sanitizer for the trust level | error | error |
-| `sanitize-svg` | Every SVG passes the SVG sanitizer: only what the policy lists, no animation that can flash more than 3 times a second or whose speed can't be worked out, and at most 10,000 elements once every reference is followed | error | error |
+| `sanitize-svg` | Every SVG passes the SVG sanitizer: only what the policy lists, no element that can flash more than 3 times a second or whose speed can't be worked out, and at most 10,000 elements once every reference is followed | error | error |
 | `archive` | The archive is within its limits; paths are safe | error | error |
 | `preview-layout` | The layout preview is present, safe and readable | warning | error |
 | `variants` | The pack's contexts make at most 64 variants | error | error |

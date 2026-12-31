@@ -6,14 +6,14 @@
 import { policy } from '../spec.ts';
 import { cssRules } from './css.ts';
 import { cssText, walkCss } from './css-read.ts';
-import { drawnElements, flashProblem } from './svg-limits.ts';
+import { drawingLimits } from './svg-limits.ts';
 import { readXml, XmlError, type XmlElement } from './xml.ts';
 
 const SVG_NS = 'http://www.w3.org/2000/svg', XLINK_NS = 'http://www.w3.org/1999/xlink';
 /** What a drawing may declare. No element may use a prefix, but Inkscape writes the second one. */
 const NAMESPACES: Record<string, string> = { xmlns: SVG_NS, 'xmlns:svg': SVG_NS, 'xmlns:xlink': XLINK_NS };
-/** Attributes that are no drawing's property, so no animation may set them. */
-const NOT_ANIMATED = /^(?:href|xlink:href|style|id|class|data-name|lang|role|type|media|version|baseProfile|focusable|attribute.*|xml.*|aria-.*)$/;
+/** Attributes that are no drawing's property, so no animation may set them; and `seed`, of which every value is another picture. */
+const NOT_ANIMATED = /^(?:seed|href|xlink:href|style|id|class|data-name|lang|role|type|media|version|baseProfile|focusable|attribute.*|xml.*|aria-.*)$/;
 
 /** An SVG's proportions, from its root's `viewBox`, else its `width` and `height`; null when it gives neither. */
 export function svgSize(src: string): { width: number; height: number } | null {
@@ -38,6 +38,24 @@ export function isPicture(media: string, b: Uint8Array): boolean {
     case 'image/webp': return at(0, 0x52, 0x49, 0x46, 0x46) && at(8, 0x57, 0x45, 0x42, 0x50);
     default: return false;
   }
+}
+
+/** Why a picture may not be used (R7): it doesn't start as its media type does, or it moves by itself, and nobody counts how often that flashes. */
+export function pictureProblem(media: string, b: Uint8Array): string | null {
+  return !isPicture(media, b) ? `not ${media}, as its name says` : isAnimated(media, b) ? 'an animated picture; only a still one is allowed' : null;
+}
+
+/** Whether a PNG has an `acTL` chunk before its first `IDAT`, or a WebP the animation flag or a chunk of an animation. */
+function isAnimated(media: string, bytes: Uint8Array): boolean {
+  const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength), png = media === 'image/png';
+  if (!png && media !== 'image/webp') return false;
+  for (let at = png ? 8 : 12; at + 8 <= b.length;) {
+    const name = b.toString('latin1', png ? at + 4 : at, png ? at + 8 : at + 4), size = png ? b.readUInt32BE(at) : b.readUInt32LE(at + 4);
+    if (png ? name === 'acTL' : /^AN(?:IM|MF)$/.test(name) || (name === 'VP8X' && (b[at + 8] & 2) !== 0)) return true;
+    if (png && name === 'IDAT') return false;
+    at += png ? size + 12 : 8 + size + (size % 2); // a PNG's chunk ends with its checksum, and a WebP's has an even length
+  }
+  return false;
 }
 
 /** A PNG's pixel size, from its header; null when it isn't a PNG. */
@@ -76,7 +94,7 @@ export function svgProblems(src: string): string[] {
     if (el.name === 'style') { if (el.text.includes('<')) out.add('`<` in a style sheet'); css(el.text); }
   }
   if (out.size) return [...out]; // the two limits below take a drawing whose names and lengths are in order
-  const drawn = drawnElements(all), flash = flashProblem(all, policy.motion.maxFlashesPerSecond);
+  const { drawn, flash } = drawingLimits(all, policy.motion.maxFlashesPerSecond);
   if (drawn > maxDrawn) out.add(drawn === Infinity ? 'a reference that leads back to itself' : `draws more than ${maxDrawn} elements once every reference is followed`);
   if (flash) out.add(flash);
   return [...out];

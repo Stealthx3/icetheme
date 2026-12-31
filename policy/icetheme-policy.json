@@ -69,7 +69,7 @@
         "linear-gradient", "radial-gradient", "conic-gradient", "repeating-linear-gradient", "repeating-radial-gradient", "repeating-conic-gradient",
         "matrix", "matrix3d", "perspective", "rotate", "rotatex", "rotatey", "rotatez", "rotate3d", "scale", "scalex", "scaley", "scalez", "scale3d", "skew", "skewx", "skewy", "translate", "translatex", "translatey", "translatez", "translate3d",
         "blur", "brightness", "contrast", "drop-shadow", "grayscale", "hue-rotate", "invert", "opacity", "saturate", "sepia",
-        "circle", "ellipse", "inset", "polygon", "rect", "xywh", "path", "shape", "ray", "cubic-bezier", "steps", "linear", "repeat", "minmax", "fit-content",
+        "circle", "ellipse", "inset", "polygon", "rect", "xywh", "path", "shape", "ray", "cubic-bezier", "steps", "repeat", "minmax", "fit-content",
         "not", "is", "where", "has", "lang", "dir", "host", "host-context", "slotted", "part", "nth-child", "nth-last-child", "nth-of-type", "nth-last-of-type",
         "selector", "style", "scroll-state", "font-format", "font-tech"
       ],
@@ -83,7 +83,7 @@
       },
       "maxBytes": 262144,
       "reservedHide": "No rule may hide, cover or move the elements receivers mark as reserved commands (`display:none`, `visibility:hidden`, `opacity:0`, zero size, off-screen transforms, `pointer-events:none`); receivers mark them and re-assert their visibility after the pack's CSS",
-      "animation": "One element's animation may flash at most `motion.maxFlashesPerSecond` times a second, counted as in an SVG; no `var()` or `calc()` in `animation` and `transition`, only keyframes of the same sheet, whose names start with `pack-<pack id>__`, and the parts of an animation only together in `animation` (receiver rule R7)"
+      "animation": "What repeats in the pack's sheets may flash at most `motion.maxFlashesPerSecond` times a second taken together, counted as in an SVG; no `linear()` anywhere, no `var()` or `calc()` in `animation` and `transition`, only keyframes of the same sheet, whose names start with `pack-<pack id>__`, and the parts of an animation only together in `animation` (receiver rule R7)"
     },
     "extended": {
       "inherits": "strict",
@@ -116,9 +116,9 @@
     "namespaces": "SVG as the default one, and XLink under the prefix `xlink` for `xlink:href`. `xmlns:svg` may stand there with the SVG namespace, since Inkscape writes it; no other, and no prefix before an element's name",
     "references": "`href`, `xlink:href` and every address in CSS (as in `css.strict`) only as `#id`; style sheets and attributes follow `css.strict`, except the attributes in `plainText`, but a selector may be longer than `selectors.maxLength`",
     "xml": "Well-formed XML 1.0 in UTF-8, declined where an HTML parser would read it otherwise; no DTD, entity of its own or processing instruction; CDATA only in `<style>`",
-    "animation": "SMIL and CSS animation allowed in artwork, but not in previews. One element's animation may flash at most `motion.maxFlashesPerSecond` times a second, counted as the most the file could do; what can't be worked out is refused (receiver rule R7)",
+    "animation": "SMIL and CSS animation allowed in artwork, but not in previews. An element, those around it and what they draw may together flash at most `motion.maxFlashesPerSecond` times a second, counted as the most the file could do; what can't be worked out is refused (receiver rule R7)",
     "maxDepth": 256,
-    "drawn": "Every element counts again each time `<use>`, a pattern, a mask, a clip or a marker draws it; no reference may lead back to itself",
+    "drawn": "Every element counts again each time `<use>`, a pattern, a mask, a clip or a marker draws it, a marker at each point of a path; no reference may lead back to itself",
     "maxDrawn": 10000,
     "maxBytes": 1048576
   },

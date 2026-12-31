@@ -184,6 +184,21 @@ test('a picture is what its type says, and a file that is no UTF-8 is declined b
   for (const media of Object.keys(pictures)) for (const [kind, data] of Object.entries({ ...pictures, svg: Buffer.from(svg('<rect/>')), nothing: Buffer.alloc(0) })) assert.deepEqual(declined(media, data), kind === media ? [] : ['schema'], `${kind} as ${media}`);
   assert.deepEqual(declined('image/svg+xml', pictures['image/png']), ['sanitize-svg']);
 
+  // a picture that moves by itself flashes as often as it likes (R7)
+  const chunk = (name: string, data: Buffer) => { const n = Buffer.alloc(4); n.writeUInt32BE(data.length); return Buffer.concat([n, Buffer.from(name), data, Buffer.alloc(4)]); }, png = (...names: string[]) => Buffer.concat([pictures['image/png'], ...names.map((n) => chunk(n, Buffer.alloc(13)))]);
+  assert.deepEqual(declined('image/png', png('IHDR', 'gAMA', 'acTL', 'IDAT')), ['schema']);
+  assert.deepEqual(declined('image/png', png('IHDR', 'IDAT', 'acTL')), [], 'after the picture it means nothing');
+  assert.deepEqual(declined('image/png', Buffer.concat([pictures['image/png'], chunk('IHDR', Buffer.alloc(13)), chunk('tEXt', Buffer.from('xx acTL')), chunk('IDAT', Buffer.alloc(9))])), [], 'nor inside a text');
+  const riff = (name: string, ...data: number[]) => Buffer.concat([Buffer.from(name), Buffer.from([data.length, 0, 0, 0]), Buffer.from(data), Buffer.alloc(data.length % 2)]), webp = (...parts: Buffer[]) => Buffer.concat([pictures['image/webp'], ...parts]);
+  assert.deepEqual(declined('image/webp', webp(riff('VP8X', 2, 0, 0, 0))), ['schema'], 'the flag');
+  assert.deepEqual(declined('image/webp', webp(riff('VP8X', 0x3c, 0, 0, 0), riff('ICCP', 1, 2, 3), riff('ANIM', 0))), ['schema'], 'a chunk after one of an odd length');
+  assert.deepEqual(declined('image/webp', webp(riff('VP8X', 0x3c, 0, 0, 0), riff('VP8L', ...Buffer.from('ANIMANMF')))), [], 'every other flag, and the letters inside the picture');
+  // without `media` a file is what its name says
+  const unnamed = (path: string, data: Buffer) => declinedFiles({ pack: { id: 'glacier' }, slots: { 'app.icerom.a': { path } } }, () => data, 'untrusted').map((f) => f.rule);
+  assert.deepEqual([unnamed('a.svg', Buffer.from(svg('<script/>'))), unnamed('a.png', png('acTL')), unnamed('a.svg', Buffer.from(svg('<rect/>'))), unnamed('a.txt', Buffer.alloc(0))], [['sanitize-svg'], ['schema'], [], []]);
+  // and extension CSS shows only files that were checked as pictures
+  for (const [name, ok] of Object.entries({ 'x.gif': false, 'x.avif': false, 'x.txt': false, x: false, 'x.png': true, 'x.svg': true })) assert.equal(cssProblems(`a{background:url(${name})}`, 'a.css', 'strict', () => true, [], { id: 'glacier', taken: new Set() }).length, ok ? 0 : 1, name);
+
   const files = (more: Record<string, Buffer>) => { const s = directorySource(path.join(ROOT, 'spec/samples/minimal')); return { ...Object.fromEntries(s.files.map((f) => [f.rel, s.read(f.rel)])), ...more }; };
   const rules = (more: Record<string, Buffer>) => check(loadModel(memorySource(files(more))), { state: 'draft', trust: 'untrusted', audio: false }).filter((f) => f.severity === 'error').map((f) => f.rule);
   assert.deepEqual(rules({}), []);

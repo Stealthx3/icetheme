@@ -30,6 +30,7 @@ export function cssProblems(src: string, file: string, mode: 'strict' | 'extende
       if (/^data:/i.test(v)) { for (const p of dataSvgProblems(v)) add(`data: SVG: ${p}`, at); return; }
       const [, name] = /^([\w.-]+(?:\/[\w.-]+)*)(?:#[\w.-]+)?$/.exec(v) ?? [], rel = path.posix.normalize(path.posix.join(path.posix.dirname(file), name ?? ''));
       if (!name || rel.startsWith('..') || !has(rel)) add(`url(${v.slice(0, 80)}) is not one of the pack's files`, at);
+      else if (!/\.(?:svg|png|webp|jpe?g|woff2|ttf|otf)$/i.test(rel)) add(`url(${v.slice(0, 80)}) is neither a picture nor a font by its name, so nobody checked what it shows`, at);
       else if (inFontFace && !fonts.has(rel)) add(`@font-face src ${v.slice(0, 80)} is not one of the manifest's fonts`, at);
     },
   });

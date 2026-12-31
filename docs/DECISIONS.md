@@ -316,3 +316,16 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
   - **SVG as an image only** (R7) stays.
 
   — _why:_ flashing can cause seizures, so the check errs on the safe side
+- **2026-12-31** · decision · After the review of icetheme#37 (coordinating session; the owner's veto is open):
+  - **Flashes add up** along an element, everything around it and what it draws, CSS and SMIL together. A long finite repeat counts like an endless one. _By claude,_ on how:
+    - In extension CSS nobody sees which element stands inside which. So whatever repeats for longer than two seconds in all adds up, over every rule and every sheet of the pack. That refuses four calm pulses of one second each. No pack ships extension CSS today.
+    - Everything inside one filter or gradient adds up too, since it plays on one spot.
+  - **Only still pictures:** an animated PNG or WebP is declined. GIF and AVIF were never among a pack's file types. _By claude:_ an asset without `media` passed unchecked, an SVG with a script included; it is checked now as what its name's ending says. An address in extension CSS names only pictures and fonts, since a browser shows an image under any name.
+  - **`linear()`** is declined anywhere in extension CSS. The app's part in R7 became stricter: nothing in a repeating animation and no easing from a variable, and no lone duration, count or direction. The suite can't test that, and the standard says so.
+  - **Angles** count one swing for each half turn begun, and `seed` may not be animated. _By claude:_ an angle in `calc()` or another function can't be worked out, so it is declined where it turns something.
+  - **References:** `href` of `<pattern>`, what an animation sets, markers at each point, and (1 + markers) × (1 + fills and strokes). Names are read as browsers read them.
+  - **A selector means what its last part names,** so `.a:hover{mask:…}` no longer counts for every element. That had refused harmless drawings.
+  - **`animation-timeline: auto`** no longer stands on its own.
+  - **Gaps that stay, by name:** `docs/REFINEMENTS.md`, rows 11, 12 and 15.
+
+  — _why:_ after the freeze a receiver may be built on these rules, and loosening one later is easy where tightening isn't

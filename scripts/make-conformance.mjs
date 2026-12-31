@@ -400,7 +400,7 @@ colors('overlay', mutate((d) => {
 const MEDIA = { '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
 function sanitize(id, { files, at, place, why, receiver }) {
   const extra = files.map(([, text], i) => [at(i + 1, text), Buffer.from(text, 'utf8')]);
-  const doc = mutate2((d) => place(d, extra.map(([p, buf]) => ({ path: p, hash: `sha256:${sha(buf)}`, bytes: buf.length, media: MEDIA[path.extname(p)] }))));
+  const doc = mutate2((d) => place(d, extra.map(([p, buf], i) => ({ path: p, hash: `sha256:${sha(buf)}`, bytes: buf.length, ...(files[i][1].unnamed ? {} : { media: MEDIA[path.extname(p)] }) }))));
   const listed = Object.fromEntries(files.map(([bad, , good], i) => [extra[i][0], { declines: bad !== null, why: bad ?? good }]));
   emit(id, minimal, { doc, extra, dir: path.join(OUT, 'sanitize', id), expect: { ...(receiver ? { receiver } : {}), since: '0.2', files: listed, why } });
 }
@@ -483,9 +483,31 @@ drawings('svg-flashes', [
   ['Motion along a path', smil('<animateMotion path="M0 0h9" dur="9s"/>')],
   ['The same keyframes five times on one element, each a little later', moves(`.a{animation:${[0, 2, 4, 6, 8].map((n) => `a .1s .${n}s`).join()}}`)],
   ['A negative time can only be the delay, so the second one is the duration', moves('.a{animation:-.1s a .1s infinite}')],
+  [null, smil('<animate attributeName="opacity" values="0;1;0;1;0;1" dur=".9s"/>'), 'Seven swings within a second are three flashes, as many as may be'],
+  ['Eight swings within a second are four flashes', smil('<animate attributeName="opacity" values="0;1;0;1;0;1;0" dur=".9s"/>')],
+  ['A curve that leaves 0 to 1 swings three times on each way', moves('.a{animation:a .6s cubic-bezier(.5,-9,.5,9) infinite}')],
+  ['`alternate` puts the fast ends of two cycles beside each other', moves('.a{animation:a 3s infinite alternate}', '@keyframes a{90%{opacity:0}92%{opacity:1}94%{opacity:0}96%{opacity:1}}')],
+  ['The jump back at each repeat', moves('.a{animation:a .24s infinite}', '@keyframes a{to{opacity:0}}')],
+  ['The count from another rule', moves('.a{animation:a .2s}rect{animation-iteration-count:9}')],
+  ['Two that repeat for long but not for ever, and meet after 40 seconds', smil(...['0s', '40.25s'].map((begin) => `<animate attributeName="opacity" values="1;0;1" dur=".5s" begin="${begin}" repeatCount="99"/>`))],
+  ['Eight in steps without `keyTimes`: value `i` of `n` shows at `i/n`, where all eight meet', smil(...Array.from({ length: 8 }, (_, i) => `<animate attributeName="x" additive="sum" calcMode="discrete" values="0;${i % 2 ? -99 : 99}" dur="${4 + 2 * i}s" begin="${58 - 0.95 * i}s"/>`))],
+  ['CSS and SMIL on one element', svg(`<style>${blink}.a{animation:a .5s infinite}</style><rect class="a"><animate attributeName="visibility" values="visible;hidden;visible" dur=".5s" begin=".25s" repeatCount="indefinite"/></rect>`)],
+  ['A group that flashes around a shape that does', svg(`<style>${blink}.g{animation:a .5s infinite}.a{animation:a .5s .25s infinite}</style><g class="g"><g><rect class="a"/></g></g>`)],
+  ['The same by way of `<use>`', svg(`<style>${blink}.a{animation:a .5s infinite}</style><g class="a"><use href="#x"/></g><g id="x"><rect class="a"/></g>`)],
+  [null, svg(`<style>${blink}rect{animation:a .5s infinite}</style>${'<rect/>'.repeat(9)}`), 'Neighbours are not counted together'],
+  ['A colour that goes round a hundred times', moves('.a{animation:a 5s linear infinite}', '@keyframes a{to{filter:hue-rotate(36000deg)}}')],
+  ['The same as a turn in space, in another unit', moves('.a{animation:a 5s linear infinite}', '@keyframes a{to{transform:rotateY(100turn)}}')],
+  ['The same in SMIL', smil('<animateTransform attributeName="transform" type="rotate" from="0" to="36000" dur="5s" repeatCount="indefinite"/>')],
+  [null, moves('.a{animation:a 1s linear infinite}', '@keyframes a{to{transform:rotate(360deg)}}'), 'One turn a second'],
+  ['An animated `seed`, of which each whole number is another picture', svg('<filter id="f"><feTurbulence><animate attributeName="seed" from="0" to="9" dur="9s"/></feTurbulence></filter>')],
+  ['One that starts only when a link or a script says so', smil('<animate attributeName="opacity" values="1;0;1" dur=".2s" begin="indefinite" repeatCount="indefinite"/>')],
 ], 'No animation in an SVG flashes more than three times a second, or hides how often it does');
 /** Seven steps, each drawing the one before ten times. */
 const steps = (tag, draw, rules = '') => svg(`${rules}<${tag} id="s0"><rect/></${tag}>${[1, 2, 3, 4, 5, 6].map((n) => `<${tag} id="s${n}">${draw(n - 1).repeat(10)}</${tag}>`).join('')}${draw(6)}`);
+/** The same with names that end in `id`, referred to by `ref`. */
+const named = (id, ref) => svg(`<g id="s0${id}"><rect/></g>${[1, 2, 3, 4, 5, 6].map((n) => `<g id="s${n}${id}">${`<use href="#s${n - 1}${ref}"/>`.repeat(10)}</g>`).join('')}<use href="#s6${ref}"/>`);
+/** The root, a group of 99 and 99 times 100 more. */
+const hundreds = (more) => svg(`<g id="a">${'<rect/>'.repeat(98)}</g>${'<use href="#a"/>'.repeat(99)}${more}`);
 drawings('svg-references', [
   [null, svg('<defs><clipPath id="c"><use href="#p"/></clipPath><path id="p" d="M0 0h9v9z"/><linearGradient id="g" href="#h"/><linearGradient id="h"><stop offset="0"/></linearGradient><pattern id="t" width="1" height="1"><rect/></pattern></defs><g clip-path="url(#c)"><rect fill="url(#g)"/><rect fill="url(#t)"/></g>'), 'A clip of a used shape, a gradient after another, and a pattern'],
   ['`<use>` in `<use>`: a million elements', steps('g', (n) => `<use href="#s${n}"/>`)],
@@ -494,6 +516,18 @@ drawings('svg-references', [
   ['The same from a style sheet', steps('mask', (n) => `<rect class="s${n}"/>`, `<style>${[0, 1, 2, 3, 4, 5, 6].map((n) => `.s${n}{mask:url(#s${n})}`).join('')}</style>`)],
   ['A percent sign in the name', steps('g', (n) => `<use href="#%73${n}"/>`)],
   ['A chain that doubles thirty times', svg(`<g id="d0"><rect/></g>${Array.from({ length: 30 }, (_, i) => `<g id="d${i + 1}">${`<use href="#d${i}"/>`.repeat(2)}</g>`).join('')}`)],
+  [null, hundreds(''), 'Ten thousand elements, as many as may be'],
+  ['Ten thousand and one', hundreds('<rect/>')],
+  ['A pattern that takes the content of another', svg(`<pattern id="s0"><rect/></pattern>${[1, 2, 3, 4, 5, 6].map((n) => `<pattern id="p${n}">${`<rect fill="url(#s${n - 1})"/>`.repeat(10)}</pattern><pattern id="s${n}" href="#p${n}"/>`).join('')}<rect fill="url(#s6)"/>`)],
+  ['A fill that `<set>` gives a group, for each of the hundred inside', svg(`<pattern id="p">${'<rect/>'.repeat(100)}</pattern><g><set attributeName="fill" to="url(#p)"/>${'<rect/>'.repeat(100)}</g>`)],
+  ['A mask that keyframes set', steps('mask', (n) => `<rect class="s${n}"/>`, `<style>${[0, 1, 2, 3, 4, 5, 6].map((n) => `@keyframes k${n}{to{mask:url(#s${n})}}.s${n}{animation:k${n} 99s}`).join('')}</style>`)],
+  ['A class after a CR, which separates classes too', steps('mask', (n) => `<rect class="x&#13;s${n}"/>`, `<style>${[0, 1, 2, 3, 4, 5, 6].map((n) => `.s${n}{mask:url(#s${n})}`).join('')}</style>`)],
+  ['A no-break space is part of a name', named('\u00a0', '\u00a0')],
+  ['A percent sign that starts no escape, beside one that does', named('%zzs', '%zz%73')],
+  ['Bytes that are no UTF-8, which become U+FFFD', named('\ufffds', '%ff%73')],
+  ['A marker at each of a hundred points, on a hundred lines', svg(`<marker id="m"><rect/></marker>${`<path d="M0 0${'h1'.repeat(99)}" marker-mid="url(#m)"/>`.repeat(100)}`)],
+  ['A marker that takes the pattern of its line: a hundred times a hundred', svg(`<pattern id="p">${'<rect/>'.repeat(100)}</pattern><marker id="m">${'<rect fill="context-fill"/>'.repeat(100)}</marker><path d="M0 0h1" fill="url(#p)" marker-end="url(#m)"/>`)],
+  [null, svg('<style>.a:hover{mask:url(#m)}.a:nth-child(2){clip-path:url(#c)}g .a{fill:url(#p)}</style><mask id="m"><rect/></mask><clipPath id="c"><rect/></clipPath><pattern id="p"><rect/></pattern><g><rect class="a"/></g>'), 'A rule means only what the last part of its selector names, so nothing here leads back to itself'],
   ['A pattern that draws itself', svg('<pattern id="a" width="1" height="1"><rect fill="url(#a)"/></pattern><rect fill="url(#a)"/>')],
 ], 'A small drawing stays small once its references are followed');
 const inCss = (id, files, why) => sanitize(id, { files, why, receiver: 'web', at: (n) => `extensions/web/a${n}.css`, place: (d, assets) => { d.extensions = { web: assets }; } });
@@ -528,6 +562,7 @@ inCss('css-addresses', [
   [null, 'a{content:counter(x,"a") attr(data-x,"b");clip-path:path("M0 0h9v9z");width:calc(1px + var(--w));background:-webkit-linear-gradient(top,red,blue)}a:not([data-x="y"]){color:rgb(var(--c))}', 'Strings and `var()` in functions that take no address, and an unlisted function without either'],
   ['`×` outside a string', 'a{--x:×}'],
   ['A unicode range with an escape right after it', 'a{--x:u+a\\62(x)}'],
+  ["A file of the pack that is neither a picture nor a font by its name, so nobody checked what it shows", 'a{background:url(a1.css)}'],
 ], "A style sheet's addresses may only be the pack's own files, read as a browser reads them");
 inCss('css-edges', [
   [null, '\ufeff@media (min-width:1px){a{content:"} </ style> ×"}}/* } */', 'Balanced, with a byte-order mark, and brackets only in a string and a comment'],
@@ -559,18 +594,38 @@ inCss('css-flashes', [
   ['Two keyframes of one name, one of them too fast', `@keyframes pack-minimal__g{to{opacity:0}}${blinks('g', '.a{animation:k .2s infinite}')}`],
   ['A name that the first sheet has already', '@keyframes pack-minimal__a{50%{opacity:0}}'],
   [null, blinks('b', '.a{animation:k 1s infinite}'), 'A name that only a declined sheet had'],
+  ['`linear()` in a custom property, from which the app may take its easing', ':root{--ease:linear(0,1,0,1,0,1,0,1,0)}'],
+  ['`animation-timeline: auto` on its own, which lets one that follows the scrolling run by the clock', '.a{animation-timeline:auto}'],
+  ['An element and its `::before`, each of them slow enough', blinks('i', '.a{animation:k .5s 2}.a::before{animation:k .5s .25s 2}')],
+  ['Two rules whose elements may stand one inside the other', blinks('j', '.a{animation:k .5s infinite}.b{animation:k .5s .25s infinite}')],
+  ['Slow enough alone, but not with what repeats in the first and the fifteenth sheet', blinks('l', '.a{animation:k .4s infinite}')],
 ], 'No animation in a style sheet flashes more than three times a second, hides how often it does, or touches one of the app');
+// a pack whose id has dots
+sanitize('css-prefix', { files: [
+  [null, '@keyframes pack-org_example_glacier__glow{50%{opacity:0}}.a{animation:pack-org_example_glacier__glow 2s infinite}', 'Every dot of the id is a `_`'],
+  ['A dot kept, as an escape', '@keyframes pack-org\\.example\\.glacier__glow{50%{opacity:0}}'],
+  ['Only the last part of the id', '@keyframes pack-glacier__glow{50%{opacity:0}}'],
+], why: "The names of a pack's keyframes start with its id, dots as `_`", receiver: 'web', at: (n) => `extensions/web/a${n}.css`, place: (d, assets) => { d.pack.id = 'org.example.glacier'; d.extensions = { web: assets }; } });
 const START = { png: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13], jpg: [0xff, 0xd8, 0xff, 0xe0], webp: [...Buffer.from('RIFF\0\0\0\0WEBP')] };
 /** Only the first bytes: whether a receiver can decode the rest is not asked here. */
 const picture = (kind) => Object.assign(Buffer.from(START[kind]), { kind });
 const as = (kind, data) => Object.assign(Buffer.from(data), { kind });
+const u32 = (n, big) => { const b = Buffer.alloc(4); if (big) b.writeUInt32BE(n); else b.writeUInt32LE(n); return b; };
+const png = (...names) => as('png', Buffer.concat([Buffer.from(START.png.slice(0, 8)), ...names.map((n) => Buffer.concat([u32(13, true), Buffer.from(n), Buffer.alloc(17)]))]));
+const webp = (...chunks) => as('webp', Buffer.concat([Buffer.from(START.webp), ...chunks.map(([name, data]) => Buffer.concat([Buffer.from(name), u32(data.length), Buffer.from(data), Buffer.alloc(data.length % 2)]))]));
 sanitize('pictures', { files: [
   [null, picture('png'), 'A PNG'], [null, picture('jpg'), 'A JPEG'], [null, picture('webp'), 'A WebP'],
   ['An SVG that calls itself a PNG', as('png', svg('<script>x()</script>'))],
   ['An SVG that calls itself a JPEG', as('jpg', svg('<script>x()</script>'))],
   ['An SVG that calls itself a WebP', as('webp', svg('<script>x()</script>'))],
   ['A WAV, which starts with `RIFF` too', as('webp', 'RIFF\0\0\0\0WAVE')],
-], at: (n, data) => `assets/a${n}.${data.kind}`, place: (d, assets) => { d.slots = Object.fromEntries(assets.map((a, i) => [`app.icerom.a${i + 1}`, a])); }, why: 'A picture starts as its type says' });
+  [null, png('IHDR', 'gAMA', 'IDAT', 'acTL'), 'A still PNG: `acTL` after the picture means nothing'],
+  ['An animated PNG', png('IHDR', 'gAMA', 'acTL', 'IDAT')],
+  [null, webp(['VP8X', [0x3c, 0, 0, 0]], ['VP8L', [...Buffer.from('ANIM')]]), 'A still WebP with every other flag'],
+  ['A WebP with the animation flag', webp(['VP8X', [2, 0, 0, 0]])],
+  ['A WebP with a chunk of an animation, after one of an odd length', webp(['VP8X', [0, 0, 0, 0]], ['ICCP', [1, 2, 3]], ['ANIM', [0, 0]])],
+  ['An SVG without `media`, which its name makes one', Object.assign(as('svg', svg('<script>x()</script>')), { unnamed: true })],
+], at: (n, data) => `assets/a${n}.${data.kind}`, place: (d, assets) => { d.slots = Object.fromEntries(assets.map((a, i) => [`app.icerom.a${i + 1}`, a])); }, why: 'A picture starts as its type says and does not move' });
 
 // ---------- the suite's version and files ----------
 const list = (dir) => fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.relative(dir, path.join(e.parentPath, e.name)).split(path.sep).join('/')).sort();

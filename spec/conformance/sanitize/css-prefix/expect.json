@@ -1,0 +1,1 @@
+{"receiver":"web","since":"0.2","files":{"extensions/web/a1.css":{"declines":false,"why":"Every dot of the id is a `_`"},"extensions/web/a2.css":{"declines":true,"why":"A dot kept, as an escape"},"extensions/web/a3.css":{"declines":true,"why":"Only the last part of the id"}},"why":"The names of a pack's keyframes start with its id, dots as `_`"}
