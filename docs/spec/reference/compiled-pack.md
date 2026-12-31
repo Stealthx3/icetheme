@@ -1,6 +1,6 @@
 # Compiled pack
 
-_Spec 0.1 draft · reference · status: started_
+_Spec 0.2 draft · reference · status: started_
 
 **Defined by:** [`spec/schema/compiled-pack.schema.json`](../../../spec/schema/compiled-pack.schema.json) · **Example:** [`spec/examples/compiled.minimal.json`](../../../spec/examples/compiled.minimal.json) · **Guide:** [Compiled pack](../guide.md#compiled-pack) · plan §4.5
 
@@ -11,7 +11,7 @@ The compiler resolves every reference, fallback, derivation and context in a pac
 | Field | Meaning |
 | --- | --- |
 | `format` | `icetheme-compiled` |
-| `spec` | The spec version it follows |
+| `spec` | The spec version of the compiler that wrote it (`0.2.0-draft` now). A 0.2 compiled pack fits 0.1's shape, and 0.2 only adds restrictions (typed token values, restricted modifier names). Even so, a receiver that declares only `"0.1"` refuses a 0.2 pack under R2, on purpose: it can't know what 0.2 added. A 0.2 receiver declares both minors (`"spec": ["0.1", "0.2"]`) and loads packs from either |
 | `compiler` | `{name, version}` that made it |
 | `pack` | `{id, name, version, author?, license?, extends?}`; `extends` names the parent already merged in |
 | `hash` | `sha256:<64 hex>` (below) |

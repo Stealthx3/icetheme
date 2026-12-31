@@ -41,6 +41,14 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
     - an empty target list now means "not drawn";
     - reports gain `context` and `region` items;
     - names and ids a profile can't resolve, and `fit` with an invalid profile, a profile for another receiver or malformed JSON, exit with status 2.
+- Spec 0.2, part 2: the receiver standard and fonts (spike gaps G5, G9, G10, G12, G13, G16).
+  - **Receiver standard:** R2 step 1 by a structural check, and steps 1–2 by the host process; R4's "theme default"; R5's neutral art, with the logo kept; §5 platform settings, recorded from each platform's documentation.
+  - **Receiver declarations:** `systemFonts` and `platformSettings`.
+  - **Profiles:** `neutralArt`, and fit-report slot items for empty art slots.
+  - **Rule `font-files`.**
+  - **Versions:** the compiler writes spec `0.2.0-draft` and reads packs written for 0.1 or 0.2.
+  - **After #3's second review:** R4 gives the full web write order and specificity rule; §5 corrects the Qt accessor and adds reduced motion.
+  - **Adapted to the rulings on #3:** declarations claim only platform settings the vocabulary backs; R4 states the precedence and the web default block; §5 cites a source page per claim; a 0.1-only receiver refuses a 0.2 pack on purpose.
 - The Phase 3 spike (`spike/`), the Phase 0 baselines and the gap list; GitHub CI.
 - The `icetheme` compiler (Phase 2): pack folders and `.icetheme` archives, DTCG token resolution with the shared roles' fallbacks and derivations, resolver variants and per-receiver overlays, compiled packs hashed over RFC 8785 canonical JSON, the policy checker with rule ids (new: `variants`, `integrity`), EBU R 128 loudness, WOFF2 font conversion, fit reports, `verify`, the layout preview generator, Kotlin and C++ types (`generated/`), and `npm test` / `npm run exit-test`.
 - The Glacier pack (`packs/glacier/`), eight more hostile samples, two compiled-pack fixtures, and sounds and a CC0 test font in the full sample.

@@ -19,7 +19,9 @@ export const ROOT = (() => {
 const readJson = (rel: string) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
 
 export const SCHEMA_BASE = 'https://icetheme.invalid/schema/0.1/';
-export const SPEC_VERSION = '0.1.0-draft';
+export const SPEC_VERSION = '0.2.0-draft';
+/** Spec minor versions this compiler reads packs for and receivers may declare. 0.2 only adds to 0.1. */
+export const SPEC_MINORS = ['0.1', '0.2'];
 export const COMPILER = { name: 'icetheme', version: (readJson('package.json') as { version: string }).version };
 
 export type Trust = 'untrusted' | 'trusted' | 'built-in';

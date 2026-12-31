@@ -4,9 +4,8 @@
 import type { PackSource } from './source.ts';
 import { flatten, mergeTrees, Resolution, type TokenDef } from './tokens.ts';
 import { planFromList, planFromResolver, combinations, variantCount, variantKey, MAX_VARIANTS, type ResolverPlan } from './resolver.ts';
-import { validate, SPEC_VERSION } from './spec.ts';
+import { validate, SPEC_MINORS } from './spec.ts';
 
-const SPEC_MINOR = SPEC_VERSION.split('.').slice(0, 2).join('.');
 
 export interface Finding { rule: string; message: string; path?: string }
 
@@ -75,7 +74,7 @@ function readInto(model: PackModel): void {
   const m = parseJson(source, 'theme.json', findings);
   if (!m || typeof m !== 'object' || Array.isArray(m)) return;
   model.manifest = m;
-  if (typeof m.spec === 'string' && !m.spec.startsWith(`${SPEC_MINOR}.`)) findings.push({ rule: 'schema', message: `written for spec ${m.spec}; this compiler reads spec ${SPEC_MINOR}`, path: 'theme.json#spec' });
+  if (typeof m.spec === 'string' && !SPEC_MINORS.some((v) => m.spec.startsWith(`${v}.`))) findings.push({ rule: 'schema', message: `written for spec ${m.spec}; this compiler reads spec ${SPEC_MINORS.join(' and ')}`, path: 'theme.json#spec' });
   else for (const e of validate('theme.schema.json', m)) findings.push({ rule: 'schema', message: e, path: 'theme.json' });
 
   // resolver or plain token list

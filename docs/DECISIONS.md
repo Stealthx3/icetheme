@@ -114,3 +114,30 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
   - **Breaking against 0.1, the full list:** a target written twice; target names outside the pattern; `aliases` on QML or Compose; aliases to non-role names; unknown roles in `derive` or `fallback`.
 
   — _why:_ the coordinating session's second review, 31 Dec; additions a–c are the coordinating session's calls, owner's veto open
+- **2026-12-31** · decision · Spec 0.2, part 2: the receiver standard and fonts.
+  - **R2.** Step 1 is met by schema validation or by the receiver's own structural check, as long as it refuses every malformed-pack case in the conformance suite (G10). The receiver's host process may carry out steps 1 and 2 and hand over checked bytes through a channel the pack can't write to. A web receiver with no such host carries its own SHA-256 (G9).
+  - **R4.** User preferences a pack can also set get a "theme default" state, made the default; the upgrade rule is the owner's (G12).
+  - **R5.** Empty art slots follow their fallback slot, then the app's neutral art where its profile lists the slot in `neutralArt`, then its own art; `brand.logo` and `brand.mark` never take neutral art (G13).
+  - **§5, platform settings.** Receivers declare the settings they read in `platformSettings`. The table of what each platform documents, checked on 31 Dec against W3C, Qt, xdg-desktop-portal, Oracle, Android, gamescope and Microsoft docs (G5), says:
+    - the web reads `prefers-contrast`;
+    - Qt has a contrast API only from 6.10, not on Debian 13's 6.8;
+    - the desktop portal's `contrast` key is readable where the desktop implements it;
+    - Qt WebEngine, Compose Desktop on Linux and Steam Deck Game Mode document nothing.
+  - **Fonts.** Rule `font-files` warns in every state (G16). Receiver declarations gain `systemFonts` (the compose example is `false`), and the fit report adapts typography there.
+  - **Versions.** The compiler now writes spec `0.2.0-draft` and reads packs (`theme.json` pattern `0.1.x` or `0.2.x`) and compiled packs written for 0.1 or 0.2, since 0.2 only adds. The example receivers declare `["0.1", "0.2"]`. The hostile `spec-version` sample moves from `0.2.0` to `9.0.0`.
+  - **Exit test.** It allows Glacier's one `font-files` warning, which is exchange log row 1 for the theme thread; `packs/` is the theme thread's.
+
+  — _by claude_, veto open
+- **2026-12-31** · decision · Spec 0.2 part 2, adapted to the rulings on #3:
+  - **Platform settings, one source.** A receiver declaration's `platformSettings` keys must be settings in the vocabulary's `platformSettings` that the vocabulary records as readable (`yes` or `conditional`) for that receiver. `npm run validate` checks the examples, so the QML and Compose examples no longer claim `reduced-motion`, which is unchecked there. Fit reports treat a setting the declaration leaves out as not read.
+  - **Patterns.** Slot ids in profiles (`slots`, `neutralArt`) and declaration setting names now have patterns.
+  - **R4.** It states the precedence and the web receiver's unconditional default block, and requires receivers to refuse or escape strings that would leave their selector or declaration.
+  - **§5.** It now renders the vocabulary's list, with each claim's source page cited.
+  - **Versions.** A receiver that declares only 0.1 refuses a 0.2 compiled pack under R2, on purpose, and a test holds it.
+
+  — _by claude_, on the coordinating session's review; veto open
+- **2026-12-31** · decision · Part 2, brought onto `main` after #3's second review:
+  - R4 states the full web write order (the default block, then variants from fewer to more non-default contexts with ties in modifier order, then pins), the specificity rule, `{template, for}` scopes and nested `@media` lists, citing `src/webplan.ts` as the reference plan.
+  - §5's Qt rows use `QStyleHints::accessibility()`, drop the Linux claim Qt doesn't document, and add reduced motion: Qt 6.12 `motionPreference`, the web's `prefers-reduced-motion`, and Qt WebEngine undocumented.
+
+  — _by claude_, on the coordinating session's review; veto open

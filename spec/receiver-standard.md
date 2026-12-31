@@ -1,6 +1,6 @@
 # IceTheme receiver standard
 
-_Spec 0.1 draft, 17 December 2026. Normative. The nine rules come from the plan (§6.2); their wording is this draft's and is open to the owner's veto until spec 0.1 is approved._
+_Spec 0.2 draft, 31 December 2026. Normative. The nine rules come from the plan (§6.2). Spec 0.1 was approved on 18 December. The 0.2 changes come from the owner's decisions on the Phase 3 gaps (24 December) and are marked **0.2**._
 
 A **receiver** is the library an app bundles to load IceTheme packs: **web** (IceRom, IceTome), **qml** (IceFin Player, IceTome Reader, with the web receiver for WebEngine views) or **compose** (IceBreaker). This document says what every receiver must do, whatever its platform, so that one pack behaves the same wherever it can and is safe wherever it can't. The conformance suite ([`docs/spec/reference/conformance.md`](../docs/spec/reference/conformance.md)) tests each rule.
 
@@ -40,6 +40,8 @@ Every receiver build ships a **receiver declaration** that validates against [`s
 | `policy` | The policy version it enforces. |
 | `capabilities` | Each capability family it supports, with the family version, such as `{"color": 1, "animations": 1}`. A family left out is unsupported. |
 | `effects` | Engine effect names it provides itself; an app profile may add `app.<app>.` effects. |
+| `systemFonts` | **0.2.** Whether it can load an installed font by family name. Default `true`; the Compose receiver says `false`. |
+| `platformSettings` | **0.2.** The system settings it reads (`contrast`, `reduced-motion`), each with how. A setting left out is not read (§5). |
 | `stricter` | Where it is stricter than the policy, in words. |
 
 Rules for the declaration:
@@ -66,11 +68,13 @@ _Why:_ the hard work (references, modes, conversion, checks) stays in one place,
 
 Before using any part of a compiled pack, a receiver **MUST**, in this order:
 
-1. validate the document against the compiled-pack schema of a spec minor version it declares; a pack for any other version is refused;
+1. check the document's structure against the compiled-pack schema of a spec minor version it declares, and refuse a pack for any other version. **0.2:** schema validation or the receiver's own structural check both meet this step, as long as the receiver refuses every malformed-pack case in the conformance suite. A page needn't carry a JSON Schema validator;
 2. recompute the hash (SHA-256 over the RFC 8785 canonical JSON with `hash` removed) and compare it with `hash`; and for each asset it will use, compare the file's SHA-256 with the asset's `hash`; any mismatch refuses the pack;
 3. find the pack's trust level: `trusted` only if an administrator bound that level to this exact hash, `built-in` only if the pack ships inside the app or carries its publisher's signature, otherwise `untrusted`.
 
 A refusal is reported as a fit report with `outcome: refused` and at least one entry in `refusals`. A changed pack has a new hash and is a new pack: trust never carries over.
+
+**0.2: the host may verify.** Steps 1 and 2 **MAY** be carried out by the receiver's host process instead of the receiver itself. This applies when the receiver runs where the check can't be made, as with a page on a plain-http origin, where browsers give no Web Crypto. Hosts that can do this include IceRom's start-up compiler and IceFin Player's native side. The host then hands the receiver the checked document and asset bytes, and the hash it checked, through a channel the pack can't write to. A web receiver with no such host **MUST** carry its own SHA-256 rather than skip step 2.
 
 ### R3. Ignore and report
 
@@ -86,8 +90,28 @@ A receiver **MUST** build the values it applies in this order, each layer overri
 1. **Base:** the variant whose key matches the active contexts (`scheme`, `preset`, `input`, `time`, `motion` and any `app.<app>.` modifier the pack uses), or `default` when the pack uses none. A context the pack does not define falls back to the modifier's `default` in `modifiers`.
 2. **Receiver overlay:** `overlays.<receiver id>.<variant key>`, if present.
 3. **Active run-time contexts** the variant can't express: reduced and low motion (R6) and the input mode's focus behaviour.
-4. **App profile:** role targets, app-token fallbacks and `derive` entries, applied to the values above.
+4. **App profile:** role targets, app-token fallbacks and `derive` entries, applied to the values above. **0.2, in this order of precedence, highest first:**
+   1. targets the app keeps (`keepAppValues`) while the pack doesn't vary their modifier;
+   2. pins;
+   3. the active contexts;
+   4. the default.
+
+   **A web receiver MUST write its blocks in this order:**
+
+   1. An unconditional block for the pack's `default` variant, in which each `{name}` placeholder expands to every value the profile lists for that modifier. A pack therefore never disappears under a context it doesn't define.
+   2. One block per variant whose contexts the app can select. Variants with fewer non-default contexts come first; ties go in the pack's modifier order. A scope given as `{template, for}` gets only variants that vary its `for` modifiers.
+   3. The pins, under their selectors.
+
+   A variant block's selectors **MUST** have at least the specificity of the default block's selector from the same scope. Conditions only add to a template, so of two blocks matching with equal specificity, the later one wins. Each modifier's `media` wraps the block in its own nested `@media`, and a list of queries means any of them.
+
+   `src/webplan.ts` (`blockPlan`) is the reference plan, tested in `test/webplan.test.ts`. A web receiver **MUST** refuse or escape any string from a profile or compiled pack that would leave the selector or declaration it is written into, even though the schemas already restrict those strings. If an app styles a pinned element itself with higher specificity, its own value wins there.
 5. **User overrides:** the user's own choices (a custom accent, an option value picked on a preference page, density). They win over the pack, never over the policy. A preference page that picks a modifier context (`preset`, `scheme`, `time`) changes the active contexts, so it selects the layer-1 variant instead.
+
+**0.2: "theme default".** An app preference that a pack can also set (an accent, a corner radius, a font) **MUST** have a "theme default" state, and that state **MUST** be its default.
+
+- In "theme default" the pack's value shows. With no pack applied, the app's own built-in value shows, so nothing looks different.
+- On upgrade, a stored value equal to the app's old default becomes "theme default". Any other stored value is the user's choice and is kept.
+- A preference without this state would hide the pack whatever the user wanted (spike gap G12).
 
 The plan's wording "base, receiver overlay, active contexts" is the same order: the compiler has already folded the pack's contexts into its variants, so the receiver picks the variant first.
 
@@ -95,7 +119,10 @@ The plan's wording "base, receiver overlay, active contexts" is the same order: 
 
 - When a pack uses a family the receiver does not declare, or a version higher than it declares, the receiver **MUST** apply that family's `fallback` from the registry.
 - It **MUST** report the family in the fit report (`kind: capability`, status `adapted` with the fallback as `how`, or `declined` when the fallback is to do nothing).
-- Slot fallbacks follow the vocabulary (`brand.mark` → `brand.logo`, `cover.unmatched` → `cover.missing`, …), then the app's built-in art.
+- Slot fallbacks follow the vocabulary (`brand.mark` → `brand.logo`, `cover.unmatched` → `cover.missing`, …).
+- **0.2:** next, for backgrounds, sign-in art and placeholder covers, comes the app's **neutral art in the pack's colours**, where the app profile lists the slot in `neutralArt`. Only then comes the app's own art.
+- **The app's logo always stays** (`brand.logo`, `brand.mark`) unless the pack supplies its own (owner, 24 December).
+- The fit report marks each empty slot `adapted` with which of these it got.
 
 ### R6. Reduced motion
 
@@ -123,7 +150,35 @@ The plan's wording "base, receiver overlay, active contexts" is the same order: 
 - On any failure before the switch (refusal, a missing or corrupt asset, an out-of-memory decode) it **MUST** keep the last good pack, or its built-in default when there is none, and report the failure.
 - It **SHOULD** keep the last good compiled pack and its fit report so it can fall back at the next start.
 
-## 5. The load sequence
+## 5. Platform settings (0.2)
+
+An app profile can take a context from a system setting (`contexts.<modifier>.source: platform`): reduced motion for `motion`, the contrast setting for a `high-contrast` preset. Each receiver **MUST** record in its declaration's `platformSettings` which settings it reads, and **MUST NOT** claim one the platform doesn't document. Where a setting can't be read, the app's own switch or a pack preferences page stands in. IceRom keeps its separate high-contrast pack until the apps have their own switch (owner, 24 December).
+
+**The normative list is the vocabulary's `platformSettings`** (`spec/vocabulary.json`). For each setting and receiver it records whether the platform can read it (`yes`, `conditional`, `no` or `unchecked`), how, and the source page. Profile validation, fit reports and `npm run validate` (which refuses a receiver declaration that claims a setting the vocabulary doesn't back) all read it. This table renders it, with the cases the vocabulary records as not documented.
+
+What each platform documents, checked on 31 December 2026 against the platforms' own documentation:
+
+| Receiver, platform | Contrast setting | Source |
+| --- | --- | --- |
+| Web, any current browser | Yes: `@media (prefers-contrast: more)`, and `@media (forced-colors: active)` for forced colours | W3C Media Queries Level 5, [§ prefers-contrast](https://www.w3.org/TR/mediaqueries-5/#prefers-contrast) and [§ forced-colors](https://www.w3.org/TR/mediaqueries-5/#forced-colors) |
+| QML, Qt 6.10 or later | Yes: `QStyleHints::accessibility()->contrastPreference()`, with `contrastPreferenceChanged`. Qt doesn't document which desktop setting it reads on Linux | [QAccessibilityHints](https://doc.qt.io/qt-6/qaccessibilityhints.html); [QStyleHints::accessibility](https://doc.qt.io/qt-6/qstylehints.html#accessibility-prop) |
+| QML, Qt 6.8 (Debian 13) | No Qt API. The desktop portal's key is readable over D-Bus directly | Absent from [the Qt 6.8 class list](https://doc.qt.io/qt-6.8/classes.html); [xdg-desktop-portal Settings](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Settings.html) |
+| Linux desktop, any toolkit | Yes, where the desktop's portal backend implements it: `org.freedesktop.portal.Settings`, `org.freedesktop.appearance` / `contrast` (0 none, 1 higher). Which desktops implement it is not documented | [xdg-desktop-portal Settings](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Settings.html) |
+| WebEngine inside IceFin Player (Qt WebEngine) | Not documented whether the page's `prefers-contrast` follows the system on Linux. The QML side reads the setting and passes it to the page | No mention in [the Qt WebEngine docs](https://doc.qt.io/qt-6/qtwebengine-index.html) |
+| Compose Desktop (JVM) | Not documented on Linux. The JVM documents no desktop property for it | Not among [AWT's documented desktop properties](https://docs.oracle.com/en/java/javase/21/docs/api/java.desktop/java/awt/doc-files/DesktopProperties.html) |
+| Compose on Android | Yes: `UiModeManager.getContrast()` (−1 to 1), with listeners, from API 34 | [UiModeManager#getContrast()](https://developer.android.com/reference/android/app/UiModeManager#getContrast()) |
+| Steam Deck Game Mode (gamescope) | Not documented: no contrast setting is exposed to apps through the environment, a portal or an X property | Not in [the gamescope repository's documentation](https://github.com/ValveSoftware/gamescope) |
+| Windows | Yes: `SystemParametersInfo(SPI_GETHIGHCONTRAST)`; WinRT `AccessibilitySettings.HighContrast` | [High contrast parameter](https://learn.microsoft.com/windows/win32/winauto/high-contrast-parameter); [AccessibilitySettings.HighContrast](https://learn.microsoft.com/uwp/api/windows.ui.viewmanagement.accessibilitysettings.highcontrast) |
+
+**Reduced motion** (R6) follows the same list:
+
+- **Web:** `prefers-reduced-motion`, in current browsers ([MQ5](https://www.w3.org/TR/mediaqueries-5/#prefers-reduced-motion), [compatibility](https://developer.mozilla.org/en-US/docs/Web/CSS/@media/prefers-reduced-motion#browser_compatibility)).
+- **QML:** Qt 6.12's `QStyleHints::accessibility()->motionPreference()` ([QAccessibilityHints](https://doc.qt.io/qt-6/qaccessibilityhints.html)). Earlier Qt versions and Compose (not yet checked) rely on the app's own switch, which R6 requires anyway.
+- **Qt WebEngine pages:** undocumented for both settings.
+
+A setting selects only the contexts the list says it stands for (`selects`: contrast selects `high-contrast`, reduced motion selects `reduced`). Each receiver's harness tests the settings it declares (Phase 4).
+
+## 6. The load sequence
 
 The rules in the order a receiver meets them:
 
@@ -135,7 +190,7 @@ The rules in the order a receiver meets them:
 6. Build the values in layer order (R4), with reduced or low motion if active (R6).
 7. Apply atomically (R9), then re-assert reserved commands (R8).
 
-## 6. Relation to other documents
+## 7. Relation to other documents
 
 - Fields and formats: [`docs/spec/reference/`](../docs/spec/reference/), one page per spec item.
 - How to write a pack or a receiver: [`docs/spec/guide.md`](../docs/spec/guide.md).

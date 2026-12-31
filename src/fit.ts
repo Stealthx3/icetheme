@@ -5,9 +5,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { packHash, sha256 } from './hash.ts';
-import { validate, SPEC_VERSION, roles, registry, vocabulary, trustAtLeast, capabilitiesOf, policy, ruleById, type Trust, type State } from './spec.ts';
+import { validate, SPEC_VERSION, SPEC_MINORS, roles, registry, vocabulary, trustAtLeast, capabilitiesOf, policy, ruleById, type Trust, type State } from './spec.ts';
 import { contrast, composite, type Color } from './color.ts';
 import { PLATFORM_SETTINGS } from './profile.ts';
+import { GENERIC_FAMILIES } from './check/index.ts';
 
 export interface Problem { rule: string; message: string }
 type Status = 'applied' | 'adapted' | 'declined';
@@ -28,7 +29,7 @@ export function assetsOf(doc: any): { where: string; asset: any }[] {
 }
 
 /** Schema, spec version, hash, and (with `assetsDir`) every asset's own hash. Empty when the pack may be used. */
-export function verifyCompiled(doc: any, assetsDir?: string, specs: string[] = [minor(SPEC_VERSION)]): Problem[] {
+export function verifyCompiled(doc: any, assetsDir?: string, specs: string[] = SPEC_MINORS): Problem[] {
   const out: Problem[] = [];
   const errors = validate('compiled-pack.schema.json', doc);
   for (const e of errors.slice(0, 10)) out.push({ rule: 'schema', message: `compiled pack: ${e}` });
@@ -54,7 +55,8 @@ export interface FitOptions { profile?: any; trust: Trust; assetsDir?: string; s
 export interface FitFinding { rule: string; severity: 'error' | 'warning'; message: string; path?: string; fix?: string }
 
 /** How a receiver reads a platform setting (vocabulary `platformSettings`): yes, conditional, no or unchecked. */
-export function platformReads(setting: string, receiver: string): string {
+export function platformReads(setting: string, receiver: string, declared?: Record<string, string>): string {
+  if (declared && !(setting in declared)) return 'no'; // this receiver build doesn't read it, whatever the platform allows
   return PLATFORM_SETTINGS.find((s) => s.id === setting)?.receivers?.[receiver]?.reads ?? 'no';
 }
 
@@ -62,7 +64,7 @@ export function platformReads(setting: string, receiver: string): string {
  * The contexts the app can select for each of the pack's modifiers, through this profile on this receiver.
  * The pack's default is always selectable: the receiver writes an unconditional default block (R4.1).
  */
-export function selectableContexts(doc: any, profile: any, receiver: string): Record<string, string[]> {
+export function selectableContexts(doc: any, profile: any, receiver: string, declared?: Record<string, string>): Record<string, string[]> {
   const out: Record<string, string[]> = {};
   for (const [m, def] of Object.entries<any>(doc.modifiers ?? {})) {
     const all: string[] = def.contexts, c = profile?.contexts?.[m];
@@ -72,7 +74,7 @@ export function selectableContexts(doc: any, profile: any, receiver: string): Re
     else if (!c) sel = m === 'motion' || pages ? all : [def.default]; // R6: every receiver follows reduced motion
     else if (c.source === 'fixed') sel = [all.includes(c.value) ? c.value : def.default];
     else if (c.source === 'preference') sel = pages ? all : [def.default];
-    else if (c.source === 'platform' && !['yes', 'conditional'].includes(platformReads(c.platform, receiver))) sel = [def.default];
+    else if (c.source === 'platform' && !['yes', 'conditional'].includes(platformReads(c.platform, receiver, declared))) sel = [def.default];
     else {
       // a platform setting selects only the contexts it stands for (contrast: high-contrast), whatever else the pack has
       const selects: string[] | null = c.source === 'platform' ? PLATFORM_SETTINGS.find((x) => x.id === c.platform)?.selects ?? [] : null;
@@ -190,15 +192,20 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
         hows.push(v.length ? `first of ${v.length} layers of ${r.id}` : `${r.id} left unset (no layers)`);
         whys.push(`${app} takes one part of ${r.id}, a list of ${v.length} shadow layers`);
       }
+      if (g === 'type' && receiver.systemFonts === false) { // G16: a named system font this receiver can't load
+        const shipped = new Set((doc.fonts ?? []).map((f: any) => f.family));
+        const named = [...new Set(['font.body', 'font.display'].map((id) => [base[id]?.value].flat()[0]).filter((f): f is string => typeof f === 'string' && !GENERIC_FAMILIES.has(f) && !shipped.has(f)))];
+        if (named.length) { hows.push(`${app}'s own font for ${named.join(', ')}`); whys.push(`the ${rid} receiver can't load system fonts by name, and the pack doesn't ship ${named.join(', ')}`); }
+      }
       return hows.length ? { kind: 'role-group', id: g, status: 'adapted', how: hows.join('; '), why: whys.join('; '), family: GROUP_FAMILY[g] } : null;
     });
     // contexts: how the app picks each of the pack's modifiers (G4, G5)
-    const selectable = profile ? selectableContexts(doc, profile, rid) : {};
+    const selectable = profile ? selectableContexts(doc, profile, rid, receiver.platformSettings) : {};
     if (profile) for (const [m, def] of Object.entries<any>(doc.modifiers ?? {})) {
       const c = profile.contexts?.[m], sel = selectable[m];
       const never = def.contexts.filter((x: string) => !sel.includes(x));
       const via = !c ? (m === 'motion' ? 'the reduced-motion setting (R6)' : 'a pack preferences page') : c.source === 'app' ? `${app}'s own switch` : c.source === 'platform' ? `the platform's ${c.platform} setting` : c.source === 'preference' ? 'a pack preferences page' : `${app}'s fixed ${m}`;
-      const reads = c?.source === 'platform' ? platformReads(c.platform, rid) : null;
+      const reads = c?.source === 'platform' ? platformReads(c.platform, rid, receiver.platformSettings) : null;
       if (!never.length && reads !== 'conditional') items.push({ kind: 'context', id: m, status: 'applied' });
       else if (sel.length === 1) items.push({ kind: 'context', id: m, status: 'adapted', how: `always ${sel[0]}`, why: c?.source === 'fixed' ? `${app} fixes ${m} at ${c.value}` : reads && reads !== 'yes' ? `the ${rid} receiver can't read the ${c.platform} setting (${reads})` : `${app} has no way to pick ${m}` });
       else items.push({ kind: 'context', id: m, status: 'adapted', how: `${sel.join(', ')} through ${via}`, why: [never.length ? `${app} never selects ${never.join(', ')}` : '', reads === 'conditional' ? `the ${rid} receiver reads ${c.platform} only where the platform allows (receiver standard §5)` : ''].filter(Boolean).join('; ') });
@@ -215,6 +222,16 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
     for (const a of apps) if (a === app) items.push({ kind: 'app-namespace', id: `app.${a}`, status: 'applied' });
     // slots and sounds
     for (const k of Object.keys(doc.slots ?? {})) push('slot', k, SLOT_FAMILY(k), () => (profile && !(profile.slots ?? []).includes(k) ? { kind: 'slot', id: k, status: 'declined', why: `${app} has no ${k} slot`, family: SLOT_FAMILY(k) } : null));
+    // slots the app has that the pack leaves empty (G13): neutral art in the pack's colours, or the app's own art
+    if (profile) for (const k of profile.slots ?? []) {
+      const v = vocabulary.slots.find((x: any) => x.id === k);
+      if (!v || !['image', 'image-list'].includes(v.kind) || k in (doc.slots ?? {}) || k === 'brand.logo' || k === 'brand.mark') continue;
+      let fb = v.fallback; while (fb && !(fb in (doc.slots ?? {}))) fb = vocabulary.slots.find((x: any) => x.id === fb)?.fallback;
+      if (fb) { items.push({ kind: 'slot', id: k, status: 'adapted', how: `the pack's ${fb}`, why: `the pack has no ${k}`, family: SLOT_FAMILY(k) }); continue; }
+      items.push((profile.neutralArt ?? []).includes(k)
+        ? { kind: 'slot', id: k, status: 'adapted', how: 'neutral art in the pack\'s colours', why: `the pack has no ${k}`, family: SLOT_FAMILY(k) }
+        : { kind: 'slot', id: k, status: 'adapted', how: `${app}'s own art`, why: `the pack has no ${k}, and ${app} has no neutral art for it`, family: SLOT_FAMILY(k) });
+    }
     for (const k of Object.keys(doc.sounds ?? {})) push('sound', k, 'sounds', () => (profile && !(profile.soundEvents ?? []).includes(k) ? { kind: 'sound', id: k, status: 'declined', why: `${app} plays no ${k} sound`, family: 'sounds' } : null));
     for (const f of doc.fonts ?? []) push('font', f.family, 'fonts', () => (f.files?.[rid] ? null : { kind: 'font', id: f.family, status: 'adapted', how: 'the next family in the fontFamily list', why: `no ${rid} file for this font`, family: 'fonts' }));
     // options
