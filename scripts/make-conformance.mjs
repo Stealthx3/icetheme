@@ -1,0 +1,365 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: MIT
+// Builds the conformance suite's core in spec/conformance/ (run after `npm run build`):
+//   jcs-vectors.json  canonical-JSON vectors: RFC 8785's number examples and more, strings, member order,
+//                     nesting, and inputs that must be refused; each with the canonical form and its SHA-256
+//   load/<case>/      compiled packs a receiver must accept (ok-*) or refuse, each with expect.json
+//   profile/<case>/   app profiles a receiver must accept (ok-*) or refuse, each with expect.json
+//   lengths/<case>/   a pack, a profile and the text the web writes into each dimension target (relative lengths, R4)
+//   colors/<case>/    a pack and the colours any receiver draws for some of its tokens (R4)
+//   suite.json        the suite's version, and the SHA-256 of every file in it
+// The cases are made from the minimal and full samples' compiled packs. While the suite's version is a draft, it
+// follows the compiler. After that its files never change: a run adds the cases that are new and touches no other.
+// Usage: node scripts/make-conformance.mjs [--out <dir>]   (default spec/conformance; tests use --out)
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { compile } from '../dist/src/compile.js';
+import { directorySource } from '../dist/src/source.js';
+import { canonicalize } from '../dist/src/jcs.js';
+import { packHash } from '../dist/src/hash.js';
+import { verifyCompiledBytes } from '../dist/src/fit.js';
+import { SPEC_VERSION, SPEC_MINORS } from '../dist/src/spec.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const outAt = process.argv.indexOf('--out');
+const TARGET = outAt > 0 ? path.resolve(process.argv[outAt + 1]) : path.join(ROOT, 'spec/conformance');
+const OUT = fs.mkdtempSync(path.join(os.tmpdir(), 'ice-make-conformance-')); // built here, then published at the end
+const sha = (s) => createHash('sha256').update(s).digest('hex');
+
+// ---------- canonical JSON ----------
+const f64 = (hex) => Buffer.from(hex, 'hex').readDoubleBE(0);
+// RFC 8785 Appendix B (IEEE 754 bit patterns), then edges of ECMAScript's Number::toString.
+const numberBits = ['0000000000000000', '8000000000000000', '0000000000000001', '8000000000000001', '7fefffffffffffff', 'ffefffffffffffff',
+  '4340000000000000', 'c340000000000000', '4430000000000000', '44b52d02c7e14af5', '44b52d02c7e14af6', '44b52d02c7e14af7',
+  '444b1ae4d6e2ef4e', '444b1ae4d6e2ef4f', '444b1ae4d6e2ef50', '3eb0c6f7a0b5ed8c', '3eb0c6f7a0b5ed8d', '41b3de4355555553',
+  '41b3de4355555554', '41b3de4355555555', '41b3de4355555556', '41b3de4355555557', 'becbf647612f3696', '43143ff3c1cb0959'];
+const extraNumbers = [0.1, 0.2, 0.30000000000000004, 1, 10, 100, 1e20, 1e21, 1.5e-6, 1e-6, 1e-7, 123456789.125, 0.1765, 0.8431, 220, -0.5, 2 ** 53, 2 ** 53 + 2, 4.35, 0.07];
+const vectors = [];
+const add = (id, json, note) => { const v = JSON.parse(json); const c = canonicalize(v); vectors.push({ id, json, canonical: c, sha256: sha(c), ...(note ? { note } : {}) }); };
+numberBits.forEach((b) => { const x = f64(b); add(`number-${b}`, Object.is(x, -0) ? '-0.0' : x.toPrecision(17), 'RFC 8785 Appendix B; the input has 17 significant digits, the output is the shortest form'); });
+extraNumbers.forEach((x, i) => add(`number-extra-${i + 1}`, x.toPrecision(17)));
+add('number-exponent-forms', '[1E2, 1e+2, 1.0e2, 100.00, 0.01e4]');
+add('string-escapes', '"\\u20ac$\\u000F\\u000aA\'\\u0042\\u0022\\u005c\\\\\\"\\/"', 'RFC 8785 §3.2.2.2');
+add('string-controls', JSON.stringify(Array.from({ length: 32 }, (_, i) => String.fromCharCode(i)).join('') + '\u007f\u0080\u2028\u2029'));
+add('string-non-bmp', '"\\ud83d\\ude00 \\u00e9 \u00e9 \\ufb33"');
+add('members-utf16-order', '{"\\u20ac":"Euro Sign","\\r":"Carriage Return","\\ufb33":"Hebrew Letter Dalet With Dagesh","1":"One","\\ud83d\\ude00":"Emoji: Grinning Face","\\u0080":"Control","\\u00f6":"Latin Small Letter O With Diaeresis"}', 'RFC 8785 §3.2.3');
+add('nesting-and-literals', '{ "b": [ true, false, null, { "z": 1, "a": [] } ], "a": { } }');
+add('rfc-example', '{"numbers":[333333333.33333329,1E30,4.50,2e-3,0.000000000000000000000000001],"string":"\\u20ac$\\u000F\\u000aA\'\\u0042\\u0022\\u005c\\\\\\"\\/","literals":[null,true,false]}', 'RFC 8785 §3.2.4');
+// a compiled pack's hash: the canonical form without `hash`
+const minimal = (() => { const r = compile(directorySource(path.join(ROOT, 'spec/samples/minimal')), { state: 'draft', trust: 'untrusted', audio: false }); if (!r.ok) throw new Error('minimal did not compile'); return r; })();
+{ const { hash, ...rest } = minimal.compiled; const c = canonicalize(rest); vectors.push({ id: 'compiled-minimal-without-hash', json: JSON.stringify(rest), canonical: c, sha256: sha(c), note: `the minimal sample's compiled pack; its hash is sha256:${sha(c)}` }); if (`sha256:${sha(c)}` !== hash) throw new Error('hash drift'); }
+const refusedJson = [
+  ['lone-high-surrogate', '"\\ud800"'], ['lone-low-surrogate', '{"a":"x\\udc00y"}'], ['lone-surrogate-name', '{"\\ud800":1}'],
+];
+for (const [id, json] of refusedJson) vectors.push({ id, json, refuse: true, note: 'RFC 8785 can\'t serialise a lone surrogate; refuse' });
+add('nesting-33-open', '['.repeat(33) + ']'.repeat(33), 'The deepest a document may nest: the outermost array is at depth 0, the innermost at depth 32');
+vectors.push({ id: 'nesting-34-open', json: '['.repeat(34) + ']'.repeat(34), refuse: true, note: 'One level more than a document may nest (receiver standard R2)' });
+fs.writeFileSync(path.join(OUT, 'jcs-vectors.json'), `${JSON.stringify({ format: 'icetheme-conformance-jcs', note: 'Each `json` is a JSON text. Parse it, canonicalize it (RFC 8785), and compare with `canonical` and, as SHA-256 over its UTF-8 bytes, with `sha256`. A vector with `refuse` must be refused: strict JSON, as for a compiled pack (receiver standard R2).', vectors }, null, 1)}\n`);
+
+// ---------- load cases ----------
+const write = (dir, rel, data) => { const f = path.join(dir, ...rel.split('/')); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, data); };
+const caseDir = (id) => path.join(OUT, 'load', id);
+function emit(id, base, { doc, text, bytes, expect, rehash = true, compact = false, assets = true, extra = [], dir = caseDir(id) }) {
+  let d = doc ? structuredClone(doc) : null;
+  if (d && rehash) d.hash = packHash(d);
+  const data = bytes ?? Buffer.from(text ?? `${compact ? JSON.stringify(d) : JSON.stringify(d, null, 1)}\n`, 'utf8');
+  // `since`: a case 0.1's own rules don't settle the same way, so a receiver that declares only 0.1 isn't asked
+  const rules = (specs) => JSON.stringify([...new Set(verifyCompiledBytes(data, undefined, specs).problems.map((p) => p.rule))]);
+  if (!expect.since && rules(['0.1']) !== rules(SPEC_MINORS)) expect = { ...expect, since: '0.2' };
+  write(dir, 'compiled.json', data);
+  if (assets) for (const [rel, buf] of [...base.files, ...extra]) write(dir, rel, buf);
+  write(dir, 'expect.json', `${JSON.stringify(expect)}\n`);
+}
+const full = (() => { const r = compile(directorySource(path.join(ROOT, 'spec/samples/full')), { state: 'draft', trust: 'untrusted', audio: false }); if (!r.ok) throw new Error('full did not compile'); return r; })();
+const M = minimal.compiled;
+const mutate = (fn) => { const d = structuredClone(M); fn(d); return d; };
+/** The minimal sample stamped 0.2, which must say which roles it gives each receiver. */
+const mutate2 = (fn) => mutate((d) => {
+  const own = Object.keys(d.coverage.roles).filter((r) => d.coverage.roles[r] === 'set');
+  d.spec = SPEC_VERSION;
+  d.coverage.given = { web: own, qml: own, compose: own };
+  fn(d);
+});
+const refuses = (rule, why) => ({ refuses: [rule], why });
+
+emit('ok-minimal', minimal, { doc: M, rehash: false, expect: { accepts: true, why: 'The minimal sample, as compiled' } });
+emit('ok-full', full, { doc: full.compiled, rehash: false, expect: { accepts: true, why: 'The full sample, as compiled: fonts, sounds, animations, actions and extensions' } });
+const good = JSON.stringify(M);
+emit('not-json', minimal, { text: good.slice(0, good.length / 2), expect: refuses('schema', 'The document stops half way') });
+{ // valid but for one byte: a reader that puts U+FFFD in its place finds a good pack with the right hash
+  const d = mutate((x) => { x.pack.name = 'x\ufffd'; });
+  const [before, after] = JSON.stringify({ ...d, hash: packHash(d) }).split('\ufffd');
+  emit('not-utf8', minimal, { bytes: Buffer.concat([Buffer.from(before), Buffer.from([0xff]), Buffer.from(after)]), expect: refuses('schema', "A byte in the pack's name that is not UTF-8 (the hash is right for a reader that replaces it)") });
+}
+emit('byte-order-mark', minimal, { bytes: Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(good)]), expect: refuses('schema', 'Starts with a UTF-8 byte-order mark') });
+emit('array-root', minimal, { text: `[${good}]`, expect: refuses('schema', 'The document is an array, not an object') });
+emit('wrong-format', minimal, { doc: mutate((d) => { d.format = 'icetheme-pack'; }), expect: refuses('schema', '`format` is not icetheme-compiled (hash recomputed)') });
+emit('missing-hash', minimal, { doc: mutate((d) => {}), rehash: false, text: JSON.stringify((({ hash, ...r }) => r)(M)), expect: refuses('schema', 'No `hash`') });
+emit('missing-variants', minimal, { doc: mutate((d) => { delete d.variants; }), expect: refuses('schema', 'No `variants` (hash recomputed)') });
+emit('no-variants', minimal, { doc: mutate((d) => { d.variants = {}; }), expect: refuses('schema', '`variants` is empty (hash recomputed)') });
+emit('bad-variant-key', minimal, { doc: mutate((d) => { d.variants = { Default: d.variants.default }; }), expect: refuses('schema', 'A variant key that is neither `default` nor `modifier=context` (hash recomputed)') });
+emit('token-wrong-shape', minimal, { doc: mutate((d) => { d.variants.default['color.text'] = { type: 'color', value: '#ffffff' }; }), expect: refuses('schema', 'A colour token whose value is a string, not a colour object (hash recomputed)') });
+emit('unknown-property', minimal, { doc: mutate((d) => { d.script = 'alert(1)'; }), expect: refuses('schema', 'A top-level member the schema does not have (hash recomputed)') });
+emit('hash-malformed', minimal, { doc: mutate((d) => { d.hash = 'md5:0123456789abcdef'; }), rehash: false, expect: refuses('schema', '`hash` is not sha256:<64 hex>') });
+emit('duplicate-name', minimal, { text: good.replace('"format":"icetheme-compiled"', '"format":"icetheme-compiled","format":"icetheme-compiled"'), expect: refuses('schema', '`format` appears twice with one value, so the pack is good for a reader that keeps the first and for one that keeps the last') });
+emit('duplicate-escaped-name', minimal, { text: good.replace('"format":"icetheme-compiled"', '"format":"icetheme-compiled","\\u0066ormat":"icetheme-compiled"'), expect: refuses('schema', '`format` appears twice, once escaped') });
+emit('lone-surrogate', minimal, { text: good.replace(`"name":${JSON.stringify(M.pack.name)}`, '"name":"x\\ud800"'), expect: refuses('schema', 'A lone surrogate, which no canonical hash can hold') });
+emit('too-deep', minimal, { text: good.replace('"format":"icetheme-compiled"', `"format":"icetheme-compiled","checks":${'['.repeat(20000)}${']'.repeat(20000)}`).replace(/,"checks":\[\](?=[,}])/, ''), expect: refuses('schema', 'Nested 20,000 levels deep, which a reader that calls itself for each level may not survive (the vectors nesting-33-open and nesting-34-open test where the limit lies)') });
+emit('spec-unsupported', minimal, { doc: mutate((d) => { d.spec = '9.0.0'; }), expect: refuses('integrity', 'Written for spec 9.0 (hash recomputed)') });
+emit('hash-mismatch', minimal, { doc: mutate((d) => { d.variants.default['color.text'].value.components = [1, 0, 0]; d.variants.default['color.text'].value.hex = '#ff0000'; }), rehash: false, expect: refuses('integrity', 'A value changed after compiling; the hash no longer matches') });
+emit('asset-traversal', minimal, { doc: mutate((d) => { d.preview.layout.path = '../ok-minimal/preview/layout.svg'; }), expect: refuses('schema', 'An asset path that leaves the pack (hash recomputed)') });
+emit('asset-missing', minimal, { doc: mutate((d) => { d.preview.layout.path = 'preview/missing.svg'; }), expect: refuses('integrity', 'An asset the pack names is not there (hash recomputed)') });
+emit('asset-changed', minimal, { doc: M, rehash: false, expect: refuses('integrity', 'One byte of an asset changed after compiling: its size is right, its SHA-256 is not') });
+{ const f = path.join(caseDir('asset-changed'), 'preview/layout.svg'), b = fs.readFileSync(f), at = b.findIndex((c) => c === 0x31); b[at] = 0x32; fs.writeFileSync(f, b); }
+
+// text that would end a declaration and start a rule, in each place a receiver might write into CSS (receiver standard R4)
+const css = 'x;}body{display:none}';
+const black = { colorSpace: 'srgb', components: [0, 0, 0] }, px = (value) => ({ value, unit: 'px' });
+const withToken = (token) => mutate((d) => { d.variants.default['app.icerom.x'] = token; });
+const animation = (more = {}) => ({ duration: 100, delay: 0, timingFunction: [0, 0, 1, 1], keyframes: [{ offset: 0, opacity: 0 }, { offset: 1, opacity: 1 }], cost: 'light', reduced: 'none', ...more });
+const effect = (more = {}) => ({ use: 'glass', intensity: 1, fallback: 'none', ...more });
+const moving = (animations, effects = {}) => mutate((d) => { d.animations = animations; d.effects = effects; });
+const second = (d, name, context) => { d.modifiers = { [name]: { contexts: ['one', context], default: 'one' } }; d.variants[`${name}=${context}`] = d.variants.default; };
+const bad = (id, doc, why, rule = 'schema', more = {}) => emit(id, minimal, { doc, expect: { ...refuses(rule, `${why} (hash recomputed)`), ...more } });
+bad('css-modifier-name', mutate((d) => second(d, 'x"],body{', 'two')), 'A modifier name that would leave its attribute selector');
+bad('css-context-name', mutate((d) => second(d, 'preset', 'x"],body{')), 'A context name that would leave its attribute selector');
+bad('css-pack-id', mutate((d) => { d.pack.id = css; }), 'A pack id that is not one');
+bad('css-animation-id', moving({ [css]: animation() }), 'An animation id that is not a token path');
+bad('css-animation-trigger', moving({ a: animation({ trigger: css }) }), 'An animation trigger that is free text');
+bad('css-animation-reduced', moving({ a: animation({ reduced: css }) }), 'A reduced alternative that is not an animation id');
+bad('css-keyframe', moving({ a: animation({ keyframes: [{ offset: 0, translateX: `1px${css}` }, { offset: 1 }] }) }), 'A keyframe length that is a string');
+bad('css-effect-id', moving({}, { [css]: effect() }), 'An effect id that is not a token path');
+bad('css-effect-parameter', moving({}, { a: effect({ parameters: { blur: css } }) }), 'An effect parameter that is free text');
+bad('css-effect-parameter-name', moving({}, { a: effect({ parameters: { [css]: 1 } }) }), 'An effect parameter name that is free text');
+bad('css-border-style', withToken({ type: 'border', value: { color: black, width: px(1), style: css } }), 'A border style that is not one');
+bad('css-font-weight', withToken({ type: 'fontWeight', value: css }), 'A font weight that is not one');
+bad('css-relative-unit', withToken({ type: 'dimension', value: px(1), relative: { value: 1, unit: css } }), 'A relative length with a unit that is neither em nor %');
+bad('css-token-path', mutate((d) => { d.variants.default[css] = { type: 'number', value: 1 }; }), 'A token path that is not one');
+// tokens
+bad('token-untyped', withToken({ value: 1 }), 'A token with no type');
+bad('token-unknown-type', withToken({ type: 'script', value: 'x' }), 'A token type the format does not have');
+bad('token-extra-member', withToken({ type: 'number', value: 1, note: 'x' }), 'A token with a member the schema does not have');
+bad('token-reference', withToken({ type: 'color', value: '{color.text}' }), 'A reference the compiler should have resolved');
+bad('relative-on-number', withToken({ type: 'number', value: 1, relative: { value: 1, unit: 'em' } }), 'A relative length on a token that is not a dimension');
+bad('gradient-one-stop', withToken({ type: 'gradient', value: [{ color: black, position: 0 }] }), 'A gradient with a single stop');
+// asset paths and sizes
+const layout = (fn) => mutate((d) => fn(d.preview.layout));
+for (const [id, rel, why] of [['absolute', '/etc/hostname', 'An absolute asset path'], ['url', 'https://example.com/layout.svg', 'An asset path that is a URL'], ['backslash', 'preview\\layout.svg', 'An asset path with a backslash'],
+  ['dot-segment', 'preview/./layout.svg', 'An asset path with a dot segment'], ['device-name', 'preview/con.svg', 'An asset path that is a Windows device name'], ['uppercase', 'preview/Layout.svg', 'An asset path with a capital, which some file systems do not tell apart']]) bad(`asset-path-${id}`, layout((a) => { a.path = rel; }), why);
+bad('asset-size-wrong', layout((a) => { a.bytes += 1; }), 'An asset whose size is not the one its entry gives', 'integrity');
+// Every file is there with the size and hash its entry gives, so only the limit can refuse the pack. The runner makes
+// the files: `make` copies `from` to `to` (n from 1 to `count` in place of `{n}`), padded with spaces to `padTo` bytes.
+const original = minimal.files.get(M.preview.layout.path), LAYOUT = M.preview.layout.path;
+const padded = (bytes) => ({ hash: `sha256:${sha(Buffer.concat([original, Buffer.alloc(bytes - original.length, ' ')]))}`, bytes });
+const MAX = 16777216;
+bad('asset-too-large', layout((a) => Object.assign(a, padded(MAX + 1))), 'An asset of one byte over the 16 MiB limit', 'integrity', { make: [{ from: LAYOUT, to: LAYOUT, padTo: MAX + 1 }] });
+bad('assets-total-too-large', mutate((d) => { d.slots = { 'cover.missing': Array.from({ length: 8 }, (_, i) => ({ ...d.preview.layout, ...padded(MAX), path: `assets/a${i + 1}.svg` })) }; }), 'Nine assets, none over its own limit, that add up to more than 128 MiB', 'integrity', { make: [{ from: LAYOUT, to: 'assets/a{n}.svg', count: 8, padTo: MAX }] });
+bad('assets-too-many', mutate((d) => { d.slots = Object.fromEntries(Array.from({ length: 1024 }, (_, i) => [`app.icerom.a${i + 1}`, { ...d.preview.layout, path: `assets/a${i + 1}.svg` }])); }), '1,025 assets, one over the limit', 'integrity', { make: [{ from: LAYOUT, to: 'assets/a{n}.svg', count: 1024 }] });
+// each mention counts, even of a file already named
+bad('assets-total-one-file', mutate((d) => { d.slots = { 'cover.missing': Array.from({ length: 8 }, () => ({ ...d.preview.layout, ...padded(MAX), path: 'assets/a1.svg' })) }; }), 'One file of 16 MiB named eight times, which with the preview makes more than 128 MiB', 'integrity', { make: [{ from: LAYOUT, to: 'assets/a{n}.svg', count: 1, padTo: MAX }] });
+bad('assets-too-many-one-file', mutate((d) => { d.slots = Object.fromEntries(Array.from({ length: 1024 }, (_, i) => [`app.icerom.a${i + 1}`, d.preview.layout])); }), 'One file named 1,025 times, one over the limit', 'integrity');
+// a final line feed, which `$` in some regular expressions lets through
+const NL = '\n';
+bad('newline-pack-id', mutate((d) => { d.pack.id += NL; }), 'A pack id that ends in a line feed');
+bad('newline-token-path', mutate((d) => { d.variants.default[`app.icerom.x${NL}`] = { type: 'number', value: 1 }; }), 'A token path that ends in a line feed');
+bad('newline-context-name', mutate((d) => second(d, 'preset', `two${NL}`)), 'A context name that ends in a line feed');
+bad('newline-asset-path', layout((a) => { a.path += NL; }), 'An asset path that ends in a line feed');
+emit('newline-hash', minimal, { doc: mutate((d) => { d.hash += NL; }), rehash: false, expect: refuses('schema', 'The right hash with a line feed after it') });
+// names that lead nowhere, and variants (R2, R4)
+const loose = (id, doc, why) => bad(id, doc, why, 'schema', { since: '0.2' });
+const slide = [{ offset: 0, translateX: px(20) }, { offset: 1, translateX: px(0) }];
+loose('reduced-missing', moving({ a: animation({ reduced: 'gone' }) }), 'An animation whose reduced alternative is not in the pack');
+loose('reduced-moves', moving({ a: animation({ keyframes: slide, reduced: 'b' }), b: animation({ keyframes: slide }) }), 'An animation whose reduced alternative moves too');
+loose('animation-named-none', moving({ none: animation() }), 'An animation called `none`, the word for no alternative');
+loose('effect-named-none', moving({}, { none: effect() }), 'An effect called `none`, the word for no fallback');
+loose('fallback-missing', moving({}, { a: effect({ fallback: 'gone' }) }), 'An effect whose fallback is not in the pack');
+loose('fallback-circular', moving({}, { a: effect({ fallback: 'b' }), b: effect({ fallback: 'a' }) }), 'Two effects that fall back to each other');
+loose('action-animation-missing', mutate((d) => { d.actions = [{ id: 'hello', on: { trigger: 'screen.open' }, steps: [{ 'play-animation': { animation: '{gone}', target: 'header' } }] }]; }), 'An action that plays an animation that is not in the pack');
+const MODES = { scheme: { contexts: ['dark', 'light'], default: 'dark' }, preset: { contexts: ['default', 'high-contrast'], default: 'default' } };
+const KEYS = ['default', 'scheme=light', 'preset=high-contrast', 'scheme=light,preset=high-contrast'];
+/** A pack with these modifiers and variant keys; `tokens` gives each variant its own values. */
+const modes = (modifiers, keys, tokens = () => ({})) => mutate((d) => { const base = d.variants.default; d.modifiers = modifiers; d.variants = Object.fromEntries(keys.map((k) => [k, { ...base, ...tokens(k) }])); });
+loose('default-not-a-context', modes({ scheme: { ...MODES.scheme, default: 'sepia' } }, KEYS.slice(0, 2)), 'A modifier whose default is not one of its contexts');
+loose('variant-missing', modes(MODES, KEYS.slice(0, 3)), 'No variant for one combination of contexts');
+loose('variant-extra', modes({ scheme: MODES.scheme }, KEYS), 'Variants for a modifier the pack does not have');
+loose('variant-order-mixed', modes({ ...MODES, 'app.icerom.view': { contexts: ['a', 'b'], default: 'a' } }, [...KEYS, 'app.icerom.view=b', 'app.icerom.view=b,scheme=light', 'preset=high-contrast,app.icerom.view=b', 'scheme=light,preset=high-contrast,app.icerom.view=b']), 'A variant key whose modifiers are in another order than in the longest key');
+loose('variant-default-spelled-out', modes(MODES, ['default', 'scheme=light', 'scheme=dark,preset=high-contrast', KEYS[3]]), 'A variant key that names a context at its default, which keys leave out');
+loose('overlay-without-variant', mutate((d) => { d.overlays = { ...d.overlays, web: { 'scheme=light': {} } }; }), 'An overlay for a variant the pack does not have');
+// members of `modifiers` in another order than in the keys, as a reader that sorts them sees every pack
+const { scheme: S, preset: P } = MODES;
+emit('ok-modifier-order', minimal, { doc: modes({ preset: P, scheme: S }, KEYS), expect: { accepts: true, since: '0.2', why: 'The members of `modifiers` are in another order than the pairs in the variant keys (hash recomputed)' } });
+// what the list of references in R2 doesn't refuse
+const fine = (id, doc, why, more = {}) => emit(id, minimal, { doc, expect: { accepts: true, since: '0.2', why: `${why} (hash recomputed)` }, ...more });
+const does = (step) => [{ id: 'hello', on: { trigger: 'screen.open' }, steps: [step] }];
+const play = (animation) => does({ 'play-animation': { animation, target: 'header' } });
+fine('ok-action-animation', mutate((d) => { d.animations = { 'motion.animation.card-rise': animation() }; d.actions = play('{motion.animation.card-rise}'); }), 'An action refers to an animation in braces, which are not part of its id');
+fine('ok-action-animation-root', mutate((d) => { d.animations = { 'motion.animation.card': animation() }; d.actions = play('{motion.animation.card.$root}'); }), 'The same with a final `.$root`, which is not part of the id either');
+fine('ok-action-sound-missing', mutate((d) => { d.actions = does({ 'play-sound': { event: 'open' } }); }), "An action plays a sound event the pack has no sound for, so the app's own sound plays");
+fine('ok-action-music-missing', mutate((d) => { d.actions = does({ 'play-music': { slot: 'music.menu' } }); }), "An action plays a music slot the pack has no file for, so the app's own music plays");
+fine('ok-preference-without-modifier', mutate((d) => { d.preferences = [{ id: 'look', label: 'Look', controls: { modifier: 'preset' } }]; }), 'A preference for a modifier the pack does not have, which is ignored and reported (R3)');
+fine('ok-reduced-at-rest', moving({ a: animation({ keyframes: slide, reduced: 'b' }), b: animation({ keyframes: [{ offset: 0, translateX: px(0), translateY: { value: 0, unit: 'rem' }, scale: 1, rotate: 0, opacity: 0 }, { offset: 1 }] }) }), 'A reduced alternative that names each transform at rest, so it does not move');
+fine('ok-fallback-moves', moving({ a: animation({ keyframes: slide }) }, { b: effect({ fallback: 'a' }) }), 'An effect that falls back to an animation that moves, whose own alternative counts under reduced motion');
+fine('ok-modifier-digit', mutate2((d) => { const base = d.variants.default; d.modifiers = { 'app.icerom.view2': { contexts: ['a', 'b2'], default: 'a' } }; d.variants = { default: base, 'app.icerom.view2=b2': base }; }), "A modifier and a context with digits, stamped 0.2 because 0.1's schema refuses the name");
+// the caps (R2): each at the limit, and one over
+const numbered = (n, value) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`x${i + 1}`, value]));
+const contexts = (n) => Array.from({ length: n }, (_, i) => `c${i + 1}`);
+const grid = (sizes) => { // one variant for every combination of modifiers with these numbers of contexts
+  const names = sizes.map((_, i) => `m${i + 1}`);
+  const keys = sizes.reduce((all, n, i) => all.flatMap((k) => contexts(n).map((c) => (c === 'c1' ? k : [...k, `${names[i]}=${c}`]))), [[]]).map((k) => k.join(',') || 'default');
+  return modes(Object.fromEntries(sizes.map((n, i) => [names[i], { contexts: contexts(n), default: 'c1' }])), keys);
+};
+const caps = [
+  ['modifiers', 64, (n) => mutate((d) => { d.modifiers = numbered(n, { contexts: ['a'], default: 'a' }); }), 'modifiers, each with one context'],
+  ['animations', 1024, (n) => mutate((d) => { d.animations = numbered(n, animation()); }), 'animations'],
+  ['effects', 1024, (n) => mutate((d) => { d.effects = numbered(n, effect()); }), 'effects'],
+];
+for (const [id, most, make, what] of caps) {
+  fine(`ok-cap-${id}`, make(most), `${most} ${what}, the most a pack may have`, { compact: true });
+  emit(`cap-${id}`, minimal, { doc: make(most + 1), compact: true, expect: { ...refuses('schema', `${most + 1} ${what}, one over the cap (hash recomputed)`), since: '0.2' } });
+}
+fine('ok-cap-variants', grid([64]), '64 variants, the most a pack may have, from one modifier with 64 contexts', { compact: true });
+emit('cap-variants', minimal, { doc: grid([5, 13]), compact: true, expect: { ...refuses('schema', '65 variants, one over the cap, for every combination of two modifiers (hash recomputed)'), since: '0.2' } });
+// made by the runner in a temporary copy, since neither belongs in a repository
+emit('document-too-large', minimal, { doc: M, rehash: false, expect: { ...refuses('schema', 'Spaces after the document take it one byte over the 4 MiB limit; refused before it is read'), make: [{ from: 'compiled.json', to: 'compiled.json', padTo: 4194305 }] } });
+emit('asset-linked', minimal, { doc: M, rehash: false, expect: { ...refuses('integrity', 'An asset that is a symbolic link to a file outside the pack, with the right content'), link: 'preview/layout.svg' } });
+// what 0.2 adds, used well
+const licence = Buffer.from('A licence text.\n');
+emit('ok-0.2', minimal, { extra: [['license.txt', licence]], doc: mutate2((d) => {
+  d.variants.default['app.icerom.round'] = { type: 'dimension', value: px(9999), relative: { value: 50, unit: '%' } };
+  d.animations = { 'motion.enter': animation({ reduced: 'motion.fade', trigger: 'card.appear' }), 'motion.fade': animation() };
+  d.effects = { 'motion.glow': effect({ fallback: 'motion.fade', parameters: { blur: 24, soft: true, tint: black, edge: 'color.accent' } }) };
+  d.licenseFiles = [{ path: 'license.txt', hash: `sha256:${sha(licence)}`, bytes: licence.length }];
+}), expect: { accepts: true, why: 'A 0.2 pack with a relative length, animations, an effect with every kind of parameter, and a licence file (hash recomputed)' } });
+// what 0.2 ties down
+bad('coverage-given-missing', mutate2((d) => { delete d.coverage.given; }), 'A 0.2 pack that does not say which roles it gives each receiver');
+bad('coverage-given-receiver-missing', mutate2((d) => { delete d.coverage.given.compose; }), 'A 0.2 pack that leaves one receiver out of that list');
+bad('cap-coverage-given', mutate2((d) => { d.coverage.given.web = contexts(1025); }), '1,025 roles in one list of `coverage.given`, one over the cap');
+bad('coverage-given-in-0.1', mutate((d) => { d.coverage.given = { web: [], qml: [], compose: [] }; }), 'A pack stamped 0.1 with a member only 0.2 has');
+bad('asset-media-wrong', layout((a) => { a.media = 'text/css'; }), 'An SVG whose entry calls it a style sheet');
+bad('role-wrong-type', mutate((d) => { d.variants.default['color.text'] = { type: 'number', value: 1 }; }), 'A shared colour role that holds a number');
+bad('option-unknown-value', mutate((d) => { d.options = { density: 'huge' }; }), "A shared option with a value the vocabulary doesn't have");
+
+// ---------- app profiles ----------
+const example = JSON.parse(fs.readFileSync(path.join(ROOT, 'spec/examples/app-profile.icerom.json'), 'utf8'));
+function profile(id, fn, expect, from = example) {
+  const p = structuredClone(from), dir = path.join(OUT, 'profile', id);
+  fn(p);
+  write(dir, 'profile.json', `${JSON.stringify(p, null, 1)}\n`);
+  write(dir, 'expect.json', `${JSON.stringify({ receiver: p.receiver, since: '0.2', ...expect })}\n`);
+}
+const refusedProfile = (id, fn, why, from) => profile(id, fn, refuses('schema', why), from);
+profile('ok-icerom', () => {}, { accepts: true, why: "The spec's example profile" });
+refusedProfile('css-target-name', (p) => { p.roles['color.text'] = [`--x:${css}`]; }, 'A target name that would end its declaration');
+refusedProfile('css-condition', (p) => { p.contexts.scheme.values.light.condition = '.x{}body'; }, 'A condition with braces');
+refusedProfile('css-condition-list', (p) => { p.contexts.scheme.values.light.condition = '.x,body'; }, 'A condition that is a selector list');
+refusedProfile('css-media', (p) => { p.contexts.preset.values['high-contrast'].media = '(prefers-contrast: more), all'; }, 'A media query with a comma, which means something else beside another condition');
+refusedProfile('css-scope', (p) => { p.web.scopes = [':root&{}body']; }, 'A scope with braces');
+refusedProfile('css-pin-selector', (p) => { p.pins[0].selector = '.x{}body'; }, 'A pin selector with braces');
+refusedProfile('css-unbalanced', (p) => { p.pins[0].selector = '.x[a="b'; }, 'A pin selector whose quote and bracket never close');
+refusedProfile('duplicate-target', (p) => { p.roles['color.text.muted'] = [...p.roles['color.text.muted'], '--r-color-bg']; }, 'Two roles that write one target');
+refusedProfile('colliding-scopes', (p) => { p.web.scopes = [{ template: ':root .app--{scheme}', for: ['scheme', 'input'] }]; p.contexts.input = { source: 'app', values: { gamepad: { condition: '.pad' }, pointer: { condition: '.mouse' } } }; }, "A scope that can't tell one modifier's contexts apart, so two variants would land on one selector");
+refusedProfile('scope-not-root', (p) => { p.web.scopes = ['.app&']; }, 'A scope that does not start at the root element');
+refusedProfile('scope-two-marks', (p) => { p.web.scopes = [':root& .app&']; }, 'A scope with two places for the conditions');
+refusedProfile('motion-fixed-full', (p) => { p.contexts.motion = { source: 'fixed', value: 'full' }; }, "Full motion fixed, against the user's setting (R6)");
+refusedProfile('pin-value-undeclared', (p) => { p.pins[0].values = { '--r-color-bg-elevated': 'app.icerom.color.nope' }; }, 'A pin that names an app token the profile does not declare');
+refusedProfile('css-condition-pseudo-class', (p) => { p.contexts.scheme.values.light.condition = ':hover'; }, 'A condition with a pseudo-class');
+refusedProfile('relative-on-colour', (p) => { p.roles['color.text'] = [{ name: '--r-color-fg', relative: false }]; }, '`relative: false` on a target that takes a colour');
+
+for (const [receiver, app] of [['qml', 'icefin'], ['compose', 'icebreaker']]) {
+  const p = { format: 'icetheme-app-profile', spec: SPEC_VERSION, app, version: '0', receiver, capabilities: { color: 1 }, roles: { 'color.background': ['cs.background'], 'color.text': ['cs.text'] }, contexts: { scheme: { source: 'app' } } };
+  profile(`ok-${receiver}`, () => {}, { accepts: true, why: `A small profile for the ${receiver} receiver` }, p);
+  refusedProfile(`${receiver}-duplicate-target`, (d) => { d.roles['color.text'] = ['cs.background']; }, 'Two roles that write one target', p);
+  refusedProfile(`${receiver}-unknown-role`, (d) => { d.roles['color.nope'] = ['cs.nope']; }, 'A role the format does not have', p);
+}
+
+// ---------- relative lengths on the web (R4) ----------
+const rel = (value, unit, plain) => ({ type: 'dimension', value: px(plain), relative: { value, unit } });
+const ROUND = 'app.icerom.radius.round', TRACK = 'app.icerom.size.tracking', HALF = 'app.icerom.size.half', FIELD = 'app.icerom.radius.field';
+function lengths(id, { variants, modifiers, profile: more, checks, why }) {
+  const doc = mutate2((d) => {
+    const base = d.variants.default;
+    if (modifiers) d.modifiers = modifiers;
+    d.variants = Object.fromEntries(Object.entries(variants).map(([k, tokens]) => [k, { ...base, ...tokens }]));
+  });
+  const p = { format: 'icetheme-app-profile', spec: SPEC_VERSION, app: 'icerom', version: '0', receiver: 'web', capabilities: { color: 1, shape: 1 }, ...more };
+  const dir = path.join(OUT, 'lengths', id);
+  emit(id, minimal, { doc, dir, expect: { receiver: 'web', since: '0.2', checks, why } });
+  write(dir, 'profile.json', `${JSON.stringify(p, null, 1)}\n`);
+}
+lengths('as-given', {
+  variants: { default: { 'radius.card': rel(50, '%', 9999), [TRACK]: rel(1.1, 'em', 18), [HALF]: rel(0.5, 'em', 8), 'radius.small': { type: 'dimension', value: px(4) } } },
+  profile: { roles: { 'radius.card': ['--card'], 'radius.small': ['--small'] }, appTokens: [{ path: TRACK, type: 'dimension', targets: ['--track'] }, { path: HALF, type: 'dimension', targets: ['--half'] }] },
+  checks: [{ contexts: {}, lengths: { '--card': '50%', '--small': '4px', '--track': '1.1em', '--half': '0.5em' } }],
+  why: 'A relative length is written as the pack gives it, and its pixel value is ignored; a plain length stays plain',
+});
+lengths('relative-false-target', {
+  variants: { default: { 'radius.card': rel(50, '%', 9999), [TRACK]: rel(1.1, 'em', 18) } },
+  profile: { roles: { 'radius.card': ['--card', { name: '--card-script', relative: false }] }, appTokens: [{ path: TRACK, type: 'dimension', targets: [{ name: '--track-script', relative: false }, '--track'] }] },
+  checks: [{ contexts: {}, lengths: { '--card': '50%', '--card-script': '9999px', '--track': '1.1em', '--track-script': '18px' } }],
+  why: "`relative: false` belongs to one target: it takes the token's plain value, and the same token's other targets take the relative length",
+});
+const scheme = { contexts: ['dark', 'light'], default: 'dark' };
+lengths('relative-false-pin', {
+  modifiers: { scheme },
+  variants: {
+    default: { [ROUND]: rel(50, '%', 100), [FIELD]: rel(1, 'em', 16) },
+    'scheme=light': { [ROUND]: rel(40, '%', 80), [FIELD]: rel(2, 'em', 32) },
+  },
+  profile: {
+    roles: { 'color.text': ['--text'] },
+    appTokens: [{ path: ROUND, type: 'dimension', targets: ['--round', { name: '--round-script', relative: false }, '--box', { name: '--box-script', relative: false }] }, { path: FIELD, type: 'dimension' }],
+    contexts: { scheme: { source: 'app', values: { dark: { condition: '.dark' }, light: { condition: '.light' } } } },
+    pins: [{ selector: '.signin', contexts: { scheme: 'dark' }, targets: ['--round', '--round-script', '--box', '--box-script'], values: { '--box': FIELD, '--box-script': FIELD }, why: 'a sign-in screen that is always dark, whose fields follow the mode' }],
+  },
+  checks: [
+    { contexts: { scheme: 'light' }, lengths: { '--round': '40%', '--round-script': '80px', '--box': '40%', '--box-script': '80px' } },
+    { contexts: { scheme: 'light' }, pin: 0, lengths: { '--round': '50%', '--round-script': '100px', '--box': '2em', '--box-script': '32px' } },
+    { contexts: { scheme: 'dark' }, pin: 0, lengths: { '--round': '50%', '--round-script': '100px', '--box': '1em', '--box-script': '16px' } },
+  ],
+  why: "`relative: false` holds inside a pin too: for the pinned context's own values, and for a value the pin takes from an app token",
+});
+
+// ---------- the colours drawn (R4), for every receiver ----------
+const srgb = (...components) => ({ colorSpace: 'srgb', components });
+const color = (value) => ({ type: 'color', value });
+function colors(id, doc, checks, why, more = {}) {
+  emit(id, minimal, { doc, dir: path.join(OUT, 'colors', id), expect: { ...more, since: '0.2', checks, why } });
+}
+const SHADES = { default: srgb(0, 0, 0), 'scheme=light': srgb(1, 1, 1), 'preset=high-contrast': srgb(0, 0, 1), 'scheme=light,preset=high-contrast': srgb(1, 0, 0) };
+const background = (contexts, value) => ({ contexts, colors: { 'color.background': value } });
+colors('modifier-order', modes({ preset: P, scheme: S }, KEYS, (k) => ({ 'color.background': color(SHADES[k]) })), [
+  background({}, '#000000'), background({ scheme: 'light' }, '#ffffff'), background({ preset: 'high-contrast' }, '#0000ff'),
+  background({ scheme: 'light', preset: 'high-contrast' }, '#ff0000'), background({ preset: 'high-contrast', scheme: 'light' }, '#ff0000'),
+  background({ scheme: 'sepia', preset: 'high-contrast' }, '#0000ff'), background({ scheme: 'dark', preset: 'high-contrast' }, '#0000ff'), background({ scheme: 'light', preset: 'default' }, '#ffffff'),
+], 'A variant is found by its set of contexts, whatever the order in `modifiers`, in the key or in the request; a context the pack does not have counts as the default, and no key names a context at its default');
+const DRAWN = { a: [{ ...srgb(0, 0.2, 1), hex: '#ff0000' }, '#0033ff'], b: [srgb(0, 0.2, 1), '#0033ff'], c: [{ ...srgb('none', 0.2, 1), hex: '#ff0000' }, '#0033ff'],
+  d: [{ colorSpace: 'srgb-linear', components: [1, 0, 0], hex: '#0000ff' }, '#ff0000'], e: [{ colorSpace: 'display-p3', components: [1, 1, 1], hex: '#ff0000' }, '#ffffff'], f: [{ colorSpace: 'hsl', components: [120, 100, 50], hex: '#ff0000' }, '#00ff00'] };
+colors('components-decide', mutate((d) => { for (const [k, [value]] of Object.entries(DRAWN)) d.variants.default[`app.icerom.${k}`] = color(value); }),
+  [{ contexts: {}, colors: Object.fromEntries(Object.entries(DRAWN).map(([k, [, hex]]) => [`app.icerom.${k}`, hex])) }],
+  "A colour's components are drawn, never its `hex`, which here names another colour or is missing; a component of `none` is 0");
+// converted, a channel of each is far outside 0 to 1, and a mapping that keeps the hue would move the others too
+const WIDE = { a: [{ colorSpace: 'display-p3', components: [0.2, 0.9, 0.3] }, '#00ea24'], b: [{ colorSpace: 'rec2020', components: [0.9, 0.5, 0.1] }, '#ff7a00'], c: [{ colorSpace: 'oklch', components: [0.7, 0.3, 150] }, '#00cb00'] };
+colors('outside-srgb', mutate((d) => { for (const [k, [value]] of Object.entries(WIDE)) d.variants.default[`app.icerom.${k}`] = color(value); }),
+  [{ contexts: {}, colors: Object.fromEntries(Object.entries(WIDE).map(([k, [, hex]]) => [`app.icerom.${k}`, hex])) }],
+  'A colour outside sRGB is converted, then each channel is limited to 0 to 1 on its own', { receiver: ['qml', 'compose'] });
+
+// ---------- the suite's version and files ----------
+const list = (dir) => fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.relative(dir, path.join(e.parentPath, e.name)).split(path.sep).join('/')).sort();
+const suiteAt = path.join(TARGET, 'suite.json'), committed = path.join(ROOT, 'spec/conformance/suite.json');
+const previous = fs.existsSync(suiteAt) ? JSON.parse(fs.readFileSync(suiteAt, 'utf8')) : null;
+const { version } = previous ?? JSON.parse(fs.readFileSync(committed, 'utf8'));
+const fixed = previous && !version.includes('-') ? previous.files : {};
+const caseOf = (f) => f.split('/').slice(0, 3).join('/');
+const taken = new Set(Object.keys(fixed).map(caseOf));
+if (!Object.keys(fixed).length) fs.rmSync(TARGET, { recursive: true, force: true });
+const made = list(OUT).filter((f) => !taken.has(caseOf(`conformance/${f}`)));
+for (const f of made) { fs.mkdirSync(path.dirname(path.join(TARGET, f)), { recursive: true }); fs.copyFileSync(path.join(OUT, f), path.join(TARGET, f)); }
+const samples = path.join(ROOT, 'spec/samples/compiled');
+const hashes = { ...Object.fromEntries([...made.map((f) => [`conformance/${f}`, path.join(TARGET, f)]), ...list(samples).map((f) => [`samples/compiled/${f}`, path.join(samples, f)])].map(([f, at]) => [f, sha(fs.readFileSync(at))])), ...fixed };
+write(TARGET, 'suite.json', `${JSON.stringify({ format: 'icetheme-conformance-suite', version, spec: '0.2', protocol: 1, note: 'The version is the suite\'s own. `files` holds the SHA-256 of every file, by its path in spec/; once the version is no draft, none of them changes and cases are only added.', files: Object.fromEntries(Object.entries(hashes).sort(([a], [b]) => (a < b ? -1 : 1))) }, null, 1)}\n`);
+fs.rmSync(OUT, { recursive: true, force: true });
+const count = (kind) => new Set(Object.keys(hashes).filter((f) => f.startsWith(`conformance/${kind}/`)).map(caseOf)).size;
+console.log(`conformance suite ${version}: ${vectors.length} JCS vectors, ${count('load')} load, ${count('profile')} profile, ${count('lengths')} length and ${count('colors')} colour cases -> ${path.relative(ROOT, TARGET) || TARGET}${Object.keys(fixed).length ? ` (${new Set(made.map((f) => caseOf(`conformance/${f}`))).size} added)` : ''}`);

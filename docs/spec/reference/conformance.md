@@ -1,8 +1,8 @@
 # Conformance
 
-_Spec 0.1 draft · reference · status: started_
+_Spec 0.2 draft · reference · status: started (the core is in place; per-receiver cases come with each receiver)_
 
-**Defined by:** [`spec/samples/`](../../../spec/samples/), [`scripts/validate-spec.mjs`](../../../scripts/validate-spec.mjs) (`npm run validate`) · **Guide:** [Conformance](../guide.md#conformance) · plan §6.4
+**Defined by:** [`spec/samples/`](../../../spec/samples/), [`spec/conformance/`](../../../spec/conformance/), [`scripts/conformance.mjs`](../../../scripts/conformance.mjs) (`npm run conformance`), [`scripts/validate-spec.mjs`](../../../scripts/validate-spec.mjs) (`npm run validate`) · **Guide:** [Conformance](../guide.md#conformance) · plan §6.4
 
 One suite, run against all three receivers. **A spec item counts as done only when its reference page, guide section and conformance tests exist.**
 
@@ -15,11 +15,33 @@ One suite, run against all three receivers. **A spec item counts as done only wh
 | The spec's own data checked against its schemas and against itself | `npm run validate` | in place |
 | Compiled packs made from the samples | `icetheme compile` (the tests compile `minimal` and `full`; compiled packs are not committed, they are rebuilt) | in place |
 | Compiled-pack fixtures receivers must refuse (`hash-mismatch`, `asset-mismatch`) | `spec/samples/compiled/*` with `expect.json` `{refuses}` | in place |
+| **Canonical-JSON vectors** (G17): RFC 8785's number examples and more, string escapes, member order, a compiled pack's hash input, the deepest nesting allowed, and lone surrogates and deeper nesting that must be refused; each with its canonical form and SHA-256 | `spec/conformance/jcs-vectors.json` | in place (0.2) |
+| **Load cases** (G10): compiled packs a receiver must accept (`ok-*`) or refuse | `spec/conformance/load/` | in place (0.2) |
+| **Profile cases** (0.2): app profiles a receiver must accept (`ok-*`) or refuse. The web's cover CSS in a name, condition, media query, scope or selector, one target written twice, scopes that can't tell contexts apart, and full motion fixed; QML and Compose have a few each | `spec/conformance/profile/` | in place (0.2) |
+| **Length cases** (0.2, web): a pack, a profile and the text the web receiver writes into each dimension target: a relative length as given, `relative: false` on a target, and `relative: false` under a pin | `spec/conformance/lengths/`, `expect.json` `{receiver, checks: [{contexts, pin?, lengths}], why}` | in place (0.2) |
+| **Colour cases** (0.2, every receiver): a pack and the colours drawn for some of its tokens: variants found by their set of contexts, components drawn instead of `hex`, and colours outside sRGB (QML and Compose) | `spec/conformance/colors/`, `expect.json` `{checks: [{contexts, colors}], why}` | in place (0.2) |
+| The suite's version and the SHA-256 of every file in it | `spec/conformance/suite.json` | in place (0.2) |
 | Expected applied values per receiver | per sample, per receiver | Phase 4 |
 | Expected fit reports per receiver and test profile | per sample, per receiver | Phase 4 |
 | Expected refusals per receiver | per hostile sample | Phase 4 |
 
-## `expect.json`
+The load cases that must be refused cover:
+
+- **The bytes:** a document cut short, not UTF-8, with a byte-order mark, over the size limit, with a name twice (plain and escaped), with a lone surrogate, or nested thousands of levels deep.
+- **The shape:** the wrong root or format, a missing hash or variants, a malformed hash or variant key, an unknown member, tokens of the wrong shape or type, a reference left in, an unknown option value, `coverage.given` missing from a 0.2 pack or present in a 0.1 one.
+- **Text that would reach CSS** (`css-*`) in each place a receiver might write it, and five strings that end in a line feed (`newline-*`), which `$` in some regular expressions lets through.
+- **Names that lead nowhere** (receiver standard R2): `reduced`, `fallback`, an action's animation, a modifier's default, an overlay's key, an animation or effect called `none`, and variants missing, too many, with their pairs in mixed order or with a context at its default spelled out. Packs that must be accepted show where the list ends: an animation named in braces, a sound, a music slot or a preference's modifier the pack doesn't have, an alternative at rest, a fallback that moves.
+- **The caps** on modifiers, variants, animations and effects, each at the limit (accepted) and one over, and one role too many in `coverage.given`.
+- **The spec version and the hash.**
+- **Assets:** a path that leaves the pack or breaks the path rule, a wrong `media`, and a file that is missing, linked, of another size, or of the right size with one byte changed. In the cases for the three limits (one asset, all together, their number, the last two also with one file named again and again), every file is there with the size and hash its entry gives, so only the limit can refuse the pack.
+
+Each is wrong in one way only, with its hash made right again where that is possible, so a receiver that lacks the check accepts the pack.
+
+## The suite's version
+
+The suite has a version of its own (`version` in `suite.json`), apart from the spec's. While it is a draft, `scripts/make-conformance.mjs` rebuilds the cases from the current compiler, and a test checks that the committed copy matches. **Once it is no draft, no file in the suite changes**: a test checks every file against its SHA-256 in `suite.json`, and the generator only adds cases it doesn't hold yet. A case that tests a rule already in the spec may be added, with a new suite version, under the same spec version (receiver standard §2).
+
+## `expect.json` of a sample pack
 
 `{state, trust, fails}`: the pack state the checker judges it in (`draft`, `submitted`, …), the trust level, and the exact list of rule ids that must report an error. A good sample has `fails: []`.
 
@@ -31,10 +53,70 @@ One suite, run against all three receivers. **A spec item counts as done only wh
 
 `npm test` runs the same sample checks plus the compiled fixtures, compilation, fit reports and the compiler's unit tests. The sample assets are rebuilt by `scripts/make-sample-assets.mjs` (sounds) and `scripts/make-sample-font.py` (the CC0 test font).
 
+## The harness protocol (0.2, protocol 1)
+
+Every receiver ships a **harness**: a command that loads compiled packs the way the receiver does and answers questions about the result. The runner, `node scripts/conformance.mjs --harness "<command>"`, starts it and talks to it over stdin and stdout, **one JSON object per line** each way. Each request has an `id` that the response repeats, and requests are answered in order.
+
+**A line ends at a line feed (0x0A) and nowhere else.** JSON may hold U+2028 and U+2029 unescaped, and some line readers end a line there too (Node 24's `readline` does), which cuts a request in half. One vector (`string-controls`) holds both characters, so a harness that reads lines that way fails.
+
+| Request | Response |
+| --- | --- |
+| `{"id", "op": "hello"}` | `{"id", "protocol": 1, "receiver": "web" \| "qml" \| "compose", "spec": ["0.1", "0.2"], "files"?: false}`. `spec` lists the minors the receiver declares, always with `"0.1"`. `files: false` says that it reads packs over HTTP and sees no file system. (The reference harness says `"receiver": "reference"`.) |
+| `{"id", "op": "canonicalize", "json": "<JSON text>"}` | `{"id", "canonical": "<RFC 8785 form>"}`, or `{"id", "refused": "<why>"}` for a text that isn't the strict JSON a compiled pack must be |
+| `{"id", "op": "load", "compiled": "<absolute path to compiled.json>", "trust": "untrusted"}` | `{"id", "outcome": "accepted" \| "refused", "refusals": ["<rule id>", …]}`. It is `accepted`, not `applied`, because nothing is drawn |
+| `{"id", "op": "profile", "profile": "<absolute path to profile.json>"}` | As for `load`: `accepted` when the profile may be used, else `refused`. A receiver whose app checks its profile at build time answers with that check (`icetheme profile-check`) |
+| `{"id", "op": "lengths", "compiled": "<path>", "profile": "<path>", "contexts": {"scheme": "light"}, "pin"?: 0}` | `{"id", "lengths": {"--card": "50%", …}}`: the text the receiver writes into each target of a `dimension` token for these contexts, or, with `pin` (an index into the profile's `pins`), inside that pin. Web only, **provisional** |
+| `{"id", "op": "colors", "compiled": "<path>", "contexts": {"scheme": "light"}, "tokens": ["color.background", …]}` | `{"id", "colors": {"color.background": "#0033ff", …}}`: what the receiver draws for each of these tokens in these contexts, as lowercase `#rrggbb` in sRGB. Every receiver, **provisional** |
+
+A `load` reads the file's bytes itself, the way the receiver would (assets sit beside `compiled.json`), and runs R2. A case passes when:
+
+- `accepts` cases come back `accepted`, with no refusals;
+- `refuses` cases come back `refused`, and `refusals` includes the expected rule id. It may hold more, since a receiver may report every problem (receiver standard R2 says which check names which rule);
+- every vector's `canonical` matches, and the runner checks its SHA-256; a vector to refuse comes back with `refused` and its reason;
+- `lengths` come back exactly as expected, no target more or less;
+- `colors` name the tokens asked for, no more or fewer, each channel within one step (of 255) of the expected value.
+
+**What `lengths` holds.** The targets of the profile's roles and app tokens that take a `dimension` value from the pack or from the profile's fallback. Numbers are written as RFC 8785 writes them, with the unit right after (`0.5em`). It leaves out:
+
+- derived targets, aliases and the `--ice-` names;
+- targets the app keeps (`keepAppValues`);
+- with `pin`, the targets the pin doesn't list.
+
+**How `colors` is written.** As receiver standard R4 says for a receiver that draws in sRGB: convert the components to gamma-encoded sRGB, limit each channel to 0–1, multiply by 255 and round to the nearest whole number. One step of difference is allowed. Every colour in the cases is opaque. The case with colours outside sRGB (`outside-srgb`) is for QML and Compose only, since a browser may use its own mapping; a receiver that can draw wider colours answers with what it would draw on an sRGB screen.
+
+**`lengths` and `colors` are provisional in protocol 1.** One operation for all applied values, on every receiver, may replace them in protocol 2. The cases stay.
+
+**Each case runs in a folder of its own** whose name says nothing, without its `expect.json`, so a harness can't tell what is expected. The runner makes there what doesn't belong in a repository: `make` in `expect.json` copies a file, once or many times, and pads it with spaces to a size, and `link` replaces an asset with a symbolic link.
+
+**Only the runner skips a case, and it always says why.** It prints each skipped case with its reason and counts them beside the passes. There are three reasons:
+
+- `receiver` in `expect.json`: the case is for another receiver, or for those in a list. The reference harness answers for all of them;
+- `since`: the case tests a rule of 0.2, and the harness declares only 0.1;
+- `link`: the harness says `files: false`.
+
+A harness can't skip: an answer without the result fails.
+
+**What fails, and what stops the run:**
+
+- No answer within 30 seconds (`--timeout`), a crash, a line that isn't JSON or the wrong `id` fails that case. The harness is started again for the next one. If it doesn't start again, every case left fails.
+- `hello` has three minutes, since a browser or a JVM may have to start. Without a valid `hello` nothing is tested, and the runner ends with exit code 2. It does the same for an argument it doesn't know or one without a value, so `--harness "$UNSET"` never tests the reference harness by mistake. `--receiver qml` also checks that the harness says it is that receiver.
+- When the cases are done, the runner closes the harness's input, waits ten seconds and stops what is still running. It notes a harness that had to be stopped or ended with an error.
+
+`--only <text>` runs the cases whose id holds that text, for work on one of them. That says nothing about conformance, and the runner notes it.
+
+Later protocol versions add operations for applied values, fit reports and reserved commands.
+
+`scripts/harness-reference.mjs` is the **reference harness**: the compiler's own R2 behind this protocol. `npm test` and CI run the whole core against it, so the suite itself is proven before any receiver meets it. Other tests break its answers on purpose and check that the runner fails them.
+
+**Strict JSON.** A compiled pack must be UTF-8 with no byte-order mark, and must hold no member name twice in one object, compared after unescaping. Parsers disagree about duplicate names (JSON.parse keeps the last), so one document could mean two things to two readers. It must also hold no lone surrogate and nest no deeper than 32 levels. The compiler reads pack sources the same way.
+
+**Token shapes.** From 0.2 the compiled-pack schema ties each token's value to its type: a colour object for `color`; a value and unit (`px`, `rem`, `dp` or `sp`) for `dimension`; no references left anywhere.
+
 ## Receiver harnesses (Phase 4)
 
 | Receiver | Harness |
 | --- | --- |
+| reference | `scripts/harness-reference.mjs`: the compiler's own checks (proves the suite) |
 | web | A browser in a lab guest, reading computed styles and `data-ice-command` elements |
 | qml | Qt Quick Test |
 | compose | JVM tests |

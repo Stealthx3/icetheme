@@ -1,0 +1,1 @@
+{"refuses":["schema"],"why":"Spaces after the document take it one byte over the 4 MiB limit; refused before it is read","make":[{"from":"compiled.json","to":"compiled.json","padTo":4194305}]}

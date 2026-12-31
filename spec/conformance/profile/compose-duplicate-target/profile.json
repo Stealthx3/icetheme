@@ -1,0 +1,23 @@
+{
+ "format": "icetheme-app-profile",
+ "spec": "0.2.0",
+ "app": "icebreaker",
+ "version": "0",
+ "receiver": "compose",
+ "capabilities": {
+  "color": 1
+ },
+ "roles": {
+  "color.background": [
+   "cs.background"
+  ],
+  "color.text": [
+   "cs.background"
+  ]
+ },
+ "contexts": {
+  "scheme": {
+   "source": "app"
+  }
+ }
+}

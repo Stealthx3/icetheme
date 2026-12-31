@@ -31,6 +31,19 @@ export function variantFor(doc: any, ctx: Contexts): string | undefined {
   return Object.keys(doc.variants ?? {}).find(same);
 }
 
+/** The same for a pack that passed R2, which always has the variant. */
+export function variantAt(doc: any, ctx: Contexts): string {
+  const key = variantFor(doc, ctx);
+  if (key === undefined) throw new Error('the pack has no variant for these contexts; R2 refuses such a pack');
+  return key;
+}
+
+/** What a receiver draws from for these contexts: the variant's tokens, with the receiver's overlay on top (R4). */
+export function tokensAt(doc: any, receiver: string, ctx: Contexts): Record<string, any> {
+  const key = variantAt(doc, ctx);
+  return { ...doc.variants[key], ...(doc.overlays?.[receiver]?.[key] ?? {}) };
+}
+
 const TRANSFORMS = ['translateX', 'translateY', 'scale', 'rotate'];
 const IDENTITY: Record<string, number> = { scale: 1, rotate: 0 };
 const isIdentity = (k: string, v: any) => (k === 'translateX' || k === 'translateY' ? (v?.value ?? 0) === 0 : v === undefined || v === IDENTITY[k]);

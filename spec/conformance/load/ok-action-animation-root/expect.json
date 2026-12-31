@@ -1,0 +1,1 @@
+{"accepts":true,"since":"0.2","why":"The same with a final `.$root`, which is not part of the id either (hash recomputed)"}

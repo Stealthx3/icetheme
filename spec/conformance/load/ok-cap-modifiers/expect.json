@@ -1,0 +1,1 @@
+{"accepts":true,"since":"0.2","why":"64 modifiers, each with one context, the most a pack may have (hash recomputed)"}

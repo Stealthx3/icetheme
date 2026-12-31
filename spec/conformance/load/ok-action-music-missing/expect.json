@@ -1,0 +1,1 @@
+{"accepts":true,"since":"0.2","why":"An action plays a music slot the pack has no file for, so the app's own music plays (hash recomputed)"}
