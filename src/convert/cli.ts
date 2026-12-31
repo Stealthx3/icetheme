@@ -5,6 +5,8 @@
 //
 //   icetheme-convert icerom --repo <romm-themeable> --ref <commit> --profile profiles/icerom.json --out <dir>
 //       [--pack <built-in id>]        a built-in pack; without it, IceRom's stock look ("icerom-default")
+//       --license <spdx>               the converted pack's licence (required: an app's themes and art may differ)
+//       [--license-file <repo path>]   the licence text in the app repository, written as license.txt
 //       [--expected <file.json>]      also write what IceRom draws for every target, for the fidelity test
 import fs from 'node:fs';
 import path from 'node:path';
@@ -41,6 +43,9 @@ export function iceRomStock(repo: string, ref: string): IceRomStock {
   return { ref, catalog, vuetify };
 }
 
+/** RomM's own credit: its licence names no copyright holder beyond the project and its contributors. */
+export const STOCK_CREDIT = 'RomM is free software under the GNU Affero General Public License v3.0; copyright the RomM contributors. These files are unmodified.';
+
 /** IceRom's stock look as a theme: no token changes, RomM's own sign-in art. */
 export const STOCK_THEME: IceRomTheme = {
   id: 'icerom-default', name: 'IceRom', version: '1.0.0', author: 'IceRom',
@@ -52,8 +57,8 @@ export function main(argv: string[]): number {
   let parsed;
   try { parsed = parse(argv); } catch (e) { console.error((e as Error).message); return 2; }
   const { args, flags } = parsed;
-  if (args[0] !== 'icerom' || !flags.repo || !flags.ref || !flags.profile || !flags.out) {
-    console.error('usage: icetheme-convert icerom --repo <dir> --ref <commit> --profile <profile.json> --out <dir> [--pack <id>] [--expected <file>]');
+  if (args[0] !== 'icerom' || !flags.repo || !flags.ref || !flags.profile || !flags.out || !flags.license) {
+    console.error('usage: icetheme-convert icerom --repo <dir> --ref <commit> --profile <profile.json> --out <dir> --license <spdx> [--license-file <repo path>] [--pack <id>] [--expected <file>]');
     return 2;
   }
   const { repo, ref } = flags;
@@ -66,7 +71,16 @@ export function main(argv: string[]): number {
     theme = JSON.parse(gitShow(repo, ref, `${dir}/theme.json`).toString('utf8'));
     read = (rel) => gitShow(repo, ref, `${dir}/${rel}`);
   } else { theme = STOCK_THEME; read = (rel) => gitShow(repo, ref, rel); }
-  const r = convertIceRom(theme, stock, profile, read);
+  const r = convertIceRom(theme, stock, profile, read, {
+    license: flags.license,
+    ...(flags['license-file'] ? { licenseText: gitShow(repo, ref, flags['license-file']) } : {}),
+    source: {
+      app: flags.pack ? `IceRom's built-in pack ${flags.pack}` : 'RomM, as carried in IceRom (romm-themeable)',
+      repository: 'https://github.com/Stealthx3/romm-themeable (RomM upstream: https://github.com/rommapp/romm)',
+      ref: execFileSync('git', ['-C', repo, 'rev-parse', '--verify', `${ref}^{commit}`], { encoding: 'utf8' }).trim(),
+      ...(flags.pack ? {} : { credit: STOCK_CREDIT }),
+    },
+  });
   for (const n of r.notes) console.log(`note    ${n}`);
   for (const p of r.problems) console.log(`problem ${p}`);
   const out = path.resolve(flags.out);

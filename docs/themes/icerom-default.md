@@ -23,14 +23,18 @@ The profile covers every token any of the ten built-ins changes (57), so the sam
 ## Converting
 
 ```bash
-npm run convert -- icerom --repo ../romm-themeable --ref e1ca4a757 --profile profiles/icerom.json --out packs/icerom-default --expected test/fixtures/icerom-stock-e1ca4a757.json
+npm run convert -- icerom --repo ../romm-themeable --ref e1ca4a757 --profile profiles/icerom.json --out packs/icerom-default --license AGPL-3.0-only --license-file LICENSE --expected test/fixtures/icerom-stock-e1ca4a757.json
 ```
 
 The converter (`src/convert/`) reads the profile backwards. For each target it takes the value IceRom shows in each scheme: the theme's own, else IceRom's stock value. It refuses when a role's targets disagree, or when a value can't be written exactly. The stock look converts with no problems. It writes `tokens/base` (values both schemes share), `tokens/dark` and `tokens/light` with a `scheme` resolver (dark is the default, as in RomM), and records the value IceRom draws for every target in the fixture.
 
+## Licence
+
+The pack ships two of RomM's files, its sign-in art, so it is AGPL-3.0-only. Beside it are `license.txt`, the AGPL-3.0 text from RomM's repository, and `notice.txt`, which names the files, their source (romm-themeable at the full commit, RomM upstream) and RomM's credit. The converter takes the licence as an input (`--license`, and `--license-file` for the text) and refuses to run without it, because an IceRom theme's licence is not always RomM's. It writes the notice from the files it actually copies. The compiled pack doesn't carry these two files yet (exchange row 8, with row 2).
+
 ## Results
 
-- **Fidelity (by values):** compiled with IceRom's profile, all 81 targets give IceRom's own value in both schemes, within half an 8-bit colour step (`test/convert-icerom.test.ts`). Converting again from romm-themeable gives the same files byte for byte (the test runs when the repository sits beside this one).
+- **Fidelity (by values, not yet on screen):** compiled with IceRom's profile, all 81 targets give IceRom's own value in both schemes, within half an 8-bit colour step (`test/convert-icerom.test.ts`). The recorded values are read with the converter's own parser, so 13 more are written by hand from IceRom's sources and checked without it: a translucent colour in each scheme, hex colours, `transparent`, a shadow, the easing, a duration, the font list, a type size, a radius and two Vuetify colours as `R,G,B`. No stock target has a two-layer shadow, so the parser's handling of one has its own test. Converting again from romm-themeable gives the same files byte for byte (the test runs when the repository sits beside this one).
 - **Fit report** (`icetheme fit … --profile profiles/icerom.json`): `needs-review`, with 8 groups applied and 5 adapted. Each adapted group is a role IceRom has no variable for: `color.scrim`, `color.text.on-accent`, `color.accent.subtle`, `color.state.selected`, `opacity.disabled`. IceRom also keeps its own focus-ring width per input mode. No fixed-pair findings: white on the accent is 3.89:1 (dark) and above 3 (light).
 - **Checker:** 0 errors at `draft`, 12 `contrast` warnings, all measured against IceRom's translucent surfaces as if they were opaque (exchange row 3, a checker fault). Composited over the background:
   - every dark-scheme pair passes (text 17.58:1, focus 4.48:1, status 5.46–10.53:1);

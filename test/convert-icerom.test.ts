@@ -63,6 +63,45 @@ test('no visible change: every target gets IceRom\'s own value in both schemes',
   }
 });
 
+// Written by hand from romm-themeable e1ca4a757 (frontend/src/v2/styles/tokens.css and styles/themes.ts),
+// not through the converter's parser, so a parser fault can't pass on both sides.
+const BY_HAND: [string, 'default' | 'scheme=light', (v: any) => unknown, unknown][] = [
+  ['color.surface', 'default', (v) => v, { colorSpace: 'srgb', components: [1, 1, 1], alpha: 0.07 }],                      // rgba(255, 255, 255, 0.07)
+  ['color.surface', 'scheme=light', (v) => v, { colorSpace: 'srgb', components: [0, 0, 0], alpha: 0.035 }],               // rgba(0, 0, 0, 0.035)
+  ['color.background', 'scheme=light', (v) => v.components.map((x: number) => Math.round(x * 255)), [245, 245, 250]],    // #f5f5fa
+  ['color.status.error', 'default', (v) => v.components.map((x: number) => Math.round(x * 255)), [255, 80, 80]],         // #ff5050
+  ['app.icerom.color.title-shadow', 'scheme=light', (v) => v.alpha, 0],                                                   // transparent
+  ['shadow.low', 'default', (v) => [v.offsetX, v.offsetY, v.blur, v.spread].map((d: any) => d.value).concat(v.color.alpha), [0, 2, 8, 0, 0.2]], // 0 2px 8px rgba(0, 0, 0, 0.2)
+  ['motion.easing.standard', 'default', (v) => v, [0.22, 1, 0.36, 1]],                                                    // cubic-bezier(0.22, 1, 0.36, 1)
+  ['motion.duration.medium', 'default', (v) => v, { value: 220, unit: 'ms' }],                                            // 220ms
+  ['font.body', 'default', (v) => v, ['Twemoji Country Flags', 'Segoe UI', '-apple-system', 'BlinkMacSystemFont', 'system-ui', 'Inter', 'Roboto', 'sans-serif']],
+  ['type.display', 'default', (v) => v.fontSize, { value: 32, unit: 'px' }],                                              // --r-font-size-3xl: 32px
+  ['radius.card', 'default', (v) => v, { value: 14, unit: 'px' }],                                                        // 14px
+  ['app.icerom.vuetify.primary', 'default', (v) => v.components.map((x: number) => Math.round(x * 255)).join(','), '139,116,232'], // Vuetify dark primary #8B74E8, written as R,G,B
+  ['app.icerom.vuetify.background', 'scheme=light', (v) => v.components.map((x: number) => Math.round(x * 255)).join(','), '242,244,248'], // light background #F2F4F8
+];
+
+test('no visible change, by hand: values written from IceRom\'s sources without the parser', () => {
+  const c = compiled();
+  for (const [path, key, pick, want] of BY_HAND) {
+    const tok = c.variants[key][path];
+    assert.ok(tok, `${path} missing in ${key}`);
+    const got = pick(tok.value);
+    if (want && typeof want === 'object' && !Array.isArray(want)) for (const [k, v] of Object.entries(want)) assert.deepEqual((got as any)[k], v, `${path} ${key} ${k}`);
+    else assert.deepEqual(got, want, `${path} ${key}`);
+  }
+});
+
+test('a two-layer shadow parses layer by layer (no stock IceRom target has one)', () => {
+  const s = parseShadow('0 1px 2px rgba(0, 0, 0, 0.3), inset 0 8px 24px #000')!;
+  assert.deepEqual(s.map((l) => [l.offsetY.value, l.blur.value, l.color.alpha ?? 1, !!l.inset]), [[1, 2, 0.3, false], [8, 24, 1, true]]);
+});
+
+test('the converter refuses to run without a licence', async () => {
+  const { convertIceRom } = await import('../src/convert/icerom.ts');
+  assert.throws(() => convertIceRom({ id: 'x', name: 'X' }, { ref: 'r', catalog: [], vuetify: { dark: {}, light: {} } }, profile, () => Buffer.alloc(0), undefined as any), /licence/);
+});
+
 test('the sign-in screen stays dark: the pin\'s targets have dark values', () => {
   const c = compiled();
   for (const t of profile.pins[0].targets) {
@@ -75,9 +114,14 @@ test('the sign-in screen stays dark: the pin\'s targets have dark values', () =>
 const repo = path.resolve(ROOT, '../romm-themeable');
 test('converting again from romm-themeable gives the same pack (when the repository is beside this one)', async (t) => {
   if (!fs.existsSync(path.join(repo, '.git'))) { t.skip('romm-themeable is not checked out beside icetheme'); return; }
-  const { iceRomStock, STOCK_THEME, gitShow } = await import('../src/convert/cli.ts');
+  const { iceRomStock, STOCK_THEME, STOCK_CREDIT, gitShow } = await import('../src/convert/cli.ts');
   const { convertIceRom } = await import('../src/convert/icerom.ts');
-  const r = convertIceRom(STOCK_THEME, iceRomStock(repo, fixture.ref), profile, (rel) => gitShow(repo, fixture.ref, rel));
+  const { execFileSync } = await import('node:child_process');
+  const full = execFileSync('git', ['-C', repo, 'rev-parse', '--verify', `${fixture.ref}^{commit}`], { encoding: 'utf8' }).trim();
+  const r = convertIceRom(STOCK_THEME, iceRomStock(repo, fixture.ref), profile, (rel) => gitShow(repo, fixture.ref, rel), {
+    license: 'AGPL-3.0-only', licenseText: gitShow(repo, fixture.ref, 'LICENSE'),
+    source: { app: 'RomM, as carried in IceRom (romm-themeable)', repository: 'https://github.com/Stealthx3/romm-themeable (RomM upstream: https://github.com/rommapp/romm)', ref: full, credit: STOCK_CREDIT },
+  });
   assert.deepEqual(r.problems, []);
   for (const [rel, data] of r.files) assert.equal(Buffer.from(data).toString('base64'), fs.readFileSync(path.join(ROOT, 'packs/icerom-default', rel)).toString('base64'), rel);
   assert.deepEqual(JSON.parse(JSON.stringify(r.expected)), fixture.targets);

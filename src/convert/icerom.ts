@@ -49,8 +49,19 @@ export const ASSET_SLOTS: Record<string, string> = {
   '/assets/auth_background_static.svg': 'background.signin.still', '/assets/auth_background_static.png': 'background.signin.still',
 };
 
-export function convertIceRom(theme: IceRomTheme, stock: IceRomStock, profile: any, readFile: (rel: string) => Buffer): ConvertResult {
+/** Where a theme comes from and under what licence: never guessed, since an app's themes and art may differ. */
+export interface ConvertOptions {
+  license: string;                     // SPDX expression for the converted pack
+  licenseText?: Buffer;                // written as license.txt beside the pack
+  source: { app: string; repository: string; ref: string; credit?: string };
+}
+
+export function convertIceRom(theme: IceRomTheme, stock: IceRomStock, profile: any, readFile: (rel: string) => Buffer, opts: ConvertOptions): ConvertResult {
   const problems: string[] = [], notes: string[] = [];
+  const files = new Map<string, string | Buffer>();
+  if (!opts?.license) throw new Error('a licence for the converted pack is required (--license)');
+  const copied: [string, string][] = []; // pack file ← source file
+  const copy = (out: string, rel: string) => { files.set(out, readFile(rel)); copied.push([out, rel]); };
   const catalog = new Map(stock.catalog.map((t) => [t.name, t]));
   /** What IceRom shows for a variable in a scheme: the theme's scheme value, its common value, then IceRom's own. */
   const eff = (name: string, scheme: Scheme): string | null => {
@@ -121,26 +132,29 @@ export function convertIceRom(theme: IceRomTheme, stock: IceRomStock, profile: a
   }
 
   // ---- what isn't tokens ----
-  const files = new Map<string, string | Buffer>();
   const slots: Record<string, string | string[]> = {};
   for (const [url, rel] of Object.entries(theme.assets ?? {})) {
     const slot = ASSET_SLOTS[url];
     if (!slot) { problems.push(`asset ${url} has no IceTheme slot yet`); continue; }
     if (slots[slot]) { notes.push(`${url}: ${slot} already has ${slots[slot]}; kept the first`); continue; }
     const out = `assets/${slot.replace(/\./g, '-')}${rel.slice(rel.lastIndexOf('.')).toLowerCase()}`;
-    files.set(out, readFile(rel));
+    copy(out, rel);
     slots[slot] = out;
   }
   for (const kind of ['missing', 'unmatched'] as const) {
     const list = theme.covers?.[kind];
     if (!list?.length) continue;
-    slots[`cover.${kind}`] = list.map((rel, i) => { const out = `assets/cover-${kind}-${i + 1}${rel.slice(rel.lastIndexOf('.')).toLowerCase()}`; files.set(out, readFile(rel)); return out; });
+    slots[`cover.${kind}`] = list.map((rel, i) => { const out = `assets/cover-${kind}-${i + 1}${rel.slice(rel.lastIndexOf('.')).toLowerCase()}`; copy(out, rel); return out; });
   }
   if (Object.keys(theme.rootFiles ?? {}).length) problems.push('rootFiles (tab and app icons) have no IceTheme slot yet');
   if (theme.pwa?.themeColor) problems.push('pwa.themeColor (the browser bar colour) has no IceTheme target yet');
   if (theme.fonts?.length) problems.push('fonts: not converted yet (the next theme that ships one adds it)');
   let extensions: Record<string, string[]> | undefined;
-  if (theme.extraCss) { files.set('extensions/web/extra.css', readFile(theme.extraCss)); extensions = { web: ['extensions/web/extra.css'] }; }
+  if (theme.extraCss) {
+    copy('extensions/web/extra.css', theme.extraCss);
+    extensions = { web: ['extensions/web/extra.css'] };
+    notes.push(`extraCss: the pack carries the theme's raw CSS as extensions/web/extra.css; review it (the checker's CSS sanitizer still applies)`);
+  }
   for (const scope of ['input-key', 'input-pad'] as const) {
     for (const [name, css] of Object.entries(theme.tokens?.[scope] ?? {})) {
       const d = catalog.get(name)?.defaults ?? {};
@@ -164,7 +178,7 @@ export function convertIceRom(theme: IceRomTheme, stock: IceRomStock, profile: a
   const manifest: Record<string, unknown> = {
     $schema: '../../spec/schema/theme.schema.json', spec: '0.1.0-draft', id: theme.id, name: theme.name, version: semver(theme.version),
     ...(theme.description ? { description: theme.description.slice(0, 500) } : {}),
-    author: { name: theme.author ?? 'IceRom' }, license: 'AGPL-3.0-only',
+    author: { name: theme.author ?? 'IceRom' }, license: opts.license,
     ...(theme.tags?.length ? { tags: theme.tags.filter((t) => /^[a-z0-9-]{1,32}$/.test(t)).slice(0, 16) } : {}),
     targets: { receivers: ['web'], apps: ['icerom'] },
     resolver: 'pack.resolver.json',
@@ -173,6 +187,21 @@ export function convertIceRom(theme: IceRomTheme, stock: IceRomStock, profile: a
     preview: { layout: 'preview/layout.svg' },
   };
   files.set('theme.json', json(manifest));
+  if (opts.licenseText) files.set('license.txt', opts.licenseText);
+  if (copied.length) {
+    const { app, repository, ref, credit } = opts.source;
+    files.set('notice.txt', [
+      `${theme.name} (${theme.id}): files copied from ${app}`,
+      '',
+      `Source: ${repository}, commit ${ref}`,
+      `Licence: ${opts.license}${opts.licenseText ? ' (full text in license.txt)' : ''}`,
+      ...(credit ? ['', credit] : []),
+      '',
+      'Files:',
+      ...copied.map(([out, rel]) => `  ${out}  <-  ${rel}`),
+      '',
+    ].join('\n'));
+  }
   return { files, expected: exp, problems, notes };
 }
 
