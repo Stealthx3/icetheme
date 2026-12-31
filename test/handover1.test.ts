@@ -351,9 +351,12 @@ test('triggers, animation hooks, effect parameters and the pack id hold no free 
   assert.notEqual(problems(source({ a: evil })), '');
   assert.notEqual(problems(source({ [evil]: 1 })), '');
   assert.notEqual(problems(source({}, evil)), '');
+  const many = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`p${i}`, i]));
+  assert.equal(problems(source(many(16))), '');
+  assert.notEqual(problems(source(many(17))), '');
   assert.match(problems(source({ a: '{font.body}' })), /refers to a fontFamily/);
   assert.notEqual(problems(source({ a: '{color.nope}' })), '');
-  for (const fn of [(d: any) => { d.effects['fx.glow'].parameters.a = evil; }, (d: any) => { d.effects['fx.glow'].parameters[evil] = 1; }, (d: any) => { d.effects['fx.glow'].parameters.a = { x: evil }; }, (d: any) => { d.animations.enter.trigger = evil; }, (d: any) => { d.pack.id = evil; }]) {
+  for (const fn of [(d: any) => { d.effects['fx.glow'].parameters.a = evil; }, (d: any) => { d.effects['fx.glow'].parameters[evil] = 1; }, (d: any) => { d.effects['fx.glow'].parameters.a = { x: evil }; }, (d: any) => { d.effects['fx.glow'].parameters = many(17); }, (d: any) => { d.animations.enter.trigger = evil; }, (d: any) => { d.pack.id = evil; }]) {
     const d = structuredClone(compiled); fn(d);
     assert.ok(verifyCompiled(d).some((p) => p.rule === 'schema'), String(fn));
   }

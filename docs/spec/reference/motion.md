@@ -29,7 +29,7 @@ Policy limits: at most 3 flashes a second (WCAG 2.3.1, rule `flash`), at most 10
 
 An engine effect **rides on a `number` token** whose value is the effect's intensity (0–1); `$extensions["org.icesuite.effect"]` gives `use` (a registered name such as `glass`, `crt`, `shimmer`, `parallax`, or `app.<app>.<name>`), `parameters`, `fallback` (another effect, an animation, or `none`) and `cost`. Effects are drawn by the receiver's own code, never the pack's. Family `effects`, **trusted and above**.
 
-**0.2:** a parameter is a number, a boolean, a colour, or a reference to a `color`, `number`, `dimension` or `duration` token (`"tint": "{color.accent}"`). Free text is refused.
+**0.2:** a parameter is a number, a boolean, a colour, or a reference to a `color`, `number`, `dimension` or `duration` token (`"tint": "{color.accent}"`). Free text is refused, and an effect has at most 16 parameters.
 
 ## Motion libraries
 
