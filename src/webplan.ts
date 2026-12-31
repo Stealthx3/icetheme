@@ -16,7 +16,7 @@
 import { selectableContexts, type ReceiverLike } from './fit.ts';
 import { isGeneric } from './check/index.ts';
 import { targetsOf, isDocumentTarget } from './profile.ts';
-import { modifiersOf, variantFor } from './compiled.ts';
+import { modifiersOf, tokensAt, variantAt } from './compiled.ts';
 import { composite, derive, srgbColor, toSrgb, type Color } from './color.ts';
 
 export interface Block {
@@ -59,13 +59,6 @@ function raise(selector: string, floor: [number, number, number]): string {
 
 /** The highest specificity among the blocks' selectors. */
 const strongest = (blocks: Block[]) => blocks.flatMap((b) => b.selectors.map(specificity)).reduce((a, b) => (atLeast(a, b) ? a : b));
-
-/** The key of the variant for these contexts. A pack without one never gets here: R2 refuses it (`referenceProblems` in compiled.ts). */
-function variantAt(doc: any, ctx: Record<string, string>): string {
-  const key = variantFor(doc, ctx);
-  if (key === undefined) throw new Error('the pack has no variant for these contexts; R2 refuses such a pack');
-  return key;
-}
 
 type Placed = Pick<Block, 'selectors' | 'scopes' | 'media'>;
 
@@ -197,6 +190,37 @@ function fallbackColor(f: any, col: (id: string) => Color | null): Color | null 
   }
 }
 
+/** The chosen contexts, with the ones the profile fixes in place of whatever was chosen. */
+const withFixed = (profile: any, chosen: Record<string, string>): Record<string, string> => ({ ...chosen, ...Object.fromEntries(Object.entries<any>(profile?.contexts ?? {}).filter(([, c]) => c.source === 'fixed').map(([m, c]) => [m, c.value])) });
+/** What the web draws from for these contexts: the variant, with the web's overlay on top. */
+const tokensFor = (doc: any, active: Record<string, string>) => tokensAt(doc, 'web', active);
+
+/** A dimension token as CSS (R4): its relative length, or its plain one in a target marked `relative: false`. */
+export function cssLength(token: { value: any; relative?: any }, target: { relative?: false } = {}): string {
+  const l = token.relative && target.relative !== false ? token.relative : token.value;
+  return `${l.value}${l.unit}`;
+}
+
+/**
+ * What the web writes into each target of a `dimension` role or app token for the active contexts, or inside one of the
+ * profile's pins: the reference for R4's relative lengths, and for a pin's `values` (exchange row 17). A target the app
+ * keeps, or one without a value from the pack or the profile, is left out. Derived targets, aliases and the `--ice-`
+ * names aren't covered.
+ */
+export function lengthValues(doc: any, profile: any, chosen: Record<string, string> = {}, pin?: any): Record<string, string> {
+  const active = withFixed(profile, chosen), page = tokensFor(doc, active);
+  const drawn = pin ? tokensFor(doc, { ...active, ...pin.contexts }) : page;
+  const kept = new Set(Object.entries<string[]>(profile.keepAppValues ?? {}).filter(([m]) => !(m in (doc.modifiers ?? {}))).flatMap(([, l]) => l));
+  const out: Record<string, string> = {};
+  for (const t of targetsOf(profile)) {
+    if (kept.has(t.name) || (pin?.targets && !pin.targets.includes(t.name))) continue;
+    const app = t.kind === 'appToken' ? profile.appTokens[t.path.split('/')[2]] : null, instead = app?.fallback;
+    const token = page[pin?.values?.[t.name]] ?? drawn[t.from] ?? (instead?.role ? drawn[instead.role] : instead?.value ? { type: app.type, value: instead.value } : undefined);
+    if (token?.type === 'dimension') out[t.name] = cssLength(token, t);
+  }
+  return out;
+}
+
 /**
  * The document targets' values for the active contexts (exchange row 6): `meta:theme-color` is one opaque `#rrggbb`.
  * They aren't in any block, since they aren't CSS: the receiver sets them by script and again whenever a context
@@ -205,9 +229,7 @@ function fallbackColor(f: any, col: (id: string) => Color | null): Color | null 
  * `hex` is only a hint for people, and may not match them.
  */
 export function documentValues(doc: any, profile: any, chosen: Record<string, string> = {}): Record<string, string> {
-  const active = { ...chosen, ...Object.fromEntries(Object.entries<any>(profile?.contexts ?? {}).filter(([, c]) => c.source === 'fixed').map(([m, c]) => [m, c.value])) };
-  const key = variantAt(doc, active);
-  const tokens = { ...doc.variants[key], ...(doc.overlays?.web?.[key] ?? {}) };
+  const tokens = tokensFor(doc, withFixed(profile, chosen));
   const col = (id: string): Color | null => (tokens[id]?.type === 'color' ? tokens[id].value : null);
   const out: Record<string, string> = {};
   for (const t of targetsOf(profile).filter((x) => isDocumentTarget(x.name))) {

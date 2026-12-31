@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
-  <title>Minimal: layout preview (changed after compiling)</title>
+  <title>Minimal: layout preview</title>
   <desc>A dark backdrop with a side navigation rail and three shelves of placeholder cards; the first card has the blue focus ring.</desc>
-  <rect width="640" height="360" fill="#0f141c"/>
+  <rect width="640" height="360" fill="#0f241c"/>
   <rect x="0" y="0" width="72" height="360" fill="#151c27"/>
   <g fill="#e7edf4" opacity="0.7"><rect x="24" y="40" width="24" height="24" rx="6"/><rect x="24" y="88" width="24" height="24" rx="6"/><rect x="24" y="136" width="24" height="24" rx="6"/></g>
   <g fill="#1c2533">

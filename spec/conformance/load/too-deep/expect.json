@@ -1,0 +1,1 @@
+{"refuses":["schema"],"why":"Nested 20,000 levels deep, which a reader that calls itself for each level may not survive (the vectors nesting-33-open and nesting-34-open test where the limit lies)"}

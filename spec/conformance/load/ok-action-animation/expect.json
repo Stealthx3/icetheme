@@ -1,0 +1,1 @@
+{"accepts":true,"since":"0.2","why":"An action refers to an animation in braces, which are not part of its id (hash recomputed)"}

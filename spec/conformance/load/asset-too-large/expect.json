@@ -1,0 +1,1 @@
+{"refuses":["integrity"],"why":"An asset of one byte over the 16 MiB limit (hash recomputed)","make":[{"from":"preview/layout.svg","to":"preview/layout.svg","padTo":16777217}]}

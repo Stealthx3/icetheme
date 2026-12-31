@@ -1,0 +1,35 @@
+{
+ "format": "icetheme-app-profile",
+ "spec": "0.2.0",
+ "app": "icerom",
+ "version": "0",
+ "receiver": "web",
+ "capabilities": {
+  "color": 1,
+  "shape": 1
+ },
+ "roles": {
+  "radius.card": [
+   "--card"
+  ],
+  "radius.small": [
+   "--small"
+  ]
+ },
+ "appTokens": [
+  {
+   "path": "app.icerom.size.tracking",
+   "type": "dimension",
+   "targets": [
+    "--track"
+   ]
+  },
+  {
+   "path": "app.icerom.size.half",
+   "type": "dimension",
+   "targets": [
+    "--half"
+   ]
+  }
+ ]
+}
