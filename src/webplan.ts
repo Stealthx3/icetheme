@@ -38,12 +38,50 @@ export const receiverCondition = (m: string, c: string) => `[data-ice-context-${
  * placeholder is the page's state, not the pack's: it expands to `bound[name]`, else to every value the app may show.
  */
 function expand(template: string, conditions: string, attributes: string, bound: Record<string, string>, shown: Record<string, string[]>): string[] {
-  let out = [template.replace('&', conditions).replace(/^:root/, `:root${attributes}`)];
+  let out = [template.replace('&', () => conditions).replace(/^:root/, () => `:root${attributes}`)];
   for (const name of new Set((template.match(/\{([a-z.0-9-]+)\}/g) ?? []).map((x) => x.slice(1, -1)))) {
     const values = bound[name] !== undefined ? [bound[name]] : shown[name] ?? [];
     out = out.flatMap((sel) => values.map((v) => sel.replaceAll(`{${name}}`, v)));
   }
   return out;
+}
+
+/** A selector's compounds, each with the combinator before it (' ', '>', '+' or '~'; '' for the first). */
+function compounds(selector: string): { by: string; text: string }[] {
+  const out: { by: string; text: string }[] = [];
+  let by = '', text = '', depth = false, quoted = false;
+  for (const ch of selector.trim()) {
+    if (ch === '"') quoted = !quoted;
+    else if (!quoted && (ch === '[' || ch === ']')) depth = ch === '[';
+    if (quoted || depth || !/[\s>+~]/.test(ch)) { text += ch; continue; }
+    if (text) { out.push({ by, text }); text = ''; by = ' '; }
+    if (/[>+~]/.test(ch)) by = ch;
+  }
+  if (text) out.push({ by, text });
+  return out;
+}
+
+/** The selectors for a scope's elements inside a pinned element, and for one that is itself the pinned element. */
+function nested(scope: string, pin: string): string[] {
+  const parts = compounds(scope), pins = compounds(pin), named = (s: string) => /^[A-Za-z*]/.test(s);
+  const write = (list: { by: string; text: string }[]) => list.map((c) => (c.by === '' ? '' : c.by === ' ' ? ' ' : ` ${c.by} `) + c.text).join('');
+  const out: string[] = [];
+  for (let k = 1; k < parts.length; k++) {
+    const { by, text } = parts[k], before = write(parts.slice(0, k)), after = write(parts.slice(k + 1));
+    if (by === ' ') out.push(`${before} ${pin} ${text}${after}`);
+    if (by !== ' ' && pins.length > 1) continue; // the pin's own ancestors would have to fit between the two
+    const both = !named(text) ? `${pin}${text}` : pins.length === 1 && !named(pin) ? `${text}${pin}` : null;
+    if (both) out.push(`${before}${by === ' ' ? ' ' : ` ${by} `}${both}${after}`);
+  }
+  return out;
+}
+
+/** The selector, made at least as specific as `floor` by conditions the root element always meets. */
+function raise(selector: string, floor: [number, number, number]): string {
+  let s = selector;
+  while (specificity(s)[0] < floor[0]) s = s.replace(/^:root/, ':root:not(#ice-none)');
+  while (!atLeast(specificity(s), floor)) s = s.replace(/^:root/, ':root:root');
+  return s;
 }
 
 type Placed = Pick<Block, 'selectors' | 'scopes' | 'media'>;
@@ -103,14 +141,21 @@ export function blockPlan(doc: any, profile: any, receiver: ReceiverLike = 'web'
   }
   // 4. pins: fix only the modifiers they name; the others follow the active contexts (high contrast still reaches a pinned screen).
   // The page around a pinned element still shows the app's own state, so placeholders of pinned modifiers stay unbound.
+  // A scope's own element inside the pinned one (a Vuetify theme element on the sign-in screen), or on it, gets its values
+  // straight from the blocks above, not from the pinned element. So the pin is written there too, at least as specific as any of them.
+  const strongest = scopes.map((_, i) => blocks.flatMap((b) => b.selectors.filter((_, j) => b.scopes[j] === i)).map(specificity).reduce((a, b) => (atLeast(a, b) ? a : b)));
   for (const pin of profile?.pins ?? []) {
     if (!pin.selector) continue;
+    const under = (p: Placed): Placed => {
+      const out: [string, number][] = p.selectors.flatMap((r, j) => [[`${r} ${pin.selector}`, p.scopes[j]], ...nested(r, pin.selector).map((s) => [raise(s, strongest[p.scopes[j]]), p.scopes[j]])] as [string, number][]);
+      return { ...p, selectors: out.map(([s]) => s), scopes: out.map(([, i]) => i) };
+    };
     const pinned = (m: string) => pin.contexts?.[m] !== undefined;
     const fixed = Object.fromEntries(mods.filter(([m]) => pinned(m)).map(([m, def]) => [m, def.contexts.includes(pin.contexts[m]) ? pin.contexts[m] : def.default]));
     for (const v of [{ parts: [] as Part[] }, ...variants.filter((x) => !x.parts.some(([m]) => pinned(m)))]) {
       const key = keyOf({ ...base, ...Object.fromEntries(v.parts), ...fixed });
       if (!(key in (doc.variants ?? {}))) continue;
-      for (const p of places(v.parts)) blocks.push({ kind: 'pin', key, ...p, selectors: p.selectors.map((r) => `${r} ${pin.selector}`), ...(pin.targets ? { targets: pin.targets } : {}) });
+      for (const p of places(v.parts)) blocks.push({ kind: 'pin', key, ...under(p), ...(pin.targets ? { targets: pin.targets } : {}) });
     }
   }
   return blocks;
@@ -175,7 +220,7 @@ function cmp(a: number[], b: number[]): number {
 export function specificity(selector: string): [number, number, number] {
   const s = selector.replace(/"[^"]*"/g, '""');
   const ids = (s.match(/#[A-Za-z_-][A-Za-z0-9_-]*/g) ?? []).length;
-  const classes = (s.match(/\.[A-Za-z_-][A-Za-z0-9_-]*|\[[^\]]*\]|:(?!:)[a-z-]+/g) ?? []).length;
+  const classes = (s.match(/\.[A-Za-z_-][A-Za-z0-9_-]*|\[[^\]]*\]|:(?!:|not\()[a-z-]+/g) ?? []).length;
   const types = (s.replace(/[.#:][A-Za-z_-][A-Za-z0-9_-]*|\[[^\]]*\]/g, ' ').match(/(^|[\s>+~])[A-Za-z][A-Za-z0-9-]*/g) ?? []).length;
   return [ids, classes, types];
 }

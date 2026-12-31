@@ -38,7 +38,7 @@ test('a pack with a scheme: base, then one-context variants in modifier order, t
   assert.ok(blocks[1].selectors.includes(':root[data-ice-pack].r-v2.r-v2-light'));
   // the pin fixes the scheme only: under high contrast the sign-in screen gets the high-contrast dark values
   assert.deepEqual(blocks[5].media, [['(prefers-contrast: more)', '(forced-colors: active)']]);
-  assert.ok(blocks[4].selectors.every((s) => s.endsWith(' .r-v2-auth')));
+  assert.ok(blocks[4].selectors.every((s) => / \.r-v2-auth( ?\.(v-theme--(dark|light)|r-v2))?$/.test(s)));
   assertSpecificity(blocks);
 });
 
@@ -136,7 +136,7 @@ test('second reading of #7: in every scope and every page state, fixed, pinned o
       contexts[`scheme ${s}, preset ${p}, motion by media`] = { scheme: sc, preset: pc, motion: { source: 'platform', platform: 'reduced-motion', values: { reduced: { media: REDUCED } } } };
     }
   }
-  const pinsOf: Record<string, any> = { dark: { scheme: 'dark' }, light: { scheme: 'light' }, 'high contrast': { preset: 'high-contrast' } };
+  const pinsOf: Record<string, any> = { dark: { scheme: 'dark' }, light: { scheme: 'light' }, 'high contrast': { preset: 'high-contrast' }, 'dark and standard': { scheme: 'dark', preset: 'standard' } };
   let states = 0;
   for (const [packName, doc] of Object.entries(packs)) for (const [ctxName, ctx] of Object.entries(contexts)) for (const [pinName, pinned] of Object.entries(pinsOf)) {
     const p = { ...profile, contexts: ctx, pins: [{ selector: '.pinned', contexts: pinned, why: 'test' }], capabilities: { ...profile.capabilities, 'preference-pages': 1 } };
@@ -161,11 +161,39 @@ test('second reading of #7: in every scope and every page state, fixed, pinned o
         const inner = winner(plan, [...chain, element('.pinned')], media);
         assert.equal(inner?.kind, 'pin', at);
         assert.equal(inner?.key, keyOf({ ...active, ...pinned }), `${at}; pinned ${pinName}`);
+        // a scope's own element inside the pinned one, or the pinned element itself, whatever scheme it is marked with
+        // (a scheme the pin leaves open is the one the element itself is marked with)
+        const parts = (mark: string) => t.replace('&', '').split(' ').slice(1).map((c) => element(c.replace('{scheme}', mark)));
+        const other = schemes[states % schemes.length];
+        for (const [what, mark, c] of [['inside the pin', other, [chain[0], element('.pinned'), ...parts(other)]], ['pinned itself', sch, [chain[0], ...parts(sch)]]] as [string, string, El[]][]) {
+          if (!t.includes(' ')) continue;
+          if (what === 'pinned itself') c.at(-1)!.classes.push('pinned');
+          const w = winner(plan, c, media);
+          assert.equal(w?.kind, 'pin', `${at}; ${what}`);
+          assert.equal(w?.key, keyOf({ ...active, ...(t.includes('{scheme}') ? { scheme: mark } : {}), ...pinned }), `${at}; ${what}, ${pinName}`);
+        }
         states++;
       }
     }
   }
   assert.ok(states > 3000, `${states} states walked`);
+});
+
+test('third reading of #7: a pin reaches the scope elements inside it, even with a weak selector or an id on the page', () => {
+  const pinned = (selector: string, contexts: any, more: any = {}) => blockPlan(glacier, { ...profile, contexts: { ...profile.contexts, ...more }, pins: [{ selector, contexts, why: 'test' }] }, web);
+  const inside = (plan: ReturnType<typeof blockPlan>) => plan.filter((b) => b.kind === 'pin').flatMap((b) => b.selectors.map((s, i) => ({ s, scope: b.scopes[i] }))).filter(({ s }) => /v-theme--light$/.test(s));
+  const plain = inside(pinned('.r-v2-auth', { scheme: 'dark' })).map((x) => x.s);
+  assert.ok(plain.some((s) => /^:root\S* \.r-v2-auth \.v-theme--light$/.test(s)) && plain.some((s) => /^:root\S* \.r-v2-auth\.v-theme--light$/.test(s)), plain.join('\n'));
+  // `main` alone is weaker than the preset's attribute and the id: the pin's selectors are raised to the strongest one they meet
+  const byId = { preset: { source: 'app', values: { 'high-contrast': { condition: '#contrast' } } } };
+  for (const plan of [pinned('main', { scheme: 'dark', preset: 'standard' }), pinned('main', { scheme: 'dark', preset: 'standard' }, byId)]) {
+    const own = inside(plan);
+    assert.ok(own.length);
+    for (const { s, scope } of own) for (const b of plan.filter((x) => x.kind !== 'pin')) b.selectors.forEach((x, i) => { if (b.scopes[i] === scope) assert.ok(atLeast(specificity(s), specificity(x)), `${s} < ${x}`); });
+  }
+  const inTwo = { ...profile, web: { scopes: [':root& #app .theme--{scheme}'] }, pins: [{ selector: 'main', contexts: { scheme: 'dark' }, why: 'test' }] };
+  const all = blockPlan(glacier, inTwo, web).filter((b) => b.kind === 'pin').flatMap((b) => b.selectors);
+  for (const re of [/ main #app \.theme--light$/, / #app main \.theme--light$/, / main\.theme--light$/, / main#app \.theme--light$/]) assert.ok(all.some((s) => re.test(s)), String(re));
 });
 
 test('a receiver that reads no platform setting writes no platform-selected variant', () => {
@@ -176,6 +204,7 @@ test('specificity counts ids, classes, attributes, pseudo-classes and types', ()
   assert.deepEqual(specificity(':root[data-ice-pack].r-v2.r-v2-dark'), [0, 4, 0]);
   assert.deepEqual(specificity(':root[data-ice-pack] .v-theme--dark'), [0, 3, 0]);
   assert.deepEqual(specificity('html #a > p.b'), [1, 1, 2]);
+  assert.deepEqual(specificity(':root:not(#x):root'), [1, 2, 0]);
 });
 
 // ---- font lists (exchange row 12) ----
