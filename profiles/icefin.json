@@ -1021,7 +1021,7 @@
   },
   "web": {
     "scopes": [
-      "html:root[data-ice-pack]&"
+      ":root[data-ice-pack]&"
     ]
   },
   "partial": [
