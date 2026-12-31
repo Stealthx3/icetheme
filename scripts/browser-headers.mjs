@@ -66,10 +66,10 @@ const child = spawn(browser, ['--headless=new', '--disable-gpu', '--no-first-run
 const got = await Promise.race([result, new Promise((done) => { setTimeout(done, 60000, null); })]);
 const gone = new Promise((done) => { child.once('exit', done); });
 child.kill();
-await Promise.race([gone, new Promise((done) => { setTimeout(done, 5000); })]);
+if (!(await Promise.race([gone.then(() => true), new Promise((done) => { setTimeout(done, 5000, false); })]))) child.kill('SIGKILL');
 server.closeAllConnections();
 server.close();
-fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* the browser may still write to its profile; what stays is a temporary folder */ }
 
 const checks = {
   'the page answers': [got !== null, true],
