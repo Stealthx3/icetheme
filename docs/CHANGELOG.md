@@ -5,6 +5,12 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
 ## [Unreleased]
 
 ### Added
+- **What an SVG and extension CSS may contain** is read the way a browser reads it, and no longer searched for forbidden words (outside review of the last fix):
+  - **SVG:** the drawing is parsed as XML, and only the elements, attributes and namespaces the policy lists pass. An address may only be `#id`. The policy's `svg` section holds the lists in place of the forbidden ones. Every SVG of the packs and good samples passes as before.
+  - **CSS:** a tokenizer after CSS Syntax Level 3. An address can no longer hide behind a line end, an escape, a comment mark inside `url()`, a custom property or a bracket in a name. `scroll-behavior` and `overscroll-behavior` were refused by mistake and pass now.
+  - **The standard:** R7 says how a receiver reads both, and that it draws a pack's SVG as an image, never as markup in the app's page.
+  - **The conformance suite** has cases for it (`sanitize/`), with an operation of their own in the harness protocol. `declinedFiles()` is the reference.
+  - The tests on growth fail when a file was refused unread, and repeat a short run until it can be measured.
 - **Fixed in the checker:**
   - An SVG with an outside address in an open `url(`, such as `fill="url(https://…"`, passed. CSS closes it at the end of the value, so a browser may load it. It is refused now, and R7 says so.
   - A small CSS file with deeply nested functions or blocks could keep the checker busy for minutes. Every scan of CSS and SVG is linear now.

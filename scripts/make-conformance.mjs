@@ -7,6 +7,7 @@
 //   profile/<case>/   app profiles a receiver must accept (ok-*) or refuse, each with expect.json
 //   lengths/<case>/   a pack, a profile and the text the web writes into each dimension target (relative lengths, R4)
 //   colors/<case>/    a pack and the colours any receiver draws for some of its tokens (R4)
+//   sanitize/<case>/  a pack with many small SVGs or style sheets, of which a receiver declines some (R7)
 //   suite.json        the suite's version, and the SHA-256 of every file in it
 // The cases are made from the minimal and full samples' compiled packs. While the suite's version is a draft, it
 // follows the compiler. After that its files never change: a run adds the cases that are new and touches no other.
@@ -346,6 +347,86 @@ colors('outside-srgb', mutate((d) => { for (const [k, [value]] of Object.entries
   [{ contexts: {}, colors: Object.fromEntries(Object.entries(WIDE).map(([k, [, hex]]) => [`app.icerom.${k}`, hex])) }],
   'A colour outside sRGB is converted, then each channel is limited to 0 to 1 on its own', { receiver: ['qml', 'compose'] });
 
+// ---------- what an SVG and extension CSS may contain (R7) ----------
+/**
+ * One pack with many small files, numbered in the order given, so that a name says nothing. Each is wrong in one way, or
+ * in none (`null` in front), and is a result of its own.
+ */
+function sanitize(id, { files, at, place, why, receiver }) {
+  const extra = files.map(([, text], i) => [at(i + 1), Buffer.from(text, 'utf8')]);
+  const doc = mutate2((d) => place(d, extra.map(([p, buf]) => ({ path: p, hash: `sha256:${sha(buf)}`, bytes: buf.length, media: p.endsWith('.css') ? 'text/css' : 'image/svg+xml' }))));
+  const listed = Object.fromEntries(files.map(([bad, , good], i) => [at(i + 1), { declines: bad !== null, why: bad ?? good }]));
+  emit(id, minimal, { doc, extra, dir: path.join(OUT, 'sanitize', id), expect: { ...(receiver ? { receiver } : {}), since: '0.2', files: listed, why } });
+}
+const OUTSIDE = 'https://example.com/x', SVG_NS = 'xmlns="http://www.w3.org/2000/svg"', XLINK = 'xmlns:xlink="http://www.w3.org/1999/xlink"', XHTML = 'xmlns:h="http://www.w3.org/1999/xhtml"';
+const svg = (body, more = '') => `<svg ${SVG_NS} viewBox="0 0 9 9"${more ? ` ${more}` : ''}>${body}</svg>\n`;
+const drawings = (id, files, why) => sanitize(id, { files, why, at: (n) => `assets/a${n}.svg`, place: (d, assets) => { d.slots = Object.fromEntries(assets.map((a, i) => [`app.icerom.a${i + 1}`, a])); } });
+drawings('svg-addresses', [
+  [null, svg('<defs><linearGradient id="a"><stop offset="0"/></linearGradient></defs><rect fill="url(#a)" style="stroke:url( \'#a\' )"/><use href="#a"/><use xlink:href="#a"/>', XLINK), 'Every address is `#id`'],
+  ['An address in `href`', svg(`<use href="${OUTSIDE}#a"/>`)],
+  ['`xlink:href`', svg(`<use xlink:href="${OUTSIDE}#a"/>`, XLINK)],
+  ['The XLink namespace under another prefix', svg(`<use x:href="${OUTSIDE}#a"/>`, 'xmlns:x="http://www.w3.org/1999/xlink"')],
+  ['An `href` that a search for `href=` misses, since one stands in the attribute before it', svg(`<use id="href='#" href="${OUTSIDE}#a" class="'"/>`)],
+  ['Backslashes, which a browser reads as slashes; `\\23` is no `#` here, since `href` is not CSS', svg('<use href="\\\\23.example.com/x#a"/>')],
+  ['A character reference inside an address', svg('<use href="&#104;ttps://example.com/x#a"/>')],
+  ['An animation that sets `href`', svg(`<use href="#a"><set attributeName="href" to="${OUTSIDE}#a"/></use>`)],
+  ['An animation whose value is an address between two quotes: its values are split at `;` first', svg(`<rect><animate attributeName="fill" values="';url(${OUTSIDE}#a);'"/></rect>`)],
+  ['`url()` in an attribute', svg(`<rect fill="url(${OUTSIDE}#a)"/>`)],
+  ['`url()` never closed, which CSS closes at the end of the value', svg(`<rect fill="url(${OUTSIDE}#a"/>`)],
+  ['`url` with a CSS escape that a CR LF ends, as one line end', svg(`<rect fill="\\75&#13;&#10;rl(${OUTSIDE}#a)"/>`)],
+  ['`image-set()` in a style, whose address is a string', svg('', `style="background:image-set('${OUTSIDE}' 1x)"`)],
+  ['`url` in a style sheet, with a comment of the XML in the middle', svg(`<style>a{fill:ur<!-- -->l(${OUTSIDE})}</style>`)],
+  ['The same with CDATA', svg(`<style>a{fill:ur<![CDATA[l(${OUTSIDE})}]]></style>`)],
+  ['`@import` in a style sheet, with an escape', svg(`<style>@\\69mport "${OUTSIDE}";</style>`)],
+  ['`xml:base`, which moves every address', svg('<use href="#a"/>', `xml:base="${OUTSIDE}"`)],
+  [null, svg('<style><![CDATA[ .a > .b { fill: url("#a") } ]]>@media (prefers-reduced-motion: reduce) { .a { animation: none } }</style><!-- https://example.com/x --><title>https://example.com/x</title><path id="a" class="a" d="M0 0h9v9z"/>'), 'An address in a comment or a title is text'],
+], 'An SVG may only point into itself, however an address is written');
+drawings('svg-elements', [
+  [null, svg('<title>A &amp; B</title><desc>Plain</desc><filter id="f"><feGaussianBlur stdDeviation="1"/></filter><g filter="url(#f)"><circle r="2"><animate attributeName="opacity" values="0;1" dur="4s"/></circle><text x="1" y="2" font-family="serif">a</text></g>'), 'Shapes, text, a filter and an animation'],
+  ['`<script>`', svg('<script>x()</script>')],
+  ['An event attribute', svg('<rect onclick="x()"/>')],
+  ['`<foreignObject>`, which holds HTML', svg('<foreignObject><p xmlns="http://www.w3.org/1999/xhtml">x</p></foreignObject>')],
+  ['`<image>`', svg(`<image href="${OUTSIDE}"/>`)],
+  ['An HTML element under a prefix', svg(`<h:img src="${OUTSIDE}"/>`, XHTML)],
+  ['An HTML element that reloads the page', svg(`<h:meta http-equiv="refresh" content="0;url=${OUTSIDE}"/>`, XHTML)],
+  ['An element nobody listed', svg(`<audio src="${OUTSIDE}"/>`)],
+  ['An attribute nobody listed', svg(`<rect src="${OUTSIDE}"/>`)],
+  ['Not an SVG: the root has another namespace', '<svg xmlns="http://www.w3.org/1999/xhtml"><rect/></svg>\n'],
+], 'Only the elements, attributes and namespaces the policy lists');
+drawings('svg-xml', [
+  [null, `\ufeff<?xml version="1.0" encoding="UTF-8"?>\n${svg('<rect/>')}`, 'A byte-order mark and a declaration are XML'],
+  ['A DTD with an entity', `<!DOCTYPE svg [<!ENTITY x "${OUTSIDE}">]>\n${svg('<text>&x;</text>')}`],
+  ['An XML style sheet', `<?xml-stylesheet href="${OUTSIDE}"?>\n${svg('')}`],
+  ['An encoding other than UTF-8', `<?xml version="1.0" encoding="utf-7"?>\n${svg('')}`],
+  ['An entity that only HTML knows', svg(`<style>&commat;import "${OUTSIDE}";</style>`)],
+  ['A comment that HTML ends at once and XML does not', svg('<!--><script>x()</script>-->')],
+  ['A comment that HTML ends at `--!>`', svg('<!-- --!><script>x()</script>-->')],
+  ['Not well formed: an element never closed', `<svg ${SVG_NS}><rect>`],
+  ['Not well formed: an attribute twice', svg(`<use href="#a" href="${OUTSIDE}"/>`)],
+], 'Well-formed XML that an HTML parser reads the same way');
+const inCss = (id, files, why) => sanitize(id, { files, why, receiver: 'web', at: (n) => `extensions/web/a${n}.css`, place: (d, assets) => { d.extensions = { web: assets }; } });
+const OWN = '../../preview/layout.svg';
+inCss('css-addresses', [
+  [null, `a{background:url(${OWN})}b{background:image-set("${OWN}" 1x);content:"https://example.com/x"}`, "The pack's own file, and an address that is only text"],
+  ['An address', `a{background:url(${OUTSIDE})}`],
+  ['An address in an open `url(`', `a{background:url(${OUTSIDE}`],
+  ['`/*` inside an unquoted `url()` starts no comment', `a{background:url(${OWN}/*)}b{background:url(${OUTSIDE})}/**/)}`],
+  ['A CR ends a string', `a{--x:"\r}b{background:url(${OUTSIDE})}c{--y:"}`],
+  ['A form feed ends a string', `a{--x:"\f}b{background:url(${OUTSIDE})}c{--y:"}`],
+  // the lone CR in the comment makes git take the file as it is; without one it would turn CR LF into LF
+  ['An escaped CR LF is one line end', `/*\r*/a{content:"\\\r\n";background:url(${OUTSIDE});--y:""}`],
+  ['A string as an address, in a function of its own', `a{background:image-set("${OUTSIDE}" 1x)}`],
+  ['An address in a custom property, put in with `var()`', `a{--u:"${OUTSIDE}";background:image-set(var(--u) 1x)}`],
+  ['Escaped brackets are part of a name and close nothing', `a{background:image-set(var(--\\)\\),"${OUTSIDE}") 1x)}`],
+  ['Backslashes, which a browser reads as slashes', `a{background:url("\\\\\\\\example.com/../${OWN}")}`],
+  ['A percent sign, which hides a step up', `a{background:url(%2e%2e/${OWN})}`],
+  ['`@import` with an escape', `@\\69mport "${OUTSIDE}";`],
+  ['A `data:` SVG that fails the SVG rules', `a{background:url("data:image/svg+xml,${encodeURIComponent(svg('<script>x()</script>').trim())}")}`],
+  [null, `a{background:url("data:image/svg+xml,${encodeURIComponent(svg('<rect/>').trim())}")}`, 'A `data:` SVG that passes them'],
+  ['A selector that reads what a user types', 'input[value^=a]{color:red}'],
+  ['The same behind a `;` in brackets', 'input[value]:not(:is(;)){color:red}'],
+], "A style sheet's addresses may only be the pack's own files, read as a browser reads them");
+
 // ---------- the suite's version and files ----------
 const list = (dir) => fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.relative(dir, path.join(e.parentPath, e.name)).split(path.sep).join('/')).sort();
 const suiteAt = path.join(TARGET, 'suite.json'), committed = path.join(ROOT, 'spec/conformance/suite.json');
@@ -362,4 +443,4 @@ const hashes = { ...Object.fromEntries([...made.map((f) => [`conformance/${f}`, 
 write(TARGET, 'suite.json', `${JSON.stringify({ format: 'icetheme-conformance-suite', version, spec: '0.2', protocol: 1, note: 'The version is the suite\'s own. `files` holds the SHA-256 of every file, by its path in spec/; once the version is no draft, none of them changes and cases are only added.', files: Object.fromEntries(Object.entries(hashes).sort(([a], [b]) => (a < b ? -1 : 1))) }, null, 1)}\n`);
 fs.rmSync(OUT, { recursive: true, force: true });
 const count = (kind) => new Set(Object.keys(hashes).filter((f) => f.startsWith(`conformance/${kind}/`)).map(caseOf)).size;
-console.log(`conformance suite ${version}: ${vectors.length} JCS vectors, ${count('load')} load, ${count('profile')} profile, ${count('lengths')} length and ${count('colors')} colour cases -> ${path.relative(ROOT, TARGET) || TARGET}${Object.keys(fixed).length ? ` (${new Set(made.map((f) => caseOf(`conformance/${f}`))).size} added)` : ''}`);
+console.log(`conformance suite ${version}: ${vectors.length} JCS vectors, ${count('load')} load, ${count('profile')} profile, ${count('lengths')} length, ${count('colors')} colour and ${count('sanitize')} sanitizing cases -> ${path.relative(ROOT, TARGET) || TARGET}${Object.keys(fixed).length ? ` (${new Set(made.map((f) => caseOf(`conformance/${f}`))).size} added)` : ''}`);

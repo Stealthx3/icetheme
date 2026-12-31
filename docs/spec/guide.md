@@ -113,7 +113,7 @@ Reference: [motion](reference/motion.md).
 "sounds": { "select": "assets/sounds/select.ogg", "back": "assets/sounds/back.ogg" }
 ```
 
-Keep sounds short (≤3 s) and normalised to −16 LUFS. SVGs must pass the SVG sanitizer: no scripts, no event attributes, no external links. If your sign-in background animates, add `background.signin.still`.
+Keep sounds short (≤3 s) and normalised to −16 LUFS. SVGs must pass the SVG sanitizer: only the elements and attributes the policy lists, so no scripts, no event attributes, no pictures inside, and links only to `#id`. Export them as plain or optimised SVG: what an editor adds for itself (`<metadata>`, `inkscape:` or `c2pa:` names) is refused. If your sign-in background animates, add `background.signin.still`.
 
 What you leave out isn't a hole. For backgrounds, sign-in art and placeholder covers, an app that can draws neutral art in your colours. The app's own logo stays unless you ship `brand.logo`.
 

@@ -156,7 +156,13 @@ for (const f of files.filter((x) => x.endsWith('/expect.json'))) {
   const dir = neutral(path.join(SPEC, at), expect), compiled = path.join(dir, 'compiled.json'), profile = path.join(dir, 'profile.json');
   if (kind === 'load') record(kind, id, verdict(await ask({ op: 'load', compiled, trust: 'untrusted' }), expect));
   else if (kind === 'profile') record(kind, id, verdict(await ask({ op: 'profile', profile }), expect));
-  else for (const [i, c] of expect.checks.entries()) {
+  else if (kind === 'sanitize') {
+    const r = await ask({ op: 'sanitize', compiled, trust: 'untrusted' }), listed = Array.isArray(r.declined) && r.declined.every((x) => typeof x === 'string') ? r.declined : null;
+    // each file is a result of its own, so one gap doesn't hide another
+    for (const [file, { declines, why }] of Object.entries(expect.files)) record(kind, `${id}#${file}`, listed && listed.includes(file) === declines ? null : `expected it ${declines ? 'declined' : 'used'} (${why}); got ${r.error ?? (listed ? 'the opposite' : show(r))}`);
+    const others = listed?.filter((f) => !(f in expect.files)) ?? [];
+    record(kind, `${id}#others`, !listed || others.length ? `expected no other file declined; got ${listed ? others.join(', ') : r.error ?? show(r)}` : null);
+  } else for (const [i, c] of expect.checks.entries()) {
     const want = c[kind];
     const r = await ask(kind === 'lengths' ? { op: 'lengths', compiled, profile, contexts: c.contexts, ...(c.pin !== undefined ? { pin: c.pin } : {}) } : { op: 'colors', compiled, contexts: c.contexts, tokens: Object.keys(want) });
     record(kind, `${id}#${i + 1}`, r.error === undefined && isMap(r[kind]) && same[kind](r[kind], want) ? null : `expected ${flat(want)}; got ${r.error ?? show(r)}`);

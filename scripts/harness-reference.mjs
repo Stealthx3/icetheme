@@ -13,6 +13,7 @@ import { SPEC_MINORS } from '../dist/src/spec.js';
 import { lengthValues } from '../dist/src/webplan.js';
 import { tokensAt } from '../dist/src/compiled.js';
 import { srgbColor, toSrgb } from '../dist/src/color.js';
+import { declinedFiles } from '../dist/src/sanitize.js';
 import { lines } from './lines.mjs';
 
 const reply = (o) => process.stdout.write(`${JSON.stringify(o)}\n`);
@@ -42,6 +43,10 @@ for await (const line of lines(process.stdin)) {
       const { doc, problems } = verifyCompiledBytes(fs.readFileSync(req.compiled), path.dirname(req.compiled));
       if (problems.length) reply({ id, error: problems.map((p) => p.message).slice(0, 3).join('; ') });
       else { const tokens = tokensAt(doc, 'web', req.contexts); reply({ id, colors: Object.fromEntries(req.tokens.map((t) => [t, srgbColor(toSrgb(tokens[t].value)).hex])) }); }
+    } else if (op === 'sanitize') {
+      const dir = path.dirname(req.compiled), { doc, problems } = verifyCompiledBytes(fs.readFileSync(req.compiled), dir);
+      if (problems.length) reply({ id, error: problems.map((p) => p.message).slice(0, 3).join('; ') });
+      else { const files = declinedFiles(doc, (f) => fs.readFileSync(path.join(dir, f)), req.trust); reply({ id, declined: files.map((f) => f.path), detail: files.map((f) => f.message) }); }
     } else reply({ id, error: `unknown op ${op}` });
   } catch (e) { reply({ id, error: String(e?.message ?? e) }); }
 }

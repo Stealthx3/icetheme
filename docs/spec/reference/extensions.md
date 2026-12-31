@@ -17,7 +17,7 @@ Extensions carry what shared tokens can't express, in each receiver's own terms,
 
 Checked by the CSS sanitizer at the pack's trust level (policy `css`):
 
-- **strict** (untrusted): at-rules `@media`, `@supports`, `@keyframes`, `@font-face`, `@layer`, `@container` only. No `@import`, `@namespace`, `@charset`, `@property`, `@document`; no `expression`, `javascript:`, `behavior`, `-moz-binding`. `url()` only to the pack's own assets (or a `data:image/svg+xml` that passes the SVG sanitizer). `@font-face` only from the pack's `font.files`. No attribute selectors on form values (so CSS can't read what a user types). Selectors ≤300 characters, ≤4 000 rules, ≤256 KiB.
+- **strict** (untrusted): at-rules `@media`, `@supports`, `@keyframes`, `@font-face`, `@layer`, `@container` only. No `@import`, `@namespace`, `@charset`, `@property`, `@document`; no `expression`, `javascript:`, `behavior`, `-moz-binding`. `url()` and `image-set()` only to the pack's own assets, as plain relative paths (or a `data:image/svg+xml` that passes the SVG sanitizer), and no `var()` inside them. `@font-face` only from the pack's `font.files`. No attribute selectors on form values (so CSS can't read what a user types). Selectors ≤300 characters, ≤4 000 rules, ≤256 KiB.
 - **extended** (trusted, built-in): strict, plus `@property` and up to 1 MiB.
 - At every level, no rule may hide, cover or move a reserved command's element; receivers mark them (`data-ice-command`) and re-assert them after the pack's CSS (receiver rule R8).
 

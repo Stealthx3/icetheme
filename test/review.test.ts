@@ -54,7 +54,7 @@ test('4. SVG: SMIL href, control characters in schemes, CSS escapes, HTML-parsed
   assert.ok(svgProblems(`<svg><style>@${BS}69mport "x.css";</style></svg>`).length);
   assert.ok(svgProblems('<svg/onload=alert(1)>').length);
   assert.ok(svgProblems('<svg><rect title="<!--"/><use href="https://evil.invalid/x#a"/><rect title="-->"/></svg>').length);
-  assert.deepEqual(svgProblems('<svg>&#x110000;</svg>'), []);
+  assert.deepEqual(svgProblems('<svg>&#x110000;</svg>'), ['not XML that every parser reads alike: &#x110000; is no character (line 1)']);
 });
 
 test('5. an archive bomb is refused without inflating it', () => {
@@ -103,24 +103,29 @@ test('8. malformed input gives findings, not exceptions', () => {
 });
 
 test('9. pathological inputs stay fast', () => {
-  growsLinearly('open comments', 15000, (n) => svgProblems(`<svg>${'<!--'.repeat(n)}</svg>`));
-  growsLinearly('open blocks', 5000, (n) => css('@font-face{'.repeat(n)));
-  growsLinearly('open functions', 5000, (n) => css('a{b:image-set('.repeat(n)));
-  growsLinearly('an open string', 50000, (n) => css(`a{content:"${'x'.repeat(n)}`));
-  // nested as deep as the file is long, with a string at the bottom, and spaces that two parts of a pattern could share
-  const nested: [string, (n: number) => string][] = [
+  const says = (src: string) => cssProblems(src, 'extensions/web/pack.css', 'strict', () => false, []).map((p) => p.message);
+  const sheets: [string, (n: number) => string][] = [ // nested as deep as the file is long, or a scan that starts again at every step
+    ['open blocks', (n) => '@font-face{'.repeat(n)], ['open functions', (n) => 'a{b:image-set('.repeat(n)], ['an open string', (n) => `a{content:"${'x'.repeat(10 * n)}`],
     ['functions with strings', (n) => 'image-set("a"'.repeat(n)], ['url() in url()', (n) => 'url('.repeat(n)], ['one long string in many functions', (n) => `${'url('.repeat(n)}"${'y'.repeat(4 * n)}"`],
-    ['fonts and addresses', (n) => '@font-face{url(x)'.repeat(n)], ['local fonts', (n) => '@font-face{local('.repeat(n)], ['findings, each with its line', (n) => '\n@x'.repeat(n)], ['spaces in a selector', (n) => `[${' '.repeat(n)}{`],
+    ['open brackets', (n) => '['.repeat(4 * n)], ['open tests of a value', (n) => '[value'.repeat(n)], ['tests with spaces', (n) => `[${' '.repeat(5 * n)}/**/${' '.repeat(5 * n)}value`], ['closing brackets of another kind', (n) => `${'('.repeat(2 * n)}${']}'.repeat(n)}`],
+    ['fonts and addresses', (n) => '@font-face{src:url(x)}'.repeat(n / 2)], ['local fonts', (n) => '@font-face{local('.repeat(n / 2)], ['strings cut off', (n) => '"a\n'.repeat(n)], ['escapes', (n) => '\\61 \\"'.repeat(n)], ['comments', (n) => '/*/**/'.repeat(n)],
+    ['a long selector', (n) => `${'a:is(b) '.repeat(n)}{}`], ['rules', (n) => 'a[value]{}'.repeat(n / 2)], ['addresses cut off', (n) => 'url(a"'.repeat(n)], ['findings, each with its line', (n) => '\n@x'.repeat(n)], ['numbers', (n) => `a{b:${'1'.repeat(8 * n)}`],
   ];
-  for (const [what, make] of nested) growsLinearly(what, 4000, (n) => css(make(n)));
-  growsLinearly('url() in an SVG', 8000, (n) => svgProblems(`<svg><rect fill="${'url('.repeat(n)}"/></svg>`));
-  growsLinearly('spaces in an SVG', 8000, (n) => svgProblems(`<svg><set attributeName=${' '.repeat(n)}x/><rect fill="url(${' '.repeat(n)}"/></svg>`));
+  for (const [what, make] of sheets) growsLinearly(what, 3500, (n) => says(make(n)));
+  const NS = 'xmlns="http://www.w3.org/2000/svg"', drawings: [string, (n: number) => string][] = [
+    ['open comments', (n) => `<svg ${NS}>${'<!--'.repeat(n)}`], ['comments', (n) => `<svg ${NS}>${'<!-- -->'.repeat(n)}</svg>`], ['url() in an SVG', (n) => `<svg ${NS}><rect fill="${'url('.repeat(n)}"/></svg>`],
+    ['spaces in an SVG', (n) => `<svg ${NS}><set attributeName=${' '.repeat(n)}"x"/><rect${' '.repeat(n)}fill="url(${' '.repeat(n)}"${' '.repeat(n)}/></svg>`], ['spaces in a declaration', (n) => `<?xml version="1.0"${' '.repeat(5 * n)}`],
+    ['elements', (n) => `<svg ${NS}>${'<g><use href="#a"/></g>'.repeat(n)}</svg>`], ['style sheets', (n) => `<svg ${NS}>${'<style>a{b:c}</style>'.repeat(n)}</svg>`], ['text around comments', (n) => `<svg ${NS}><style>${'a<!-- -->'.repeat(n)}</style></svg>`],
+    ['attributes', (n) => `<svg ${NS}${Array.from({ length: n }, (_, i) => ` a${i}=""`).join('')}/>`], ['values of an animation', (n) => `<svg ${NS}><animate values="${'url(#a);'.repeat(n)}"/></svg>`], ['references', (n) => `<svg ${NS}><text>${'&amp;'.repeat(n)}</text></svg>`], ['ampersands', (n) => `<svg ${NS}><text>${'&amp;#'.repeat(n)}&</text></svg>`],
+  ];
+  for (const [what, make] of drawings) growsLinearly(what, 8000, (n) => svgProblems(make(n)));
 });
 
-test('the check on growth passes a linear scan and catches a quadratic one', () => {
+test('the check on growth passes a linear scan and catches a quadratic one, however fast, and one that reads nothing', () => {
   let sum = 0;
   growsLinearly('linear', 200000, (n) => { for (let i = 0; i < n; i++) sum += i % 7; });
-  assert.throws(() => growsLinearly('quadratic', 5000, (n) => { for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) sum += j % 7; }), /quadratic: .* ms for 5000, but .* ms for 20000/);
+  for (const size of [100, 5000]) assert.throws(() => growsLinearly('quadratic', size, (n) => { for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) sum += j % 7; }), /quadratic: .* ms for \d+, but .* ms for \d+/);
+  assert.throws(() => growsLinearly('unread', 100000, (n) => css('a'.repeat(n)).length && cssProblems('a'.repeat(n), 'a.css', 'strict', () => false, []).map((p) => p.message)), /unread: 400000 is over the limit/);
   assert.ok(sum > 0);
 });
 

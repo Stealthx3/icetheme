@@ -15,13 +15,18 @@ export const samples = path.join(ROOT, 'spec/samples');
 /**
  * Asserts that the work grows with the size of the input and not with its square: four times the input may cost at most
  * eight times as much, where a quadratic scan costs sixteen. It counts processor time and takes the best of three, so a
- * busy or slow machine changes both sides alike. `size` is the smaller input; the larger one must still be read whole.
+ * busy or slow machine changes both sides alike. A short run is repeated until it takes 5 ms, since shorter ones measure
+ * badly and would let a quadratic scan through. `size` is the smaller input. `run` returns what the check said, so an
+ * input that was refused unread, which measures nothing, fails here.
  */
-export function growsLinearly(what: string, size: number, run: (n: number) => void) {
-  const cost = (n: number) => Math.min(...[1, 2, 3].map(() => { const from = process.cpuUsage(); run(n); const { user, system } = process.cpuUsage(from); return (user + system) / 1000; }));
-  run(size); // compiled and warm before it counts
-  const one = cost(size), four = cost(4 * size);
-  assert.ok(four < 8 * one + 20, `${what}: ${one.toFixed(1)} ms for ${size}, but ${four.toFixed(1)} ms for ${4 * size}`); // 20 ms, since short runs measure badly
+export function growsLinearly(what: string, size: number, run: (n: number) => unknown) {
+  const once = (n: number, times: number) => { const from = process.cpuUsage(); for (let i = 0; i < times; i++) run(n); const { user, system } = process.cpuUsage(from); return (user + system) / 1000; };
+  const cost = (n: number, times: number) => Math.min(...[1, 2, 3].map(() => once(n, times)));
+  for (const n of [size, 4 * size]) assert.doesNotMatch(JSON.stringify(run(n) ?? ''), /not read further/, `${what}: ${n} is over the limit, so nothing was read`);
+  let times = 1;
+  while (once(size, times) < 5) times *= 2;
+  const one = cost(size, times), four = cost(4 * size, times);
+  assert.ok(four < 8 * one + 10, `${what}: ${one.toFixed(1)} ms for ${size}, but ${four.toFixed(1)} ms for ${4 * size}${times > 1 ? `, ${times} times each` : ''}`); // 10 ms, for what else the process does
 }
 
 const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });

@@ -62,7 +62,7 @@ Per policy `archive.maxFileBytes`: images 4 MiB, audio 8 MiB, fonts 2 MiB. Every
 | Sample | Shows |
 | --- | --- |
 | `full` | `brand.logo`, `cover.missing` list, haptics for `select` and `back` |
-| `hostile/svg-script`, `hostile/svg-onload` | Unsafe SVG refused |
+| `hostile/svg-script`, `hostile/svg-onload`, and the `svg-*` cases in `spec/conformance/sanitize/` | Unsafe SVG refused |
 | `hostile/remote-asset`, `hostile/path-traversal` | An asset outside the pack refused |
 
 ## Open
