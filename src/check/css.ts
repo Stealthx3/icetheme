@@ -4,7 +4,8 @@
 import path from 'node:path';
 import { policy } from '../spec.ts';
 import { cssText, walkCss, type CssRules } from './css-read.ts';
-import { svgProblems } from './svg.ts';
+import { declarationsIn, writtenTurn } from './svg-limits.ts';
+import { movesByItself, svgProblems } from './svg.ts';
 
 export interface CssProblem { rule: 'sanitize-css' | 'reserved'; message: string; line?: number }
 
@@ -12,8 +13,9 @@ export interface CssProblem { rule: 'sanitize-css' | 'reserved'; message: string
  * @param file the CSS file's pack path, so relative `url()`s can be checked
  * @param has whether a pack path exists
  * @param fontFiles the pack paths `@font-face` may load (the manifest's `fonts[].src`)
+ * @param moves whether an SVG of the pack is animated, by its path (`movesIn`, one for all sheets of a pack)
  */
-export function cssProblems(src: string, file: string, mode: 'strict' | 'extended', has: (p: string) => boolean, fontFiles: string[]): CssProblem[] {
+export function cssProblems(src: string, file: string, mode: 'strict' | 'extended', has: (p: string) => boolean, fontFiles: string[], moves: (p: string) => boolean): CssProblem[] {
   const out: CssProblem[] = [];
   const max = (mode === 'extended' ? policy.css.extended.maxBytes : undefined) ?? policy.css.strict.maxBytes;
   if (Buffer.byteLength(src) > max) return [{ rule: 'sanitize-css', message: `larger than ${max} bytes; not read further` }];
@@ -28,16 +30,29 @@ export function cssProblems(src: string, file: string, mode: 'strict' | 'extende
       if (/^data:/i.test(v)) { for (const p of dataSvgProblems(v)) add(`data: SVG: ${p}`, at); return; }
       const [, name] = /^([\w.-]+(?:\/[\w.-]+)*)(?:#[\w.-]+)?$/.exec(v) ?? [], rel = path.posix.normalize(path.posix.join(path.posix.dirname(file), name ?? ''));
       if (!name || rel.startsWith('..') || !has(rel)) add(`url(${v.slice(0, 80)}) is not one of the pack's files`, at);
+      else if (!/\.(?:svg|png|webp|jpe?g|woff2|ttf|otf)$/i.test(rel)) add(`url(${v.slice(0, 80)}) is neither a picture nor a font by its name, so nobody checked what it shows`, at);
+      else if (/\.svg$/i.test(rel) && moves(rel)) add(`url(${v.slice(0, 80)}) is an animated SVG; extension CSS takes only still pictures`, at);
       else if (inFontFace && !fonts.has(rel)) add(`@font-face src ${v.slice(0, 80)} is not one of the manifest's fonts`, at);
     },
   });
+  if (!out.length) motionProblems(s, add); // the brackets are in order
   return out;
+}
+
+/** Extension CSS moves nothing by itself: nobody sees here which element stands inside which, so how often it flashes can't be counted (R7). */
+function motionProblems(s: string, add: (message: string, at?: number) => void): void {
+  const { animationEnds: ends, maxTurn } = policy.css.strict;
+  for (const { raw, name, value, at } of declarationsIn(s)) {
+    const one = value.length === 1 && value[0].type === 'ident' ? value[0].value.toLowerCase() : '';
+    if (/^animation(?:-|$)/.test(name) ? !/^animation(?:-name)?$/.test(name) || !ends.includes(one) : name === 'all' && !ends.includes(one)) add(`${raw.slice(0, 80)}: in 0.2 extension CSS may only end an animation (${ends.map((e: string) => `\`${e}\``).join(', ')})`, at);
+    if (writtenTurn(name, value) > maxTurn) add(`${raw.slice(0, 80)} turns more than once, which a transition could play in a moment`, at);
+  }
 }
 
 /** The policy's rules for a style sheet; one inside an SVG keeps the strict ones, but a selector may be as long as drawing programs write it. */
 export function cssRules(mode: 'strict' | 'extended' | 'svg'): Omit<CssRules, 'add' | 'address'> {
   const { strict, extended } = policy.css;
-  return { atRules: new Set([...strict.allowedAtRules, ...(mode === 'extended' ? extended.allowedAtRules : [])]), properties: new Set(strict.forbiddenProperties), plainFunctions: new Set(strict.plainFunctions), maxSelector: mode === 'svg' ? Infinity : strict.selectors.maxLength, maxRules: strict.selectors.maxRules };
+  return { atRules: new Set([...strict.allowedAtRules, ...(mode === 'extended' ? extended.allowedAtRules : []), ...(mode === 'svg' ? policy.svg.allowedAtRules : [])]), functions: new Set(strict.forbiddenEasings), properties: new Set(strict.forbiddenProperties), plainFunctions: new Set(strict.plainFunctions), maxSelector: mode === 'svg' ? Infinity : strict.selectors.maxLength, maxRules: strict.selectors.maxRules };
 }
 
 /** A `data:` address read as a browser reads it: tabs and line ends dropped, CR too, cut at `#`, then percent signs decoded, then base64. */
@@ -47,11 +62,13 @@ function dataSvgProblems(address: string): string[] {
   if (/%(?![\da-f]{2})/i.test(m[2])) return ['a `%` that starts no escape; write `%25`'];
   try {
     const body = decodeURIComponent(m[2]);
-    if (!m[1]) return svgProblems(body);
+    if (!m[1]) return stillSvg(body);
     if (!/^[A-Za-z0-9+/]*={0,2}$/.test(body)) return ['cannot be decoded'];
-    return svgProblems(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.from(body, 'base64')));
+    return stillSvg(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.from(body, 'base64')));
   } catch { return ['cannot be decoded']; }
 }
+
+const stillSvg = (src: string): string[] => { const found = svgProblems(src); return found.length || !movesByItself(src) ? found : ['animated; extension CSS takes only still pictures']; };
 
 /** The index of the first of these ascending numbers that is at least `x`. */
 function firstFrom(sorted: number[], x: number): number {

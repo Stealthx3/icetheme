@@ -1,0 +1,1004 @@
+{
+ "format": "icetheme-compiled",
+ "spec": "0.2.0",
+ "compiler": {
+  "name": "icetheme",
+  "version": "0.2.0"
+ },
+ "pack": {
+  "id": "minimal",
+  "name": "Minimal",
+  "version": "1.0.0",
+  "author": "IceSuite",
+  "license": "CC0-1.0"
+ },
+ "hash": "sha256:d2f4054be9f7baa82ed94375ddb187c50b723104af85490436010c0c1e417945",
+ "modifiers": {},
+ "variants": {
+  "default": {
+   "color.accent": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.369,
+      0.659,
+      0.949
+     ],
+     "hex": "#5ea8f2"
+    }
+   },
+   "color.accent.hover": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.4162,
+      0.6817,
+      0.9514
+     ],
+     "hex": "#6aaef3"
+    }
+   },
+   "color.accent.secondary": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.369,
+      0.659,
+      0.949
+     ],
+     "hex": "#5ea8f2"
+    }
+   },
+   "color.accent.subtle": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.1086,
+      0.171,
+      0.2442
+     ],
+     "hex": "#1c2c3e"
+    }
+   },
+   "color.background": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.059,
+      0.078,
+      0.11
+     ],
+     "hex": "#0f141c"
+    }
+   },
+   "color.border": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.906,
+      0.929,
+      0.957
+     ],
+     "alpha": 0.12,
+     "hex": "#e7edf4"
+    }
+   },
+   "color.border.strong": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.906,
+      0.929,
+      0.957
+     ],
+     "alpha": 0.3,
+     "hex": "#e7edf4"
+    }
+   },
+   "color.focus": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.369,
+      0.659,
+      0.949
+     ],
+     "hex": "#5ea8f2"
+    }
+   },
+   "color.scrim": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0,
+      0,
+      0
+     ],
+     "alpha": 0.6,
+     "hex": "#000000"
+    }
+   },
+   "color.state.hover": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.906,
+      0.929,
+      0.957
+     ],
+     "alpha": 0.08,
+     "hex": "#e7edf4"
+    }
+   },
+   "color.state.selected": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.1086,
+      0.171,
+      0.2442
+     ],
+     "hex": "#1c2c3e"
+    }
+   },
+   "color.status.error": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.8157,
+      0.2627,
+      0.2275
+     ],
+     "hex": "#d0433a"
+    }
+   },
+   "color.status.info": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.369,
+      0.659,
+      0.949
+     ],
+     "hex": "#5ea8f2"
+    }
+   },
+   "color.status.success": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.1804,
+      0.6196,
+      0.3569
+     ],
+     "hex": "#2e9e5b"
+    }
+   },
+   "color.status.warning": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.7882,
+      0.5412,
+      0.0627
+     ],
+     "hex": "#c98a10"
+    }
+   },
+   "color.surface": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.059,
+      0.078,
+      0.11
+     ],
+     "hex": "#0f141c"
+    }
+   },
+   "color.surface.overlay": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.059,
+      0.078,
+      0.11
+     ],
+     "hex": "#0f141c"
+    }
+   },
+   "color.surface.raised": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.059,
+      0.078,
+      0.11
+     ],
+     "hex": "#0f141c"
+    }
+   },
+   "color.text": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.906,
+      0.929,
+      0.957
+     ],
+     "hex": "#e7edf4"
+    }
+   },
+   "color.text.muted": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.906,
+      0.929,
+      0.957
+     ],
+     "alpha": 0.72,
+     "hex": "#e7edf4"
+    }
+   },
+   "color.text.on-accent": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#000000"
+    }
+   },
+   "color.text.subtle": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.906,
+      0.929,
+      0.957
+     ],
+     "alpha": 0.5,
+     "hex": "#e7edf4"
+    }
+   },
+   "font.body": {
+    "type": "fontFamily",
+    "value": [
+     "system-ui",
+     "sans-serif"
+    ]
+   },
+   "font.display": {
+    "type": "fontFamily",
+    "value": [
+     "system-ui",
+     "sans-serif"
+    ]
+   },
+   "motion.duration.long": {
+    "type": "duration",
+    "value": {
+     "value": 400,
+     "unit": "ms"
+    }
+   },
+   "motion.duration.medium": {
+    "type": "duration",
+    "value": {
+     "value": 220,
+     "unit": "ms"
+    }
+   },
+   "motion.duration.short": {
+    "type": "duration",
+    "value": {
+     "value": 120,
+     "unit": "ms"
+    }
+   },
+   "motion.easing.standard": {
+    "type": "cubicBezier",
+    "value": [
+     0.2,
+     0,
+     0,
+     1
+    ]
+   },
+   "opacity.disabled": {
+    "type": "number",
+    "value": 0.4
+   },
+   "radius.card": {
+    "type": "dimension",
+    "value": {
+     "value": 8,
+     "unit": "px"
+    }
+   },
+   "radius.large": {
+    "type": "dimension",
+    "value": {
+     "value": 12,
+     "unit": "px"
+    }
+   },
+   "radius.medium": {
+    "type": "dimension",
+    "value": {
+     "value": 8,
+     "unit": "px"
+    }
+   },
+   "radius.small": {
+    "type": "dimension",
+    "value": {
+     "value": 4,
+     "unit": "px"
+    }
+   },
+   "shadow.high": {
+    "type": "shadow",
+    "value": []
+   },
+   "shadow.low": {
+    "type": "shadow",
+    "value": []
+   },
+   "size.focus.width": {
+    "type": "dimension",
+    "value": {
+     "value": 2,
+     "unit": "px"
+    }
+   },
+   "type.body": {
+    "type": "typography",
+    "value": {
+     "fontFamily": [
+      "system-ui",
+      "sans-serif"
+     ],
+     "fontSize": {
+      "value": 16,
+      "unit": "px"
+     },
+     "fontWeight": 400,
+     "letterSpacing": {
+      "value": 0,
+      "unit": "px"
+     },
+     "lineHeight": 1.5
+    }
+   },
+   "type.display": {
+    "type": "typography",
+    "value": {
+     "fontFamily": [
+      "system-ui",
+      "sans-serif"
+     ],
+     "fontSize": {
+      "value": 32,
+      "unit": "px"
+     },
+     "fontWeight": 700,
+     "letterSpacing": {
+      "value": 0,
+      "unit": "px"
+     },
+     "lineHeight": 1.2
+    }
+   },
+   "type.label": {
+    "type": "typography",
+    "value": {
+     "fontFamily": [
+      "system-ui",
+      "sans-serif"
+     ],
+     "fontSize": {
+      "value": 14,
+      "unit": "px"
+     },
+     "fontWeight": 500,
+     "letterSpacing": {
+      "value": 0,
+      "unit": "px"
+     },
+     "lineHeight": 1.4
+    }
+   },
+   "type.title": {
+    "type": "typography",
+    "value": {
+     "fontFamily": [
+      "system-ui",
+      "sans-serif"
+     ],
+     "fontSize": {
+      "value": 20,
+      "unit": "px"
+     },
+     "fontWeight": 600,
+     "letterSpacing": {
+      "value": 0,
+      "unit": "px"
+     },
+     "lineHeight": 1.3
+    }
+   }
+  }
+ },
+ "overlays": {
+  "compose": {
+   "default": {
+    "radius.card": {
+     "type": "dimension",
+     "value": {
+      "value": 8,
+      "unit": "dp"
+     }
+    },
+    "radius.large": {
+     "type": "dimension",
+     "value": {
+      "value": 12,
+      "unit": "dp"
+     }
+    },
+    "radius.medium": {
+     "type": "dimension",
+     "value": {
+      "value": 8,
+      "unit": "dp"
+     }
+    },
+    "radius.small": {
+     "type": "dimension",
+     "value": {
+      "value": 4,
+      "unit": "dp"
+     }
+    },
+    "size.focus.width": {
+     "type": "dimension",
+     "value": {
+      "value": 2,
+      "unit": "dp"
+     }
+    },
+    "type.body": {
+     "type": "typography",
+     "value": {
+      "fontFamily": [
+       "system-ui",
+       "sans-serif"
+      ],
+      "fontSize": {
+       "value": 16,
+       "unit": "sp"
+      },
+      "fontWeight": 400,
+      "letterSpacing": {
+       "value": 0,
+       "unit": "sp"
+      },
+      "lineHeight": 1.5
+     }
+    },
+    "type.display": {
+     "type": "typography",
+     "value": {
+      "fontFamily": [
+       "system-ui",
+       "sans-serif"
+      ],
+      "fontSize": {
+       "value": 32,
+       "unit": "sp"
+      },
+      "fontWeight": 700,
+      "letterSpacing": {
+       "value": 0,
+       "unit": "sp"
+      },
+      "lineHeight": 1.2
+     }
+    },
+    "type.label": {
+     "type": "typography",
+     "value": {
+      "fontFamily": [
+       "system-ui",
+       "sans-serif"
+      ],
+      "fontSize": {
+       "value": 14,
+       "unit": "sp"
+      },
+      "fontWeight": 500,
+      "letterSpacing": {
+       "value": 0,
+       "unit": "sp"
+      },
+      "lineHeight": 1.4
+     }
+    },
+    "type.title": {
+     "type": "typography",
+     "value": {
+      "fontFamily": [
+       "system-ui",
+       "sans-serif"
+      ],
+      "fontSize": {
+       "value": 20,
+       "unit": "sp"
+      },
+      "fontWeight": 600,
+      "letterSpacing": {
+       "value": 0,
+       "unit": "sp"
+      },
+      "lineHeight": 1.3
+     }
+    }
+   }
+  }
+ },
+ "preview": {
+  "layout": {
+   "path": "preview/layout.svg",
+   "hash": "sha256:0d8ad5258dd99d64965b6b9aca8bcc2c92302a65615a290e6c8b30f583d8a442",
+   "bytes": 1146,
+   "media": "image/svg+xml"
+  }
+ },
+ "coverage": {
+  "roles": {
+   "color.background": "set",
+   "color.surface": "fallback",
+   "color.surface.raised": "fallback",
+   "color.surface.overlay": "fallback",
+   "color.scrim": "fallback",
+   "color.text": "set",
+   "color.text.muted": "derived",
+   "color.text.subtle": "derived",
+   "color.text.on-accent": "derived",
+   "color.accent": "set",
+   "color.accent.hover": "derived",
+   "color.accent.subtle": "derived",
+   "color.accent.secondary": "fallback",
+   "color.border": "derived",
+   "color.border.strong": "derived",
+   "color.focus": "fallback",
+   "color.state.hover": "derived",
+   "color.state.selected": "fallback",
+   "color.status.success": "fallback",
+   "color.status.warning": "fallback",
+   "color.status.error": "fallback",
+   "color.status.info": "fallback",
+   "radius.small": "fallback",
+   "radius.medium": "fallback",
+   "radius.large": "fallback",
+   "radius.card": "fallback",
+   "size.focus.width": "fallback",
+   "opacity.disabled": "fallback",
+   "font.body": "fallback",
+   "font.display": "fallback",
+   "type.display": "fallback",
+   "type.title": "fallback",
+   "type.body": "fallback",
+   "type.label": "fallback",
+   "shadow.low": "fallback",
+   "shadow.high": "fallback",
+   "motion.duration.short": "fallback",
+   "motion.duration.medium": "fallback",
+   "motion.duration.long": "fallback",
+   "motion.easing.standard": "fallback"
+  },
+  "families": {
+   "color": 1
+  },
+  "minTrust": "untrusted",
+  "given": {
+   "web": [
+    "color.background",
+    "color.text",
+    "color.accent"
+   ],
+   "qml": [
+    "color.background",
+    "color.text",
+    "color.accent"
+   ],
+   "compose": [
+    "color.background",
+    "color.text",
+    "color.accent"
+   ]
+  }
+ },
+ "slots": {
+  "app.icerom.a1": {
+   "path": "assets/a1.svg",
+   "hash": "sha256:9f0c80d6f460e56a1b883767814e7fea7b591cc7d3e461f26c2160ee97e62f31",
+   "bytes": 169,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a2": {
+   "path": "assets/a2.svg",
+   "hash": "sha256:8e055993e0d6447cbacebc65a8dfce236ad75e28d846b8fc93855936bd5f2491",
+   "bytes": 153,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a3": {
+   "path": "assets/a3.svg",
+   "hash": "sha256:f880276ef17e6eacddb394d45ee63d45adc2eae14c520e614d925a16b2ded81a",
+   "bytes": 164,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a4": {
+   "path": "assets/a4.svg",
+   "hash": "sha256:0b268ee9124332da8ff3b1b82ffc85df337e09c274434df1d6e252dadba7c418",
+   "bytes": 180,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a5": {
+   "path": "assets/a5.svg",
+   "hash": "sha256:b79c20cdb11f1b99f7faa57dff5b692aa4498456fe41deaaa188968ed44fe744",
+   "bytes": 269,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a6": {
+   "path": "assets/a6.svg",
+   "hash": "sha256:f943943c83115662b533cd0d7b1bf312407f64233fb44ea835f248d7041ee721",
+   "bytes": 153,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a7": {
+   "path": "assets/a7.svg",
+   "hash": "sha256:94bfbe46c949194b3617dadbba95eab9556e338bdcb90289964df33407795f54",
+   "bytes": 166,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a8": {
+   "path": "assets/a8.svg",
+   "hash": "sha256:e8672dd28e2edd69d98b1824d1601e7417a8a01ff0c9c33aed0ff3830e50f18a",
+   "bytes": 194,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a9": {
+   "path": "assets/a9.svg",
+   "hash": "sha256:eec16c740d768e70d41efecdea5b24ad8987e5459aeb0a8da19095128aabc6aa",
+   "bytes": 148,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a10": {
+   "path": "assets/a10.svg",
+   "hash": "sha256:6e2f507e34267ede4b105f4ff9b56c27f0477b5ca4b0c313ab8f545c738f6f1a",
+   "bytes": 272,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a11": {
+   "path": "assets/a11.svg",
+   "hash": "sha256:cb79f332ed262b1223e78b00d0d2e033f9669abd7f2b88765dc57970aec91c66",
+   "bytes": 162,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a12": {
+   "path": "assets/a12.svg",
+   "hash": "sha256:ac36f9ecd4be71cabf9f3477fe470d611217dce390599c9183ddf48b2d118177",
+   "bytes": 156,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a13": {
+   "path": "assets/a13.svg",
+   "hash": "sha256:af8c25a630b350139034f4e20fd5461a0e6e66e022f6be765c9702e4039d15db",
+   "bytes": 191,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a14": {
+   "path": "assets/a14.svg",
+   "hash": "sha256:eadfffdbfda9765e9317a5d14d16157de1ae040a9ff1633cea15ea793720e336",
+   "bytes": 376,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a15": {
+   "path": "assets/a15.svg",
+   "hash": "sha256:9647a494fcc04ec0d126f10019ef327e29baaadeb962fc7dcfb558ddda59112b",
+   "bytes": 153,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a16": {
+   "path": "assets/a16.svg",
+   "hash": "sha256:9fce031b4bd8010815a8cb9ee60f24e32606574da8f0435c4f3099958bf40817",
+   "bytes": 117,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a17": {
+   "path": "assets/a17.svg",
+   "hash": "sha256:db6b7c020306854d2a3eb60a3f1298b33177037ea6d55ccc365753c7cd579f06",
+   "bytes": 188,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a18": {
+   "path": "assets/a18.svg",
+   "hash": "sha256:3de2dac9fbd5a609fce778865ce428a084bc95d2d493bbbfb73ad0b6c9df8e82",
+   "bytes": 158,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a19": {
+   "path": "assets/a19.svg",
+   "hash": "sha256:93cf6306c5cc0692534169027dbf13b7c23f8b6d367e85d5a29354b646ee614c",
+   "bytes": 143,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a20": {
+   "path": "assets/a20.svg",
+   "hash": "sha256:e64b2544b905a25dedd33947ed3cbb149e6115326208416ff9fba5ca0295bf11",
+   "bytes": 145,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a21": {
+   "path": "assets/a21.svg",
+   "hash": "sha256:af3b4aaf2ab78050f584f2f452710047e8d70c5b06e29e10bf59103549259dee",
+   "bytes": 178,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a22": {
+   "path": "assets/a22.svg",
+   "hash": "sha256:5a884430870b33a5afafb8f0e728036d514f4a348b5ee4d479e15070ae4dd96b",
+   "bytes": 204,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a23": {
+   "path": "assets/a23.svg",
+   "hash": "sha256:5ae0f8c3b9fdb9e3b4a39e2c1752150f209a6e32c323a2008bbd863fdbdb3a3e",
+   "bytes": 153,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a24": {
+   "path": "assets/a24.svg",
+   "hash": "sha256:d232bf48889e25123d3276bf88b257322f48d87d34b67ef65d922292230dbf03",
+   "bytes": 177,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a25": {
+   "path": "assets/a25.svg",
+   "hash": "sha256:2aebe96e9adbb07f82ebbddbcc6a7789338e760bcf59a4d95cfdfa371a7c64ed",
+   "bytes": 256,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a26": {
+   "path": "assets/a26.svg",
+   "hash": "sha256:90669a47161b4c17669768d4c10a843293e650e65fb315a64e2eedcc611edfec",
+   "bytes": 889,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a27": {
+   "path": "assets/a27.svg",
+   "hash": "sha256:1fb8b21d46842d7b4b3dbb4124829f2a37e1e2e3b1816961da2befa994ad05ff",
+   "bytes": 276,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a28": {
+   "path": "assets/a28.svg",
+   "hash": "sha256:974bd33bf2baddf15657d6d36a24848d66fa9f5c843661efe78e6af5e8edad11",
+   "bytes": 210,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a29": {
+   "path": "assets/a29.svg",
+   "hash": "sha256:b7e66ef56b5a77ffbbd1a87416269f61338b641a1c45f82b85550d917671d777",
+   "bytes": 200,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a30": {
+   "path": "assets/a30.svg",
+   "hash": "sha256:20a0a79a967c2ef58f565a8f77bc443823135c4c665526b0c6e5b792d37504d1",
+   "bytes": 201,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a31": {
+   "path": "assets/a31.svg",
+   "hash": "sha256:184c90fc06966ee51b50337798820d8d262fe629021a40121f17f0a3788f3808",
+   "bytes": 176,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a32": {
+   "path": "assets/a32.svg",
+   "hash": "sha256:22c71f3b8246b5f942dc54dd876024878e8581ec8ded13d378eadaba1ceba858",
+   "bytes": 175,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a33": {
+   "path": "assets/a33.svg",
+   "hash": "sha256:f1e174ebb8ff3cb7a8e9ba2cc77b898c28126bac15b6d22e3b7d0ea2470a0989",
+   "bytes": 191,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a34": {
+   "path": "assets/a34.svg",
+   "hash": "sha256:1d65a39a976301883b285037fa421320bc98bb0d7635369cca02fbf73e4bbf04",
+   "bytes": 173,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a35": {
+   "path": "assets/a35.svg",
+   "hash": "sha256:cf459f422a81b5b316b9d35d780c005a8dc73b29c50190086a745fcd4be8ed3f",
+   "bytes": 174,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a36": {
+   "path": "assets/a36.svg",
+   "hash": "sha256:70e40f8cea7ab9d229855a28ab7b84e24b0dbfd602dc56f81acd4137bea32aa5",
+   "bytes": 174,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a37": {
+   "path": "assets/a37.svg",
+   "hash": "sha256:144972e36fdb344acd9be60b370df755df873489d7fcf60c9c7a9a9746cfd507",
+   "bytes": 174,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a38": {
+   "path": "assets/a38.svg",
+   "hash": "sha256:0fb98163172d1d6d342966a65928efc0541825c757b53180265186113b888017",
+   "bytes": 173,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a39": {
+   "path": "assets/a39.svg",
+   "hash": "sha256:75623435118484420aa77c6d12fe761cf8fc4c47d0b7dd67f71f568399fedad3",
+   "bytes": 214,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a40": {
+   "path": "assets/a40.svg",
+   "hash": "sha256:ce3882225a3bb393a50c8f872e4f9ee2120872ea8aeb68df738f9f134225d8e0",
+   "bytes": 194,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a41": {
+   "path": "assets/a41.svg",
+   "hash": "sha256:089d0eb62d371ade1183514a8c04fb877ee7ebea4b79db7e1f54e6b6ff48f6bc",
+   "bytes": 174,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a42": {
+   "path": "assets/a42.svg",
+   "hash": "sha256:bacab258bb8a48bdbd7ab644faa189a2a350609898e37f4731b9e118b7c9b3a2",
+   "bytes": 223,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a43": {
+   "path": "assets/a43.svg",
+   "hash": "sha256:96b6c26919e407f1ab7ad904760ac08e863da1222dd1bbc672e76dc42458b810",
+   "bytes": 190,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a44": {
+   "path": "assets/a44.svg",
+   "hash": "sha256:b60a5d583c6a851daf739bda89fb9fb8b5b905c043562614048644959604e12e",
+   "bytes": 190,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a45": {
+   "path": "assets/a45.svg",
+   "hash": "sha256:aa7ed9aa29f75d8dda3337f3f0df13395ce410b7cc6dfc2fe19d4b18621f93b1",
+   "bytes": 316,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a46": {
+   "path": "assets/a46.svg",
+   "hash": "sha256:2920ba35d8a6fc112ab13fc91e7ea5f2daa7964197232bbf5dc823dcb257a5cf",
+   "bytes": 189,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a47": {
+   "path": "assets/a47.svg",
+   "hash": "sha256:a45c1aa94e2816acbc24a37f62bbd685f3b6c0fe0f6d6fa2648b088094eb9e43",
+   "bytes": 195,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a48": {
+   "path": "assets/a48.svg",
+   "hash": "sha256:607e4526bb1b2592e61d617715fb93534643fd2f9adf3b4192ad4748444b419f",
+   "bytes": 1399,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a49": {
+   "path": "assets/a49.svg",
+   "hash": "sha256:bbc4992fcfd439e8db10526365221d5d8e4287b6c519a8af859d4c3277a31472",
+   "bytes": 1403,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a50": {
+   "path": "assets/a50.svg",
+   "hash": "sha256:647f1801ae42fa5d4690145da4e5dd72d4bdf24cdad4fe696b3b87b451c7005a",
+   "bytes": 250,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a51": {
+   "path": "assets/a51.svg",
+   "hash": "sha256:ec70d3607fd36b1f688463770528f4f229941d1ed02201ecfa00927abf0837ae",
+   "bytes": 250,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a52": {
+   "path": "assets/a52.svg",
+   "hash": "sha256:ea57e97bb688a8c58ef445ff5597996f196a0095994519a87284213afe8ea0e0",
+   "bytes": 247,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a53": {
+   "path": "assets/a53.svg",
+   "hash": "sha256:9a838328df2c6976d7c26981a908e446d8b97dd6f74c9ce73a8285cc9746e06a",
+   "bytes": 245,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a54": {
+   "path": "assets/a54.svg",
+   "hash": "sha256:3c35cc980af05759f0984d088c14f7c0ed32f57fb3ec3406c99d36fa34b42de7",
+   "bytes": 245,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a55": {
+   "path": "assets/a55.svg",
+   "hash": "sha256:8113420dd2fc1fddd08789c9493b3f5fd23015f9bed032d07de41e24fb472ed5",
+   "bytes": 257,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a56": {
+   "path": "assets/a56.svg",
+   "hash": "sha256:3a7da710b2a2d70d6399d5c563d20190db416678bf79e7330db8e787208c35f9",
+   "bytes": 225,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a57": {
+   "path": "assets/a57.svg",
+   "hash": "sha256:f7653f8cb857b466ac39b39fc9d562f1ddca21696c0e6c75427b5768cccfd2e9",
+   "bytes": 224,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a58": {
+   "path": "assets/a58.svg",
+   "hash": "sha256:cc11af0b28793dc11835211d65cf64da7eabb0ec774f4946da1fe5bdc2e3b32c",
+   "bytes": 205,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a59": {
+   "path": "assets/a59.svg",
+   "hash": "sha256:92fff3cac6b9ed7b4d279cb92fce61a7a94b7eeb35b3f57c33ca73232f2e53a0",
+   "bytes": 181,
+   "media": "image/svg+xml"
+  }
+ }
+}

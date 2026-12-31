@@ -12,7 +12,7 @@
   "author": "IceSuite",
   "license": "CC0-1.0"
  },
- "hash": "sha256:3391757739fba6c24efb2217c76309ff4c8cd53d52e7ac5331499777e1e37c8d",
+ "hash": "sha256:9f01bf009e223d66b03751f9d310fec418eb5256995c4eabf7f87fb19fb1ef1a",
  "modifiers": {},
  "variants": {
   "default": {
@@ -813,6 +813,12 @@
     "path": "extensions/web/a28.css",
     "hash": "sha256:a18bd561340741f900cec59c5a25214886a90f42927fe8ba897ec8740bf3b9b1",
     "bytes": 16,
+    "media": "text/css"
+   },
+   {
+    "path": "extensions/web/a29.css",
+    "hash": "sha256:9deb67a8975d988704279f799a9902366df48199e0a5761e9d5fd24fef378e5c",
+    "bytes": 25,
     "media": "text/css"
    }
   ]

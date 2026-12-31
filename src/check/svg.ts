@@ -6,13 +6,14 @@
 import { policy } from '../spec.ts';
 import { cssRules } from './css.ts';
 import { cssText, walkCss } from './css-read.ts';
+import { drawingLimits, isAnimated } from './svg-limits.ts';
 import { readXml, XmlError, type XmlElement } from './xml.ts';
 
 const SVG_NS = 'http://www.w3.org/2000/svg', XLINK_NS = 'http://www.w3.org/1999/xlink';
 /** What a drawing may declare. No element may use a prefix, but Inkscape writes the second one. */
 const NAMESPACES: Record<string, string> = { xmlns: SVG_NS, 'xmlns:svg': SVG_NS, 'xmlns:xlink': XLINK_NS };
-/** Attributes that are no drawing's property, so no animation may set them. */
-const NOT_ANIMATED = /^(?:href|xlink:href|style|id|class|data-name|lang|role|type|media|version|baseProfile|focusable|attribute.*|xml.*|aria-.*)$/;
+/** Attributes that are no drawing's property, so no animation may set them; and `seed`, of which every value is another picture. */
+const NOT_ANIMATED = /^(?:seed|href|xlink:href|style|id|class|data-name|lang|role|type|media|version|baseProfile|focusable|attribute.*|xml.*|aria-.*)$/;
 
 /** An SVG's proportions, from its root's `viewBox`, else its `width` and `height`; null when it gives neither. */
 export function svgSize(src: string): { width: number; height: number } | null {
@@ -39,6 +40,24 @@ export function isPicture(media: string, b: Uint8Array): boolean {
   }
 }
 
+/** Why a picture may not be used (R7): it doesn't start as its media type does, or it moves by itself, and nobody counts how often that flashes. */
+export function pictureProblem(media: string, b: Uint8Array): string | null {
+  return !isPicture(media, b) ? `not ${media}, as its name says` : hasFrames(media, b) ? 'an animated picture; only a still one is allowed' : null;
+}
+
+/** Whether a PNG has an `acTL` chunk before its first `IDAT`, or a WebP the animation flag or a chunk of an animation. */
+function hasFrames(media: string, bytes: Uint8Array): boolean {
+  const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength), png = media === 'image/png';
+  if (!png && media !== 'image/webp') return false;
+  for (let at = png ? 8 : 12; at + 8 <= b.length;) {
+    const name = b.toString('latin1', png ? at + 4 : at, png ? at + 8 : at + 4), size = png ? b.readUInt32BE(at) : b.readUInt32LE(at + 4);
+    if (png ? name === 'acTL' : /^AN(?:IM|MF)$/.test(name) || (name === 'VP8X' && (b[at + 8] & 2) !== 0)) return true;
+    if (png && name === 'IDAT') return false;
+    at += png ? size + 12 : 8 + size + (size % 2); // a PNG's chunk ends with its checksum, and a WebP's has an even length
+  }
+  return false;
+}
+
 /** A PNG's pixel size, from its header; null when it isn't a PNG. */
 export function pngSize(buf: Uint8Array): { width: number; height: number } | null {
   const b = Buffer.from(buf.buffer, buf.byteOffset, buf.byteLength);
@@ -47,7 +66,7 @@ export function pngSize(buf: Uint8Array): { width: number; height: number } | nu
 }
 
 export function svgProblems(src: string): string[] {
-  const { elements, attributes, maxBytes, maxDepth } = policy.svg;
+  const { elements, attributes, maxBytes, maxDepth, maxDrawn } = policy.svg;
   if (Buffer.byteLength(src) > maxBytes) return [`larger than ${maxBytes} bytes; not read further`];
   const out = new Set<string>(), allowed = new Set<string>(elements), listed = new Set<string>(attributes), plain = new Set<string>(policy.svg.plainText);
   let all: XmlElement[];
@@ -74,7 +93,23 @@ export function svgProblems(src: string): string[] {
     }
     if (el.name === 'style') { if (el.text.includes('<')) out.add('`<` in a style sheet'); css(el.text); }
   }
+  if (out.size) return [...out]; // the two limits below take a drawing whose names and lengths are in order
+  const { drawn, flash } = drawingLimits(all, policy.motion.maxFlashesPerSecond);
+  if (drawn > maxDrawn) out.add(drawn === Infinity ? 'a reference that leads back to itself' : `draws more than ${maxDrawn} elements once every reference is followed`);
+  if (flash) out.add(flash);
   return [...out];
+}
+
+/** Whether an SVG is animated; one that is too large or no XML is declined for that. */
+export function movesByItself(src: string): boolean {
+  if (Buffer.byteLength(src) > policy.svg.maxBytes) return false;
+  try { return isAnimated(readXml(src, ['style'], policy.svg.maxDepth)); } catch (e) { if (e instanceof XmlError) return false; throw e; }
+}
+
+/** Which SVGs of a pack are animated. Each is read once, however many style sheets name it. @param read an SVG's text, by its path */
+export function movesIn(read: (path: string) => string): (path: string) => boolean {
+  const known = new Map<string, boolean>();
+  return (path) => { if (!known.has(path)) known.set(path, movesByItself(read(path))); return known.get(path)!; };
 }
 
 /** Whether an address points into the drawing itself; spaces and line ends around it don't count. */

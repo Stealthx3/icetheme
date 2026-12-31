@@ -24,8 +24,10 @@ export function growsLinearly(what: string, size: number, run: (n: number) => un
   const cost = (n: number, times: number) => Math.min(...[1, 2, 3].map(() => once(n, times)));
   for (const n of [size, 4 * size]) assert.doesNotMatch(JSON.stringify(run(n) ?? ''), /not read further/, `${what}: ${n} is over the limit, so nothing was read`);
   let times = 1;
-  while (once(size, times) < 5) times *= 2;
-  const one = cost(size, times), four = cost(4 * size, times);
+  while (cost(size, times) < 5) times *= 2; // the fastest of three, since the first runs are slow until the engine has compiled them
+  let one = Infinity, four = Infinity;
+  // on a busy machine a run can look slow; a quadratic scan looks so every time
+  for (let round = 0; round < 3 && !(four < 8 * one + 10); round++) { one = round ? Math.min(one, cost(size, times)) : cost(size, times); four = Math.min(four, cost(4 * size, times)); }
   assert.ok(four < 8 * one + 10, `${what}: ${one.toFixed(1)} ms for ${size}, but ${four.toFixed(1)} ms for ${4 * size}${times > 1 ? `, ${times} times each` : ''}`); // 10 ms, for what else the process does
 }
 

@@ -149,9 +149,9 @@ test('the length cases catch a receiver that gets relative lengths wrong, and ar
 test('the sanitizing cases name each file a receiver gets wrong, in both directions', () => {
   const total = altered('', 'sanitize/').results.length;
   const none = altered('if (o.declined) o.declined = []', 'sanitize/'), all = altered("if (o.declined) o.declined = fs.readdirSync(q.compiled.replace('compiled.json', ''), { recursive: true }).map(String).filter((f) => /a\\d+\\.(svg|css|png|jpg|webp)$/.test(f))", 'sanitize/');
-  const good = ['a1.css', 'a1.css', 'a1.png', 'a1.svg', 'a1.svg', 'a1.svg', 'a13.svg', 'a15.css', 'a16.css', 'a18.svg', 'a2.jpg', 'a26.css', 'a3.svg', 'a3.webp'], names = (o: any) => failed(o).map((x: string) => x.replace(/.*\//, '')).sort();
+  const good = ['a1.css', 'a1.css', 'a1.png', 'a1.svg', 'a1.svg', 'a1.svg', 'a1.svg', 'a1.svg', 'a1.svg', 'a10.svg', 'a10.webp', 'a13.svg', 'a15.css', 'a16.css', 'a18.svg', 'a19.svg', 'a19.svg', 'a2.css', 'a2.jpg', 'a21.css', 'a21.svg', 'a26.css', 'a3.svg', 'a3.webp', 'a30.svg', 'a34.svg', 'a36.svg', 'a42.svg', 'a45.svg', 'a48.svg', 'a50.svg', 'a58.svg', 'a8.png', 'a8.svg'], names = (o: any) => failed(o).map((x: string) => x.replace(/.*\//, '')).sort();
   assert.deepEqual(names(all), good);
-  assert.equal(names(none).length, total - good.length - 6, 'every file to decline, and not the six "no others"');
+  assert.equal(names(none).length, total - good.length - 9, 'every file to decline, and not the nine "no others"');
   assert.deepEqual(failed(altered("if (o.declined) o.declined.push('preview/layout.svg')", 'sanitize/svg-xml')), ['svg-xml#others']);
   assert.equal(failed(altered("if (o.declined) delete o.declined", 'sanitize/')).length, total);
 });

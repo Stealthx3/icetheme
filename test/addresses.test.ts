@@ -16,7 +16,7 @@ import { directorySource, memorySource } from '../src/source.ts';
 import { ROOT } from '../src/spec.ts';
 
 const PACK = ['assets/a.png', 'assets/f.woff2'];
-const css = (src: string, mode: 'strict' | 'extended' = 'strict') => cssProblems(src, 'extensions/web/pack.css', mode, (p) => PACK.includes(p), ['assets/f.woff2']).map((p) => p.message);
+const css = (src: string, mode: 'strict' | 'extended' = 'strict') => cssProblems(src, 'extensions/web/pack.css', mode, (p) => PACK.includes(p), ['assets/f.woff2'], () => false).map((p) => p.message);
 const OUT = 'https://evil.invalid/x', LF = '\n', CR = '\r', FF = '\f', NS = 'xmlns="http://www.w3.org/2000/svg"', XL = 'xmlns:xlink="http://www.w3.org/1999/xlink"';
 const DATA = 'data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%3E';
 const svg = (body: string, more = '') => `<svg ${NS} viewBox="0 0 9 9"${more ? ` ${more}` : ''}>${body}</svg>`;
@@ -178,11 +178,26 @@ test('an attribute is read as XML has it and as HTML has it', () => {
 });
 
 test('a picture is what its type says, and a file that is no UTF-8 is declined by the checker too', () => {
-  const doc = (media: string) => ({ slots: { 'app.icerom.a': { path: 'a', media } } }), bytes = (...b: (number | string)[]) => Buffer.concat(b.map((x) => (typeof x === 'string' ? Buffer.from(x, 'latin1') : Buffer.from([x]))));
+  const doc = (media: string) => ({ pack: { id: 'glacier' }, slots: { 'app.icerom.a': { path: 'a', media } } }), bytes = (...b: (number | string)[]) => Buffer.concat(b.map((x) => (typeof x === 'string' ? Buffer.from(x, 'latin1') : Buffer.from([x]))));
   const declined = (media: string, data: Buffer) => declinedFiles(doc(media), () => data, 'untrusted').map((f) => f.rule);
   const pictures = { 'image/png': bytes(0x89, 'PNG\r\n', 0x1a, '\n'), 'image/jpeg': bytes(0xff, 0xd8, 0xff, 0xe0), 'image/webp': bytes('RIFF', 1, 0, 0, 0, 'WEBP') };
   for (const media of Object.keys(pictures)) for (const [kind, data] of Object.entries({ ...pictures, svg: Buffer.from(svg('<rect/>')), nothing: Buffer.alloc(0) })) assert.deepEqual(declined(media, data), kind === media ? [] : ['schema'], `${kind} as ${media}`);
   assert.deepEqual(declined('image/svg+xml', pictures['image/png']), ['sanitize-svg']);
+
+  // a picture that moves by itself flashes as often as it likes (R7)
+  const chunk = (name: string, data: Buffer) => { const n = Buffer.alloc(4); n.writeUInt32BE(data.length); return Buffer.concat([n, Buffer.from(name), data, Buffer.alloc(4)]); }, png = (...names: string[]) => Buffer.concat([pictures['image/png'], ...names.map((n) => chunk(n, Buffer.alloc(13)))]);
+  assert.deepEqual(declined('image/png', png('IHDR', 'gAMA', 'acTL', 'IDAT')), ['schema']);
+  assert.deepEqual(declined('image/png', png('IHDR', 'IDAT', 'acTL')), [], 'after the picture it means nothing');
+  assert.deepEqual(declined('image/png', Buffer.concat([pictures['image/png'], chunk('IHDR', Buffer.alloc(13)), chunk('tEXt', Buffer.from('xx acTL')), chunk('IDAT', Buffer.alloc(9))])), [], 'nor inside a text');
+  const riff = (name: string, ...data: number[]) => Buffer.concat([Buffer.from(name), Buffer.from([data.length, 0, 0, 0]), Buffer.from(data), Buffer.alloc(data.length % 2)]), webp = (...parts: Buffer[]) => Buffer.concat([pictures['image/webp'], ...parts]);
+  assert.deepEqual(declined('image/webp', webp(riff('VP8X', 2, 0, 0, 0))), ['schema'], 'the flag');
+  assert.deepEqual(declined('image/webp', webp(riff('VP8X', 0x3c, 0, 0, 0), riff('ICCP', 1, 2, 3), riff('ANIM', 0))), ['schema'], 'a chunk after one of an odd length');
+  assert.deepEqual(declined('image/webp', webp(riff('VP8X', 0x3c, 0, 0, 0), riff('VP8L', ...Buffer.from('ANIMANMF')))), [], 'every other flag, and the letters inside the picture');
+  // without `media` a file is what its name says
+  const unnamed = (path: string, data: Buffer) => declinedFiles({ pack: { id: 'glacier' }, slots: { 'app.icerom.a': { path } } }, () => data, 'untrusted').map((f) => f.rule);
+  assert.deepEqual([unnamed('a.svg', Buffer.from(svg('<script/>'))), unnamed('a.png', png('acTL')), unnamed('a.svg', Buffer.from(svg('<rect/>'))), unnamed('a.txt', Buffer.alloc(0))], [['sanitize-svg'], ['schema'], [], []]);
+  // and extension CSS shows only files that were checked as pictures
+  for (const [name, ok] of Object.entries({ 'x.gif': false, 'x.avif': false, 'x.txt': false, x: false, 'x.png': true, 'x.svg': true })) assert.equal(cssProblems(`a{background:url(${name})}`, 'a.css', 'strict', () => true, [], () => false).length, ok ? 0 : 1, name);
 
   const files = (more: Record<string, Buffer>) => { const s = directorySource(path.join(ROOT, 'spec/samples/minimal')); return { ...Object.fromEntries(s.files.map((f) => [f.rel, s.read(f.rel)])), ...more }; };
   const rules = (more: Record<string, Buffer>) => check(loadModel(memorySource(files(more))), { state: 'draft', trust: 'untrusted', audio: false }).filter((f) => f.severity === 'error').map((f) => f.rule);

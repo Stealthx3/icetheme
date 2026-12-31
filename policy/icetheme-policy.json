@@ -58,10 +58,13 @@
 
   "css": {
     "strict": {
-      "allowedAtRules": ["@media", "@supports", "@keyframes", "@font-face", "@layer", "@container"],
+      "allowedAtRules": ["@media", "@supports", "@font-face", "@layer", "@container"],
       "forbiddenAtRules": ["@import", "@namespace", "@charset", "@property", "@document"],
       "forbiddenFunctions": ["expression", "javascript:", "vbscript:"],
-      "forbiddenProperties": ["behavior", "-moz-binding", "content-visibility"],
+      "forbiddenProperties": ["behavior", "-moz-binding", "content-visibility", "offset", "offset-distance"],
+      "forbiddenEasings": ["linear"],
+      "animationEnds": ["none", "initial", "unset", "revert"],
+      "maxTurn": 360,
       "plainFunctions": [
         "calc", "min", "max", "clamp", "round", "mod", "rem", "abs", "sign", "sin", "cos", "tan", "asin", "acos", "atan", "atan2", "pow", "sqrt", "hypot", "log", "exp",
         "var", "env", "attr", "counter", "counters", "symbols", "format", "tech", "type",
@@ -69,7 +72,7 @@
         "linear-gradient", "radial-gradient", "conic-gradient", "repeating-linear-gradient", "repeating-radial-gradient", "repeating-conic-gradient",
         "matrix", "matrix3d", "perspective", "rotate", "rotatex", "rotatey", "rotatez", "rotate3d", "scale", "scalex", "scaley", "scalez", "scale3d", "skew", "skewx", "skewy", "translate", "translatex", "translatey", "translatez", "translate3d",
         "blur", "brightness", "contrast", "drop-shadow", "grayscale", "hue-rotate", "invert", "opacity", "saturate", "sepia",
-        "circle", "ellipse", "inset", "polygon", "rect", "xywh", "path", "shape", "ray", "cubic-bezier", "steps", "linear", "repeat", "minmax", "fit-content",
+        "circle", "ellipse", "inset", "polygon", "rect", "xywh", "path", "shape", "ray", "cubic-bezier", "steps", "repeat", "minmax", "fit-content",
         "not", "is", "where", "has", "lang", "dir", "host", "host-context", "slotted", "part", "nth-child", "nth-last-child", "nth-of-type", "nth-last-of-type",
         "selector", "style", "scroll-state", "font-format", "font-tech"
       ],
@@ -82,7 +85,8 @@
         "note": "Attribute selectors on form values are refused so CSS cannot read what a user types"
       },
       "maxBytes": 262144,
-      "reservedHide": "No rule may hide, cover or move the elements receivers mark as reserved commands (`display:none`, `visibility:hidden`, `opacity:0`, zero size, off-screen transforms, `pointer-events:none`); receivers mark them and re-assert their visibility after the pack's CSS"
+      "reservedHide": "No rule may hide, cover or move the elements receivers mark as reserved commands (`display:none`, `visibility:hidden`, `opacity:0`, zero size, off-screen transforms, `pointer-events:none`); receivers mark them and re-assert their visibility after the pack's CSS",
+      "animation": "No animations: no `@keyframes`, and `animation` and `animation-name` only with one of `animationEnds`; `all` takes the same. Transitions stay. No easing of `forbiddenEasings` anywhere, custom properties included, and no value whose written angles add up to more than `maxTurn` degrees; in a custom property without a function that turns, none that is larger. An SVG that a sheet names stands still (receiver rule R7)"
     },
     "extended": {
       "inherits": "strict",
@@ -94,29 +98,32 @@
 
   "svg": {
     "note": "An allow-list: the drawing is parsed as XML, and what isn't named here is refused",
+    "allowedAtRules": ["@keyframes"],
     "elements": [
       "svg", "g", "defs", "symbol", "use", "title", "desc", "style",
       "path", "rect", "circle", "ellipse", "line", "polyline", "polygon", "text", "tspan", "textPath",
       "linearGradient", "radialGradient", "stop", "pattern", "mask", "clipPath", "marker",
       "filter", "feBlend", "feColorMatrix", "feComponentTransfer", "feComposite", "feConvolveMatrix", "feDiffuseLighting", "feDisplacementMap", "feDistantLight", "feDropShadow", "feFlood", "feFuncA", "feFuncB", "feFuncG", "feFuncR", "feGaussianBlur", "feMerge", "feMergeNode", "feMorphology", "feOffset", "fePointLight", "feSpecularLighting", "feSpotLight", "feTile", "feTurbulence",
-      "animate", "animateMotion", "animateTransform", "mpath", "set"
+      "animate", "animateTransform", "set"
     ],
     "attributes": [
       "id", "class", "data-name", "style", "role", "aria-hidden", "aria-label", "aria-labelledby", "aria-describedby", "lang", "xml:lang", "xml:space", "href", "xlink:href", "type", "media", "version", "baseProfile", "focusable",
       "x", "y", "x1", "y1", "x2", "y2", "cx", "cy", "r", "rx", "ry", "fx", "fy", "fr", "width", "height", "d", "points", "pathLength", "transform", "viewBox", "preserveAspectRatio", "dx", "dy", "rotate", "textLength", "lengthAdjust", "startOffset", "method", "spacing", "side",
       "gradientUnits", "gradientTransform", "spreadMethod", "offset", "patternUnits", "patternContentUnits", "patternTransform", "maskUnits", "maskContentUnits", "clipPathUnits", "markerUnits", "markerWidth", "markerHeight", "refX", "refY", "orient",
       "filterUnits", "primitiveUnits", "in", "in2", "result", "mode", "operator", "k1", "k2", "k3", "k4", "values", "tableValues", "slope", "intercept", "amplitude", "exponent", "order", "kernelMatrix", "divisor", "bias", "targetX", "targetY", "edgeMode", "preserveAlpha", "surfaceScale", "diffuseConstant", "specularConstant", "specularExponent", "scale", "xChannelSelector", "yChannelSelector", "azimuth", "elevation", "z", "pointsAtX", "pointsAtY", "pointsAtZ", "limitingConeAngle", "radius", "stdDeviation", "baseFrequency", "numOctaves", "seed", "stitchTiles",
-      "attributeName", "attributeType", "begin", "dur", "end", "min", "max", "restart", "repeatCount", "repeatDur", "calcMode", "keyTimes", "keySplines", "keyPoints", "from", "to", "by", "additive", "accumulate", "path", "origin",
+      "attributeName", "attributeType", "begin", "dur", "end", "min", "max", "restart", "repeatCount", "repeatDur", "calcMode", "keyTimes", "keySplines", "from", "to", "by", "additive", "accumulate",
       "fill", "fill-opacity", "fill-rule", "stroke", "stroke-dasharray", "stroke-dashoffset", "stroke-linecap", "stroke-linejoin", "stroke-miterlimit", "stroke-opacity", "stroke-width", "stop-color", "stop-opacity", "flood-color", "flood-opacity", "lighting-color", "color", "opacity", "clip-path", "clip-rule", "mask", "mask-type", "filter", "marker", "marker-start", "marker-mid", "marker-end", "paint-order", "vector-effect", "color-rendering", "enable-background", "color-interpolation", "color-interpolation-filters", "shape-rendering", "text-rendering", "image-rendering", "display", "visibility", "overflow", "transform-origin", "transform-box", "mix-blend-mode", "isolation",
       "font-family", "font-size", "font-size-adjust", "font-stretch", "font-style", "font-variant", "font-weight", "letter-spacing", "word-spacing", "text-anchor", "text-decoration", "dominant-baseline", "alignment-baseline", "baseline-shift", "direction", "unicode-bidi", "writing-mode"
     ],
     "textOnly": ["title", "desc", "style"],
     "plainText": ["aria-label", "id", "class", "data-name", "lang", "xml:lang"],
     "namespaces": "SVG as the default one, and XLink under the prefix `xlink` for `xlink:href`. `xmlns:svg` may stand there with the SVG namespace, since Inkscape writes it; no other, and no prefix before an element's name",
-    "references": "`href`, `xlink:href` and every address in CSS (as in `css.strict`) only as `#id`; style sheets and attributes follow `css.strict`, except the attributes in `plainText`, but a selector may be longer than `selectors.maxLength`",
+    "references": "`href`, `xlink:href` and every address in CSS (as in `css.strict`) only as `#id`; style sheets and attributes follow `css.strict`, except the attributes in `plainText`. There a selector may be longer than `selectors.maxLength`, and `allowedAtRules` and animations are allowed as well",
     "xml": "Well-formed XML 1.0 in UTF-8, declined where an HTML parser would read it otherwise; no DTD, entity of its own or processing instruction; CDATA only in `<style>`",
-    "animation": "SMIL and CSS animation allowed in artwork, but not in previews. The `flash` rule doesn't read them: it looks at the pack's own animations",
+    "animation": "SMIL and CSS animation allowed in artwork, but not in previews. An element, those around it and what they draw may together flash at most `motion.maxFlashesPerSecond` times a second, counted as the most the file could do; what can't be worked out is refused (receiver rule R7)",
     "maxDepth": 256,
+    "drawn": "Every element counts again each time `<use>`, a pattern, a mask, a clip or a marker draws it, a marker at each point of a path; no reference may lead back to itself",
+    "maxDrawn": 10000,
     "maxBytes": 1048576
   },
 
