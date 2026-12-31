@@ -1,0 +1,201 @@
+{
+  "app": {
+    "icefin": {
+      "color": {
+        "backdrop-bottom": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.6353,
+              0.6314,
+              0.6431
+            ],
+            "hex": "#a2a1a4"
+          }
+        },
+        "backdrop-mid": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.7686,
+              0.7686,
+              0.7765
+            ],
+            "hex": "#c4c4c6"
+          }
+        },
+        "backdrop-top": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.9255,
+              0.9255,
+              0.9333
+            ],
+            "hex": "#ececee"
+          }
+        },
+        "floor": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.549,
+              0.5451,
+              0.5569
+            ],
+            "hex": "#8c8b8e"
+          }
+        },
+        "input-background": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              1,
+              1,
+              1
+            ],
+            "hex": "#ffffff"
+          }
+        },
+        "panel-lo": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.9137,
+              0.9137,
+              0.9216
+            ],
+            "hex": "#e9e9eb"
+          }
+        }
+      },
+      "osd": {
+        "panel-background": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              1,
+              1,
+              1
+            ],
+            "alpha": 0.86,
+            "hex": "#ffffff"
+          }
+        }
+      }
+    }
+  },
+  "color": {
+    "background": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.8627,
+          0.8627,
+          0.8706
+        ],
+        "hex": "#dcdcde"
+      }
+    },
+    "border": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.1216,
+          0.1373,
+          0.149
+        ],
+        "alpha": 0.1,
+        "hex": "#1f2326"
+      }
+    },
+    "focus": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0,
+          0.4784,
+          0
+        ],
+        "hex": "#007a00"
+      }
+    },
+    "state": {
+      "hover": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.1843,
+            0.5608,
+            0.1216
+          ],
+          "alpha": 0.14,
+          "hex": "#2f8f1f"
+        }
+      }
+    },
+    "surface": {
+      "$root": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            1,
+            1,
+            1
+          ],
+          "hex": "#ffffff"
+        }
+      },
+      "raised": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.9647,
+            0.9686,
+            0.9686
+          ],
+          "hex": "#f6f7f7"
+        }
+      }
+    },
+    "text": {
+      "$root": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.1216,
+            0.1373,
+            0.149
+          ],
+          "hex": "#1f2326"
+        }
+      },
+      "muted": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.3137,
+            0.3137,
+            0.3216
+          ],
+          "hex": "#505052"
+        }
+      }
+    }
+  }
+}

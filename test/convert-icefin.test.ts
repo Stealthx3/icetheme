@@ -34,6 +34,7 @@ const THEMES = [
   load('arcade', 134, 35, 9),
   load('baseline', 78, 13, 8),
   load('harbor', 150, 38, 9),
+  load('mosaic', 138, 39, 9),
 ];
 
 test('IceFin\'s profile: every target is a name IceFin has, or one a patch adds', () => {
@@ -110,6 +111,14 @@ const OTHERS_BY_HAND: Record<string, typeof BY_HAND> = {
     ['app.icefin.osd.focus-fill', 'default', [15, 133, 165], 1],
     ['app.icefin.osd.panel-background', 'scheme=dark', [7, 11, 12], 0.86],
     ['app.icefin.harbor.dim', 'scheme=dark', [1, 6, 7], 1],
+  ],
+  mosaic: [
+    ['color.focus', 'default', [0, 122, 0], 1],
+    ['color.focus', 'scheme=dark', [0, 154, 0], 1],
+    ['app.icefin.color.tile', 'scheme=dark', [0, 154, 0], 1],
+    ['app.icefin.osd.text', 'default', [255, 255, 255], 1],
+    ['app.icefin.osd.text-muted', 'scheme=dark', [255, 255, 255], 0.75],
+    ['app.icefin.mosaic.panel', 'scheme=dark', [255, 255, 255], 1],
   ],
 };
 test('no visible change, by hand: values read from the themes\' files without the converter', () => {
