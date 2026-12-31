@@ -33,6 +33,17 @@ for (const layout of layouts) for (const nav of ['side', 'top', 'bottom', 'hidde
   });
 }
 
+test('preview: a card is never too small to see, whatever number of rows is asked for', () => {
+  for (const nav of ['side', 'top', 'bottom', 'hidden']) for (const shape of ['portrait', 'square', 'landscape', 'native'])
+    for (const layout of [...[1, 3, 6].flatMap((n) => [true, false].map((hero) => ({ preset: 'shelf', parameters: { 'rows.visible': n, hero } }))), ...['third', 'half'].map((h) => ({ preset: 'hero', parameters: { 'hero.height': h, 'rows.visible': 4 } }))]) {
+      const svg = drawPreview(loadModel(pack({ layout, options: { 'navigation.position': nav, 'card.shape': shape } })));
+      const cards = [...svg.matchAll(/<rect [^>]*?height="([\d.]+)" rx="[\d.]+"\/>/g)].map((m) => Number(m[1])).filter((h) => h !== 24); // 24: the navigation's icons
+      const what = `${nav} ${shape} ${JSON.stringify(layout.parameters)}`;
+      assert.match(svg, /with (side|top|bottom|hidden) navigation, [1-9]\d* placeholder cards/, what);
+      assert.ok(cards.every((h) => h >= 24), `${what}: ${Math.min(...cards)}`);
+    }
+});
+
 test('generated Kotlin and C++ types are up to date with the spec', () => {
   for (const [rel, text] of generateTypes()) assert.equal(fs.readFileSync(path.join(ROOT, 'generated', rel), 'utf8'), text, `${rel}: run \`npm run icetheme -- types --out generated\``);
 });
