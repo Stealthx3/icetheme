@@ -33,9 +33,9 @@ These are Plaza's own design: converted as it looks, logged as an app limit, fix
 
 ## What the conversion gives
 
-- **`profiles/icefin.json`**, IceFin's real profile for its page: 13 roles, 16 `app.icefin.*` tokens and 61 `app.icefin.plaza.*` tokens. Every target is a name IceFin has at the pinned commit (`test/fixtures/catalog.icefin.txt`) or one the patch adds. The nine themes not yet converted are marked `adapted: partial`, and so is Plaza until IceFin carries the patch.
+- **`profiles/icefin.json`**, IceFin's real profile for its page: 13 roles, 19 `app.icefin.*` tokens and 61 `app.icefin.plaza.*` tokens (and Almanac's 8). Every target is a name IceFin has at the pinned commit (`test/fixtures/catalog.icefin.txt`) or one the patch adds. The themes not yet converted are marked `adapted: partial`, and so are Plaza and Almanac until IceFin carries their patches.
 - **`packs/icefin-plaza`:** Plaza's colours in light (the default) and dark, 5 sounds, 14 pieces of music (2.7 MB in all, limit 20 MB), and `app.icefin.layout.plaza` to keep IceFin's own screens.
-- **`patches/icefin-player/plaza-named-colours.patch`:** the 213 literals as 61 named tokens with today's values.
+- **`patches/icefin-player/plaza-named-colours.patch`:** the 213 literals as 61 named tokens with today's values, from the table in `src/convert/icefin-colours/plaza.json`.
 
 ```bash
 npm run convert -- icefin --repo ../icefin-player --ref d7d0fb44 --theme plaza --profile profiles/icefin.json --out packs/icefin-plaza --license GPL-2.0-only --license-file LICENSE --expected test/fixtures/icefin-plaza-d7d0fb44.json --patch patches/icefin-player/plaza-named-colours.patch

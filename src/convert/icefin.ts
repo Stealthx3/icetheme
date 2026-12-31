@@ -11,14 +11,16 @@ export interface IceFinTheme {
   manifest: { id: string; name: string; version?: string; description?: string; sounds?: Record<string, string>; music?: { startup?: string; ambient?: string; jingles?: Record<string, string> }; schemes?: Record<string, { tokens?: any }> };
   tokens: any;                          // tokens.json
   extra?: Record<string, string>;       // colours the mapping patch adds: token name → #rrggbb
+  unset?: Record<string, string>;       // what IceFin draws for a token no theme value gives (icefin-colours/unset.json)
+  reads?: (token: string) => boolean;   // whether this theme or IceFin itself reads a token at all
 }
 export interface IceFinOptions {
-  license: string; licenseText?: Buffer;
+  license: string; licenseText?: Buffer; description?: string;
   source: { repository: string; ref: string; path: string; credit: string };
   recipe: (rel: string) => string;      // what makes a generated asset, for the notice
 }
 export interface Pending { target: string; value: string; why: string; now: string }
-export interface IceFinResult { files: Map<string, string | Buffer>; expected: Expected[]; pending: Pending[]; problems: string[] }
+export interface IceFinResult { files: Map<string, string | Buffer>; expected: Expected[]; pending: Pending[]; problems: string[]; unread: string[] }
 
 const REF = /\{([A-Za-z][A-Za-z0-9]*(?:\.[A-Za-z][A-Za-z0-9]*)*)\}/g;
 const kebab = (s: string) => s.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
@@ -42,12 +44,15 @@ export function resolveTheme(theme: IceFinTheme, scheme: string | null): Record<
     return raw[name].replace(REF, (_, r) => get(r, [...trail, name]));
   };
   const out = Object.fromEntries(Object.keys(raw).map((k) => [k, get(k, [])]));
-  const rgb = (css: string) => { const c = parseAs('color', css) as any; return c ? c.components.map((x: number) => Math.round(x * 255)).join(', ') : null; };
-  for (const [k, v] of Object.entries(out)) { // `rgb(var(--icefin-color-surface-channel) / 0.94)`: the scheme's own surface at 94%
-    const m = /^rgb\(var\(--icefin-color-([A-Za-z0-9]+)-channel\) \/ ([\d.]+)\)$/.exec(v), c = m && out[`color.${m[1]}`] ? rgb(out[`color.${m[1]}`]) : null;
-    if (m && c) out[k] = `rgba(${c}, ${m[2]})`;
-  }
+  for (const [k, v] of Object.entries(out)) out[k] = channels(v, out);
   return out;
+}
+
+/** `rgb(var(--icefin-color-surface-channel) / 0.94)`: the scheme's own surface at 94%. Anything else stays as it is. */
+function channels(css: string, map: Record<string, string>): string {
+  const m = /^rgb\(var\(--icefin-color-([A-Za-z0-9]+)-channel\) \/ ([\d.]+)\)$/.exec(css), own = m && map[`color.${m[1]}`];
+  const c = own ? parseAs('color', own) as any : null;
+  return m && c ? `rgba(${c.components.map((x: number) => Math.round(x * 255)).join(', ')}, ${m[2]})` : css;
 }
 
 /** What a receiver that draws no relative length shows instead: em as rem, and a radius in % as fully round. */
@@ -56,12 +61,19 @@ export const standIn = (css: string): Dimension => { const r = parseRelative(css
 export function convertIceFin(theme: IceFinTheme, profile: any, read: (rel: string) => Buffer, opts: IceFinOptions): IceFinResult {
   if (!opts?.license) throw new Error('a licence for the converted pack is required (--license)');
   const problems: string[] = [], pending: Pending[] = [], expected: Expected[] = [];
-  const files = new Map<string, string | Buffer>();
+  const files = new Map<string, string | Buffer>(), unread: string[] = [];
   const { manifest: m } = theme;
   const extraSchemes = Object.keys(m.schemes ?? {}).filter((s) => s !== 'dark');
   if (extraSchemes.length) problems.push(`schemes ${extraSchemes.join(', ')} are not converted yet`);
   const maps: Record<Scheme, Record<string, string>> = { light: resolveTheme(theme, null), dark: resolveTheme(theme, m.schemes?.dark ? 'dark' : null) };
 
+  // a token the theme leaves out: IceFin's own default, in the theme's colours
+  const unset = (name: string, s: Scheme): string | null => {
+    const css = theme.unset?.[name];
+    if (css === undefined) return null;
+    const own = /^var\(--icefin-color-([A-Za-z0-9]+)\)$/.exec(css);
+    return own ? maps[s][`color.${own[1]}`] ?? null : channels(css, maps[s]);
+  };
   const entries = [
     ...Object.entries<any>(profile.roles ?? {}).filter(([, t]) => t.length).map(([path, targets]) => ({ path, type: roleType(path), targets, role: true, fallback: true })),
     ...(profile.appTokens ?? []).map((a: any) => ({ path: a.path, type: a.type, targets: a.targets ?? [], role: false, fallback: a.fallback !== undefined })),
@@ -74,7 +86,10 @@ export function convertIceFin(theme: IceFinTheme, profile: any, read: (rel: stri
     const names = new Set(targets.map(nameOf));
     names.forEach((n) => mapped.add(n));
     if (names.size !== 1) { problems.push(`${e.path}: its targets are different IceFin tokens (${[...names].join(', ')})`); continue; }
-    const css = { light: maps.light[[...names][0]] ?? null, dark: maps.dark[[...names][0]] ?? null };
+    const name = [...names][0], filled = e.role || e.fallback; // the receiver writes one of these even when the pack says nothing
+    const css = { light: maps.light[name] ?? (filled ? unset(name, 'light') : null), dark: maps.dark[name] ?? (filled ? unset(name, 'dark') : null) };
+    if (css.light === null && !filled) continue; // another theme's colour
+    if (css.light === null && theme.reads && !theme.reads(name)) { unread.push(name); continue; } // written, and read by nobody
     let relative: Record<Scheme, unknown> = { light: null, dark: null };
     let v: Record<Scheme, any> = { light: null, dark: null }, kept = css.light === null;
     if (css.light !== null) {
@@ -85,7 +100,7 @@ export function convertIceFin(theme: IceFinTheme, profile: any, read: (rel: stri
         if (e.role || e.fallback) { problems.push(`${e.path}: ${css.light} can't be written as a ${e.type}`); continue; }
         else { pending.push({ target: targets[0].name, value: css.light.slice(0, 60), why: `a ${e.type} the format can't hold`, now: "left to IceFin's own theme, so it is unchanged" }); kept = true; }
       }
-    } else if (e.role || e.fallback) { problems.push(`${e.path}: the theme sets no ${[...names][0]}, but the receiver would write one`); continue; }
+    } else if (e.role || e.fallback) { problems.push(`${e.path}: the theme sets no ${name}, but the receiver would write one`); continue; }
     for (const t of targets) expected.push({ target: t, type: e.type, path: e.path, values: kept ? { dark: null, light: null } : css as Record<Scheme, string> });
     if (kept) continue;
     const tok = (s: Scheme) => ({ type: e.type, value: v[s], ...(relative[s] ? { relative: relative[s] } : {}) });
@@ -119,7 +134,7 @@ export function convertIceFin(theme: IceFinTheme, profile: any, read: (rel: stri
   }));
   files.set('theme.json', json({
     $schema: '../../spec/schema/theme.schema.json', spec: '0.2.0', id: `icefin-${m.id}`, name: m.name, version: semver(m.version),
-    description: `IceFin Player's ${m.name} theme: its colours in light and dark, its sounds and its music, over IceFin's own ${m.name} screens.`,
+    description: opts.description ?? `IceFin Player's ${m.name} theme: its colours in light and dark, its sounds and its music, over IceFin's own ${m.name} screens.`,
     author: { name: 'IceFin Player' }, license: opts.license, licenseFiles: [...(opts.licenseText ? [LICENSE_TEXT] : []), NOTICE], tags: ['icefin', 'light', 'dark'],
     targets: { receivers: ['web'], apps: ['icefin'] }, resolver: 'pack.resolver.json',
     ...(Object.keys(slots).length ? { slots } : {}), ...(Object.keys(sounds).length ? { sounds } : {}),
@@ -127,5 +142,5 @@ export function convertIceFin(theme: IceFinTheme, profile: any, read: (rel: stri
   }));
   if (opts.licenseText) files.set(LICENSE_TEXT, opts.licenseText);
   files.set(NOTICE, [`${m.name} (icefin-${m.id}): from IceFin Player`, '', `Source: ${opts.source.repository}, commit ${opts.source.ref}`, licenseLine(opts.license, opts.licenseText), '', opts.source.credit, '', 'Files and the recipes that make them (paths in the source repository):', ...made, ''].join('\n'));
-  return { files, expected, pending, problems };
+  return { files, expected, pending, problems, unread };
 }

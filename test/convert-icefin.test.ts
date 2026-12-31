@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// The IceFin converter, Plaza's pack, and the patch that names Plaza's hard-coded colours (theme thread).
+// The IceFin converter, its packs, and the patches that name the themes' hard-coded colours (theme thread).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -12,32 +12,34 @@ import { parseRelative, sameValue } from '../src/convert/css.ts';
 import { parsePart } from '../src/convert/icerom.ts';
 import { resolveTheme, standIn, type IceFinTheme } from '../src/convert/icefin.ts';
 import { addTokens, colourLiterals, expandTokens, normalizeColours, rewriteLiterals } from '../src/convert/icefin-literals.ts';
-import { gitShow, iceFinPatch, iceFinRecipe, iceFinTheme, ICEFIN_CREDIT, patchProblem } from '../src/convert/cli.ts';
+import { gitShow, iceFinColours, iceFinPatch, iceFinRecipe, iceFinTheme, ICEFIN_CREDIT, patchProblem } from '../src/convert/cli.ts';
 
 const readText = (rel: string) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const profile = JSON.parse(readText('profiles/icefin.json'));
-const fixture = JSON.parse(readText('test/fixtures/icefin-plaza-d7d0fb44.json'));
-const patch = readText('patches/icefin-player/plaza-named-colours.patch');
-const reAdded = new Set([...patch.matchAll(/^- {4}"([A-Za-z]+)":/gm)].map((m) => m[1])); // a line that only gained a comma
-const patchTokens = Object.fromEntries([...patch.matchAll(/^\+ {4}"([A-Za-z]+)": "(#[0-9a-f]{6})"/gm)].filter((m) => !reAdded.has(m[1])).map((m) => [m[1], m[2]]));
-const pack = path.join(ROOT, 'packs/icefin-plaza');
-const compiled = () => {
-  const r = compile(directorySource(pack), { state: 'draft', trust: 'untrusted', audio: false });
-  assert.ok(r.ok, r.findings.filter((f) => f.severity === 'error').map((f) => f.message).join('\n'));
-  return r.compiled!;
+const load = (id: string, targets: number, names: number, assets: number) => {
+  const patch = readText(`patches/icefin-player/${id}-named-colours.patch`), pack = path.join(ROOT, `packs/icefin-${id}`);
+  const reAdded = new Set([...patch.matchAll(/^- {4}"([A-Za-z]+)":/gm)].map((m) => m[1])); // a line that only gained a comma
+  const patchTokens = Object.fromEntries([...patch.matchAll(/^\+ {4}"([A-Za-z]+)": "(#[0-9a-f]{6})"/gm)].filter((m) => !reAdded.has(m[1])).map((m) => [m[1], m[2]]));
+  const compiled = () => {
+    const r = compile(directorySource(pack), { state: 'draft', trust: 'untrusted', audio: false });
+    assert.ok(r.ok, r.findings.filter((f) => f.severity === 'error').map((f) => f.message).join('\n'));
+    return r.compiled!;
+  };
+  return { id, targets, names, assets, patch, pack, patchTokens, compiled, fixture: JSON.parse(readText(`test/fixtures/icefin-${id}-d7d0fb44.json`)), table: iceFinColours(id) };
 };
+const plaza = load('plaza', 168, 61, 19), almanac = load('almanac', 61, 8, 8), THEMES = [plaza, almanac];
 
-test('IceFin\'s profile: every target is a name IceFin has, or one the patch adds', () => {
+test('IceFin\'s profile: every target is a name IceFin has, or one a patch adds', () => {
   const names = readCatalog(readText('test/fixtures/catalog.icefin.txt'));
   const missing = profileCheck(profile, names);
-  assert.ok(missing.length > 0 && missing.every((p) => p.rule === 'target'), 'only the patch\'s names are missing today');
-  for (const n of Object.keys(patchTokens)) { assert.ok(!names.has(`--icefin-color-${n}`), `${n} is new`); names.add(`--icefin-color-${n}`); names.add(`--icefin-color-${n}-channel`); }
+  assert.ok(missing.length > 0 && missing.every((p) => p.rule === 'target'), 'only the patches\' names are missing today');
+  for (const n of THEMES.flatMap((t) => Object.keys(t.patchTokens))) { assert.ok(!names.has(`--icefin-color-${n}`), `${n} is new, and one theme's`); names.add(`--icefin-color-${n}`); names.add(`--icefin-color-${n}-channel`); }
   assert.deepEqual(profileCheck(profile, names), []);
 });
 
-test('no visible change, by values: every target gets Plaza\'s own value in light and dark', () => {
+for (const { id, targets, compiled, fixture } of THEMES) test(`no visible change, by values: every target gets ${id}'s own value in light and dark`, () => {
   const c = compiled(), variant = { light: c.variants.default, dark: c.variants['scheme=dark'] } as const;
-  assert.equal(fixture.targets.length, 168);
+  assert.equal(fixture.targets.length, targets);
   for (const e of fixture.targets) for (const scheme of ['light', 'dark'] as const) {
     const css = e.values[scheme], tok = variant[scheme][e.path];
     assert.ok(tok, `${e.path} (${scheme}) is missing`);
@@ -48,6 +50,7 @@ test('no visible change, by values: every target gets Plaza\'s own value in ligh
 });
 
 test('relative lengths and the header\'s shade are Plaza\'s own, written by hand from its tokens.json', () => {
+  const { fixture, compiled } = plaza;
   assert.deepEqual(fixture.pending, []);
   const v = compiled().variants.default;
   const lengths = ['radius.card', 'app.icefin.osd.panel-radius', 'app.icefin.osd.menu-radius', 'app.icefin.osd.button-radius'].map((p) => [v[p].relative, v[p].value]);
@@ -66,45 +69,73 @@ const BY_HAND: [string, 'default' | 'scheme=dark', number[], number][] = [
   ['app.icefin.osd.panel-background', 'default', [255, 255, 255], 0.94], ['app.icefin.osd.panel-background', 'scheme=dark', [42, 45, 49], 0.94],
   ['app.icefin.plaza.channel-movies', 'default', [255, 179, 71], 1], ['app.icefin.plaza.shadow', 'scheme=dark', [0, 0, 0], 1], ['app.icefin.plaza.dim', 'default', [40, 46, 54], 1],
 ];
-test('no visible change, by hand: values read from Plaza\'s files without the converter', () => {
-  const c = compiled();
-  for (const [p, key, rgb, alpha] of BY_HAND) {
+// The same for themes/almanac/. What it leaves out is what native/icefin/osdLayout.js draws then.
+const ALMANAC_BY_HAND: typeof BY_HAND = [
+  ['color.background', 'default', [7, 26, 61], 1], ['color.background', 'scheme=dark', [2, 8, 26], 1],
+  ['color.text.muted', 'scheme=dark', [238, 243, 255], 0.65], ['color.focus', 'scheme=dark', [200, 230, 57], 1],
+  ['app.icefin.color.live', 'default', [30, 76, 150], 1], ['app.icefin.color.live', 'scheme=dark', [18, 48, 95], 1], ['app.icefin.color.now-line', 'default', [255, 90, 60], 1],
+  ['app.icefin.osd.panel-background', 'default', [13, 42, 92], 0.86], ['app.icefin.osd.panel-background', 'scheme=dark', [7, 26, 61], 0.86],
+  ['app.icefin.osd.focus-ring', 'default', [0, 0, 0], 0], ['app.icefin.osd.text', 'default', [238, 243, 255], 1],
+  ['app.icefin.almanac.player-shade', 'scheme=dark', [7, 26, 61], 1], ['app.icefin.almanac.recording-focused', 'default', [184, 38, 26], 1],
+];
+test('no visible change, by hand: values read from the themes\' files without the converter', () => {
+  for (const [c, rows] of [[plaza.compiled(), BY_HAND], [almanac.compiled(), ALMANAC_BY_HAND]] as const) for (const [p, key, rgb, alpha] of rows) {
     const v = c.variants[key][p]?.value;
     assert.deepEqual([v?.components.map((x: number) => Math.round(x * 255)), v?.alpha ?? 1], [rgb, alpha], `${p} ${key}`);
   }
 });
 
-test('the patch changes no colour: with the tokens put back, every line is what it was', () => {
+for (const { id, names, patch, patchTokens, compiled, fixture } of THEMES) test(`${id}: the patch changes no colour in either mode; with the tokens put back, every line is what it was`, () => {
   const removed: string[] = [], added: string[] = [];
   let file = '';
   for (const l of patch.split('\n')) {
     if (l.startsWith('--- a/')) file = l.slice(6); else if (l.startsWith('+++ ')) continue;
     else if (file.endsWith('styles.css') && l[0] === '-') removed.push(l.slice(1)); else if (file.endsWith('styles.css') && l[0] === '+') added.push(l.slice(1));
   }
-  assert.equal(Object.keys(patchTokens).length, 61);
-  assert.ok(removed.length > 100 && removed.length === added.length);
-  removed.forEach((l, i) => assert.equal(normalizeColours(expandTokens(added[i], patchTokens)), normalizeColours(l)));
+  assert.equal(Object.keys(patchTokens).length, names);
+  assert.ok(removed.length > 20 && removed.length === added.length);
+  // a literal may also have become one of the theme's own colours: put those back from each mode, so a mode can't differ
+  const c = compiled(), OWN = { text: 'color.text', focus: 'color.focus', divider: 'color.border', onFocus: 'app.icefin.color.on-focus' };
+  for (const key of ['default', 'scheme=dark']) {
+    const all = { ...patchTokens, ...Object.fromEntries(Object.entries(OWN).map(([n, p]) => [n, (c.variants[key][p].value as any).hex])) };
+    removed.forEach((l, i) => assert.equal(normalizeColours(expandTokens(added[i], all)), normalizeColours(expandTokens(l, all)), key));
+  }
   assert.match(patch, new RegExp(`^Applies-To: icefin-player ${fixture.ref}[0-9a-f]{32}$`, 'm'));
 });
 
-test('the pack carries the same colours the patch names', () => {
+for (const { id, patchTokens, compiled, table } of THEMES) test(`${id}: the pack carries the same colours the patch names`, () => {
   const v = compiled().variants.default, kebab = (s: string) => s.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
-  for (const [n, hex] of Object.entries(patchTokens)) assert.equal(v[`app.icefin.plaza.${kebab(n)}`]?.value.hex, hex, n);
+  for (const [n, hex] of Object.entries(patchTokens)) {
+    const own = n.slice(table.prefix.length);
+    assert.equal(v[`app.icefin.${id}.${kebab(own[0].toLowerCase() + own.slice(1))}`]?.value.hex, hex, n);
+  }
 });
 
-test('the notice names every asset and the recipe that makes it', () => {
-  const notice = readText('packs/icefin-plaza/assets/notice.txt');
+for (const { id, assets: count, pack } of THEMES) test(`${id}: the notice names every asset and the recipe that makes it`, () => {
+  const notice = readText(`packs/icefin-${id}/assets/notice.txt`);
   const assets = directorySource(pack).files.map((f) => f.rel).filter((f) => f.startsWith('assets/') && !f.endsWith('.txt'));
-  assert.equal(assets.length, 19);
-  for (const a of assets) assert.match(notice, new RegExp(`${a.replace(/[.]/g, '\\.')}  <-  themes/plaza/.*made by scripts/icefin/`), a);
+  assert.equal(assets.length, count);
+  for (const a of assets) assert.match(notice, new RegExp(`${a.replace(/[.]/g, '\\.')}  <-  themes/${id}/.*made by scripts/icefin/`), a);
 });
 
-test('literals: masks are left alone, strengths kept, unknown colours refused', () => {
+test('literals: masks are left alone, strengths kept, colours the table lacks refused', () => {
+  const table = { prefix: 'x', 'styles.css': [{ colour: '#000000', prop: 'shadow', name: 'shadow' }, { colour: '#ffffff', name: 'onArt' }] };
   const css = '.a { box-shadow: 0 1px 2px rgb(0 0 0 / 0.25); mask-image: linear-gradient(#000, transparent); color: #fff; }';
-  assert.equal(rewriteLiterals(css).css, '.a { box-shadow: 0 1px 2px rgb(var(--icefin-color-shadow-channel) / 0.25); mask-image: linear-gradient(#000, transparent); color: var(--icefin-color-onArt); }');
+  assert.equal(rewriteLiterals(css, table).css, '.a { box-shadow: 0 1px 2px rgb(var(--icefin-color-xShadow-channel) / 0.25); mask-image: linear-gradient(#000, transparent); color: var(--icefin-color-xOnArt); }');
   assert.equal(colourLiterals('#abc { margin: 0 } /* #123456 */').length, 0);
-  assert.throws(() => rewriteLiterals('.x { color: #123456; }'), /no name yet/);
-  assert.throws(() => addTokens('{ "color": { "text": "#000000" } }', []), /tileEmpty/);
+  assert.throws(() => rewriteLiterals('.x { color: #123456; }', table), /not in the theme's colour table/);
+  assert.throws(() => rewriteLiterals('.x { color: #fff; }', table), /lines nothing uses: #000000 shadow/);
+  assert.throws(() => rewriteLiterals(css, table, [{ 'color.xShadow': '#010203' }]), /already has color\.xShadow/);
+  assert.throws(() => addTokens('{ "shape": {} }', [{ name: 'a', value: '#000000', uses: 1 }]), /colours are not where/);
+});
+
+test('literals: one becomes a theme\'s own colour only if it is that colour in every mode, and never gains a strength', () => {
+  const to = (token: string, css: string, ...own: Record<string, string>[]) => rewriteLiterals(css, { prefix: 'x', 'styles.css': [{ colour: '#a0beff', token }] }, own).css;
+  const edge = { 'color.divider': 'rgba(160, 190, 255, 0.22)' };
+  assert.equal(to('color.divider', '.a { color: #a0beff33; }'.replace('33', ''), edge, edge), '.a { color: rgb(var(--icefin-color-divider-channel)); }', 'opaque stays opaque');
+  assert.equal(to('color.divider', '.a { color: rgb(160 190 255 / 0.3); }', edge, edge), '.a { color: rgb(var(--icefin-color-divider-channel) / 0.3); }');
+  assert.throws(() => to('color.divider', '.a { color: #a0beff; }', edge, { 'color.divider': '#ffffff' }), /not color\.divider in every mode/);
+  assert.throws(() => to('color.nothing', '.a { color: #a0beff; }', edge), /not color\.nothing in every mode/);
 });
 
 test('themes resolve as IceFin resolves them: base, scheme, references, channel expressions', () => {
@@ -122,15 +153,16 @@ test('a patch that no longer applies says so', () => {
 });
 
 const repo = path.resolve(ROOT, '../icefin-player');
-test('converting again from icefin-player gives the same pack and patch, and the patch applies (when the repository is beside this one)', async (t) => {
+for (const { id, patch, pack, fixture, table } of THEMES) test(`${id}: converting again from icefin-player gives the same pack and patch, and the patch applies (when the repository is beside this one)`, async (t) => {
   if (!fs.existsSync(path.join(repo, '.git'))) { t.skip('icefin-player is not checked out beside icetheme'); return; }
   const { convertIceFin } = await import('../src/convert/icefin.ts');
   const commit = /^Applies-To: icefin-player ([0-9a-f]{40})$/m.exec(patch)![1];
-  const src = iceFinTheme(repo, commit, 'plaza');
-  assert.equal(iceFinPatch(commit, 'plaza', src.before, src.after), patch);
+  const src = iceFinTheme(repo, commit, id);
+  assert.equal(iceFinPatch(commit, id, src.before, src.after), patch);
   assert.equal(patchProblem(patch, (rel) => gitShow(repo, commit, rel)), null);
-  const r = convertIceFin(src.theme, profile, (rel) => gitShow(repo, commit, `themes/plaza/${rel}`), { license: 'GPL-2.0-only', licenseText: gitShow(repo, commit, 'LICENSE'), source: { repository: 'https://github.com/Stealthx3/icefin-player', ref: commit, path: 'themes/plaza', credit: ICEFIN_CREDIT }, recipe: iceFinRecipe('plaza') });
+  const r = convertIceFin(src.theme, profile, (rel) => gitShow(repo, commit, `themes/${id}/${rel}`), { license: 'GPL-2.0-only', licenseText: gitShow(repo, commit, 'LICENSE'), source: { repository: 'https://github.com/Stealthx3/icefin-player', ref: commit, path: `themes/${id}`, credit: ICEFIN_CREDIT }, recipe: iceFinRecipe(id), ...(table.description ? { description: table.description } : {}) });
   assert.deepEqual(r.problems, []);
+  assert.deepEqual(r.unread, id === 'almanac' ? ['color.bar', 'color.tileEmpty'] : []);
   for (const [rel, data] of r.files) assert.ok(Buffer.from(data).equals(fs.readFileSync(path.join(pack, rel))), rel);
   assert.deepEqual(JSON.parse(JSON.stringify({ pending: r.pending, targets: r.expected })), { pending: fixture.pending, targets: fixture.targets });
 });
