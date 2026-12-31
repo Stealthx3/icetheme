@@ -31,12 +31,17 @@ export interface IceRomStock {
 
 export interface Target { name: string; part?: string; format?: string }
 export interface Expected { target: Target; type: string; path: string; values: Record<Scheme, string | null> }
+/** Something IceRom shows that the format can't carry yet: until it can, IceRom's own shows instead. */
+export interface PendingItem { what: string; value: string; why: string }
 export interface ConvertResult {
   files: Map<string, string | Buffer>;
   /** What IceRom draws for every target the profile writes, per scheme (null: the receiver leaves it alone). */
   expected: Expected[];
   problems: string[];
   notes: string[];
+  pending: PendingItem[];
+  /** Focus-ring widths per input mode, when the theme sets them: what IceRom draws, per context. */
+  inputs?: Record<string, string>;
 }
 
 const targetOf = (t: any): Target => (typeof t === 'string' ? { name: t } : t);
@@ -45,6 +50,7 @@ const targetOf = (t: any): Target => (typeof t === 'string' ? { name: t } : t);
 export const ASSET_SLOTS: Record<string, string> = {
   '/assets/logotipo.svg': 'brand.logo', '/assets/logotipo.png': 'brand.logo',
   '/assets/isotipo.svg': 'brand.mark', '/assets/isotipo.png': 'brand.mark',
+  '/assets/logos/romm_logo_xbox_one_circle_grayscale.svg': 'app.icerom.loading-logo',
   '/assets/auth_background.svg': 'background.signin',
   '/assets/auth_background_static.svg': 'background.signin.still', '/assets/auth_background_static.png': 'background.signin.still',
 };
@@ -59,6 +65,7 @@ export interface ConvertOptions {
 export function convertIceRom(theme: IceRomTheme, stock: IceRomStock, profile: any, readFile: (rel: string) => Buffer, opts: ConvertOptions): ConvertResult {
   const problems: string[] = [], notes: string[] = [];
   const files = new Map<string, string | Buffer>();
+  const pending: PendingItem[] = [];
   if (!opts?.license) throw new Error('a licence for the converted pack is required (--license)');
   const copied: [string, string][] = []; // pack file ← source file
   const copy = (out: string, rel: string) => { files.set(out, readFile(rel)); copied.push([out, rel]); };
@@ -146,8 +153,8 @@ export function convertIceRom(theme: IceRomTheme, stock: IceRomStock, profile: a
     if (!list?.length) continue;
     slots[`cover.${kind}`] = list.map((rel, i) => { const out = `assets/cover-${kind}-${i + 1}${rel.slice(rel.lastIndexOf('.')).toLowerCase()}`; copy(out, rel); return out; });
   }
-  if (Object.keys(theme.rootFiles ?? {}).length) problems.push('rootFiles (tab and app icons) have no IceTheme slot yet');
-  if (theme.pwa?.themeColor) problems.push('pwa.themeColor (the browser bar colour) has no IceTheme target yet');
+  if (Object.keys(theme.rootFiles ?? {}).length) pending.push({ what: 'tab and app icons', value: `${Object.keys(theme.rootFiles!).length} files`, why: 'exchange row 5 (brand.icon), in H1' });
+  if (theme.pwa?.themeColor) pending.push({ what: 'browser-bar colour', value: theme.pwa.themeColor, why: 'exchange row 6 (meta:theme-color), in H1' });
   if (theme.fonts?.length) problems.push('fonts: not converted yet (the next theme that ships one adds it)');
   let extensions: Record<string, string[]> | undefined;
   if (theme.extraCss) {
@@ -155,25 +162,36 @@ export function convertIceRom(theme: IceRomTheme, stock: IceRomStock, profile: a
     extensions = { web: ['extensions/web/extra.css'] };
     notes.push(`extraCss: the pack carries the theme's raw CSS as extensions/web/extra.css; review it (the checker's CSS sanitizer still applies)`);
   }
-  for (const scope of ['input-key', 'input-pad'] as const) {
-    for (const [name, css] of Object.entries(theme.tokens?.[scope] ?? {})) {
-      const d = catalog.get(name)?.defaults ?? {};
-      if (css !== d[scope]) problems.push(`${scope} ${name} = ${css}: input contexts are not converted yet`);
-    }
+  // ---- input modes: IceRom widens its focus ring for keyboard and gamepad; a theme may set its own widths ----
+  const FOCUS = '--r-focus-ring-width', focusRole = 'size.focus.width';
+  const inputs: Record<string, Record<string, { type: string; value: unknown }>> = {};
+  let widths: Record<string, string> | undefined;
+  for (const scope of ['input-key', 'input-pad'] as const) for (const name of Object.keys(theme.tokens?.[scope] ?? {})) if (name !== FOCUS) problems.push(`${scope} ${name}: only the focus ring's width varies by input so far`);
+  if (theme.tokens?.['input-key']?.[FOCUS] || theme.tokens?.['input-pad']?.[FOCUS]) {
+    // a theme's common value outranks IceRom's own keyboard and gamepad values (compilePack's selectors)
+    const of = (scope: string) => theme.tokens?.[scope as 'input-key']?.[FOCUS] ?? theme.tokens?.common?.[FOCUS] ?? catalog.get(FOCUS)?.defaults[scope] ?? '';
+    widths = { pointer: eff(FOCUS, 'dark')!, keyboard: of('input-key'), gamepad: of('input-pad') };
+    for (const [ctx, css] of Object.entries(widths)) { const v = parseDimension(css); if (!v) problems.push(`${FOCUS} (${ctx}) = ${css} is not a size`); else inputs[ctx] = { [focusRole]: { type: 'dimension', value: v } }; }
+    delete base[focusRole];
   }
   const mapped = new Set(entries.flatMap((e) => e.targets.map((t) => t.name)));
-  for (const scope of ['common', 'dark', 'light'] as const) for (const name of Object.keys(theme.tokens?.[scope] ?? {})) if (!mapped.has(name)) problems.push(`${name} (${scope}): not in IceRom's profile`);
+  for (const scope of ['common', 'dark', 'light'] as const) for (const name of Object.keys(theme.tokens?.[scope] ?? {})) if (!mapped.has(name)) {
+    if (name === '--r-color-avatar-gradient') { if (!pending.some((p) => p.what === 'avatar gradient')) pending.push({ what: 'avatar gradient', value: theme.tokens![scope]![name], why: 'exchange row 7 (gradient direction), in H1' }); }
+    else problems.push(`${name} (${scope}): not in IceRom's profile`);
+  }
 
   // ---- the pack ----
   const tree = (m: typeof base) => toTree(m);
   files.set('tokens/base.tokens.json', json(tree(base)));
   files.set('tokens/dark.tokens.json', json(tree(dark)));
   files.set('tokens/light.tokens.json', json(tree(light)));
+  for (const [ctx, m] of Object.entries(inputs)) files.set(`tokens/input-${ctx}.tokens.json`, json(tree(m)));
   files.set('pack.resolver.json', json({
     version: '2025.10', name: theme.name,
     sets: { base: { sources: [{ $ref: 'tokens/base.tokens.json' }] } },
-    modifiers: { scheme: { contexts: { dark: [{ $ref: 'tokens/dark.tokens.json' }], light: [{ $ref: 'tokens/light.tokens.json' }] }, default: 'dark' } },
-    resolutionOrder: [{ $ref: '#/sets/base' }, { $ref: '#/modifiers/scheme' }],
+    modifiers: { scheme: { contexts: { dark: [{ $ref: 'tokens/dark.tokens.json' }], light: [{ $ref: 'tokens/light.tokens.json' }] }, default: 'dark' },
+      ...(widths ? { input: { contexts: Object.fromEntries(Object.keys(inputs).map((c) => [c, [{ $ref: `tokens/input-${c}.tokens.json` }]])), default: 'pointer' } } : {}) },
+    resolutionOrder: [{ $ref: '#/sets/base' }, { $ref: '#/modifiers/scheme' }, ...(widths ? [{ $ref: '#/modifiers/input' }] : [])],
   }));
   const manifest: Record<string, unknown> = {
     $schema: '../../spec/schema/theme.schema.json', spec: '0.1.0-draft', id: theme.id, name: theme.name, version: semver(theme.version),
@@ -202,7 +220,7 @@ export function convertIceRom(theme: IceRomTheme, stock: IceRomStock, profile: a
       '',
     ].join('\n'));
   }
-  return { files, expected: exp, problems, notes };
+  return { files, expected: exp, problems, notes, pending, ...(widths ? { inputs: widths } : {}) };
 }
 
 export const json = (v: unknown) => `${JSON.stringify(v, null, 2)}\n`;
