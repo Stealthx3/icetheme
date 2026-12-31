@@ -26,7 +26,7 @@ The compiler resolves every reference, fallback, derivation and context in a pac
 | `actions` | Checked scripted actions; receivers decline them below trusted |
 | `extensions` | Assets per receiver key |
 | `preview` | The layout preview asset(s) |
-| `coverage` | `roles` (how the default variant got each shared role: `set` by the pack, `fallback` (a copy or fixed value) or `derived` (computed)), `given` (0.2: for each receiver the pack is for, the shared roles the pack gives itself in any variant), `families` (each family used and the version it needs), `minTrust` (the lowest level that can apply all of it) |
+| `coverage` | `roles` (how the default variant got each shared role: `set` by the pack, `fallback` (a copy or fixed value) or `derived` (computed)), `given` (required in a pack stamped 0.2, refused in one stamped 0.1: for each of the three receivers, the shared roles the pack gives itself in any variant), `families` (each family used and the version it needs), `minTrust` (the lowest level that can apply all of it) |
 | `checks` | Only ever an empty list, which the 0.1 compiler wrote. Warnings are not part of a pack: they depend on the pack state, trust level and installed tools, so they would change the hash; `icetheme check` shows them |
 
 ## Token maps

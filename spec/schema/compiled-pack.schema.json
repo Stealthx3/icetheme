@@ -136,9 +136,10 @@
           "additionalProperties": { "enum": ["set", "fallback", "derived"] }
         },
         "given": {
-          "type": "object", "description": "Spec 0.2, in every pack stamped 0.2: for each receiver the pack is for, the shared roles the pack gives itself in any variant, as that receiver sees it. A receiver uses it to say which of the pack's own values it doesn't draw. It isn't the coverage of one look; the fit report is",
-          "propertyNames": { "enum": ["web", "qml", "compose"] },
-          "additionalProperties": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/tokenPath" } }
+          "type": "object", "description": "Spec 0.2: required in a pack stamped 0.2, refused in one stamped 0.1. For each receiver, the shared roles the pack gives itself in any variant, as that receiver sees it (one the pack isn't for sees what the default receiver does). A receiver uses it to say which of the pack's own values it doesn't draw. It isn't the coverage of one look; the fit report is",
+          "required": ["web", "qml", "compose"],
+          "properties": { "web": { "$ref": "#/$defs/roleList" }, "qml": { "$ref": "#/$defs/roleList" }, "compose": { "$ref": "#/$defs/roleList" } },
+          "additionalProperties": false
         },
         "families": {
           "type": "object", "description": "Each capability family the pack uses and the version it needs",
@@ -151,8 +152,12 @@
     "checks": { "type": "array", "maxItems": 0, "description": "Always empty: the 0.1 compiler wrote `[]`, so packs it made still load. Nothing writes or reads it" }
   },
   "additionalProperties": false,
+  "if": { "properties": { "spec": { "type": "string", "pattern": "^0\\.2\\." } } },
+  "then": { "properties": { "coverage": { "type": "object", "required": ["given"] } } },
+  "else": { "properties": { "coverage": { "type": "object", "properties": { "given": false } } } },
 
   "$defs": {
+    "roleList": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/tokenPath" } },
     "sha256": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
     "asset": {
       "type": "object", "required": ["path", "hash", "bytes"],

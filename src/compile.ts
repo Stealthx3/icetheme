@@ -152,7 +152,7 @@ function compileChecked(source: PackSource, opts: CompileOptions): CompileResult
   // ---- coverage ----
   const used = familiesUsed(model);
   const seen = resolutionsOf(model);
-  /** The shared roles the pack gives itself, in any variant as this receiver sees it. */
+  /** The shared roles the pack gives itself, in any variant as this receiver sees it: one the pack isn't for sees what the default receiver does. */
   const givenFor = (r: Receiver) => {
     const own = seen.filter((v) => v.on === r), sets = own.length ? own : seen.filter((v) => !v.on);
     return roles.roles.map((x) => x.id).filter((id) => sets.some((v) => v.resolution.defs.has(id)));
@@ -160,7 +160,7 @@ function compileChecked(source: PackSource, opts: CompileOptions): CompileResult
   const coverage = {
     roles: Object.fromEntries(roles.roles.map((r) => [r.id, dflt.resolution.provenance.get(r.id) ?? 'fallback'])),
     // 0.2 only: 0.1's schema takes no other member here, and the field never raises a pack's spec by itself
-    ...(needs !== '0.1.0-draft' ? { given: Object.fromEntries(targets.map((r) => [r, givenFor(r)])) } : {}),
+    ...(needs !== '0.1.0-draft' ? { given: Object.fromEntries(RECEIVERS.map((r) => [r, givenFor(r)])) } : {}),
     families: Object.fromEntries([...used.keys()].sort().map((f) => [f, familyVersion(f)])),
     minTrust: minTrust(used.keys()),
   };

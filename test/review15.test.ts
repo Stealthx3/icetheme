@@ -186,6 +186,14 @@ test('6: a colour the app works out can be a target too, and hides nothing the p
   assert.deepEqual([old.spec, old.coverage.given, text(old).status], ['0.1.0-draft', undefined, 'applied']);
   assert.match(text(old).how, /doesn't say whether another look or receiver sets it/);
   assert.deepEqual(validate('frozen/compiled-pack.0.1.schema.json', old), []);
+  assert.equal(refused(none, () => {}), '');
+  assert.match(refused(none, (d) => { delete d.coverage.given; }), /must have required property 'given'/, 'a 0.2 pack without the list');
+  for (const r of ['web', 'qml', 'compose']) assert.match(refused(none, (d) => { delete d.coverage.given[r]; }), new RegExp(`must have required property '${r}'`), r);
+  assert.match(refused(old, (d) => { d.coverage.given = structuredClone(none.coverage.given); }), /^schema/, 'a 0.1 pack with the list, for a 0.2 receiver');
+  assert.notDeepEqual(validate('frozen/compiled-pack.0.1.schema.json', { ...old, coverage: { ...old.coverage, given: none.coverage.given } }), [], 'and for a 0.1 one');
+  // a receiver the pack isn't for has an entry too
+  const webOnly = sample((m) => { m.licenseFiles = ['assets/license.txt']; m.targets = { ...m.targets, receivers: ['web'] }; }, { 'assets/license.txt': 'words' }).compile().compiled;
+  assert.deepEqual(webOnly.coverage.given.compose, webOnly.coverage.given.web);
   assert.match(refused(none, (d) => { d.coverage.given.gtk = []; }), /^schema/);
   assert.match(refused(none, (d) => { d.coverage.given.web = ['x"><script>']; }), /^schema/);
 });

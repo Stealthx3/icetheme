@@ -214,6 +214,7 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
 
   — _why:_ a pack made without our compiler could carry free text or a wrong type to a receiver, and no receiver could tell which lengths a property refuses
 - **2026-12-31** · decision · `coverage.roles` keeps its 0.1 meaning, and `coverage.given` says per receiver which shared roles the pack gives itself (asked for by the coordinating session's review of #15).
+  - `given` always has an entry for all three receivers, and the schema requires it in a pack stamped 0.2 and refuses it in one stamped 0.1. The compiled pack doesn't record which receivers a pack is for, so nothing could check fewer; a receiver it isn't for sees what the default receiver does.
   - `given` holds the whole list for each receiver, not the differences from `roles`: a role may be missing from a receiver as well as added for it (by claude).
   - It goes only into packs stamped 0.2. 0.1's schema refuses an unknown member, and the field isn't worth locking 0.1 receivers out of a recompiled pack. A fit report on a 0.1 pack says that it can't know (by claude).
 
