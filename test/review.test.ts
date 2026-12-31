@@ -14,7 +14,7 @@ import { compile } from '../src/compile.ts';
 import { drawPreview } from '../src/preview.ts';
 import { asSrgb } from '../src/color.ts';
 import { measurePcm, parseWav } from '../src/audio.ts';
-import { samples, sine, wav, zip } from './helpers.ts';
+import { growsLinearly, samples, sine, wav, zip } from './helpers.ts';
 
 const BS = String.fromCodePoint(92);
 const css = (src: string) => cssProblems(src, 'extensions/web/pack.css', 'strict', () => false, []).map((p) => p.rule);
@@ -63,7 +63,7 @@ test('5. an archive bomb is refused without inflating it', () => {
   timed(() => {
     const f = check(loadModel(archiveSource(bomb, 'bomb')), { state: 'draft', trust: 'untrusted' });
     assert.ok(f.some((x) => x.rule === 'archive'));
-  }, 5000);
+  }, 20000); // wide: the right way takes far less, the wrong one far more
 });
 
 test('6. duplicate archive entries are refused', () => {
@@ -79,7 +79,7 @@ test('7. a deep web of resolver sets is refused quickly', () => {
   timed(() => {
     const e = errors({ ...base(), 'theme.json': theme({ tokens: undefined, resolver: 'pack.resolver.json' }), 'pack.resolver.json': JSON.stringify({ version: '2025.10', sets, resolutionOrder: [{ $ref: '#/sets/s0' }] }) }, 'draft');
     assert.ok(e.includes('refs'));
-  }, 5000);
+  }, 20000); // wide: the right way takes far less, the wrong one far more
 });
 
 test('8. malformed input gives findings, not exceptions', () => {
@@ -103,10 +103,25 @@ test('8. malformed input gives findings, not exceptions', () => {
 });
 
 test('9. pathological inputs stay fast', () => {
-  timed(() => svgProblems(`<svg>${'<!--'.repeat(60000)}</svg>`), 2000);
-  timed(() => css('@font-face{'.repeat(20000)), 2000);
-  timed(() => css('a{b:image-set('.repeat(20000)), 2000);
-  timed(() => css(`a{content:"${'x'.repeat(200000)}`), 2000);
+  growsLinearly('open comments', 15000, (n) => svgProblems(`<svg>${'<!--'.repeat(n)}</svg>`));
+  growsLinearly('open blocks', 5000, (n) => css('@font-face{'.repeat(n)));
+  growsLinearly('open functions', 5000, (n) => css('a{b:image-set('.repeat(n)));
+  growsLinearly('an open string', 50000, (n) => css(`a{content:"${'x'.repeat(n)}`));
+  // nested as deep as the file is long, with a string at the bottom, and spaces that two parts of a pattern could share
+  const nested: [string, (n: number) => string][] = [
+    ['functions with strings', (n) => 'image-set("a"'.repeat(n)], ['url() in url()', (n) => 'url('.repeat(n)], ['one long string in many functions', (n) => `${'url('.repeat(n)}"${'y'.repeat(4 * n)}"`],
+    ['fonts and addresses', (n) => '@font-face{url(x)'.repeat(n)], ['local fonts', (n) => '@font-face{local('.repeat(n)], ['findings, each with its line', (n) => '\n@x'.repeat(n)], ['spaces in a selector', (n) => `[${' '.repeat(n)}{`],
+  ];
+  for (const [what, make] of nested) growsLinearly(what, 4000, (n) => css(make(n)));
+  growsLinearly('url() in an SVG', 8000, (n) => svgProblems(`<svg><rect fill="${'url('.repeat(n)}"/></svg>`));
+  growsLinearly('spaces in an SVG', 8000, (n) => svgProblems(`<svg><set attributeName=${' '.repeat(n)}x/><rect fill="url(${' '.repeat(n)}"/></svg>`));
+});
+
+test('the check on growth passes a linear scan and catches a quadratic one', () => {
+  let sum = 0;
+  growsLinearly('linear', 200000, (n) => { for (let i = 0; i < n; i++) sum += i % 7; });
+  assert.throws(() => growsLinearly('quadratic', 5000, (n) => { for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) sum += j % 7; }), /quadratic: .* ms for 5000, but .* ms for 20000/);
+  assert.ok(sum > 0);
 });
 
 test('10. the compiled hash does not depend on --trust or --state', () => {

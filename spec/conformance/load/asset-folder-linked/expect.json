@@ -1,0 +1,1 @@
+{"refuses":["integrity"],"why":"An asset in a folder that is a symbolic link to one outside the pack, with the right content","link":"preview","since":"0.2"}

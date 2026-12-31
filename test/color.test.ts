@@ -13,6 +13,11 @@ test('colour spaces convert to sRGB', () => {
   assert.equal(hex({ colorSpace: 'lab', components: [100, 0, 0] }), '#ffffff');
   assert.equal(hex({ colorSpace: 'srgb-linear', components: [0.2159, 0.2159, 0.2159] }), '#808080');
   assert.equal(hex({ colorSpace: 'rec2020', components: [0, 0, 0] }), '#000000');
+  // worked out apart from this code, with the sample code of CSS Color 4's draft of 17 December 2026
+  assert.equal(hex({ colorSpace: 'rec2020', components: [0.9, 0.5, 0.1] }), '#ff6000', 'gamma 2.40, no longer the camera curve');
+  assert.equal(hex({ colorSpace: 'rec2020', components: [0.5, 0.5, 0.5] }), '#787878');
+  assert.equal(hex({ colorSpace: 'a98-rgb', components: [0.1, 0.8, 0.4] }), '#00cd5e');
+  assert.equal(hex({ colorSpace: 'prophoto-rgb', components: [0.2, 0.6, 0.3] }), '#00b84c');
   assert.equal(hex({ colorSpace: 'xyz-d65', components: [0.9505, 1, 1.089] }), '#ffffff');
 });
 

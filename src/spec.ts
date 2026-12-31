@@ -20,6 +20,7 @@ const readJson = (rel: string) => JSON.parse(fs.readFileSync(path.join(ROOT, rel
 
 const SCHEMAS = 'https://icetheme.invalid/schema/';
 export const SCHEMA_BASE = `${SCHEMAS}0.2/`;
+/** What a pack that needs 0.2 is stamped with. A patch of the spec (0.2.1) changes nothing a pack needs, so this stays. */
 export const SPEC_VERSION = '0.2.0';
 /** The stamp of a compiled pack that needs nothing from 0.2, so 0.1 receivers load it. 0.1's packs always said `-draft`. */
 export const SPEC_0_1 = '0.1.0-draft';
@@ -34,7 +35,7 @@ export const STATES: State[] = ['draft', 'submitted', 'published', 'built-in'];
 
 export interface Rule { id: string; meaning: string; fix: string; severity: Record<State, 'error' | 'warning'> }
 export interface Role { id: string; group: string; type: string; meaning: string; required?: boolean; fallback?: Record<string, any> }
-export interface Family { id: string; version: number; minTrust: Trust; covers: string; fallback: string; expected: string[]; optional?: boolean; optionalFor?: string[] }
+export interface Family { id: string; version: number; minTrust: Trust; covers: string; fallback: string; expected: string[]; optional?: boolean; optionalFor?: string[]; provisional?: true }
 
 export const policy = readJson('policy/icetheme-policy.json');
 export const roles: { roles: Role[]; derivations: Record<string, string> } = readJson('spec/roles.json');

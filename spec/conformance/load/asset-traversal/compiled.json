@@ -12,7 +12,7 @@
   "author": "IceSuite",
   "license": "CC0-1.0"
  },
- "hash": "sha256:7b1b40f4a0ecda8b60d4eae97866c5981c12e769320d0683315a243d72b962a1",
+ "hash": "sha256:ec6a73ea17d16105f9b59aa7075fc90bdc728b65a3fd116b6f126078ab4d8b65",
  "modifiers": {},
  "variants": {
   "default": {
@@ -574,7 +574,7 @@
  },
  "preview": {
   "layout": {
-   "path": "../ok-minimal/preview/layout.svg",
+   "path": "../layout.svg",
    "hash": "sha256:0d8ad5258dd99d64965b6b9aca8bcc2c92302a65615a290e6c8b30f583d8a442",
    "bytes": 1146,
    "media": "image/svg+xml"

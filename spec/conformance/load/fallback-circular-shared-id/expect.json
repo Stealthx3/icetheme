@@ -1,0 +1,1 @@
+{"refuses":["schema"],"why":"Two effects that fall back to each other, one with the id of an animation too: an id is an effect first (hash recomputed)","since":"0.2"}

@@ -1,1 +1,1 @@
-{"refuses":["schema"],"why":"The right hash with a line feed after it"}
+{"refuses":["schema"],"allows":{"integrity":"a receiver that goes on finds another hash"},"why":"The right hash with a line feed after it"}

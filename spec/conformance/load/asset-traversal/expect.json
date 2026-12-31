@@ -1,1 +1,1 @@
-{"refuses":["schema"],"why":"An asset path that leaves the pack (hash recomputed)","since":"0.2"}
+{"refuses":["schema"],"why":"An asset path that leaves the pack (hash recomputed)","allows":{"integrity":"a receiver that looks only among the pack's files doesn't find it either"},"make":[{"from":"preview/layout.svg","to":"../layout.svg"}],"since":"0.2"}

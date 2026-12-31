@@ -1,1 +1,1 @@
-{"refuses":["integrity"],"why":"Written for spec 9.0 (hash recomputed)"}
+{"refuses":["integrity"],"allows":{"schema":"the schema of every minor names the stamps it takes"},"why":"Written for spec 9.0 (hash recomputed)","since":"0.2"}

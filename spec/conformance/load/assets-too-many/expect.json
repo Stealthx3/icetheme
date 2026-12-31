@@ -1,1 +1,1 @@
-{"refuses":["integrity"],"why":"1,025 assets, one over the limit (hash recomputed)","make":[{"from":"preview/layout.svg","to":"assets/a{n}.svg","count":1024}]}
+{"refuses":["integrity"],"why":"1,025 assets, one over the limit (hash recomputed)","make":[{"from":"preview/layout.svg","to":"assets/a{n}.svg","count":1024}],"since":"0.2"}
