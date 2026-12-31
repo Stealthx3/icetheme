@@ -113,7 +113,7 @@ Reference: [motion](reference/motion.md).
 "sounds": { "select": "assets/sounds/select.ogg", "back": "assets/sounds/back.ogg" }
 ```
 
-Keep sounds short (≤3 s) and normalised to −16 LUFS. SVGs must pass the SVG sanitizer: only the elements and attributes the policy lists, so no scripts, no event attributes, no pictures inside, and links only to `#id`. Export them as plain or optimised SVG: what an editor adds for itself (`<metadata>`, `inkscape:` or `c2pa:` names) is refused. If your sign-in background animates, add `background.signin.still`.
+Keep sounds short (≤3 s) and normalised to −16 LUFS. SVGs must pass the SVG sanitizer: only the elements and attributes the policy lists, so no scripts, no event attributes, no pictures inside, and links only to `#id`. Export them as plain or optimised SVG: what an editor adds for itself (`<metadata>`, `inkscape:` or `c2pa:` names) is refused, and so is a background blur from Figma, which it writes as `<foreignObject>`. If your sign-in background animates, add `background.signin.still`.
 
 What you leave out isn't a hole. For backgrounds, sign-in art and placeholder covers, an app that can draws neutral art in your colours. The app's own logo stays unless you ship `brand.logo`.
 
@@ -234,6 +234,7 @@ Reference: [capability registry](reference/capability-registry.md).
 **For receiver authors.** Nine rules: compiled packs only; check before apply; ignore and report; one layer order; registry fallbacks; reduced motion; no pack code; reserved commands; all or nothing. Read [`spec/receiver-standard.md`](../../spec/receiver-standard.md) in full before you start; it is short and normative. What 0.2 adds:
 
 - **Checking.** You needn't carry a schema validator. Your own structural check is enough, as long as it refuses the conformance suite's malformed packs. If you run where you can't hash (a page on plain http), let your host process check the pack and hand you the checked bytes, or carry your own SHA-256.
+- **Serving a pack's files over HTTP.** Send each one with `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox`, `X-Content-Type-Options: nosniff` and the type from the pack's list (R7). No test of the suite can see this, so check it yourself. Give your own page a policy as well.
 - **"Theme default."** Give every preference a pack can also set a "theme default" state, and make it the default. On upgrade, a stored value equal to your old default becomes "theme default"; anything else stays.
 - **Platform settings.** Declare in `platformSettings` the system settings you read, and claim only what your platform documents (§5 lists what each does). Say `systemFonts: false` if you can't load an installed font by name.
 

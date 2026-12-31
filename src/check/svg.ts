@@ -9,10 +9,12 @@ import { cssText, walkCss } from './css-read.ts';
 import { readXml, XmlError, type XmlElement } from './xml.ts';
 
 const SVG_NS = 'http://www.w3.org/2000/svg', XLINK_NS = 'http://www.w3.org/1999/xlink';
+/** What a drawing may declare. No element may use a prefix, but Inkscape writes the second one. */
+const NAMESPACES: Record<string, string> = { xmlns: SVG_NS, 'xmlns:svg': SVG_NS, 'xmlns:xlink': XLINK_NS };
 /** Attributes a browser never reads as CSS, whose text may hold a bracket or an apostrophe. */
 const PLAIN_TEXT = new Set(['aria-label', 'id', 'class', 'data-name', 'lang', 'xml:lang']);
 /** Attributes that are no drawing's property, so no animation may set them. */
-const NOT_ANIMATED = /^(?:href|xlink:href|style|id|class|data-name|lang|role|type|media|version|attribute.*|xml.*|aria-.*)$/;
+const NOT_ANIMATED = /^(?:href|xlink:href|style|id|class|data-name|lang|role|type|media|version|baseProfile|focusable|attribute.*|xml.*|aria-.*)$/;
 
 /** An SVG's proportions, from its root's `viewBox`, else its `width` and `height`; null when it gives neither. */
 export function svgSize(src: string): { width: number; height: number } | null {
@@ -21,6 +23,22 @@ export function svgSize(src: string): { width: number; height: number } | null {
   const box = attr('viewBox'), v = (box?.[1] ?? box?.[2] ?? '').trim().split(/[\s,]+/).map(Number);
   const [width, height] = v.length === 4 ? [v[2], v[3]] : ['width', 'height'].map((n) => { const m = attr(n), t = (m?.[1] ?? m?.[2] ?? '').trim(); return /^[\d.]+(px)?$/.test(t) ? parseFloat(t) : NaN; });
   return width > 0 && height > 0 ? { width, height } : null;
+}
+
+/** A text file of a pack; null when it isn't UTF-8. A byte-order mark stays. */
+export function utf8Text(bytes: Uint8Array): string | null {
+  try { return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes); } catch { return null; }
+}
+
+/** Whether a picture starts as its media type does (R7): a decoder that looks at the content could take it for an SVG that nobody checked. */
+export function isPicture(media: string, b: Uint8Array): boolean {
+  const at = (from: number, ...bytes: number[]) => bytes.every((x, i) => b[from + i] === x);
+  switch (media) {
+    case 'image/png': return at(0, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
+    case 'image/jpeg': return at(0, 0xff, 0xd8, 0xff);
+    case 'image/webp': return at(0, 0x52, 0x49, 0x46, 0x46) && at(8, 0x57, 0x45, 0x42, 0x50);
+    default: return false;
+  }
 }
 
 /** A PNG's pixel size, from its header; null when it isn't a PNG. */
@@ -36,7 +54,7 @@ export function svgProblems(src: string): string[] {
   const out = new Set<string>(), allowed = new Set<string>(elements), listed = new Set<string>(attributes);
   let all: XmlElement[];
   try { all = readXml(src, ['style'], maxDepth); } catch (e) { if (e instanceof XmlError) return [`not XML that every parser reads alike: ${e.message}`]; throw e; }
-  const rules = { ...cssRules('strict'), add: (m: string) => { out.add(m); }, address: (v: string) => { if (!inside(v)) out.add(`url(${v.trim().slice(0, 80)}) is not in the drawing; only #id is`); } };
+  const rules = { ...cssRules('svg'), add: (m: string) => { out.add(m); }, address: (v: string) => { if (!inside(v)) out.add(`url(${v.trim().slice(0, 80)}) is not in the drawing; only #id is`); } };
   const css = (text: string) => walkCss(cssText(text), rules);
 
   if (all[0].name !== 'svg' || !all[0].attributes.some(([n, v]) => n === 'xmlns' && v === SVG_NS)) out.add(`the root is not <svg xmlns="${SVG_NS}">`);
@@ -45,18 +63,15 @@ export function svgProblems(src: string): string[] {
     if (!allowed.has(el.name)) out.add(`<${el.name.slice(0, 80)}> not allowed`);
     if (el.parent && policy.svg.textOnly.includes(el.parent.name)) out.add(`<${el.name.slice(0, 80)}> inside <${el.parent.name}>`);
     if ((el.parent && xlink.has(el.parent)) || el.attributes.some(([n]) => n === 'xmlns:xlink')) xlink.add(el);
-    for (const [name, value] of el.attributes) {
-      if (name === 'xmlns' || name === 'xmlns:xlink') { if (value !== (name === 'xmlns' ? SVG_NS : XLINK_NS)) out.add(`namespace ${value.slice(0, 80)} not allowed`); continue; }
+    for (const [name, xml, html] of el.attributes) for (const value of new Set([xml, html])) {
+      if (Object.hasOwn(NAMESPACES, name)) { if (value !== NAMESPACES[name]) out.add(`namespace ${value.slice(0, 80)} not allowed`); continue; }
       if (!listed.has(name)) { out.add(`attribute ${name.slice(0, 80)} not allowed`); continue; }
       if (name === 'xlink:href' && !xlink.has(el)) out.add('xlink:href without its namespace');
       if (name === 'href' || name === 'xlink:href') { if (!inside(value)) out.add(`external reference ${value.trim().slice(0, 80)}`); } else if (name === 'attributeName') {
         if (!listed.has(value) || NOT_ANIMATED.test(value)) out.add(`animation that sets ${value.trim().slice(0, 80)}`);
       } else if (name === 'type' && el.name === 'style') { if (value !== 'text/css') out.add('a style sheet that is not CSS'); } else if (!PLAIN_TEXT.has(name) && /[(\\:]/.test(value)) {
         // no address without a bracket, no escape without a backslash, no property without a colon
-        for (const one of name === 'values' ? value.split(';') : [value]) { // an animation's values are read one by one
-          css(one);
-          if (/[\t\n]/.test(one)) css(one.replace(/[\t\n]/g, ' ')); // an XML parser makes these spaces, an HTML one doesn't
-        }
+        for (const one of name === 'values' ? value.split(';') : [value]) css(one); // an animation's values are read one by one
       }
     }
     if (el.name === 'style') { if (el.text.includes('<')) out.add('`<` in a style sheet'); css(el.text); }

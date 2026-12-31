@@ -12,7 +12,7 @@
   "author": "IceSuite",
   "license": "CC0-1.0"
  },
- "hash": "sha256:152a8c4604e86e53a0fc973394a268e159c6904d97d7452ebdbdeb31cab91218",
+ "hash": "sha256:d0bc73a7b3bd5db9610ac5ee92ae59e24d1e5656828ef8ef632251afc45a7a2d",
  "modifiers": {},
  "variants": {
   "default": {
@@ -648,60 +648,72 @@
  "slots": {
   "app.icerom.a1": {
    "path": "assets/a1.svg",
-   "hash": "sha256:7cce8bfd2fbd8f2d3978209a4e4cdc02a1d7d9568d0225181113240b8e1ff2d6",
-   "bytes": 314,
+   "hash": "sha256:f831d9638e61aa1872bc8e25a95cacc079cac6ce036080b8a81434b061616ea9",
+   "bytes": 131,
    "media": "image/svg+xml"
   },
   "app.icerom.a2": {
    "path": "assets/a2.svg",
-   "hash": "sha256:5cd34117d9ff661acafe57772f3021e29047beb7aa2733b317b25d86b42daf8b",
-   "bytes": 85,
+   "hash": "sha256:34663706956aa8dc1f27cf4368b3ac54026ad843b2de4a72140a2d12fa94c651",
+   "bytes": 132,
    "media": "image/svg+xml"
   },
   "app.icerom.a3": {
    "path": "assets/a3.svg",
-   "hash": "sha256:3d5df63687e0e785bd00da0cad1dd0c0b91fb5d97929c546d6b7251214392763",
-   "bytes": 86,
+   "hash": "sha256:7cce8bfd2fbd8f2d3978209a4e4cdc02a1d7d9568d0225181113240b8e1ff2d6",
+   "bytes": 314,
    "media": "image/svg+xml"
   },
   "app.icerom.a4": {
    "path": "assets/a4.svg",
-   "hash": "sha256:be43fc79a9ebddcb6f6281cff297359b8bd8a6e94149211010e7925ca6786ca8",
-   "bytes": 141,
+   "hash": "sha256:5cd34117d9ff661acafe57772f3021e29047beb7aa2733b317b25d86b42daf8b",
+   "bytes": 85,
    "media": "image/svg+xml"
   },
   "app.icerom.a5": {
    "path": "assets/a5.svg",
-   "hash": "sha256:c64576aa50bca6173969b2c03dc799ff657184fa5b069daa5236d32c60e503ac",
-   "bytes": 102,
+   "hash": "sha256:3d5df63687e0e785bd00da0cad1dd0c0b91fb5d97929c546d6b7251214392763",
+   "bytes": 86,
    "media": "image/svg+xml"
   },
   "app.icerom.a6": {
    "path": "assets/a6.svg",
-   "hash": "sha256:c5a86f7a351589baa22ed1c8520651f334062056a044393cab75f445f0b9c15b",
-   "bytes": 140,
+   "hash": "sha256:be43fc79a9ebddcb6f6281cff297359b8bd8a6e94149211010e7925ca6786ca8",
+   "bytes": 141,
    "media": "image/svg+xml"
   },
   "app.icerom.a7": {
    "path": "assets/a7.svg",
-   "hash": "sha256:6539cf1e8e74aaaa6a37ee0a7f1b6eb3d82c59276d5277495d4a5cd01edbc535",
-   "bytes": 172,
+   "hash": "sha256:c64576aa50bca6173969b2c03dc799ff657184fa5b069daa5236d32c60e503ac",
+   "bytes": 102,
    "media": "image/svg+xml"
   },
   "app.icerom.a8": {
    "path": "assets/a8.svg",
-   "hash": "sha256:8c9ca496ff2f9c2c2aee75f3059d221d5d84a826fa2dfe29925725265beb77c6",
-   "bytes": 101,
+   "hash": "sha256:c5a86f7a351589baa22ed1c8520651f334062056a044393cab75f445f0b9c15b",
+   "bytes": 140,
    "media": "image/svg+xml"
   },
   "app.icerom.a9": {
    "path": "assets/a9.svg",
-   "hash": "sha256:dbe761da1861927fd39c6dee38aa464f32bac0196e2a299fb4064be7720811b0",
-   "bytes": 100,
+   "hash": "sha256:6539cf1e8e74aaaa6a37ee0a7f1b6eb3d82c59276d5277495d4a5cd01edbc535",
+   "bytes": 172,
    "media": "image/svg+xml"
   },
   "app.icerom.a10": {
    "path": "assets/a10.svg",
+   "hash": "sha256:8c9ca496ff2f9c2c2aee75f3059d221d5d84a826fa2dfe29925725265beb77c6",
+   "bytes": 101,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a11": {
+   "path": "assets/a11.svg",
+   "hash": "sha256:dbe761da1861927fd39c6dee38aa464f32bac0196e2a299fb4064be7720811b0",
+   "bytes": 100,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a12": {
+   "path": "assets/a12.svg",
    "hash": "sha256:ba803c5498ae45150242ca581a628b5505cb600d5646f6b9a7f9ac0521b9a17a",
    "bytes": 56,
    "media": "image/svg+xml"

@@ -10,6 +10,11 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
   - **CSS:** a tokenizer after CSS Syntax Level 3. An address can no longer hide behind a line end, an escape, a comment mark inside `url()`, a custom property or a bracket in a name. `scroll-behavior` and `overscroll-behavior` were refused by mistake and pass now.
   - **The standard:** R7 says how a receiver reads both, and that it draws a pack's SVG as an image, never as markup in the app's page.
   - **The conformance suite** has cases for it (`sanitize/`), with an operation of their own in the harness protocol. `declinedFiles()` is the reference.
+  - **Two readings:** browsers don't follow CSS Syntax Level 3 everywhere, so whatever has two readings is declined, whichever one the standard takes: `u+aurl(`, signs such as `×` outside strings, `/*` in an unquoted `url()`, and anything still open at the end. A random comparison with a second tokenizer (`@csstools/css-tokenizer`, for the tests only) checks that what passes reads the same both ways.
+  - **Pictures:** a PNG, JPEG or WebP must start as one, so an SVG can't hide behind another name.
+  - **The receiver's side** (R7): a pack's files go out over HTTP with headers that keep one opened by its own address from running or loading anything; extension CSS is loaded as a sheet of its own; and the app's page should have a content security policy too. `npm run browser-test` checks the headers in a browser.
+  - **No longer refused:** Inkscape's plain export (`xmlns:svg`), long selectors in an SVG, `type()` in an image set, `;utf8` in a `data:` address, and `#name` after a pack path.
+  - **Faster:** a style sheet of 256 KiB could keep the check busy for many seconds.
   - The tests on growth fail when a file was refused unread, and repeat a short run until it can be measured.
 - **Fixed in the checker:**
   - An SVG with an outside address in an open `url(`, such as `fill="url(https://…"`, passed. CSS closes it at the end of the value, so a browser may load it. It is refused now, and R7 says so.

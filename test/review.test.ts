@@ -105,7 +105,7 @@ test('8. malformed input gives findings, not exceptions', () => {
 test('9. pathological inputs stay fast', () => {
   const says = (src: string) => cssProblems(src, 'extensions/web/pack.css', 'strict', () => false, []).map((p) => p.message);
   const sheets: [string, (n: number) => string][] = [ // nested as deep as the file is long, or a scan that starts again at every step
-    ['open blocks', (n) => '@font-face{'.repeat(n)], ['open functions', (n) => 'a{b:image-set('.repeat(n)], ['an open string', (n) => `a{content:"${'x'.repeat(10 * n)}`],
+    ['open blocks', (n) => '@font-face{'.repeat(n)], ['marks before a stray semicolon', (n) => `${'-->'.repeat(3 * n)}a${';'.repeat(6 * n)}`], ['spaces and comments there', (n) => `${'/**/ '.repeat(2 * n)}a${';'.repeat(6 * n)}`], ['open functions', (n) => 'a{b:image-set('.repeat(n)], ['an open string', (n) => `a{content:"${'x'.repeat(10 * n)}`],
     ['functions with strings', (n) => 'image-set("a"'.repeat(n)], ['url() in url()', (n) => 'url('.repeat(n)], ['one long string in many functions', (n) => `${'url('.repeat(n)}"${'y'.repeat(4 * n)}"`],
     ['open brackets', (n) => '['.repeat(4 * n)], ['open tests of a value', (n) => '[value'.repeat(n)], ['tests with spaces', (n) => `[${' '.repeat(5 * n)}/**/${' '.repeat(5 * n)}value`], ['closing brackets of another kind', (n) => `${'('.repeat(2 * n)}${']}'.repeat(n)}`],
     ['fonts and addresses', (n) => '@font-face{src:url(x)}'.repeat(n / 2)], ['local fonts', (n) => '@font-face{local('.repeat(n / 2)], ['strings cut off', (n) => '"a\n'.repeat(n)], ['escapes', (n) => '\\61 \\"'.repeat(n)], ['comments', (n) => '/*/**/'.repeat(n)],

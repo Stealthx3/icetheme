@@ -397,10 +397,11 @@ colors('overlay', mutate((d) => {
  * One pack with many small files, numbered in the order given, so that a name says nothing. Each is wrong in one way, or
  * in none (`null` in front), and is a result of its own.
  */
+const MEDIA = { '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
 function sanitize(id, { files, at, place, why, receiver }) {
-  const extra = files.map(([, text], i) => [at(i + 1), Buffer.from(text, 'utf8')]);
-  const doc = mutate2((d) => place(d, extra.map(([p, buf]) => ({ path: p, hash: `sha256:${sha(buf)}`, bytes: buf.length, media: p.endsWith('.css') ? 'text/css' : 'image/svg+xml' }))));
-  const listed = Object.fromEntries(files.map(([bad, , good], i) => [at(i + 1), { declines: bad !== null, why: bad ?? good }]));
+  const extra = files.map(([, text], i) => [at(i + 1, text), Buffer.from(text, 'utf8')]);
+  const doc = mutate2((d) => place(d, extra.map(([p, buf]) => ({ path: p, hash: `sha256:${sha(buf)}`, bytes: buf.length, media: MEDIA[path.extname(p)] }))));
+  const listed = Object.fromEntries(files.map(([bad, , good], i) => [extra[i][0], { declines: bad !== null, why: bad ?? good }]));
   emit(id, minimal, { doc, extra, dir: path.join(OUT, 'sanitize', id), expect: { ...(receiver ? { receiver } : {}), since: '0.2', files: listed, why } });
 }
 const ELSEWHERE = 'https://example.com/x', SVG_NS = 'xmlns="http://www.w3.org/2000/svg"', XLINK = 'xmlns:xlink="http://www.w3.org/1999/xlink"', XHTML = 'xmlns:h="http://www.w3.org/1999/xhtml"';
@@ -425,8 +426,14 @@ drawings('svg-addresses', [
   ['`@import` in a style sheet, with an escape', svg(`<style>@\\69mport "${ELSEWHERE}";</style>`)],
   ['`xml:base`, which moves every address', svg('<use href="#a"/>', `xml:base="${ELSEWHERE}"`)],
   [null, svg('<style><![CDATA[ .a > .b { fill: url("#a") } ]]>@media (prefers-reduced-motion: reduce) { .a { animation: none } }</style><!-- https://example.com/x --><title>https://example.com/x</title><path id="a" class="a" d="M0 0h9v9z"/>'), 'An address in a comment or a title is text'],
+  // browsers don't follow CSS Syntax Level 3 to the letter, so each of these is read in two ways
+  ['`u+a` before `url(`: a unicode range to some, and part of a name to browsers', svg(`<rect style="fill:u+aurl(#a/*)'*/);stroke:url(${ELSEWHERE}#a);--y:'"/>`)],
+  ['`×` before `url(`, which browsers count to a name', svg(`<rect style="fill:×url(#a/*)'*/);stroke:url(${ELSEWHERE}#a);--y:'"/>`)],
+  ['A line end written as a reference beside a real one, which XML alone turns into a space', svg(`<rect style="--x:\\&#10;url(#a/*)&quot;*/&quot;\\\nurl(#b/*)'*/);fill:url(${ELSEWHERE}#a);--y:'"/>`)],
 ], 'An SVG may only point into itself, however an address is written');
 drawings('svg-elements', [
+  [null, svg('<g color-rendering="auto"/>', 'xmlns:svg="http://www.w3.org/2000/svg"'), "The SVG namespace under a prefix that nothing uses, as Inkscape's plain export has it"],
+  ['An element under that prefix', svg('<svg:script>x()</svg:script>', 'xmlns:svg="http://www.w3.org/2000/svg"')],
   [null, svg('<title>A &amp; B</title><desc>Plain</desc><filter id="f"><feGaussianBlur stdDeviation="1"/></filter><g filter="url(#f)"><circle r="2"><animate attributeName="opacity" values="0;1" dur="4s"/></circle><text x="1" y="2" font-family="serif">a</text></g>'), 'Shapes, text, a filter and an animation'],
   ['`<script>`', svg('<script>x()</script>')],
   ['An event attribute', svg('<rect onclick="x()"/>')],
@@ -446,6 +453,7 @@ drawings('svg-xml', [
   ['An entity that only HTML knows', svg(`<style>&commat;import "${ELSEWHERE}";</style>`)],
   ['A comment that HTML ends at once and XML does not', svg('<!--><script>x()</script>-->')],
   ['A comment that HTML ends at `--!>`', svg('<!-- --!><script>x()</script>-->')],
+  ['A reference that HTML reads as another character', svg('<text>&#131;</text>')],
   ['Not well formed: an element never closed', `<svg ${SVG_NS}><rect>`],
   ['Not well formed: an attribute twice', svg(`<use href="#a" href="${ELSEWHERE}"/>`)],
 ], 'Well-formed XML that an HTML parser reads the same way');
@@ -468,9 +476,33 @@ inCss('css-addresses', [
   ['`@import` with an escape', `@\\69mport "${ELSEWHERE}";`],
   ['A `data:` SVG that fails the SVG rules', `a{background:url("data:image/svg+xml,${encodeURIComponent(svg('<script>x()</script>').trim())}")}`],
   [null, `a{background:url("data:image/svg+xml,${encodeURIComponent(svg('<rect/>').trim())}")}`, 'A `data:` SVG that passes them'],
+  [null, `a{background:image-set("${OWN}" type("image/svg+xml"));mask:url(${OWN}#a)}b{background:url("data:image/svg+xml;utf8,${svg('<rect/>').trim().replaceAll('"', "'")}")}`, 'A format in `type()`, a name after the path, and `;utf8` in a `data:` address'],
+  ['A CR in a `data:` address, which a browser drops', `a{background:url("data:image/svg+xml,${svg('<!-- -\\d -><script>x()</script>-->').trim().replaceAll('"', "'")}")}`],
+  ['`u+a` before `url(`: a unicode range to some, and part of a name to browsers', `a{--x:u+aurl(${OWN}/*)"*/);background:url(${ELSEWHERE});--y:"}`],
+  ['`×` before `url(`, which browsers count to a name', `a{--x:×url(${OWN}/*)"*/);background:url(${ELSEWHERE});--y:"}`],
   ['A selector that reads what a user types', 'input[value^=a]{color:red}'],
   ['The same behind a `;` in brackets', 'input[value]:not(:is(;)){color:red}'],
 ], "A style sheet's addresses may only be the pack's own files, read as a browser reads them");
+inCss('css-edges', [
+  [null, '\ufeff@media (min-width:1px){a{content:"} </ style> ×"}}/* } */', 'Balanced, with a byte-order mark, and brackets only in a string and a comment'],
+  ['A `}` that closes nothing, and would leave whatever stands around the sheet', 'a{color:red}}b{color:red}'],
+  ['A block never closed', 'a{color:red'],
+  ['A string never closed', 'a{color:red}b{content:"x}'],
+  ['A comment never closed, which would swallow what follows the sheet', 'a{color:red}/*'],
+  ['`</style`, even in a string', 'a{content:"</style><b>"}'],
+  ['A byte-order mark before `@font-face` with a font of the system', '\ufeff@font-face{font-family:x;src:local(Arial)}'],
+], 'A style sheet ends where it began, and nothing in it reaches out');
+const START = { png: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13], jpg: [0xff, 0xd8, 0xff, 0xe0], webp: [...Buffer.from('RIFF\0\0\0\0WEBP')] };
+/** Only the first bytes: whether a receiver can decode the rest is not asked here. */
+const picture = (kind) => Object.assign(Buffer.from(START[kind]), { kind });
+const as = (kind, data) => Object.assign(Buffer.from(data), { kind });
+sanitize('pictures', { files: [
+  [null, picture('png'), 'A PNG'], [null, picture('jpg'), 'A JPEG'], [null, picture('webp'), 'A WebP'],
+  ['An SVG that calls itself a PNG', as('png', svg('<script>x()</script>'))],
+  ['An SVG that calls itself a JPEG', as('jpg', svg('<script>x()</script>'))],
+  ['An SVG that calls itself a WebP', as('webp', svg('<script>x()</script>'))],
+  ['A WAV, which starts with `RIFF` too', as('webp', 'RIFF\0\0\0\0WAVE')],
+], at: (n, data) => `assets/a${n}.${data.kind}`, place: (d, assets) => { d.slots = Object.fromEntries(assets.map((a, i) => [`app.icerom.a${i + 1}`, a])); }, why: 'A picture starts as its type says' });
 
 // ---------- the suite's version and files ----------
 const list = (dir) => fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.relative(dir, path.join(e.parentPath, e.name)).split(path.sep).join('/')).sort();

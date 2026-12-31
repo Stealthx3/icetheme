@@ -17,31 +17,32 @@ export function cssProblems(src: string, file: string, mode: 'strict' | 'extende
   const out: CssProblem[] = [];
   const max = (mode === 'extended' ? policy.css.extended.maxBytes : undefined) ?? policy.css.strict.maxBytes;
   if (Buffer.byteLength(src) > max) return [{ rule: 'sanitize-css', message: `larger than ${max} bytes; not read further` }];
-  const s = cssText(src), lines = [...s.matchAll(/\n/g)].map((l) => l.index!), fonts = new Set(fontFiles);
+  const s = cssText(src.replace(/^\ufeff/, '')), lines = [...s.matchAll(/\n/g)].map((l) => l.index!), fonts = new Set(fontFiles);
   const add = (message: string, at?: number, rule: CssProblem['rule'] = 'sanitize-css') => out.push({ rule, message, line: at === undefined ? undefined : firstFrom(lines, at) + 1 });
+  if (/<\/style/i.test(s)) add('`</style`, which ends the sheet where one is written into HTML');
   walkCss(s, {
     ...cssRules(mode), add,
-    // only the pack's own files, by a plain relative path that a browser can't read in another way, or a data: SVG that passes the SVG sanitizer
+    // only the pack's own files, by a plain relative path that a browser can't read in another way (`#` and a name may follow), or a data: SVG that passes the SVG sanitizer
     address(value, at, inFontFace) {
       const v = value.replace(/^[ \t\n]+|[ \t\n]+$/g, '');
       if (/^data:/i.test(v)) { for (const p of dataSvgProblems(v)) add(`data: SVG: ${p}`, at); return; }
-      const rel = path.posix.normalize(path.posix.join(path.posix.dirname(file), v));
-      if (!/^[\w.-]+(?:\/[\w.-]+)*$/.test(v) || rel.startsWith('..') || !has(rel)) add(`url(${v.slice(0, 80)}) is not one of the pack's files`, at);
+      const [, name] = /^([\w.-]+(?:\/[\w.-]+)*)(?:#[\w.-]+)?$/.exec(v) ?? [], rel = path.posix.normalize(path.posix.join(path.posix.dirname(file), name ?? ''));
+      if (!name || rel.startsWith('..') || !has(rel)) add(`url(${v.slice(0, 80)}) is not one of the pack's files`, at);
       else if (inFontFace && !fonts.has(rel)) add(`@font-face src ${v.slice(0, 80)} is not one of the manifest's fonts`, at);
     },
   });
   return out;
 }
 
-/** The policy's rules for a style sheet; one inside an SVG keeps the strict ones. */
-export function cssRules(mode: 'strict' | 'extended'): Omit<CssRules, 'add' | 'address'> {
+/** The policy's rules for a style sheet; one inside an SVG keeps the strict ones, but a selector may be as long as drawing programs write it. */
+export function cssRules(mode: 'strict' | 'extended' | 'svg'): Omit<CssRules, 'add' | 'address'> {
   const { strict, extended } = policy.css;
-  return { atRules: new Set([...strict.allowedAtRules, ...(mode === 'extended' ? extended.allowedAtRules : [])]), properties: new Set(strict.forbiddenProperties), maxSelector: strict.selectors.maxLength, maxRules: strict.selectors.maxRules };
+  return { atRules: new Set([...strict.allowedAtRules, ...(mode === 'extended' ? extended.allowedAtRules : [])]), properties: new Set(strict.forbiddenProperties), maxSelector: mode === 'svg' ? Infinity : strict.selectors.maxLength, maxRules: strict.selectors.maxRules };
 }
 
-/** A `data:` address read as a browser reads it: tabs and line ends dropped, cut at `#`, then percent signs decoded, then base64. */
+/** A `data:` address read as a browser reads it: tabs and line ends dropped, CR too, cut at `#`, then percent signs decoded, then base64. */
 function dataSvgProblems(address: string): string[] {
-  const m = /^data:image\/svg\+xml(?:;charset="?utf-?8"?)?(;base64)?,([^#]*)/i.exec(address.replace(/[\t\n]/g, ''));
+  const m = /^data:image\/svg\+xml(?:;charset="?utf-?8"?|;utf-?8)?(;base64)?,([^#]*)/i.exec(address.replace(/[\t\n\r]/g, ''));
   if (!m) return ['only `data:image/svg+xml` in UTF-8 is allowed'];
   try {
     const body = decodeURIComponent(m[2]);

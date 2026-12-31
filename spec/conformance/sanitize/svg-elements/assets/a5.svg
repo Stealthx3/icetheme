@@ -1,1 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><image href="https://example.com/x"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><rect onclick="x()"/></svg>

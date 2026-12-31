@@ -287,3 +287,12 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
   - **An overlay may lack a colour,** and the receiver converts it itself.
   - **`spec-unsupported` is asked only from 0.2 on,** because 0.1's standard names no rule ids and stays as it is.
   - **The runner needs Linux or macOS.** A case whose files can't be written fails instead of ending the run.
+- **2026-12-31** · decision · After the review of icetheme#36 (coordinating session; the owner's veto is open):
+  - **Whatever has two readings is declined,** whichever one the standard takes. Browsers count every character beyond ASCII to a name and may know no unicode range, so a check that follows CSS Syntax Level 3 alone let an outside address through.
+  - **Extension CSS** must be balanced and closed, may not hold `</style`, and is loaded as a sheet of its own. Both, since either alone leaves a gap when a receiver forgets the other.
+  - **Pictures** must start as their type says (R7).
+  - **Headers** for a pack's files served over HTTP are a MUST, with a check in a browser in CI, since the suite can't see headers. A content security policy on the app's own page is a SHOULD, because not every app can have one.
+  - **A second CSS tokenizer** as a development dependency: `@csstools/css-tokenizer` 4.0.3 (MIT, no dependencies of its own). A fixed seed in CI, a longer run by hand.
+  - **No limit on a selector's length inside an SVG,** because drawing programs list many classes in one rule.
+
+  — _why:_ refusing what is unclear can be relaxed later, and a gap can't be taken back

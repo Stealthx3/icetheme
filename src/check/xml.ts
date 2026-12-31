@@ -4,7 +4,7 @@
 // entities but XML's own five, CDATA only where the caller expects raw text, and no comment that HTML would end early.
 // Every scan is linear and nothing recurses.
 
-export interface XmlElement { name: string; attributes: [name: string, value: string][]; parent: XmlElement | null; /** Its own text, joined around comments and CDATA. */ text: string; depth: number }
+export interface XmlElement { name: string; /** `html` is the value as an HTML parser has it, which keeps tabs and line ends that XML turns into spaces. */ attributes: [name: string, value: string, html: string][]; parent: XmlElement | null; /** Its own text, joined around comments and CDATA. */ text: string; depth: number }
 export class XmlError extends Error {}
 
 const TAG = /<([A-Za-z_][\w.-]*(?::[A-Za-z_][\w.-]*)?)/y;
@@ -17,8 +17,7 @@ const NOT_XML = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]|[\ud800-\u
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 
 /**
- * Every element, in document order. Attribute values keep their line ends and tabs as written: XML turns them into
- * spaces and HTML doesn't, so who reads them as CSS looks at both.
+ * Every element, in document order.
  * @param raw the elements whose text may hold CDATA
  */
 export function readXml(source: string, raw: string[], maxDepth: number): XmlElement[] {
@@ -29,6 +28,7 @@ export function readXml(source: string, raw: string[], maxDepth: number): XmlEle
   const decode = (t: string) => t.replace(/&(?:#x([0-9a-fA-F]{1,8});|#([0-9]{1,10});|(amp|lt|gt|quot|apos);)?/g, (all, hex, dec, name) => {
     if (name) return ENTITIES[name];
     const cp = hex ? parseInt(hex, 16) : dec ? Number(dec) : -1, c = cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : '\0';
+    if (cp >= 0x80 && cp <= 0x9f) fail(`${all}, which HTML reads as another character`);
     return NOT_XML.test(c) ? fail(all === '&' ? "an `&` that starts none of XML's own references" : `${all} is no character`) : c;
   });
 
@@ -68,7 +68,7 @@ export function readXml(source: string, raw: string[], maxDepth: number): XmlEle
         if (end < 0 || value.includes('<')) fail(`the value of ${a[1]} isn't closed, or holds a \`<\``);
         if (seen.has(a[1])) fail(`${a[1]} twice in one element`);
         seen.add(a[1]);
-        el.attributes.push([a[1], decode(value)]);
+        el.attributes.push([a[1], decode(value.replace(/[\t\n]/g, ' ')), decode(value)]);
         i = end + 1;
       }
       const close = match(CLOSE) ?? fail(`the tag <${el.name}> isn't written as XML`);

@@ -12,7 +12,7 @@
   "author": "IceSuite",
   "license": "CC0-1.0"
  },
- "hash": "sha256:224f465fcb84c61cd31a41a1736862fe00fc7ffdf8e1a22b639853c06a22c6e0",
+ "hash": "sha256:b47d9393a5ef060978757e184166409e35ae1aa9b0fa69c0dcd8bd2b791051fd",
  "modifiers": {},
  "variants": {
   "default": {
@@ -690,12 +690,18 @@
   },
   "app.icerom.a8": {
    "path": "assets/a8.svg",
-   "hash": "sha256:54ace4dd03af6d8fda287751e45c50113d566ccde637d67670f664816d09d807",
-   "bytes": 46,
+   "hash": "sha256:cdc6e3a2eaa0ce9a806ce700a97b45e535a604cd12d4628961e8c5caea1eb526",
+   "bytes": 84,
    "media": "image/svg+xml"
   },
   "app.icerom.a9": {
    "path": "assets/a9.svg",
+   "hash": "sha256:54ace4dd03af6d8fda287751e45c50113d566ccde637d67670f664816d09d807",
+   "bytes": 46,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a10": {
+   "path": "assets/a10.svg",
    "hash": "sha256:3020c20e1455500ea1450e6d88677f3030d46b11d1f33affb356cb904693abe9",
    "bytes": 110,
    "media": "image/svg+xml"

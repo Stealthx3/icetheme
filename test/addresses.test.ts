@@ -8,11 +8,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { cssProblems } from '../src/check/css.ts';
 import { svgProblems } from '../src/check/svg.ts';
+import { readXml } from '../src/check/xml.ts';
+import { check } from '../src/check/index.ts';
+import { loadModel } from '../src/model.ts';
+import { declinedFiles } from '../src/sanitize.ts';
+import { directorySource, memorySource } from '../src/source.ts';
 import { ROOT } from '../src/spec.ts';
 
 const PACK = ['assets/a.png', 'assets/f.woff2'];
 const css = (src: string, mode: 'strict' | 'extended' = 'strict') => cssProblems(src, 'extensions/web/pack.css', mode, (p) => PACK.includes(p), ['assets/f.woff2']).map((p) => p.message);
 const OUT = 'https://evil.invalid/x', LF = '\n', CR = '\r', FF = '\f', NS = 'xmlns="http://www.w3.org/2000/svg"', XL = 'xmlns:xlink="http://www.w3.org/1999/xlink"';
+const DATA = 'data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%3E';
 const svg = (body: string, more = '') => `<svg ${NS} viewBox="0 0 9 9"${more ? ` ${more}` : ''}>${body}</svg>`;
 
 const HOSTILE_SVG: Record<string, string> = {
@@ -59,6 +65,15 @@ const HOSTILE_SVG: Record<string, string> = {
   'two roots': `${svg('')}${svg('')}`,
   'a script': svg('<script>x()</script>'),
   'a script in other letters': svg('<SCRIPT>x()</SCRIPT>'),
+  // browsers don't follow CSS Syntax Level 3 to the letter (review of icetheme#36)
+  'a unicode range that browsers read as a name': svg(`<rect style="fill:u+aurl(#b/*)'*/);stroke:url(${OUT}#a);--y:'"/>`),
+  'a character that browsers count to a name': svg(`<rect style="fill:\u00d7url(#b/*)'*/);stroke:url(${OUT}#a);--y:'"/>`),
+  'the same without a comment mark': svg('<rect style="fill:\u00d7url(#b)"/>'),
+  'a comment mark in an address without quotes': svg('<rect fill="url(#b/*c)"/>'),
+  'a line end written as a reference beside a real one': svg(`<rect style="--x:\\&#10;url(#a/*)&quot;*/&quot;\\${LF}url(#b/*)'*/);fill:url(${OUT}#a);--y:'"/>`),
+  'a reference that HTML reads as another character': svg('<text x="1">&#131;</text>'),
+  'the prefix svg for something else': svg('', 'xmlns:svg="http://www.w3.org/1999/xhtml"'),
+  'an element under the prefix svg': svg('<svg:rect/>', 'xmlns:svg="http://www.w3.org/2000/svg"'),
 };
 test('an SVG with an address, a script or anything unlisted is refused, however it is written', () => {
   assert.deepEqual(Object.entries(HOSTILE_SVG).filter(([, src]) => !svgProblems(src).length).map(([what]) => what), []);
@@ -89,6 +104,22 @@ const HOSTILE_CSS: Record<string, string> = {
   'an open url()': `a{background:url(${OUT}`,
   'a bad url()': `a{background:url(../../assets/a.png "x")}`,
   'a vendor image set': `a{background:-webkit-image-set("${OUT}" 1x)}`,
+  'a unicode range that browsers read as a name': `a{--x:u+aurl(${DATA}/*%3C/svg%3E)"*/);background:url(${OUT});--y:"}`,
+  'a character that browsers count to a name': `a{--x:\u00d7url(${DATA}/*%3C/svg%3E)"*/);background:url(${OUT});--y:"}`,
+  'the same characters where they do no harm': 'a{--x:\u00d7}',
+  'a unicode range that runs on': 'a{--x:u+a\\62(x)}',
+  'a CR that a browser drops from an address': `a{background:url("data:image/svg+xml,<svg ${NS.replaceAll('"', "'")}><!-- -\\d -><script>x()</script>--></svg>")}`,
+  'a byte-order mark before @font-face': '\ufeff@font-face{font-family:x;src:local(Arial)}',
+  'a block that closes what stands around the sheet': 'a{color:red}}b{color:red}',
+  'a block never closed': 'a{color:red',
+  'a bracket never closed': 'a{color:rgb(1,2,3}',
+  'a bracket that closes nothing': 'a{color:red)}',
+  'a string never closed': 'a{color:red}b{content:"x',
+  'a comment never closed': 'a{color:red}/* x',
+  'an address never closed': 'a{background:url(../../assets/a.png',
+  'a backslash at the end': 'a{color:red}\\',
+  'the end of an HTML style element': 'a{content:"</STYLE><script src=x>"}',
+  'a pack file and more than a name after it': 'a{background:url(../../assets/a.png#x/../../y)}',
 };
 test('extension CSS with an outside address is refused, however it is written', () => {
   assert.deepEqual(Object.entries(HOSTILE_CSS).filter(([, src]) => !css(src).length).map(([what]) => what), []);
@@ -101,9 +132,11 @@ test('what drawings and style sheets need passes', () => {
     'animation, both ways': svg('<style>.a{animation:d 3s infinite}@keyframes d{to{transform:translateX(3px)}}@media (prefers-reduced-motion:reduce){.a{animation:none}}</style><rect class="a"><animate attributeName="opacity" values="0;1" dur="2s" repeatCount="indefinite"/><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="1s"/></rect>'),
     'CDATA and a comment beside the rules': svg('<!-- a drawing --><style><![CDATA[ .a > .b { fill: red } ]]></style>'),
     'text': svg('<title>A &amp; B</title><desc>It&#8217;s a drawing</desc><text x="1" y="2" font-family="\'My Font\', serif" text-anchor="middle">a<tspan dx="1">b</tspan></text>', 'role="img" aria-label="A"'),
+    "Inkscape's plain export": svg('<g color-rendering="auto" enable-background="new" focusable="false"/>', 'xmlns:svg="http://www.w3.org/2000/svg" version="1.1" baseProfile="full"'),
+    'a selector of many classes, as Illustrator writes it': svg(`<style>${Array.from({ length: 90 }, (_, i) => `.cls-${i}`).join(',')}{fill:red}</style>`),
     'a declaration and line ends of Windows': `\ufeff<?xml version="1.0" encoding="UTF-8" standalone="no"?>${CR}${LF}${svg('<rect/>')}${CR}${LF}`,
   })) assert.deepEqual(svgProblems(src), [], what);
-  for (const src of ['a{background:url( ../../assets/a.png )}', "a{background:image-set(url('../../assets/a.png') 1x, \"../../assets/a.png\" 2x)}", 'a{color:var(--x);background:linear-gradient(red,blue)}', 'a{content:"https://evil.invalid"}', `a{background:url("data:image/svg+xml,${encodeURIComponent(svg('<rect/>'))}")}`,
+  for (const src of ['a{background:image-set("../../assets/a.png" type("image/png"), url(../../assets/a.png) type("image/avif") 2x)}', `a{background:url("data:image/svg+xml;utf8,${svg('<rect/>').replaceAll('"', "'")}")}`, 'a{background:url(../../assets/a.png#play)}', '\ufeffa{color:red}', '@font-face{font-family:x;src:url(../../assets/f.woff2);unicode-range:U+0000-00FF,U+4??,u+131}', 'a{content:"\u00d7 \u201c"}/* \u2014 */', '.caf\u00e9{color:red}', 'a{background:url( ../../assets/a.png )}', "a{background:image-set(url('../../assets/a.png') 1x, \"../../assets/a.png\" 2x)}", 'a{color:var(--x);background:linear-gradient(red,blue)}', 'a{content:"https://evil.invalid"}', `a{background:url("data:image/svg+xml,${encodeURIComponent(svg('<rect/>'))}")}`,
     `a{background:url(data:image/svg+xml;base64,${Buffer.from(svg('<rect/>')).toString('base64')})}`, `a::before{content:"\\201c"}${CR}${LF}.b\\:c{color:red}`]) assert.deepEqual(css(src), [], src);
 });
 
@@ -112,4 +145,27 @@ test('every SVG in the packs and good samples passes', () => {
   const all = [...svgs('packs'), ...svgs('spec/samples')];
   assert.ok(all.length > 40);
   for (const f of all) assert.deepEqual(svgProblems(fs.readFileSync(f, 'utf8')), [], f);
+});
+
+test('an attribute is read as XML has it and as HTML has it', () => {
+  const [{ attributes }] = readXml(`<a b="x&#10;${LF}\t&#9;y" c="z"/>`, [], 9);
+  assert.deepEqual(attributes, [['b', `x${LF}  \ty`, `x${LF}${LF}\t\ty`], ['c', 'z', 'z']], 'XML makes spaces of the line end and the tab, but not of the references');
+  for (const n of [128, 131, 159]) assert.throws(() => readXml(`<a b="&#${n};"/>`, [], 9), /which HTML reads as another character/);
+  assert.equal(readXml('<a b="&#160;"/>', [], 9)[0].attributes[0][1], '\u00a0');
+});
+
+test('a picture is what its type says, and a file that is no UTF-8 is declined by the checker too', () => {
+  const doc = (media: string) => ({ slots: { 'app.icerom.a': { path: 'a', media } } }), bytes = (...b: (number | string)[]) => Buffer.concat(b.map((x) => (typeof x === 'string' ? Buffer.from(x, 'latin1') : Buffer.from([x]))));
+  const declined = (media: string, data: Buffer) => declinedFiles(doc(media), () => data, 'untrusted').map((f) => f.rule);
+  const pictures = { 'image/png': bytes(0x89, 'PNG\r\n', 0x1a, '\n'), 'image/jpeg': bytes(0xff, 0xd8, 0xff, 0xe0), 'image/webp': bytes('RIFF', 1, 0, 0, 0, 'WEBP') };
+  for (const media of Object.keys(pictures)) for (const [kind, data] of Object.entries({ ...pictures, svg: Buffer.from(svg('<rect/>')), nothing: Buffer.alloc(0) })) assert.deepEqual(declined(media, data), kind === media ? [] : ['schema'], `${kind} as ${media}`);
+  assert.deepEqual(declined('image/svg+xml', pictures['image/png']), ['sanitize-svg']);
+
+  const files = (more: Record<string, Buffer>) => { const s = directorySource(path.join(ROOT, 'spec/samples/minimal')); return { ...Object.fromEntries(s.files.map((f) => [f.rel, s.read(f.rel)])), ...more }; };
+  const rules = (more: Record<string, Buffer>) => check(loadModel(memorySource(files(more))), { state: 'draft', trust: 'untrusted', audio: false }).filter((f) => f.severity === 'error').map((f) => f.rule);
+  assert.deepEqual(rules({}), []);
+  assert.deepEqual(rules({ 'assets/x.svg': Buffer.concat([Buffer.from(svg('<rect id="')), bytes(0xe9), Buffer.from('"/>')]) }), ['sanitize-svg']);
+  const theme = JSON.parse(files({})['theme.json'].toString());
+  assert.deepEqual(rules({ 'extensions/web/a.css': bytes('a{content:"', 0xe9, '"}'), 'theme.json': Buffer.from(JSON.stringify({ ...theme, extensions: { web: ['extensions/web/a.css'] } })) }), ['sanitize-css']);
+  assert.deepEqual(rules({ 'assets/x.png': Buffer.from(svg('<rect/>')), 'theme.json': Buffer.from(JSON.stringify({ ...theme, slots: { 'cover.missing': ['assets/x.png'] } })) }), ['schema']);
 });
