@@ -1,0 +1,137 @@
+{
+  "app": {
+    "icefin": {
+      "color": {
+        "backdrop-bottom": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.149,
+              0.1647,
+              0.1922
+            ],
+            "hex": "#262a31"
+          }
+        },
+        "backdrop-mid": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.1725,
+              0.2275,
+              0.0784
+            ],
+            "hex": "#2c3a14"
+          }
+        },
+        "backdrop-top": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.0784,
+              0.1333,
+              0.0314
+            ],
+            "hex": "#142208"
+          }
+        },
+        "floor": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.1059,
+              0.1098,
+              0.1216
+            ],
+            "hex": "#1b1c1f"
+          }
+        },
+        "panel-lo": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.0824,
+              0.098,
+              0.1137
+            ],
+            "hex": "#15191d"
+          }
+        }
+      },
+      "osd": {
+        "panel-background": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.1137,
+              0.1333,
+              0.1529
+            ],
+            "alpha": 0.86,
+            "hex": "#1d2227"
+          }
+        }
+      }
+    }
+  },
+  "color": {
+    "background": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.0588,
+          0.102,
+          0.0157
+        ],
+        "hex": "#0f1a04"
+      }
+    },
+    "surface": {
+      "$root": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.1137,
+            0.1333,
+            0.1529
+          ],
+          "hex": "#1d2227"
+        }
+      },
+      "raised": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.1647,
+            0.1922,
+            0.2196
+          ],
+          "hex": "#2a3138"
+        }
+      }
+    },
+    "text": {
+      "on-accent": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.0627,
+            0.1255,
+            0.0392
+          ],
+          "hex": "#10200a"
+        }
+      }
+    }
+  }
+}

@@ -35,6 +35,7 @@ const THEMES = [
   load('baseline', 78, 13, 8),
   load('harbor', 150, 38, 9),
   load('mosaic', 138, 39, 9),
+  load('orbit', 120, 33, 9),
 ];
 
 test('IceFin\'s profile: every target is a name IceFin has, or one a patch adds', () => {
@@ -120,6 +121,13 @@ const OTHERS_BY_HAND: Record<string, typeof BY_HAND> = {
     ['app.icefin.osd.text-muted', 'scheme=dark', [255, 255, 255], 0.75],
     ['app.icefin.mosaic.panel', 'scheme=dark', [255, 255, 255], 1],
   ],
+  orbit: [
+    ['color.background', 'default', [44, 74, 11], 1],
+    ['color.text.on-accent', 'scheme=dark', [16, 32, 10], 1],
+    ['app.icefin.color.backdrop-mid', 'default', [204, 225, 138], 1],
+    ['app.icefin.color.input-background', 'scheme=dark', [244, 246, 242], 1],
+    ['app.icefin.orbit.blade-top', 'default', [244, 246, 248], 1],
+  ],
 };
 test('no visible change, by hand: values read from the themes\' files without the converter', () => {
   for (const [c, rows] of THEMES.map((t) => [t.compiled(), t === plaza ? BY_HAND : OTHERS_BY_HAND[t.id]] as const)) for (const [p, key, rgb, alpha] of rows) {
@@ -181,6 +189,12 @@ test('literals: one becomes a theme\'s own colour only if it is that colour in e
   assert.equal(to('color.divider', '.a { color: rgb(160 190 255 / 0.3); }', edge, edge), '.a { color: rgb(var(--icefin-color-divider-channel) / 0.3); }');
   assert.throws(() => to('color.divider', '.a { color: #a0beff; }', edge, { 'color.divider': '#ffffff' }), /not color\.divider in every mode/);
   assert.throws(() => to('color.nothing', '.a { color: #a0beff; }', edge), /not color\.nothing in every mode/);
+});
+
+test('what a pack can\'t hold, and lengths by the screen\'s height, are named and not guessed', () => {
+  const pending = (id: string) => THEMES.find((t) => t.id === id)!.fixture.pending.map((p: any) => [p.target, p.value, p.now]);
+  assert.deepEqual(pending('mosaic'), [['--icefin-osd-titleTransform', 'lowercase', "left to IceFin's own theme, so it is unchanged"]]);
+  assert.deepEqual(pending('orbit'), [['--icefin-shape-cardRadius', '0.3vh', '3.24px, which it is at 1080p']]);
 });
 
 test('a colour IceFin leaves to another one is the profile\'s fallback for it', () => {

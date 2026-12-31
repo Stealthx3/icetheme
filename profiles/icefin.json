@@ -2808,6 +2808,382 @@
       "meaning": "A programme that is on now"
     },
     {
+      "path": "app.icefin.orbit.bright",
+      "type": "color",
+      "targets": [
+        "--icefin-color-orbitBright",
+        {
+          "name": "--icefin-color-orbitBright-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "The brightest text: on pictures, on focused entries and in the player"
+    },
+    {
+      "path": "app.icefin.orbit.gloss",
+      "type": "color",
+      "targets": [
+        "--icefin-color-orbitGloss",
+        {
+          "name": "--icefin-color-orbitGloss-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "Bevels, lines and washes of light; how strong stays in the stylesheet"
+    },
+    {
+      "path": "app.icefin.orbit.shadow",
+      "type": "color",
+      "targets": [
+        "--icefin-color-orbitShadow",
+        {
+          "name": "--icefin-color-orbitShadow-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.orbit.shade",
+      "type": "color",
+      "targets": [
+        "--icefin-color-orbitShade",
+        {
+          "name": "--icefin-color-orbitShade-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "Behind text on pictures, and the grooves of lines"
+    },
+    {
+      "path": "app.icefin.orbit.focus-edge",
+      "type": "color",
+      "targets": [
+        "--icefin-color-orbitFocusEdge",
+        {
+          "name": "--icefin-color-orbitFocusEdge-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "The dark edge round a focused entry"
+    },
+    {
+      "path": "app.icefin.orbit.panel-dim",
+      "type": "color",
+      "targets": [
+        "--icefin-color-orbitPanelDim",
+        {
+          "name": "--icefin-color-orbitPanelDim-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "Over the screen behind a panel"
+    },
+    {
+      "path": "app.icefin.orbit.input-text",
+      "type": "color",
+      "targets": [
+        "--icefin-color-orbitInputText",
+        {
+          "name": "--icefin-color-orbitInputText-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "Text in a field"
+    },
+    {
+      "path": "app.icefin.orbit.notice-bad-top",
+      "type": "color",
+      "targets": [
+        "--icefin-color-orbitNoticeBadTop",
+        {
+          "name": "--icefin-color-orbitNoticeBadTop-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.orbit.notice-bad-bottom",
+      "type": "color",
+      "targets": [
+        "--icefin-color-orbitNoticeBadBottom",
+        {
+          "name": "--icefin-color-orbitNoticeBadBottom-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.orbit.transport-top",
+      "type": "color",
+      "targets": [
+        "--icefin-color-orbitTransportTop",
+        {
+          "name": "--icefin-color-orbitTransportTop-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "The bar that holds the player's buttons"
+    },
+    {
+      "path": "app.icefin.orbit.transport-bottom",
+      "type": "color",
+      "targets": [
+        "--icefin-color-orbitTransportBottom",
+        {
+          "name": "--icefin-color-orbitTransportBottom-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.orbit.button-text",
+      "type": "color",
+      "targets": [
+        "--icefin-color-orbitButtonText",
+        {
+          "name": "--icefin-color-orbitButtonText-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.orbit.button-top",
+      "type": "color",
+      "targets": [
+        "--icefin-color-orbitButtonTop",
+        {
+          "name": "--icefin-color-orbitButtonTop-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "Player buttons and the keyboard's keys"
+    },
+    {
+      "path": "app.icefin.orbit.button-bottom",
+      "type": "color",
+      "targets": [
+        "--icefin-color-orbitButtonBottom",
+        {
+          "name": "--icefin-color-orbitButtonBottom-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.orbit.button-hover-top",
+      "type": "color",
+      "targets": [
+        "--icefin-color-orbitButtonHoverTop",
+        {
+          "name": "--icefin-color-orbitButtonHoverTop-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.orbit.button-hover-bottom",
+      "type": "color",
+      "targets": [
+        "--icefin-color-orbitButtonHoverBottom",
+        {
+          "name": "--icefin-color-orbitButtonHoverBottom-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.orbit.input-hint",
+      "type": "color",
+      "targets": [
+        "--icefin-color-orbitInputHint",
+        {
+          "name": "--icefin-color-orbitInputHint-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.orbit.key-bottom",
+      "type": "color",
+      "targets": [
+        "--icefin-color-orbitKeyBottom",
+        {
+          "name": "--icefin-color-orbitKeyBottom-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.orbit.channel-number",
+      "type": "color",
+      "targets": [
+        "--icefin-color-orbitChannelNumber",
+        {
+          "name": "--icefin-color-orbitChannelNumber-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "The plate behind a channel's number"
+    },
+    {
+      "path": "app.icefin.orbit.on-channel-number",
+      "type": "color",
+      "targets": [
+        "--icefin-color-orbitOnChannelNumber",
+        {
+          "name": "--icefin-color-orbitOnChannelNumber-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.orbit.programme-top",
+      "type": "color",
+      "targets": [
+        "--icefin-color-orbitProgrammeTop",
+        {
+          "name": "--icefin-color-orbitProgrammeTop-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.orbit.programme-bottom",
+      "type": "color",
+      "targets": [
+        "--icefin-color-orbitProgrammeBottom",
+        {
+          "name": "--icefin-color-orbitProgrammeBottom-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.orbit.live-top",
+      "type": "color",
+      "targets": [
+        "--icefin-color-orbitLiveTop",
+        {
+          "name": "--icefin-color-orbitLiveTop-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "A programme that is on now"
+    },
+    {
+      "path": "app.icefin.orbit.live-bottom",
+      "type": "color",
+      "targets": [
+        "--icefin-color-orbitLiveBottom",
+        {
+          "name": "--icefin-color-orbitLiveBottom-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.orbit.recording",
+      "type": "color",
+      "targets": [
+        "--icefin-color-orbitRecording",
+        {
+          "name": "--icefin-color-orbitRecording-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "The recording mark"
+    },
+    {
+      "path": "app.icefin.orbit.danger",
+      "type": "color",
+      "targets": [
+        "--icefin-color-orbitDanger",
+        {
+          "name": "--icefin-color-orbitDanger-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "An entry that deletes something, and a server that is down"
+    },
+    {
+      "path": "app.icefin.orbit.danger-focused",
+      "type": "color",
+      "targets": [
+        "--icefin-color-orbitDangerFocused",
+        {
+          "name": "--icefin-color-orbitDangerFocused-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.orbit.blade-top",
+      "type": "color",
+      "targets": [
+        "--icefin-color-orbitBladeTop",
+        {
+          "name": "--icefin-color-orbitBladeTop-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "The upright tabs at the screen's edges"
+    },
+    {
+      "path": "app.icefin.orbit.blade-bottom",
+      "type": "color",
+      "targets": [
+        "--icefin-color-orbitBladeBottom",
+        {
+          "name": "--icefin-color-orbitBladeBottom-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.orbit.on-blade",
+      "type": "color",
+      "targets": [
+        "--icefin-color-orbitOnBlade",
+        {
+          "name": "--icefin-color-orbitOnBlade-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.orbit.blade-left-top",
+      "type": "color",
+      "targets": [
+        "--icefin-color-orbitBladeLeftTop",
+        {
+          "name": "--icefin-color-orbitBladeLeftTop-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.orbit.blade-left-bottom",
+      "type": "color",
+      "targets": [
+        "--icefin-color-orbitBladeLeftBottom",
+        {
+          "name": "--icefin-color-orbitBladeLeftBottom-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.orbit.blade-hover",
+      "type": "color",
+      "targets": [
+        "--icefin-color-orbitBladeHover",
+        {
+          "name": "--icefin-color-orbitBladeHover-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
       "path": "app.icefin.baseline.page",
       "type": "color",
       "targets": [
@@ -3080,7 +3456,7 @@
     },
     {
       "where": "orbit screens",
-      "why": "IceFin's orbit theme is not converted yet: its stylesheet holds its own colours",
+      "why": "Orbit's stylesheet reads the pack's app.icefin.orbit.* colours only once IceFin carries patches/icefin-player",
       "when": {
         "layout": "app.icefin.layout.orbit"
       }
