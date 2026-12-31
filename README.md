@@ -43,4 +43,4 @@
 
 Code: MIT ([LICENSE](LICENSE)). Documentation: CC BY 4.0 ([docs/LICENSE.md](docs/LICENSE.md)).
 
-Each pack in `packs/` states its own licence in its manifest (`license`), with any licence text and notice beside it (`license.txt`, `notice.txt`); `packs/icerom-default` ships RomM's art under AGPL-3.0. `packs/icefin-plaza` (IceFin Player's sounds and music) and `patches/icefin-player/` (lines of its stylesheet) are GPL-2.0-only.
+Each pack in `packs/` states its own licence in its manifest (`license`), with any licence text and notice beside it (`license.txt`, `notice.txt`); `packs/icerom-default` ships RomM's art under AGPL-3.0. `packs/icefin-plaza` (IceFin Player's sounds and music) and `patches/icefin-player/` (lines of its stylesheet) are GPL-2.0-only. `packs/icebreaker-default` (values from IceBreaker) is GPL-3.0-only.
