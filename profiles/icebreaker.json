@@ -1,0 +1,381 @@
+{
+  "$schema": "../spec/schema/app-profile.schema.json",
+  "$comment": "IceBreaker's real profile (theme thread), for the Compose receiver. Written for icebreaker-client 6756ee9. Targets are the slots its theme code fills: Material's ColorScheme (cs.*), LocalArgosyTheme (argosy.*), LocalLauncherTheme (launcher.*), the accents both are worked out from (palette.*) and Material's text styles (typography.*). None of IceBreaker's own settings is overridden: an accent, tint, font or size the user picked wins (R4), and IceBreaker recomputes what depends on it. Moves to icesuite-theme-profiles in Phase 6.",
+  "format": "icetheme-app-profile",
+  "spec": "0.2.0-draft",
+  "app": "icebreaker",
+  "version": "0.1.0",
+  "receiver": "compose",
+  "roles": {
+    "color.background": [
+      "cs.background"
+    ],
+    "color.surface": [
+      "cs.surface",
+      "argosy.surfaceBase"
+    ],
+    "color.surface.raised": [
+      "cs.surfaceVariant",
+      "argosy.surfaceRaised"
+    ],
+    "color.surface.overlay": [
+      "argosy.surfaceElevated"
+    ],
+    "color.scrim": [
+      "launcher.overlayDark"
+    ],
+    "color.text": [
+      "cs.onBackground",
+      "cs.onSurface",
+      "argosy.textPrimary"
+    ],
+    "color.text.muted": [
+      "cs.onSurfaceVariant"
+    ],
+    "color.text.subtle": [
+      "argosy.textMute"
+    ],
+    "color.text.on-accent": [
+      "cs.onPrimary",
+      "cs.onSecondary",
+      "cs.onTertiary"
+    ],
+    "color.accent": [
+      "palette.effectivePrimary",
+      "cs.primary"
+    ],
+    "color.accent.subtle": [
+      "cs.primaryContainer"
+    ],
+    "color.accent.secondary": [
+      "palette.effectiveSecondary",
+      "cs.secondary",
+      "cs.tertiary"
+    ],
+    "color.border": [
+      "cs.outlineVariant",
+      "argosy.hairlineLow"
+    ],
+    "color.border.strong": [
+      "cs.outline",
+      "argosy.hairlineHigh"
+    ],
+    "color.focus": [
+      "argosy.focusAccent"
+    ],
+    "color.status.success": [
+      "launcher.semanticColors.success"
+    ],
+    "color.status.warning": [
+      "launcher.semanticColors.warning"
+    ],
+    "color.status.error": [
+      "argosy.destructive"
+    ],
+    "color.status.info": [
+      "launcher.semanticColors.info"
+    ],
+    "type.display": [
+      "typography.headlineSmall"
+    ],
+    "type.title": [
+      "typography.titleMedium"
+    ],
+    "type.body": [
+      "typography.bodyMedium"
+    ],
+    "type.label": [
+      "typography.labelSmall"
+    ]
+  },
+  "appTokens": [
+    {
+      "path": "app.icebreaker.color.text-dim",
+      "type": "color",
+      "targets": [
+        "argosy.textDim"
+      ],
+      "fallback": {
+        "derive": "alpha",
+        "of": "color.text",
+        "amount": 0.7
+      },
+      "meaning": "Secondary text in IceBreaker's own components; Material's is color.text.muted"
+    },
+    {
+      "path": "app.icebreaker.color.on-accent-container",
+      "type": "color",
+      "targets": [
+        "cs.onPrimaryContainer"
+      ],
+      "fallback": {
+        "role": "color.accent"
+      },
+      "meaning": "Worked out from the accent: right for the pack's accent. IceBreaker works it out again when the user picks their own"
+    },
+    {
+      "path": "app.icebreaker.color.secondary-container",
+      "type": "color",
+      "targets": [
+        "cs.secondaryContainer",
+        "cs.tertiaryContainer"
+      ],
+      "fallback": {
+        "derive": "over",
+        "of": "color.accent.secondary",
+        "base": "color.surface",
+        "amount": 0.16
+      },
+      "meaning": "Worked out from the accent: right for the pack's accent. IceBreaker works it out again when the user picks their own"
+    },
+    {
+      "path": "app.icebreaker.color.on-secondary-container",
+      "type": "color",
+      "targets": [
+        "cs.onSecondaryContainer",
+        "cs.onTertiaryContainer"
+      ],
+      "fallback": {
+        "role": "color.accent.secondary"
+      },
+      "meaning": "Worked out from the accent: right for the pack's accent. IceBreaker works it out again when the user picks their own"
+    },
+    {
+      "path": "app.icebreaker.color.focus-glow",
+      "type": "color",
+      "targets": [
+        "launcher.focusGlowColor"
+      ],
+      "fallback": {
+        "derive": "alpha",
+        "of": "color.focus",
+        "amount": 0.4
+      },
+      "meaning": "The glow around a focused item. Worked out from the accent: right for the pack's accent. IceBreaker works it out again when the user picks their own"
+    },
+    {
+      "path": "app.icebreaker.color.overlay-light",
+      "type": "color",
+      "targets": [
+        "launcher.overlayLight"
+      ],
+      "fallback": {
+        "value": {
+          "colorSpace": "srgb",
+          "components": [
+            0,
+            0,
+            0
+          ],
+          "alpha": 0.3,
+          "hex": "#000000"
+        }
+      }
+    },
+    {
+      "path": "app.icebreaker.color.material-error",
+      "type": "color",
+      "targets": [
+        "cs.error"
+      ],
+      "fallback": {
+        "role": "color.status.error"
+      },
+      "meaning": "Material's own error red, which IceBreaker leaves at its default; color.status.error is IceBreaker's destructive red"
+    },
+    {
+      "path": "app.icebreaker.color.on-material-error",
+      "type": "color",
+      "targets": [
+        "cs.onError"
+      ],
+      "fallback": {
+        "derive": "contrast-pick",
+        "against": "color.status.error",
+        "candidates": [
+          {
+            "colorSpace": "srgb",
+            "components": [
+              1,
+              1,
+              1
+            ],
+            "hex": "#ffffff"
+          },
+          {
+            "colorSpace": "srgb",
+            "components": [
+              0,
+              0,
+              0
+            ],
+            "hex": "#000000"
+          }
+        ]
+      }
+    },
+    {
+      "path": "app.icebreaker.color.material-error-container",
+      "type": "color",
+      "targets": [
+        "cs.errorContainer"
+      ],
+      "fallback": {
+        "derive": "over",
+        "of": "color.status.error",
+        "base": "color.surface",
+        "amount": 0.2
+      }
+    },
+    {
+      "path": "app.icebreaker.color.on-material-error-container",
+      "type": "color",
+      "targets": [
+        "cs.onErrorContainer"
+      ],
+      "fallback": {
+        "role": "color.text"
+      }
+    },
+    {
+      "path": "app.icebreaker.color.progress",
+      "type": "color",
+      "targets": [
+        "launcher.semanticColors.progress"
+      ],
+      "fallback": {
+        "role": "color.status.success"
+      },
+      "meaning": "Downloads and syncs under way"
+    },
+    {
+      "path": "app.icebreaker.color.success-container",
+      "type": "color",
+      "targets": [
+        "launcher.semanticColors.successContainer"
+      ],
+      "fallback": {
+        "derive": "over",
+        "of": "color.status.success",
+        "base": "color.surface",
+        "amount": 0.2
+      }
+    },
+    {
+      "path": "app.icebreaker.color.on-success-container",
+      "type": "color",
+      "targets": [
+        "launcher.semanticColors.onSuccessContainer"
+      ],
+      "fallback": {
+        "role": "color.status.success"
+      }
+    },
+    {
+      "path": "app.icebreaker.color.warning-container",
+      "type": "color",
+      "targets": [
+        "launcher.semanticColors.warningContainer"
+      ],
+      "fallback": {
+        "derive": "over",
+        "of": "color.status.warning",
+        "base": "color.surface",
+        "amount": 0.2
+      }
+    },
+    {
+      "path": "app.icebreaker.color.on-warning-container",
+      "type": "color",
+      "targets": [
+        "launcher.semanticColors.onWarningContainer"
+      ],
+      "fallback": {
+        "role": "color.status.warning"
+      }
+    },
+    {
+      "path": "app.icebreaker.color.info-container",
+      "type": "color",
+      "targets": [
+        "launcher.semanticColors.infoContainer"
+      ],
+      "fallback": {
+        "derive": "over",
+        "of": "color.status.info",
+        "base": "color.surface",
+        "amount": 0.2
+      }
+    },
+    {
+      "path": "app.icebreaker.color.on-info-container",
+      "type": "color",
+      "targets": [
+        "launcher.semanticColors.onInfoContainer"
+      ],
+      "fallback": {
+        "role": "color.status.info"
+      }
+    },
+    {
+      "path": "app.icebreaker.color.progress-container",
+      "type": "color",
+      "targets": [
+        "launcher.semanticColors.progressContainer"
+      ],
+      "fallback": {
+        "derive": "over",
+        "of": "color.status.success",
+        "base": "color.surface",
+        "amount": 0.2
+      }
+    },
+    {
+      "path": "app.icebreaker.color.on-progress-container",
+      "type": "color",
+      "targets": [
+        "launcher.semanticColors.onProgressContainer"
+      ],
+      "fallback": {
+        "role": "color.status.success"
+      }
+    }
+  ],
+  "contexts": {
+    "scheme": {
+      "source": "app"
+    }
+  },
+  "partial": [
+    {
+      "where": "text on accent buttons, the footer bar, charts and achievement tiers",
+      "why": "IceBreaker draws them with fixed colours in code until its work after the v3.5.0 merge (gaps G2 and G14)"
+    },
+    {
+      "where": "corners, sizes and motion",
+      "why": "IceBreaker reads them as constants fixed when it is built"
+    },
+    {
+      "where": "11 of Material's 15 text styles",
+      "why": "The four type roles reach one style each; the others keep IceBreaker's sizes"
+    }
+  ],
+  "slots": [],
+  "soundEvents": [],
+  "options": {},
+  "layoutPresets": [],
+  "screens": [
+    "home",
+    "library",
+    "game",
+    "settings"
+  ],
+  "regions": [],
+  "states": [],
+  "animationHooks": [],
+  "effects": [],
+  "capabilities": {
+    "color": 1,
+    "typography": 1
+  }
+}

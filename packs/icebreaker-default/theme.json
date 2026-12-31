@@ -1,0 +1,29 @@
+{
+  "$schema": "../../spec/schema/theme.schema.json",
+  "spec": "0.1.0-draft",
+  "id": "icebreaker-default",
+  "name": "IceBreaker",
+  "version": "1.0.0",
+  "description": "IceBreaker's own look with its default settings, converted so that applying it changes nothing. Values only: IceBreaker brings its own font, sounds and art.",
+  "author": {
+    "name": "IceBreaker"
+  },
+  "license": "GPL-3.0-only",
+  "tags": [
+    "icebreaker",
+    "dark",
+    "light"
+  ],
+  "targets": {
+    "receivers": [
+      "compose"
+    ],
+    "apps": [
+      "icebreaker"
+    ]
+  },
+  "resolver": "pack.resolver.json",
+  "preview": {
+    "layout": "preview/layout.svg"
+  }
+}

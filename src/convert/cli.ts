@@ -12,6 +12,8 @@
 //   icetheme-convert icefin --repo <icefin-player> --ref <commit> --theme plaza --profile profiles/icefin.json --out <dir>
 //       --license <spdx> [--license-file <repo path>] [--expected <file.json>]
 //       [--patch <file.patch>]        also write the patch that names the theme's hard-coded colours in IceFin
+//   icetheme-convert icebreaker --repo <icebreaker-client> --ref <commit> --profile profiles/icebreaker.json --out <dir>
+//       --license <spdx> [--license-file <repo path>] [--expected <file.json>]
 //   icetheme-convert icefin-patch-check --repo <icefin-player> --ref <commit> --patch <file.patch>
 //       does the patch still apply at that commit? Works on a temporary copy; IceFin's repository is only read.
 import fs from 'node:fs';
@@ -21,6 +23,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { directorySource } from '../source.ts';
 import { loadModel } from '../model.ts';
 import { drawPreview } from '../preview.ts';
+import { convertIceBreaker } from './icebreaker.ts';
 import { convertIceFin, type IceFinTheme } from './icefin.ts';
 import { addTokens, rewriteLiterals, type NamedLiteral } from './icefin-literals.ts';
 import { convertIceRom, type IceRomStock, type IceRomTheme, type Scheme } from './icerom.ts';
@@ -134,6 +137,26 @@ function mainIceFin(flags: Record<string, string>): number {
   return r.problems.length ? 1 : 0;
 }
 
+// ---------------------------------------------------------------- IceBreaker
+export const ICEBREAKER_REPOSITORY = 'https://github.com/Stealthx3/icebreaker-client';
+
+function mainIceBreaker(flags: Record<string, string>): number {
+  if (!flags.repo || !flags.ref || !flags.profile || !flags.out || !flags.license) {
+    console.error('usage: icetheme-convert icebreaker --repo <dir> --ref <commit> --profile <profile.json> --out <dir> --license <spdx> [--license-file <repo path>] [--expected <file>]');
+    return 2;
+  }
+  const { repo, ref } = flags;
+  const r = convertIceBreaker(JSON.parse(gitShow(repo, ref, 'design-system-docs/tokens.json').toString('utf8')), JSON.parse(fs.readFileSync(flags.profile, 'utf8')), {
+    license: flags.license, ...(flags['license-file'] ? { licenseText: gitShow(repo, ref, flags['license-file']) } : {}), source: { repository: ICEBREAKER_REPOSITORY, ref: fullCommit(repo, ref) },
+  });
+  for (const p of r.problems) console.log(`problem ${p}`);
+  writeFiles(flags.out, r.files);
+  writeFiles(flags.out, new Map([['preview/layout.svg', drawPreview(loadModel(directorySource(path.resolve(flags.out))))]]));
+  if (flags.expected) fs.writeFileSync(flags.expected, `${JSON.stringify({ app: 'icebreaker', repository: 'icebreaker-client', ref, theme: 'default', targets: r.expected }, null, 1)}\n`);
+  console.log(`converted icebreaker-default: ${r.files.size + 1} files, ${r.expected.length} targets, ${r.problems.length} problem(s)`);
+  return r.problems.length ? 1 : 0;
+}
+
 function writeFiles(dir: string, files: Map<string, string | Buffer>) {
   const out = path.resolve(dir);
   for (const [rel, data] of files) {
@@ -149,6 +172,7 @@ export function main(argv: string[]): number {
   try { parsed = parse(argv); } catch (e) { console.error((e as Error).message); return 2; }
   const { args, flags } = parsed;
   if (args[0] === 'icefin') return mainIceFin(flags);
+  if (args[0] === 'icebreaker') return mainIceBreaker(flags);
   if (args[0] === 'icefin-patch-check') {
     if (!flags.repo || !flags.ref || !flags.patch) { console.error('usage: icetheme-convert icefin-patch-check --repo <dir> --ref <commit> --patch <file>'); return 2; }
     const why = patchProblem(fs.readFileSync(flags.patch, 'utf8'), (rel) => gitShow(flags.repo, flags.ref, rel));
