@@ -118,7 +118,7 @@ export function convertIceFin(theme: IceFinTheme, profile: any, read: (rel: stri
     resolutionOrder: [{ $ref: '#/sets/base' }, { $ref: '#/modifiers/scheme' }],
   }));
   files.set('theme.json', json({
-    $schema: '../../spec/schema/theme.schema.json', spec: '0.2.0-draft', id: `icefin-${m.id}`, name: m.name, version: semver(m.version),
+    $schema: '../../spec/schema/theme.schema.json', spec: '0.2.0', id: `icefin-${m.id}`, name: m.name, version: semver(m.version),
     description: `IceFin Player's ${m.name} theme: its colours in light and dark, its sounds and its music, over IceFin's own ${m.name} screens.`,
     author: { name: 'IceFin Player' }, license: opts.license, licenseFiles: [...(opts.licenseText ? [LICENSE_TEXT] : []), NOTICE], tags: ['icefin', 'light', 'dark'],
     targets: { receivers: ['web'], apps: ['icefin'] }, resolver: 'pack.resolver.json',

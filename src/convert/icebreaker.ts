@@ -128,7 +128,7 @@ export function convertIceBreaker(tokens: any, profile: any, opts: IceBreakerOpt
     resolutionOrder: [{ $ref: '#/sets/base' }, { $ref: '#/modifiers/scheme' }],
   }));
   files.set('theme.json', json({
-    $schema: '../../spec/schema/theme.schema.json', spec: '0.2.0-draft', id: 'icebreaker-default', name: 'IceBreaker', version: semver('1.0.0'),
+    $schema: '../../spec/schema/theme.schema.json', spec: '0.2.0', id: 'icebreaker-default', name: 'IceBreaker', version: semver('1.0.0'),
     description: "IceBreaker's own look with its default settings, converted so that applying it changes nothing. Values only: IceBreaker brings its own font, sounds and art.",
     author: { name: 'IceBreaker' }, license: opts.license, licenseFiles: [...(opts.licenseText ? [LICENSE_TEXT] : []), NOTICE], tags: ['icebreaker', 'dark', 'light'],
     targets: { receivers: ['compose'], apps: ['icebreaker'] }, resolver: 'pack.resolver.json', preview: { layout: 'preview/layout.svg' },
