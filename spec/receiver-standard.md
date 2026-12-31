@@ -76,7 +76,7 @@ Before using any part of a compiled pack, a receiver **MUST**, in this order:
 2. recompute the hash (SHA-256 over the RFC 8785 canonical JSON with `hash` removed) and compare it with `hash`. Then, for **every** asset the pack names, sounds and fonts included, **0.2:**
    - the path must follow the manifest's rule (lowercase, relative, inside the pack, no segment that starts or ends with `.`, no Windows device name) and be read only from the pack's own files, never fetched from anywhere else;
    - no component of the path, folders included, may be a symbolic link;
-   - all the assets' `bytes` together must be within `receiver.maxTotalAssetBytes`, added up before any file is read;
+   - the pack must name at most `receiver.maxAssets` assets, and all their `bytes` together must be within `receiver.maxTotalAssetBytes`, both checked before any file is read;
    - the file's size must equal the asset's `bytes` and be within `receiver.maxAssetBytes`;
    - its SHA-256 must equal the asset's `hash`.
 
@@ -158,7 +158,10 @@ A receiver **MUST** build the values it applies in this order, each layer overri
 
 - This **MUST** happen again after every change of pack, context (the scheme included) or user override, and when the pack is removed.
 - The app draws the new values and the colours computed from them together, as one switch (R9), never a new accent with text computed from the old one.
-- The receiver never writes such a colour and never reads one back. The profile lists each in `appComputed`, so it can't be a target, and the fit report doesn't count a role it stands in for as missing. A value the pack gives for that role isn't drawn, and the report says so in `how`.
+- The receiver never writes such a colour and never reads one back. The profile lists each in `appComputed`, so it can't be a target, and the fit report doesn't count a role it stands in for as missing.
+  - When the pack itself gives that role, in any variant, its value isn't drawn, and the report says `adapted`. When the value was only derived or a fallback, nothing of the pack is lost, and the group stays `applied` with the fact in `how`.
+- **Some are worked out only after the user's choice.** IceBreaker takes `cs.primaryContainer` from the pack until the user picks an accent, and from then on computes it. The profile marks such an entry `when: "user-override"`. Its name is then a target as well: the receiver writes the pack's value, and the app's own replaces it only while the user overrides one of the roles in `from`.
+- **The app computes once for each set of values drawn**: for the active contexts, and again for each pin, from the values the pinned part draws. One result for the whole page would be wrong on a pinned dark screen in light mode.
 - The app answers for these colours' contrast. The compiler can't check them.
 
 **0.2: "theme default".** An app preference that a pack can also set (an accent, a corner radius, a font) **MUST** have a "theme default" state, and that state **MUST** be its default.
@@ -225,8 +228,10 @@ The plan's wording "base, receiver overlay, active contexts" is the same order: 
 - It **MUST** tell the user in plain words which pack was refused and why.
 - **0.2:** it **MUST** keep the last good compiled pack across restarts, so it falls back to that pack at the next start too.
 - **0.2: a stored pack is checked again at every start.** Before drawing it, the receiver **MUST** run R2 and R7 on the stored copy as if it were new, against its current `spec` list, policy and trust bindings, and write a new fit report. A pack refused then is dropped for the **built-in default**, and the user is told. The stored report is a record only: a receiver **MUST NOT** take the trust level, or any other result, from it.
-- **0.2: the user is asked again only when the result got worse.** The receiver keeps the report the user accepted, with the pack's hash. At a later start with the same pack, it asks only if something they accepted as `applied` is now `adapted` or `declined`, something `adapted` is now `declined`, or a check has a new finding. An item the accepted report doesn't have counts as `applied` there. It then asks as in step 5 of section 6, says what got worse, and draws the built-in default until the user answers. Otherwise it applies the pack without asking, and the new report is only recorded.
-  - Without a readable accepted report for that hash, it asks as for a new pack.
+- **0.2: the user is asked again only when the result got worse.** The receiver keeps the report the user accepted, with the pack's hash. At a later start with the same pack, it asks only if something they accepted as `applied` is now `adapted` or `declined`, something `adapted` is now `declined` or lacks more than before (`missing`), or a check found something new or worse. An item the accepted report doesn't have counts as `applied` there. Findings are the same when their rule, path and variant are; a contrast that rose is better, not new. It then asks as in step 5 of section 6 and says what got worse. Otherwise it applies the pack without asking, and the new report is only recorded.
+  - **While it asks, it keeps drawing the pack**, as long as the stored copy passes R2 and R7. It draws the built-in default only when it doesn't.
+  - It keeps **one accepted report for each receiver and app**. IceFin Player has two receivers, QML and the web one in its WebEngine pages; with one shared report, each would find the other's and ask at every start.
+  - It checks the stored report against the fit-report schema before reading it. Without a valid accepted report for that hash, receiver and app, it asks as for a new pack.
   - The accepted report decides only whether to ask. What is applied always comes from the new checks.
   - `fitGotWorse()` in `src/fit.ts` is the reference.
 

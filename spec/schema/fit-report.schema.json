@@ -46,6 +46,7 @@
           "status": { "enum": ["applied", "adapted", "declined"] },
           "how": { "type": "string", "description": "For `adapted`: what the receiver did instead" },
           "why": { "type": "string", "description": "For `adapted` and `declined`: the reason" },
+          "missing": { "type": "array", "uniqueItems": true, "items": { "type": "string" }, "description": "Spec 0.2, for `adapted`: each part not drawn as the pack gives it (a role id, a context, a font family, an option value), so that a later report can show whether more is missing (receiver standard R9)" },
           "family": { "type": "string", "description": "The capability family involved" },
           "rule": { "type": "string", "description": "A checker rule id, when a rule caused it" }
         },
@@ -73,6 +74,8 @@
         "severity": { "enum": ["error", "warning"] },
         "message": { "type": "string" },
         "path": { "type": "string", "description": "File and JSON pointer or line, such as `extensions/web/pack.css:12`" },
+        "variant": { "type": "string", "description": "Spec 0.2: the variant it was found in" },
+        "ratio": { "type": "number", "description": "Spec 0.2: the contrast measured, unrounded, for rules that measure one" },
         "fix": { "type": "string" }
       },
       "additionalProperties": false

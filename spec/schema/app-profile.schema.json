@@ -60,7 +60,8 @@
       "items": {
         "type": "object", "required": ["name", "from", "why"],
         "properties": {
-          "name": { "$ref": "#/$defs/targetName", "description": "The app's own name for it. Never a target the profile writes" },
+          "name": { "$ref": "#/$defs/targetName", "description": "The app's own name for it. Never a target the profile writes, unless `when` is `user-override`" },
+          "when": { "const": "user-override", "description": "The app works it out only while the user overrides one of `from`, such as IceBreaker's `cs.primaryContainer` after they pick an accent. Then `name` is a target the profile writes, which shows the pack's value the rest of the time, and there is no `role`" },
           "role": { "type": "string", "pattern": "^[a-z]+(\\.[a-z-]+)+$", "description": "The shared colour role it stands in for, when it does: that role has no targets, and the pack's value for it isn't drawn" },
           "from": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z]+(\\.[a-z-]+)+$" }, "description": "The colour roles it is worked out from; the receiver hands the app their final values first (receiver standard R4)" },
           "why": { "type": "string", "minLength": 1 }

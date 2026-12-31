@@ -5,7 +5,7 @@
 import path from 'node:path';
 import type { PackSource } from './source.ts';
 import { loadModel, leavesPack, resolutionFor, type PackModel } from './model.ts';
-import { check, durationMs, type CheckFinding, type CheckOptions } from './check/index.ts';
+import { resolutionsOf, check, durationMs, type CheckFinding, type CheckOptions } from './check/index.ts';
 import { aliasTarget, roleById, type Resolution, type Resolved } from './tokens.ts';
 import { asSrgb, type Color } from './color.ts';
 import { familiesUsed, familyVersion, minTrust } from './families.ts';
@@ -27,7 +27,7 @@ export interface CompileResult {
   files: Map<string, Buffer>;
 }
 
-const MEDIA: Record<string, string> = {
+export const MEDIA: Record<string, string> = {
   svg: 'image/svg+xml', png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg', jpeg: 'image/jpeg',
   woff2: 'font/woff2', ttf: 'font/ttf', otf: 'font/otf', ogg: 'audio/ogg', opus: 'audio/opus', mp3: 'audio/mpeg', wav: 'audio/wav',
   css: 'text/css', qml: 'text/x-qml', qsb: 'application/octet-stream', json: 'application/json',
@@ -151,8 +151,10 @@ function compileChecked(source: PackSource, opts: CompileOptions): CompileResult
 
   // ---- coverage ----
   const used = familiesUsed(model);
+  const given = new Set(resolutionsOf(model).flatMap((v) => [...v.resolution.defs.keys()]));
   const coverage = {
-    roles: Object.fromEntries(roles.roles.map((r) => [r.id, dflt.resolution.provenance.get(r.id) ?? 'fallback'])),
+    // `set` when the pack gives the role anywhere, so a receiver that doesn't draw it can say so (review of #15)
+    roles: Object.fromEntries(roles.roles.map((r) => [r.id, given.has(r.id) ? 'set' : dflt.resolution.provenance.get(r.id) ?? 'fallback'])),
     families: Object.fromEntries([...used.keys()].sort().map((f) => [f, familyVersion(f)])),
     minTrust: minTrust(used.keys()),
   };

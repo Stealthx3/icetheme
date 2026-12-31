@@ -20,7 +20,7 @@ Each level allows everything the levels before it allow. The policy and the regi
 
 | Section | Holds |
 | --- | --- |
-| `receiver` | 0.2: limits for loading a compiled pack. The compiler refuses to write a pack over the first three, and `icetheme fit` and `verify` apply them. The document is ≤4 MiB. All its assets together are ≤128 MiB, added up from their `bytes` before any file is read. Each asset is ≤16 MiB, and its size must equal its `bytes` before it is hashed. A decoded image is ≤16 Mpx and ≤8192 px on a side |
+| `receiver` | 0.2: limits for loading a compiled pack. The compiler refuses to write a pack over the first four, and `icetheme fit` and `verify` apply them. The document is ≤4 MiB. It names ≤1024 assets (the 500 files an archive may hold, plus fonts converted for three receivers and files used twice), and all of them together are ≤128 MiB, added up from their `bytes` before any file is read. Each asset is ≤16 MiB, and its size must equal its `bytes` before it is hashed. A decoded image is ≤16 Mpx and ≤8192 px on a side |
 | `licenses` | 0.2: `noticeFree`, the licences that ask for no text or notice in copies; any other needs its file (rule `license-files`) |
 | `archive` | `.icetheme` (zip); ≤20 MiB packed, ≤60 MiB unpacked, compression ratio ≤20, ≤500 files, paths ≤200 characters matching `^[a-z0-9][a-z0-9._/-]*$`; no absolute paths, `..`, symlinks, hidden files or case-only duplicates; allowed extensions; per-kind file size caps |
 | `ids` | Pack and token id patterns; reverse-domain ids allowed |

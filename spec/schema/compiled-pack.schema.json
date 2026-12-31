@@ -16,7 +16,7 @@
     "pack": {
       "type": "object", "required": ["id", "name", "version"],
       "properties": {
-        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$|^[a-z0-9-]+(\\.[a-z0-9-]+){2,}$" }, "name": { "type": "string" }, "version": { "type": "string" },
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$|^[a-z0-9-]+(\\.[a-z0-9-]+){2,}$" }, "name": { "type": "string" }, "version": { "$ref": "theme.schema.json#/properties/version" },
         "author": { "type": "string" }, "license": { "type": "string" },
         "extends": { "type": "string", "description": "The parent pack's id and version, already merged in" }
       },
@@ -78,9 +78,21 @@
         "additionalProperties": false
       }
     },
-    "slots": { "type": "object", "additionalProperties": { "anyOf": [ { "$ref": "#/$defs/asset" }, { "type": "array", "items": { "$ref": "#/$defs/asset" } } ] } },
-    "sounds": { "type": "object", "additionalProperties": { "$ref": "#/$defs/asset" } },
-    "haptics": { "type": "object", "additionalProperties": { "type": "string" } },
+    "slots": {
+      "type": "object", "description": "Asset slots, keyed as in the manifest. Spec 0.2: each takes only its own kinds of file, the vocabulary's formats for a shared slot and a picture or audio for an app's",
+      "propertyNames": { "pattern": "^([a-z0-9-]+(\\.[a-z0-9-]+)*|app\\.[a-z-]+(\\.[a-z0-9-]+)+)$" },
+      "patternProperties": {
+        "^brand\\.icon(\\.touch)?$": { "anyOf": [ { "$ref": "#/$defs/iconFile" }, { "type": "array", "minItems": 1, "maxItems": 8, "items": { "$ref": "#/$defs/iconFile" } } ] },
+        "^(brand\\.(logo|mark)|cover\\.(missing|unmatched))$": { "anyOf": [ { "$ref": "#/$defs/artFile" }, { "type": "array", "minItems": 1, "maxItems": 8, "items": { "$ref": "#/$defs/artFile" } } ] },
+        "^background\\.": { "anyOf": [ { "$ref": "#/$defs/backgroundFile" }, { "type": "array", "minItems": 1, "maxItems": 8, "items": { "$ref": "#/$defs/backgroundFile" } } ] },
+        "^wallpaper$": { "anyOf": [ { "$ref": "#/$defs/wallpaperFile" }, { "type": "array", "minItems": 1, "maxItems": 8, "items": { "$ref": "#/$defs/wallpaperFile" } } ] },
+        "^music\\.": { "anyOf": [ { "$ref": "#/$defs/musicFile" }, { "type": "array", "minItems": 1, "maxItems": 8, "items": { "$ref": "#/$defs/musicFile" } } ] },
+        "^font\\.files$": { "anyOf": [ { "$ref": "#/$defs/fontFile" }, { "type": "array", "minItems": 1, "maxItems": 8, "items": { "$ref": "#/$defs/fontFile" } } ] }
+      },
+      "additionalProperties": { "anyOf": [ { "$ref": "#/$defs/appSlotFile" }, { "type": "array", "minItems": 1, "maxItems": 8, "items": { "$ref": "#/$defs/appSlotFile" } } ] }
+    },
+    "sounds": { "type": "object", "propertyNames": { "pattern": "^([a-z]+(\\.[a-z]+)?|app\\.[a-z-]+\\.sound\\.[a-z0-9.-]+)$" }, "additionalProperties": { "$ref": "#/$defs/soundFile" } },
+    "haptics": { "type": "object", "propertyNames": { "pattern": "^([a-z]+(\\.[a-z]+)?|app\\.[a-z-]+\\.sound\\.[a-z0-9.-]+)$" }, "additionalProperties": { "$ref": "theme.schema.json#/properties/haptics/additionalProperties" } },
     "fonts": {
       "type": "array",
       "items": {
@@ -90,31 +102,37 @@
           "weight": { "anyOf": [ { "type": "integer", "minimum": 1, "maximum": 1000 }, { "type": "string", "pattern": "^\\d{1,4} \\d{1,4}$" } ] },
           "style": { "enum": ["normal", "italic"] },
           "license": { "type": "string", "description": "Spec 0.2: the font's licence id, as the manifest gives it" },
-          "licenseFile": { "$ref": "#/$defs/asset", "description": "Spec 0.2: the font's licence text (plain text); receivers show it with the pack's details" },
-          "files": { "type": "object", "propertyNames": { "enum": ["web", "qml", "compose"] }, "additionalProperties": { "$ref": "#/$defs/asset" }, "description": "The font converted for each receiver" }
+          "licenseFile": { "$ref": "#/$defs/licenseText", "description": "Spec 0.2: the font's licence text (plain text); receivers show it with the pack's details" },
+          "files": { "type": "object", "propertyNames": { "enum": ["web", "qml", "compose"] }, "additionalProperties": { "$ref": "#/$defs/fontFile" }, "description": "The font converted for each receiver" }
         },
         "additionalProperties": false
       }
     },
-    "licenseFiles": { "type": "array", "minItems": 1, "maxItems": 16, "items": { "$ref": "#/$defs/asset" }, "description": "Spec 0.2: the pack's licence texts and notices (plain text); receivers show them with the pack's details and draw nothing from them" },
-    "options": { "type": "object", "additionalProperties": { "type": ["string", "number", "boolean"] } },
-    "layout": { "type": "object" },
-    "actions": { "type": "array", "description": "The pack's scripted actions, checked against the policy. The compiled pack does not depend on a trust level; receivers decline actions for packs below trusted (fit report, rule `trust`)" },
+    "licenseFiles": { "type": "array", "minItems": 1, "maxItems": 16, "items": { "$ref": "#/$defs/licenseText" }, "description": "Spec 0.2: the pack's licence texts and notices (plain text); receivers show them with the pack's details and draw nothing from them" },
+    "options": { "$ref": "theme.schema.json#/properties/options" },
+    "layout": { "$ref": "theme.schema.json#/properties/layout" },
+    "actions": { "$ref": "actions.schema.json#/properties/actions", "description": "The pack's scripted actions, checked against the policy. The compiled pack does not depend on a trust level; receivers decline actions for packs below trusted (fit report, rule `trust`)" },
     "extensions": {
-      "type": "object", "propertyNames": { "enum": ["web", "qml", "compose", "shaders"] },
-      "additionalProperties": { "type": "array", "items": { "$ref": "#/$defs/asset" } }
+      "type": "object",
+      "properties": {
+        "web": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/asset", "type": "object", "properties": { "path": { "type": "string", "pattern": "^extensions/web/.+\\.css$" } } } },
+        "qml": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/asset", "type": "object", "properties": { "path": { "type": "string", "pattern": "^extensions/qml/.+\\.qml$" } } } },
+        "compose": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/asset", "type": "object", "properties": { "path": { "type": "string", "pattern": "^extensions/compose/.+\\.json$" } } } },
+        "shaders": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/asset", "type": "object", "properties": { "path": { "type": "string", "pattern": "^extensions/shaders/.+\\.qsb$" } } } }
+      },
+      "additionalProperties": false
     },
-    "preferences": { "type": "array" },
+    "preferences": { "$ref": "theme.schema.json#/properties/preferences" },
     "preview": {
       "type": "object", "required": ["layout"],
-      "properties": { "layout": { "$ref": "#/$defs/asset" }, "layoutByReceiver": { "type": "object", "additionalProperties": { "$ref": "#/$defs/asset" } } },
+      "properties": { "layout": { "$ref": "#/$defs/layoutPreview" }, "layoutByReceiver": { "type": "object", "propertyNames": { "enum": ["web", "qml", "compose"] }, "additionalProperties": { "$ref": "#/$defs/layoutPreview" } } },
       "additionalProperties": false
     },
     "coverage": {
       "type": "object", "required": ["roles", "families"],
       "properties": {
         "roles": {
-          "type": "object", "description": "Where each shared role's value came from in the default variant",
+          "type": "object", "description": "Where each shared role's value came from: `set` when the pack gives it in any variant or for any receiver (0.1: in the default variant), else how the default variant filled it in",
           "additionalProperties": { "enum": ["set", "fallback", "derived"] }
         },
         "families": {
@@ -125,11 +143,7 @@
       },
       "additionalProperties": false
     },
-    "checks": {
-      "type": "array",
-      "description": "Reserved. The compiler does not write it: warnings depend on the pack state, the trust level and the tools installed, and would change the hash; `icetheme check` and the web app show them",
-      "items": { "$ref": "fit-report.schema.json#/$defs/finding" }
-    }
+    "checks": { "type": "array", "maxItems": 0, "description": "Always empty: the 0.1 compiler wrote `[]`, so packs it made still load. Nothing writes or reads it" }
   },
   "additionalProperties": false,
 
@@ -138,9 +152,19 @@
     "asset": {
       "type": "object", "required": ["path", "hash", "bytes"],
       "description": "A file of the compiled pack, read only from beside `compiled.json`. Spec 0.2: the path follows the manifest's rule (lowercase, relative, no scheme, no segment that starts or ends with `.`, no Windows device name), and `bytes` must equal the file's size before its hash is checked",
-      "properties": { "path": { "type": "string", "maxLength": 200, "pattern": "^(?!(.*/)?(con|prn|aux|nul|com[0-9]|lpt[0-9])(\\.|/|$))(?!(.*/)?\\.)(?!.*\\.(/|$))(?!.*//)(?!.*/$)[a-z0-9][a-z0-9._/-]*$" }, "hash": { "$ref": "#/$defs/sha256" }, "bytes": { "type": "integer", "minimum": 0 }, "media": { "type": "string" } },
+      "properties": { "path": { "type": "string", "maxLength": 200, "pattern": "^(?!(.*/)?(con|prn|aux|nul|com[0-9]|lpt[0-9])(\\.|/|$))(?!(.*/)?\\.)(?!.*\\.(/|$))(?!.*//)(?!.*/$)[a-z0-9][a-z0-9._/-]*$" }, "hash": { "$ref": "#/$defs/sha256" }, "bytes": { "type": "integer", "minimum": 0 }, "media": { "enum": ["image/svg+xml", "image/png", "image/webp", "image/jpeg", "font/woff2", "font/ttf", "font/otf", "audio/ogg", "audio/opus", "audio/mpeg", "audio/wav", "text/css", "text/x-qml", "application/octet-stream", "application/json"], "description": "Only the types the compiler writes; never one a browser would run as a page" } },
       "additionalProperties": false
     },
+    "iconFile": { "$ref": "#/$defs/asset", "type": "object", "properties": { "path": { "type": "string", "pattern": "\\.(svg|png)$" }, "media": { "type": "string", "pattern": "^image/" } } },
+    "artFile": { "$ref": "#/$defs/asset", "type": "object", "properties": { "path": { "type": "string", "pattern": "\\.(svg|png|webp)$" }, "media": { "type": "string", "pattern": "^image/" } } },
+    "backgroundFile": { "$ref": "#/$defs/asset", "type": "object", "properties": { "path": { "type": "string", "pattern": "\\.(svg|png|webp|jpg)$" }, "media": { "type": "string", "pattern": "^image/" } } },
+    "wallpaperFile": { "$ref": "#/$defs/asset", "type": "object", "properties": { "path": { "type": "string", "pattern": "\\.(png|webp|jpg)$" }, "media": { "type": "string", "pattern": "^image/" } } },
+    "musicFile": { "$ref": "#/$defs/asset", "type": "object", "properties": { "path": { "type": "string", "pattern": "\\.(ogg|opus|mp3)$" }, "media": { "type": "string", "pattern": "^audio/" } } },
+    "soundFile": { "$ref": "#/$defs/asset", "type": "object", "properties": { "path": { "type": "string", "pattern": "\\.(ogg|opus|mp3|wav)$" }, "media": { "type": "string", "pattern": "^audio/" } } },
+    "fontFile": { "$ref": "#/$defs/asset", "type": "object", "properties": { "path": { "type": "string", "pattern": "\\.(woff2|ttf|otf)$" }, "media": { "type": "string", "pattern": "^font/" } } },
+    "appSlotFile": { "$ref": "#/$defs/asset", "type": "object", "properties": { "path": { "type": "string", "pattern": "\\.(svg|png|webp|jpg|jpeg|ogg|opus|mp3|wav)$" }, "media": { "type": "string", "pattern": "^(image|audio)/" } } },
+    "licenseText": { "$ref": "#/$defs/asset", "type": "object", "properties": { "path": { "type": "string", "pattern": "\\.(txt)$" }, "media": false }, "description": "A plain-text file; it has no `media`, and is shown only as plain text (receiver standard R7)" },
+    "layoutPreview": { "$ref": "#/$defs/asset", "type": "object", "properties": { "path": { "type": "string", "pattern": "^preview/[a-z0-9.-]+\\.svg$" }, "media": { "const": "image/svg+xml" } } },
     "tokenPath": { "type": "string", "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)*$", "description": "A dotted token path, the form of every id a compiled pack gives (`none` included)" },
     "tokenMap": {
       "type": "object",

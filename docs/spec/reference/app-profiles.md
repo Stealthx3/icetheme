@@ -32,7 +32,7 @@ An **app profile** describes one app as **data only**: which shared roles and ap
 | `keepAppValues` | 0.2: modifier → targets the app varies by that modifier itself. The receiver writes them only when the pack varies the modifier too |
 | `fixedPairs` | 0.2: roles drawn against one of the app's own fixed colours, which rule `contrast-app` checks |
 | `partial` | 0.2: parts of the app a pack reaches only partly, reported as `adapted: partial`. With `when` (`{layout}` or `{option: {id: value}}`), only when the pack picks that layout preset or option value, such as an IceFin Player theme not yet converted. Without `when`, always |
-| `appComputed` | 0.2: colours the app works out itself from the final values, such as IceBreaker's `accentInk`: `{name, role?, from, why}`. None is a target. A `role` it stands in for has no targets and doesn't count as missing; the fit report names it in `how`. The order is receiver standard R4 |
+| `appComputed` | 0.2: colours the app works out itself from the final values, such as IceBreaker's `accentInk`: `{name, role?, from, when?, why}`. None is a target, except one marked `when: "user-override"`, which the app works out only while the user overrides one of `from` (IceBreaker's `cs.primaryContainer`). A `role` it stands in for has no targets and doesn't count as missing; the fit report names it in `how`, and says `adapted` when the pack gives that role itself. The app computes once for the active contexts and once for each pin. The order is receiver standard R4 |
 | `appFonts` | 0.2: font families the app itself always supplies, such as IceRom's `Twemoji Country Flags`. Fit reports don't count them as missing |
 | `neutralArt` | 0.2: slots for which the app can draw neutral art in the pack's colours when a pack leaves them empty. Not the `brand.*` slots: the app's logo and icon always stay unless the pack supplies one |
 
@@ -82,8 +82,8 @@ A modifier left out is picked on a pack preferences page when the app has one. O
 
 1. **The base block**, unconditional, always: the pack's `default` variant with every `fixed` context applied. In it, each `{name}` placeholder expands to the fixed context, or else to every value the profile lists for that modifier. So a pack with no `scheme` still covers `.v-theme--dark` and `.v-theme--light`; a pack never disappears under a context it doesn't define (`prefers-contrast: less`, or light mode for a dark-only pack); and an app fixed at light is drawn light.
 2. **One block per variant the app can select**, overriding the base. That way the app's own switch picks Glacier's matching variant with no script. A context the profile gives no page condition (a preset picked on a pack preferences page, reduced motion under R6, a platform setting the receiver reads in script) is selected by `[data-ice-context-<modifier>="<context>"]`, an attribute the receiver itself sets on the root element. So is a context whose condition a scope can't carry. Every scope gets every variant. Reduced motion chosen by `media` is written under the attribute as well, for the app's own switch.
-3. **The user's overrides**, under the selectors and media of every block before them, so no context block is more specific.
-4. **The pins.**
+3. **The pins**, in the profile's order.
+4. **The user's overrides**, under the selectors and media of every block before them, the pins' included, so none is more specific.
 
 **Write order and specificity.** The base block comes first. The variant blocks follow, from fewer contexts that differ from the base to more, with ties in the pack's modifier order (`scheme=light`, then `preset=high-contrast`, then `scheme=light,preset=high-contrast`). Then come the pins, in the profile's order, and last the user's overrides, under the pins' selectors too.
 

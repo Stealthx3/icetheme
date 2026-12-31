@@ -4,8 +4,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { verifyCompiled } from '../src/fit.ts';
-import { ROOT } from '../src/spec.ts';
+import { verifyCompiled, limitProblems, fitReport, fitGotWorse } from '../src/fit.ts';
+import { MEDIA } from '../src/compile.ts';
+import { ROOT, policy, vocabulary } from '../src/spec.ts';
 import { packHash } from '../src/hash.ts';
 import { sample } from './helpers.ts';
 import { validateProfile } from '../src/profile.ts';
@@ -23,8 +24,8 @@ function byReceiver(file: 'web' | 'compose', name: string, token: any, dflt = 'w
   const at = `tokens/receiver.${file}.tokens.json`, r = fs.readdirSync(path.join(ROOT, 'packs/glacier')).find((f) => f.endsWith('.resolver.json'))!;
   const resolver = read(`packs/glacier/${r}`), tokens = read(`packs/glacier/${at}`);
   resolver.modifiers.receiver.default = dflt;
-  const [group, ...rest] = name.split('.');
-  tokens[group] = { ...tokens[group], [rest.join('.')]: token };
+  const last = name.split('.').pop()!, group = name.split('.').slice(0, -1).reduce((t, k) => (t[k] ??= {}), tokens);
+  group[last] = token;
   return sample(() => {}, { [r]: JSON.stringify(resolver), [at]: JSON.stringify(tokens) }, undefined, 'packs/glacier');
 }
 
@@ -85,4 +86,106 @@ test('15: a relative length only in a compose or qml context is a warning, since
   const only = found(byReceiver('compose', 'radius.medium', length(8, { value: 1, unit: 'em' })));
   assert.ok(only.length && only.every((f) => f.severity === 'warning' && /radius\.medium: .* only in the compose context/.test(f.message)), JSON.stringify(only));
   assert.deepEqual(found(byReceiver('web', 'radius.medium', length(8, { value: 1, unit: 'em' }))), []);
+});
+
+test('5: a compiled pack names only the kinds of file each place takes', () => {
+  const doc = sample(() => {}).compile().compiled;
+  const a = (p: string, media?: string) => ({ path: p, hash: `sha256:${'0'.repeat(64)}`, bytes: 1, ...(media ? { media } : {}) });
+  const put = (fn: (d: any) => void) => refused(doc, fn);
+  assert.equal(put(() => {}), '');
+  const html = 'assets/x.html', bad: Record<string, (d: any) => void> = {
+    'a licence as a page': (d) => { d.licenseFiles = [a('assets/license.txt', 'text/html')]; }, 'a licence that is no .txt': (d) => { d.licenseFiles = [a(html)]; },
+    'a font licence that is no .txt': (d) => { d.fonts[0].licenseFile = a(html); }, 'a font': (d) => { d.fonts[0].files.web = a(html); },
+    'an icon': (d) => { d.slots['brand.icon'] = a(html); }, 'a list': (d) => { d.slots['cover.missing'] = [a('assets/x.svg'), a(html)]; }, 'an app slot': (d) => { d.slots['app.icerom.isotype'] = a(html); },
+    'a sound': (d) => { d.sounds.select = a(html); }, 'a sound that is a picture': (d) => { d.sounds.select = a('assets/x.png'); }, 'an unknown media type': (d) => { d.slots['brand.icon'] = a('assets/x.png', 'text/html'); },
+    'a slot id with markup': (d) => { d.slots['x"><script>'] = a('assets/x.png'); }, 'a slot id with a path': (d) => { d.slots['../../x'] = a('assets/x.png'); },
+    'a sound id': (d) => { d.sounds['../x'] = a('assets/x.ogg'); }, 'a haptic id': (d) => { d.haptics = { 'x"': 'tick' }; }, 'a haptic cue': (d) => { d.haptics = { select: 'x"' }; }, 'an option id': (d) => { d.options = { 'x"': 1 }; },
+    'a preview': (d) => { d.preview.layout = a('preview/layout.html'); }, 'an extension of another kind': (d) => { d.extensions = { web: [a('extensions/web/x.js')] }; },
+    // typed before the freeze, and the reserved member gone
+    'a preference': (d) => { d.preferences = [{ id: 'x', label: 'X', controls: { script: 'x' } }]; }, 'an action step': (d) => { d.actions = [{ id: 'x', on: { trigger: 'select' }, steps: [{ run: 'x' }] }]; },
+    'a layout': (d) => { d.layout = { preset: 'x"y' }; }, checks: (d) => { d.checks = [{ rule: 'schema', severity: 'error', message: 'x' }]; },
+    // 13
+    'a version': (d) => { d.pack.version = '1.0"><script>'; },
+  };
+  for (const [what, fn] of Object.entries(bad)) assert.match(put(fn), /^schema/, what);
+  // each shared slot takes exactly the vocabulary's formats
+  const files = Object.keys(MEDIA);
+  for (const s of vocabulary.slots) for (const ext of files) {
+    const got = refused(doc, (d) => { d.slots = { [s.id]: s.kind.endsWith('list') ? [a(`assets/x.${ext}`, MEDIA[ext])] : a(`assets/x.${ext}`, MEDIA[ext]) }; });
+    assert.equal(got === '', s.formats.includes(ext), `${s.id} .${ext}: ${got}`);
+  }
+  for (const ext of ['ogg', 'opus', 'mp3', 'wav']) assert.equal(put((d) => { d.sounds.select = a(`assets/x.${ext}`, MEDIA[ext]); }), '', ext);
+  assert.deepEqual(new Set(read('spec/schema/compiled-pack.schema.json').$defs.asset.properties.media.enum), new Set(Object.values(MEDIA)));
+});
+
+test('the size and number limits hold to the last byte and the last asset', () => {
+  const L = policy.receiver, asset = (bytes: number) => ({ path: 'assets/x.png', bytes });
+  const said = (doc: any, bytes?: number) => limitProblems(doc, bytes).map((p) => p.message).join('\n');
+  const slots = (list: any[]) => ({ slots: { 'cover.missing': list } });
+  assert.deepEqual([said({}, L.maxCompiledBytes), said(slots([asset(L.maxAssetBytes)]))], ['', '']);
+  assert.match(said({}, L.maxCompiledBytes + 1), /over the \d+-byte limit/);
+  assert.match(said(slots([asset(L.maxAssetBytes + 1)])), /assets\/x\.png is/);
+  const full = Array.from({ length: L.maxTotalAssetBytes / L.maxAssetBytes }, () => asset(L.maxAssetBytes));
+  assert.equal(said(slots(full)), '');
+  assert.match(said(slots([...full, asset(1)])), /add up to/);
+  const many = (n: number) => slots(Array.from({ length: n }, () => asset(1)));
+  assert.equal(said(many(L.maxAssets)), '');
+  assert.match(said(many(L.maxAssets + 1)), /1025 assets, over the limit of 1024/);
+});
+
+test('6: a colour the app works out can be a target too, and hides nothing the pack chose', () => {
+  const compose = read('spec/examples/receiver.compose.json');
+  const p = (appComputed: any[]) => ({ format: 'icetheme-app-profile', spec: '0.2.0-draft', app: 'icebreaker', version: '0', receiver: 'compose', capabilities: { color: 1 }, roles: { 'color.text': ['cs.onSurface'], 'color.text.muted': ['a.dim'], 'color.text.subtle': ['a.mute'], 'color.accent.subtle': ['cs.primaryContainer'] }, appComputed });
+  const container = { name: 'cs.primaryContainer', from: ['color.accent'], when: 'user-override', why: 'the user\'s accent, muted' };
+  const ink = { name: 'argosy.accentInk', role: 'color.text.on-accent', from: ['color.accent', 'color.surface'], why: 'must read on any accent' };
+  assert.deepEqual(validateProfile(p([container, ink])), []);
+  assert.match(validateProfile(p([{ ...container, when: 'always' }])).map((x) => x.message).join(), /must be equal to constant/);
+  const text = (doc: any) => fitReport(doc, compose, { profile: p([container, ink]), trust: 'untrusted' }).items.find((i: any) => i.id === 'text');
+  const white = { $type: 'color', $value: { colorSpace: 'srgb', components: [1, 1, 1] } };
+  const without = sample(() => {}).compile().compiled;
+  assert.notEqual(without.coverage.roles['color.text.on-accent'], 'set');
+  assert.equal(text(without).status, 'applied');
+  // set only in light mode, or only for one receiver
+  const light = read('spec/samples/full/tokens/light.tokens.json');
+  light.color.text['on-accent'] = white;
+  const only = byReceiver('compose', 'color.text.on-accent', white);
+  for (const s of [sample(() => {}, { 'tokens/light.tokens.json': JSON.stringify(light) }), only]) {
+    const { compiled } = s.compile(), item = text(compiled);
+    assert.equal(compiled.coverage.roles['color.text.on-accent'], 'set');
+    assert.deepEqual([item.status, item.missing], ['adapted', ['color.text.on-accent']]);
+    assert.match(item.why, /the pack's own color\.text\.on-accent isn't drawn/);
+  }
+});
+
+test('7: a stored report counts only for its own receiver and app, and only when it is one', () => {
+  const doc = sample(() => {}).compile().compiled, example = read('spec/examples/app-profile.icerom.json'), web = read('spec/examples/receiver.web.json');
+  const report = (r = web, p: any = example) => fitReport(doc, r, { profile: p, trust: 'untrusted' });
+  assert.deepEqual(fitGotWorse(report(), report()), []);
+  const was = report();
+  assert.equal(fitGotWorse({ ...was, receiver: { ...was.receiver, id: 'qml' } }, was), null);
+  assert.equal(fitGotWorse({ ...was, receiver: { ...was.receiver, app: 'icetome' } }, was), null);
+  for (const junk of [null, 'x', { ...was, items: [null] }, { ...was, items: 'x' }, { ...was, findings: [null] }, { ...was, receiver: null }]) assert.equal(fitGotWorse(junk, was), null, JSON.stringify(junk)?.slice(0, 60));
+  // a profile that lost a target: the group was adapted already, and one more role is missing
+  const roles = structuredClone(example.roles), dropped = Object.keys(roles).find((r) => r.startsWith('color.text.') && roles[r].length)!;
+  const adapted = was.items.find((i: any) => i.kind === 'role-group' && i.status === 'adapted');
+  assert.ok(adapted.missing.length, 'an adapted group lists what is missing');
+  delete roles[dropped];
+  const twice = structuredClone(roles); delete twice[Object.keys(twice).find((r) => r.startsWith('color.text.') && twice[r].length)!];
+  const [one, two] = [roles, twice].map((r) => report(web, { ...example, roles: r, pins: [], fixedPairs: [], keepAppValues: {} }));
+  assert.match(fitGotWorse(one, two)!.join('\n'), /role-group text: now also without color\.text\./);
+  assert.deepEqual(fitGotWorse(two, one), []);
+});
+
+test('7: a contrast that rose is better, not new; one that fell is worse, however it rounds', () => {
+  const doc = sample(() => {}).compile().compiled, example = read('spec/examples/app-profile.icerom.json'), web = read('spec/examples/receiver.web.json');
+  const base = fitReport(doc, web, { profile: example, trust: 'untrusted' });
+  const at = (ratio: number, more: any = {}) => ({ ...base, outcome: 'needs-review', findings: [{ rule: 'contrast-app', severity: 'warning', message: `is ${ratio.toFixed(2)}:1`, path: 'profile/fixedPairs/0', variant: 'default', ratio, ...more }] });
+  assert.deepEqual(fitGotWorse(at(1.40), at(1.47)), []);
+  assert.equal(fitGotWorse(at(1.47), at(1.40))!.length, 1);
+  assert.equal(fitGotWorse(at(1.401), at(1.399))!.length, 1);
+  assert.equal(fitGotWorse(at(1.4), at(1.4, { variant: 'scheme=light' }))!.length, 1);
+  assert.equal(fitGotWorse(at(1.4), at(1.4, { path: 'profile/fixedPairs/1' }))!.length, 1);
+  const bad = structuredClone(doc); bad.variants.default['color.text'] = { type: 'color', value: { colorSpace: 'srgb', components: [0.5, 0.5, 0.5] } }; bad.hash = packHash(bad);
+  const found = fitReport(bad, web, { profile: { ...example, fixedPairs: [{ role: 'color.text', against: '#808080', layer: 'role-on-top', where: 'test', why: 'test' }] }, trust: 'untrusted' }).findings;
+  assert.ok(found?.length && found.every((f: any) => typeof f.ratio === 'number' && f.variant), JSON.stringify(found));
 });

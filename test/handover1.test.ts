@@ -282,6 +282,9 @@ test('R9: at a later start the user is asked again only if the result got worse'
   assert.equal(after((r) => { r.findings = [...(r.findings ?? []), { rule: 'contrast-app', severity: 'warning', message: 'new' }]; })!.length, 1);
   // a lower trust level shows up in the items, whatever the stored report says about trust
   assert.match(fitGotWorse(fitReport(doc, web, { trust: 'trusted' }), fitReport(doc, web, { trust: 'untrusted' }))!.join('\n'), /applied before, declined now/);
+  // more missing from an item that was adapted already
+  assert.match(after((r) => { first('adapted')(r).missing = [...(first('adapted')(r).missing ?? []), 'color.x']; })!.join(), /now also without color\.x/);
+  assert.deepEqual(after((r) => { first('adapted')(r).how = 'said otherwise'; }), []);
   // nothing to compare with: ask as for a new pack
   for (const none of [undefined, {}, { ...accepted, outcome: 'refused' }, { ...accepted, pack: { ...accepted.pack, hash: 'sha256:0' } }]) assert.equal(fitGotWorse(none, accepted), null);
 });
@@ -306,7 +309,7 @@ test('row 15: a colour the app works out itself is no target, and its role is no
   assert.doesNotMatch(gap.why, /on-accent/);
   assert.equal(group(p([ink], {})).status, 'declined');
   for (const [bad, message] of [
-    [{ ...ink, name: 'cs.onSurface' }, /no entry may write it/], [{ ...ink, role: 'color.text' }, /has targets/], [{ ...ink, role: 'radius.medium' }, /not a colour role/],
+    [{ ...ink, name: 'cs.onSurface' }, /no entry may write it/], [{ ...ink, when: 'user-override' }, /an entry must write it/], [{ ...ink, name: 'cs.onSurface', when: 'user-override' }, /stands in for no role/], [{ ...ink, role: 'color.text' }, /has targets/], [{ ...ink, role: 'radius.medium' }, /not a colour role/],
     [{ ...ink, from: ['color.nope'] }, /not a colour role/], [{ ...ink, from: ['color.text.on-accent'] }, /can't be worked out from the role/],
   ] as [any, RegExp][]) assert.match(errors(p([bad])), message);
   assert.match(errors(p([ink, { ...ink, name: 'b' }])), /twice/);

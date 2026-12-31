@@ -101,7 +101,10 @@ export function validateProfile(profile: any): ProfileProblem[] {
   const writes = new Set(targets.map((t) => t.name)), stood = new Set<string>();
   (profile.appComputed ?? []).forEach((c: any, j: number) => { // exchange row 15
     const at = `/appComputed/${j}`;
-    if (writes.has(c.name)) bad(`${c.name} is worked out by the app, so no entry may write it`, `${at}/name`);
+    if (c.when === 'user-override') {
+      if (!writes.has(c.name)) bad(`${c.name} is worked out only while the user overrides ${c.from.join(' or ')}, so an entry must write it for the rest of the time`, `${at}/name`);
+      if (c.role !== undefined) bad(`${c.name} is a target, so it stands in for no role`, `${at}/role`);
+    } else if (writes.has(c.name)) bad(`${c.name} is worked out by the app, so no entry may write it (or say when: user-override)`, `${at}/name`);
     for (const r of c.from) if (roleType.get(r) !== 'color') bad(`${c.name}: ${r} is not a colour role`, `${at}/from`);
     if (c.role === undefined) return;
     if (roleType.get(c.role) !== 'color') bad(`${c.name}: ${c.role} is not a colour role`, `${at}/role`);

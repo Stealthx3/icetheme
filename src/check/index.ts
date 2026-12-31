@@ -113,7 +113,7 @@ function checkColorObjects(model: PackModel, add: Add) {
 }
 
 /** Every variant as the pack's default receiver sees it, then, where tokens differ by receiver, as each receiver does (`on`). */
-function resolutionsOf(model: PackModel): { key: string; on: string; resolution: Resolution }[] {
+export function resolutionsOf(model: PackModel): { key: string; on: string; resolution: Resolution }[] {
   const receivers: string[] = model.plan.receiver ? model.manifest?.targets?.receivers ?? ['web', 'qml', 'compose'] : [];
   return [...model.variants.map((v) => ({ key: v.key, on: '', resolution: v.resolution })),
     ...receivers.flatMap((r) => model.variants.map((v) => ({ key: v.key, on: r, resolution: resolutionFor(model, model.plan.order({ ...v.ctx, receiver: r })) })))];
