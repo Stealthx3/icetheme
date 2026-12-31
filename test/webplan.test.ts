@@ -39,7 +39,7 @@ test('a pack with a scheme: base, then one-context variants in modifier order, t
   assert.ok(blocks[1].selectors.includes(':root[data-ice-pack].r-v2.r-v2-light'));
   // the pin fixes the scheme only: under high contrast the sign-in screen gets the high-contrast dark values
   assert.deepEqual(blocks[5].media, [['(prefers-contrast: more)', '(forced-colors: active)']]);
-  assert.ok(blocks[4].selectors.every((s) => / \.r-v2-auth$|:is\(\.r-v2-auth, \.r-v2-auth \*\)$/.test(s)));
+  assert.ok(blocks[4].selectors.every((s) => / :is\(\.r-v2-auth\)$|:is\(\.r-v2-auth, \.r-v2-auth \*\)$/.test(s)));
   assertSpecificity(blocks);
 });
 

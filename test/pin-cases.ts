@@ -16,6 +16,11 @@ export const pinCases: PinCase[] = [
   { name: 'a child combinator, and the theme element is the pinned one', scopes: [':root& main > .theme--{scheme}'], pins: [['.page .auth', 'dark']], page: ['html.light', 'body', 'div.page', 'main', 'div.theme--light.auth'], draws: DARK },
   { name: 'the pinned element is the root', scopes: [':root&'], pins: [['.is-login', 'dark']], page: ['html.light.is-login'], draws: DARK },
   { name: 'the root is pinned, seen from inside', scopes: [':root&'], pins: [['.is-login', 'dark']], page: ['html.light.is-login', 'body', 'p'], draws: DARK },
+  // the pin's selector names something at or above the scope's own element
+  ...['.is-login .auth', 'html .auth', ':root .auth'].map((pin) => ({ name: `the pin names the root: ${pin}`, scopes: [':root&'], pins: [[pin, 'dark']], page: ['html.light.is-login', 'body', 'div.auth'], draws: DARK } as PinCase)),
+  { name: 'the scope\'s element is between the pin\'s two', scopes: [':root& .shell .theme--{scheme}'], pins: [['.shell .auth', 'dark']], page: ['html.light', 'body', 'div.shell', 'div.theme--light', 'div.auth'], draws: DARK },
+  { name: 'the pin names the scope\'s own element', scopes: [':root& .theme--{scheme}'], pins: [['.theme--light > .auth', 'dark']], page: ['html.light', 'body', 'div.theme--light', 'div.auth'], draws: DARK },
+  { name: 'the second pin names the root, over a stronger first one', scopes: [':root&'], pins: [['#outer .panel', 'light'], ['html .inner', 'dark']], page: ['html.light', 'body', 'div#outer', 'div.panel.inner', 'p'], draws: DARK },
   { name: 'outside the pin nothing changes', scopes: [':root&', ':root& .theme--{scheme}'], pins: [['.auth', 'dark']], page: ['html.light', 'body', 'div.theme--light'], draws: LIGHT, outside: true },
   // nested and overlapping pins: the later one wins, however strong the earlier one's selector is
   ...([[':root&'], [':root&', ':root& .theme--{scheme}']] as string[][]).flatMap((scopes) => [['div.inner', 'p'], ['div.inner', 'div.theme--light'], ['div.inner.theme--light'], ['div.inner', 'div.theme--dark']].map((end) => ({

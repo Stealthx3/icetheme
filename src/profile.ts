@@ -195,8 +195,6 @@ export function validateProfile(profile: any): ProfileProblem[] {
   (profile.pins ?? []).forEach((p: any, i: number) => {
     if (!p.screen && !p.selector) bad('a pin needs a screen or a selector', `/pins/${i}`);
     if (web && !p.selector) bad('a web pin needs a selector: a screen id alone is nothing the page can select', `/pins/${i}`);
-    if (p.selector && !balanced(p.selector)) bad(`pin selector ${p.selector} has unbalanced brackets or quotes`, `/pins/${i}/selector`);
-    if (p.selector && /^\s*[>+~]|[>+~]\s*([>+~]|$)/.test(p.selector.replace(/"[^"]*"/g, '""').replace(/\[[^\]]*\]/g, '[]'))) bad(`pin selector ${p.selector} has a combinator with nothing on one side`, `/pins/${i}/selector`);
     if (p.screen && !(profile.screens ?? []).includes(p.screen)) bad(`pin names screen ${p.screen}, which is not in screens`, `/pins/${i}/screen`);
     if (p.selector && !web) bad('a pin selector is web only', `/pins/${i}/selector`);
     for (const t of p.targets ?? []) if (!written.has(t)) bad(`pin target ${t} is not a target the profile writes`, `/pins/${i}/targets`);

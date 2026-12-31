@@ -53,7 +53,11 @@ test('2: a pin wins on a scope\'s element however the two selectors interleave, 
   const problems = (selector: string) => validateProfile({ ...example, pins: [{ ...example.pins[0], selector }] }).map((p) => p.message).join('\n');
   assert.equal(problems('main > .r-v2-auth'), '');
   assert.match(problems('.a, .b'), /must match pattern/);
-  for (const bad of ['> .a', '.a >', '.a > + .b']) assert.match(problems(bad), /nothing on one side/, bad);
+  for (const ok of ['main', '*', '#a.b', 'main.a > .b + #c ~ [d]', '.a  .b', '.a>.b', '[data-x="1 .y"].z', '[a=b]', '[a~="b"]', '.--x', '.-x', ':root:focus-within .a', ':first-child']) assert.equal(problems(ok), '', ok);
+  for (const bad of ['> .a', '.a >', '.a > + .b', '.1x', '..a', '[=]', '.a #', '.a.', '.-1x', '#1', '[a', '[a=]', '[a="b]', '[1a]', '.a[', '.a:', '.a::before', '.a:before', '.a:first-line', 'a*', '.ab*', ' .a', '.a ', '1', '-', '']) assert.match(problems(bad), /must match pattern/, bad);
+  const start = Date.now();
+  for (const part of ['a-', '.a', '[a="', ' ', ' >', ':a-']) problems(part.repeat(20000) + '!');
+  assert.ok(Date.now() - start < 2000, 'a long bad selector is refused quickly');
 });
 
 test('3: the user\'s choice wins inside a pin, and the pin keeps everything else', () => {
@@ -250,9 +254,11 @@ test('12: a sound is what its name says, not a playlist', () => {
   const said = (file: string, data: string | Buffer) => errorsOf(sample((m) => { m.sounds.select = file; }, { [file]: data }));
   assert.match(said('assets/sounds/x.ogg', playlist), /x\.ogg is not the audio its name says/);
   assert.match(errorsOf(sample((m) => { m.slots['music.ambient'] = 'assets/x.mp3'; }, { 'assets/x.mp3': playlist })), /not the audio/);
+  // an ID3v2 tag's header: its size is 4 bytes of 7 bits
+  const id3 = (size: number, flags = 0) => `ID3\x04\x00${String.fromCharCode(flags, 0, 0, size >> 7, size & 127)}`;
   const mp3 = [[0xff, 0xfb, 0x90, 0], [0xff, 0xf3, 0x40, 0]];
-  for (const [ext, bytes] of [['ogg', 'OggS'], ['opus', 'OggS'], ['wav', 'RIFF1234WAVE'], ['mp3', 'ID3\x04'], ...mp3.map((b) => ['mp3', String.fromCharCode(...b)])]) assert.ok(isAudio(ext, Buffer.from(bytes, 'latin1')), ext);
-  for (const [ext, bytes] of [['ogg', 'RIFF1234WAVE'], ['wav', 'RIFF1234AVI '], ['mp3', playlist], ['mp3', '\xff\xfe#\x00E\x00'], ['mp3', ''], ['m3u', playlist]]) assert.ok(!isAudio(ext, Buffer.from(bytes, 'latin1')), `${ext} ${bytes}`);
+  for (const [ext, bytes] of [['ogg', 'OggS'], ['opus', 'OggS'], ['wav', 'RIFF1234WAVE'], ['mp3', `${id3(0)}\xff\xfb\x90\x00`], ['mp3', `${id3(200)}${'x'.repeat(200)}\xff\xfb\x90\x00`], ['mp3', `${id3(1, 0x10)}x${'f'.repeat(10)}\0\0\0\xff\xfb\x90\x00`], ...mp3.map((b) => ['mp3', String.fromCharCode(...b)])]) assert.ok(isAudio(ext, Buffer.from(bytes, 'latin1')), ext);
+  for (const [ext, bytes] of [['ogg', 'RIFF1234WAVE'], ['wav', 'RIFF1234AVI '], ['mp3', playlist], ['mp3', '\xff\xfe#\x00E\x00'], ['mp3', ''], ['m3u', playlist], ['mp3', 'ID3\x04'], ['mp3', id3(0)], ['mp3', `${id3(0)}${playlist}`], ['mp3', `${id3(4)}\0\0\0\0\0${playlist}`], ['mp3', `ID3\x04\0\0\0\0\0\x80\xff\xfb\x90\x00`]]) assert.ok(!isAudio(ext, Buffer.from(bytes, 'latin1')), `${ext} ${bytes}`);
 });
 
 test('14: an effect whose parameter names a token the pack lacks is declined', () => {

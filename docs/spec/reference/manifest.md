@@ -10,7 +10,7 @@ The manifest says who made a pack, what it targets, and where its other layers a
 
 | Field | Required | Type | Meaning |
 | --- | --- | --- | --- |
-| `spec` | yes | string `0.1.x[-tag]` or `0.2.x[-tag]` | The spec version the pack was written for. 0.2 only adds to 0.1, so the 0.2 compiler reads both |
+| `spec` | yes | string `0.1.x[-tag]` or `0.2.x[-tag]` | The spec version the pack was written for. The 0.2 compiler reads both. 0.2 adds to 0.1 and refuses a few packs that 0.1 took ([the list](../README.md)) |
 | `id` | yes | string | A short id (`glacier`, 3–64 of `a-z0-9-`) or a reverse-domain id (`org.example.glacier`) |
 | `name` | yes | string, 1–64 | Display name |
 | `version` | yes | semver | The pack's own version |

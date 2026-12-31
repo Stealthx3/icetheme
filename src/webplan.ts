@@ -108,14 +108,15 @@ export function blockPlan(doc: any, profile: any, receiver: ReceiverLike = 'web'
   // The page around a pinned element still shows the app's own state, so placeholders of pinned modifiers stay unbound.
   // A scope's own element that is inside the pinned one (a Vuetify theme element on the sign-in screen), or is it, gets its
   // values straight from the blocks above, not from the pinned element. `<scope>:is(<pin>, <pin> *)` is exactly those,
-  // however the two selectors interleave, and is made at least as specific as anything above it. The pinned element itself,
-  // when no scope names it, meets only other pins, so its selector is raised from the second pin on: a later pin wins.
+  // however the two selectors interleave, and is made at least as specific as anything above it. The pinned element itself
+  // gets `<scope> :is(<pin>)`: without `:is()`, what the pin names above it would have to be inside the scope's element too.
+  // When no scope names that element, it meets only other pins, so its selector is raised from the second pin on: a later pin wins.
   for (const pin of profile?.pins ?? []) {
     if (!pin.selector) continue;
     const floor = strongest(blocks), again = blocks.some((b) => b.kind === 'pin');
     const under = (p: Placed): Placed => ({
       ...p,
-      selectors: p.selectors.flatMap((r) => [again ? raise(`${r} ${pin.selector}`, floor) : `${r} ${pin.selector}`, raise(`${r}:is(${pin.selector}, ${pin.selector} *)`, floor)]),
+      selectors: p.selectors.flatMap((r) => [again ? raise(`${r} :is(${pin.selector})`, floor) : `${r} :is(${pin.selector})`, raise(`${r}:is(${pin.selector}, ${pin.selector} *)`, floor)]),
       scopes: p.scopes.flatMap((i) => [i, i]),
     });
     const pinned = (m: string) => pin.contexts?.[m] !== undefined;

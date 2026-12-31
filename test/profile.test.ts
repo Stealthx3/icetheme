@@ -277,7 +277,7 @@ test('review 2, addition b: alpha in `against` is refused with a clear message',
 test('review 2, strings: balanced brackets and quotes; comma-free media queries; media lists', () => {
   const p = example();
   assert.match(msgs({ ...p, web: { scopes: [':root[a&'] } }), /unbalanced brackets or quotes/);
-  assert.match(msgs({ ...p, pins: [{ ...p.pins[0], selector: '.a[data-x="y]' }] }), /unbalanced brackets or quotes/);
+  assert.match(msgs({ ...p, pins: [{ ...p.pins[0], selector: '.a[data-x="y]' }] }), /must match pattern/);
   const comma = structuredClone(p); comma.contexts.preset.values['high-contrast'].media = '(prefers-contrast: more), (forced-colors: active)';
   assert.ok(validateProfile(comma).some((e) => e.rule === 'schema'));
   assert.deepEqual(validateProfile(p), []); // the example's list form
