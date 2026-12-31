@@ -28,13 +28,12 @@ const full = compiled(path.join(samples, 'full'));
 const fontFindings = (dir: string) => check(loadModel(directorySource(dir)), { state: 'published', trust: 'untrusted', audio: false }).filter((f) => f.rule === 'font-files');
 
 test('G16: font-files warns, in every state, about a family named first that the pack does not ship', () => {
-  const g = fontFindings(path.join(ROOT, 'packs/glacier'));
-  assert.equal(g.length, 1);
-  assert.equal(g[0].severity, 'warning');
-  assert.match(g[0].message, /"DejaVu Sans" first, but the pack doesn't ship it/);
+  assert.deepEqual(fontFindings(path.join(ROOT, 'packs/glacier')), []); // ships DejaVu Sans since 0.1.1 (exchange row 1)
   // the full sample ships "IceTheme Sample Sans" (display) but names Inter first for body
   const f = fontFindings(path.join(samples, 'full'));
-  assert.deepEqual(f.map((x) => /"(.+?)"/.exec(x.message)![1]), ['Inter']);
+  assert.equal(f.length, 1);
+  assert.equal(f[0].severity, 'warning');
+  assert.match(f[0].message, /"Inter" first, but the pack doesn't ship it/);
   assert.deepEqual(fontFindings(path.join(samples, 'minimal')), []);
 });
 

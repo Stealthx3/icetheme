@@ -90,9 +90,12 @@ function element(compound: string): El {
   const attrs = Object.fromEntries([...compound.matchAll(/\[([\w-]+)(?:="([^"]*)")?\]/g)].map((m) => [m[1], m[2] ?? '']));
   return { root: compound.startsWith(':root'), classes: [...compound.replace(/\[[^\]]*\]/g, '').matchAll(/\.([\w-]+)/g)].map((m) => m[1]), attrs };
 }
+const memo = <T>(fn: (s: string) => T) => { const seen = new Map<string, T>(); return (s: string) => { if (!seen.has(s)) seen.set(s, fn(s)); return seen.get(s)!; }; };
+const wanted = memo((compound) => ({ ...element(compound), tests: [...compound.matchAll(/\[([\w-]+)(="[^"]*")?\]/g)].map((m) => [m[1], !!m[2]] as const) }));
+const weight = memo(specificity);
 const matchesOne = (el: El, compound: string) => {
-  const want = element(compound), attr = [...compound.matchAll(/\[([\w-]+)(="[^"]*")?\]/g)];
-  return (!want.root || el.root) && want.classes.every((c) => el.classes.includes(c)) && attr.every((m) => m[1] in el.attrs && (!m[2] || el.attrs[m[1]] === want.attrs[m[1]]));
+  const want = wanted(compound);
+  return (!want.root || el.root) && want.classes.every((c) => el.classes.includes(c)) && want.tests.every(([a, valued]) => a in el.attrs && (!valued || el.attrs[a] === want.attrs[a]));
 };
 /** Whether a selector (compounds joined by descendant combinators) matches the last element of a chain. */
 function matches(chain: El[], selector: string): boolean {
@@ -107,7 +110,7 @@ function winner(blocks: ReturnType<typeof blockPlan>, chain: El[], media: string
   let best: { block: (typeof blocks)[number]; spec: [number, number, number] } | undefined;
   for (const block of blocks) {
     if (!block.media.every((group) => group.some((q) => media.includes(q)))) continue;
-    for (const s of block.selectors) if (matches(chain, s) && (!best || atLeast(specificity(s), best.spec))) best = { block, spec: specificity(s) };
+    for (const s of block.selectors) if (matches(chain, s) && (!best || atLeast(weight(s), best.spec))) best = { block, spec: weight(s) };
   }
   return best?.block;
 }

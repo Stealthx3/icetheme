@@ -1,0 +1,10 @@
+IceRom (icerom-default): files copied from RomM, as carried in IceRom (romm-themeable)
+
+Source: https://github.com/Stealthx3/romm-themeable (RomM upstream: https://github.com/rommapp/romm), commit e1ca4a7572623332be25acaf98165c9073fdc3f1
+Licence: AGPL-3.0-only (full text in license.txt)
+
+RomM is free software under the GNU Affero General Public License v3.0; copyright the RomM contributors. These files are unmodified.
+
+Files:
+  assets/background-signin.svg  <-  frontend/assets/auth_background.svg
+  assets/background-signin-still.svg  <-  frontend/assets/auth_background_static.svg

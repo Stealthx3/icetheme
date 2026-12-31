@@ -1,0 +1,28 @@
+{
+  "$schema": "../../spec/schema/theme.schema.json",
+  "spec": "0.1.0-draft",
+  "id": "icerom-default",
+  "name": "IceRom",
+  "version": "1.0.0",
+  "description": "IceRom's own look (RomM 5.4.1 with romm-themeable 2.0.5), converted from its stock tokens, Vuetify palette and sign-in art so that applying it changes nothing.",
+  "author": {
+    "name": "IceRom"
+  },
+  "license": "AGPL-3.0-only",
+  "targets": {
+    "receivers": [
+      "web"
+    ],
+    "apps": [
+      "icerom"
+    ]
+  },
+  "resolver": "pack.resolver.json",
+  "slots": {
+    "background.signin": "assets/background-signin.svg",
+    "background.signin.still": "assets/background-signin-still.svg"
+  },
+  "preview": {
+    "layout": "preview/layout.svg"
+  }
+}
