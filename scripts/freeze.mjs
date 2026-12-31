@@ -12,8 +12,8 @@
 // Without --record it checks every frozen file against spec/frozen.json. That alone would pass a change that also
 // changes the record, so --base goes through main's earlier states, and what was recorded first counts. Each state is
 // judged by the same rules as the files here, and one that breaks them counts for nothing: so a mistake that got in
-// never becomes the rule, and putting it back is enough. CI gives the commit before, and runs that commit's copy of this
-// script beside the one here: so it may import nothing but Node's own modules.
+// never becomes the rule, and putting it back is enough. CI gives the commit before, and runs two older copies of this script
+// beside the one here, that commit's and a pinned one: so it may import nothing but Node's own modules.
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -58,7 +58,12 @@ class Broken extends Error {}
 /** @param read a file's bytes, or null when there is no such plain file @param list every file below a folder */
 function stateOf(read, list) {
   const text = (f) => { const data = read(f); if (!data) throw new Broken(`${f} is gone, or is no plain file`); return data.toString('utf8'); };
-  const json = (f) => { try { return JSON.parse(text(f)); } catch (e) { if (e instanceof SyntaxError) throw new Broken(`${f} is no JSON: ${e.message}`); throw e; } };
+  const json = (f) => {
+    let value;
+    try { value = JSON.parse(text(f)); } catch (e) { if (e instanceof SyntaxError) throw new Broken(`${f} is no JSON: ${e.message}`); throw e; }
+    if (!isMap(value)) throw new Broken(`${f} holds no object`);
+    return value;
+  };
   return {
     text, json,
     sha: (f) => { const data = read(f); return data && hashOf(data); },
@@ -172,7 +177,7 @@ function judge(state, before) {
 }
 /** Whether the suite has what is withdrawn: a vector, a case, or one file or check of a case (`<case>#<file>`, `<case>#<number>`). */
 function isCase(state, suite, id) {
-  if (id.startsWith('jcs/')) return Object.keys(suite.files).some((f) => /^conformance\/jcs-[^/]*\.json$/.test(f) && state.sha(`spec/${f}`) && state.json(`spec/${f}`).vectors?.some((v) => `jcs/${v.id}` === id));
+  if (id.startsWith('jcs/')) return Object.keys(suite.files).some((f) => /^conformance\/jcs-[^/]*\.json$/.test(f) && state.sha(`spec/${f}`) && [state.json(`spec/${f}`).vectors].flat().some((v) => `jcs/${v?.id}` === id));
   const [name, part] = id.split('#'), expect = `${name}/expect.json`;
   if (!Object.hasOwn(suite.files, expect)) return false;
   if (part === undefined) return true;
@@ -219,12 +224,14 @@ if (options.keep || options.record) {
 }
 
 // ---------- main's earlier states ----------
-const before = nothing();
+const before = nothing(), aside = [];
 let known = []; // the versions of the spec that main had
 if (options.base) {
   const run = (args, more) => execFileSync('git', ['-C', options.root, ...args], { maxBuffer: 1 << 30, stdio: ['pipe', 'pipe', 'pipe'], ...more }), git = (...args) => run(args, { encoding: 'utf8' });
   try { git('rev-parse', '--verify', '--quiet', `${options.base}^{commit}`); } catch { stop(`there is no commit ${options.base}`); }
   if (git('rev-parse', '--is-shallow-repository').trim() !== 'false') stop('the history here is cut short; fetch all of it');
+  const base = git('rev-parse', `${options.base}^{commit}`).trim(), short = base.slice(0, 9);
+  if (!git('rev-list', '--first-parent', 'HEAD').split('\n').includes(base)) aside.push(`${short} isn't on this commit's line of first parents, so once this is main, what was recorded there would no longer count. The way out: git checkout ${short}, then git merge --no-ff with this commit, and push that; CI is red for that push once more, and green after it`);
   const blobs = new Map(); // by git's own id, since most files are the same from state to state
   const load = (ids) => {
     const missing = [...new Set(ids)].filter((id) => !blobs.has(id));
@@ -241,15 +248,20 @@ if (options.base) {
   };
   const statesIn = (...range) => git('log', '--first-parent', '--reverse', '--format=%H', ...range, '--', ...HELD).split('\n').filter(Boolean);
   const tip = git('rev-parse', 'HEAD').trim();
+  const skip = (commit, why) => { if (commit !== tip) console.log(`${commit.slice(0, 9)} counts for nothing: ${why}`); }; // the tip's problems are listed below
   const learn = (commit) => {
     const state = stateAt(commit);
     let is;
-    try { is = versionsIn(state); } catch (e) { if (e instanceof Broken) return; throw e; }
+    try { is = versionsIn(state); } catch (e) {
+      if (!(e instanceof Broken)) throw e;
+      if (Object.keys(before.spec).length) skip(commit, e.message); // before the first freeze there was no record to read
+      return;
+    }
     const { record, suite } = is, finished = !isDraft(suite.version);
     if (!finished && !Object.keys(record.spec).length && !Object.keys(record.policy).length) return; // nothing was frozen yet
     load(state.ids.values());
     const [wrong] = problemsOf(state, before);
-    if (wrong) { if (commit !== tip) console.log(`${commit.slice(0, 9)} counts for nothing: ${wrong}`); return; } // the tip's own are listed below
+    if (wrong) { skip(commit, wrong); return; }
     for (const what of ['spec', 'policy']) for (const [v, r] of Object.entries(record[what])) before[what][v] ??= r;
     for (const [id, why] of Object.entries(suite.withdrawn ?? {})) if (finished) before.withdrawn[id] ??= why;
     if (!finished) return;
@@ -263,7 +275,7 @@ if (options.base) {
 }
 
 // ---------- the files here ----------
-const problems = problemsOf(here, before);
+const problems = [...aside, ...problemsOf(here, before)];
 for (const p of problems) console.error(`FAIL ${p}`);
 if (problems.length) process.exit(1);
 const { record, suite } = versionsIn(here), last = newest(Object.keys(record.spec)), lastPolicy = newest(Object.keys(record.policy));

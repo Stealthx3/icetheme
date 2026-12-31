@@ -76,16 +76,18 @@ These may change at any time: the list of apps (`spec/apps.json`), the examples,
 - a policy that changed under the same version, or a draft of the policy or of the suite while the files are 0.2's;
 - a suite whose cases, protocol or runner changed under the same version, whose version went back, or that withdraws a name no case has. The cases that main recorded are compared on disk always, beside a draft of 0.3 too;
 - work on the next minor without an exact copy of all of 0.2, its policy included, in `spec/frozen/0.2/`;
-- a new 0.2.x after 0.3.0 is recorded.
+- a new 0.2.x after 0.3.0 is recorded;
+- a push after which main's earlier commits are no longer on its line of first parents, as after a `git pull` into an old clone. The message names the way out, and only protection of `main` really prevents it;
+- a recorded version while the workflow pins no copy of the check (`PIN` in `.github/workflows/test.yml`).
 
 A state of main that broke one of these rules counts for nothing, and the check says so. Putting the mistake back is enough to make main green again. A push of several commits is judged commit by commit, so what the next push would show as red is red at once.
 
 **What it can't do:**
 
 - **Tell a harmless patch from a breaking one.** It prints the files a new version changes, and a person reads them.
-- **Hold its own workflow file.** Main's copy of the check runs beside the change's own, so weakening the check doesn't help. A change to `.github/workflows/test.yml` itself needs the reviewer's eye.
+- **Hold its own workflow file.** Two older copies of the check run beside the change's own: main's, and the one from the commit that the workflow pins. So weakening the check doesn't help, neither in the same change nor for the one after it. Whoever loosens a rule on purpose moves the pin once that change is merged, in a change of its own. The pin stands in `.github/workflows/test.yml`, and a change to that file needs the reviewer's eye.
 - **Hold what git does to a file on its way to disk.** A change to `.gitattributes`, such as `working-tree-encoding`, needs the reviewer's eye in the same way.
-- **Hold the past against a stricter check.** Earlier states are judged by the rules of the check that runs. A new rule that an earlier state breaks would take its records out of the comparison, so whoever adds one reads the check's output for `counts for nothing`.
+- **Hold the past against a stricter check.** Earlier states are judged by the rules of the check that runs. Under a new rule that an earlier state breaks, that state counts for nothing. The records come back with the next right state, so what is lost is small: the suite's old files while 0.3 is a draft, since a draft teaches the check none. The pinned copy still holds those.
 - **Keep anyone from merging while it fails.** That takes branch protection on GitHub, which is the owner's to set.
 
 **How a mistake is corrected:**
@@ -102,7 +104,7 @@ A state of main that broke one of these rules counts for nothing, and the check 
 | A platform changes, or its documentation says more (`platformSettings` in the vocabulary) | **A patch of the spec.** No pack or profile changes its meaning. |
 | An outside standard changes (CSS Color, WCAG, the token format) | **Nothing.** 0.2 goes on meaning the dated version it names or, where it gives no date, the one in force on the day it was frozen. A newer one comes with the next minor. |
 | A hole in security that only a stricter schema or rule closes | **A patch of the spec as an exception,** with the owner's yes and a list of what is refused from then on. |
-| A case of the suite is wrong | **A new version of the suite, 1.1.0.** The case stays in place, `withdrawn` in `suite.json` names it with the reason, and nobody is asked it any more. A corrected case gets a new name. One file or one check of a case can be withdrawn alone, as `<case>#<file>` or `<case>#<number>`. **How:** write `withdrawn` by hand, add the corrected case to `scripts/make-conformance.mjs` and run that script, which raises the version for a case that joins. If none joins, it doesn't: then raise `version` by hand. |
+| A case of the suite is wrong | **A new version of the suite, 1.1.0.** The case stays in place, `withdrawn` in `suite.json` names it with the reason, and nobody is asked it any more. A corrected case gets a new name. One file or one check of a case can be withdrawn alone, as `<case>#<file>` or `<case>#<number>`. **How:** write `withdrawn` by hand, add the corrected case to `scripts/make-conformance.mjs` and run that script, which raises the version for a case that joins. If none joins, it doesn't: then raise `version` by hand. A withdrawn file is still in the pack that is sent, so if it makes a right receiver crash, the whole case has to go; and whoever withdraws the last file of a case withdraws the case. |
 | The runner or the harness protocol is wrong | **A new version of the suite, 1.0.1.** The protocol's text decides over the runner. Where an answer that was right would now fail, or a harness has to change, the protocol's own number goes up too. **How:** make the change and run `node scripts/make-conformance.mjs`, which writes the new hash and 1.0.1. |
 | The compiler is wrong, and the spec isn't | A new version of the compiler. The spec stays. |
 

@@ -231,6 +231,9 @@ const WAYS: [name: string, change: () => void, said: RegExp][] = [
   ['a record that is no JSON', () => fs.appendFileSync(at(RECORD), '<<<<<<< HEAD\n'), /frozen\.json is no JSON/],
   ['the record gone', () => fs.rmSync(at(RECORD)), /spec\/frozen\.json is gone/],
   ['the record emptied', () => fs.writeFileSync(at(RECORD), '{}'), /frozen\.json has no spec/],
+  ...[RECORD, ROLES, SUITE, POLICY].flatMap((f): typeof WAYS => ['null', '[]', '"x"'].map((text) => [`${f} that holds ${text}`, () => fs.writeFileSync(at(f), text), new RegExp(`${re(f)} holds no object`)])),
+  ['a withdrawn part of a case that holds null', () => { edit(SUITE, (d) => { d.withdrawn = { [`${CASE}#1`]: 'wrong' }; }); fs.writeFileSync(at(FIRST_CASE), 'null'); }, /ok-minimal\/expect\.json holds no object/],
+  ['a withdrawn vector in a file without vectors', () => { edit(SUITE, (d) => { d.withdrawn = { 'jcs/x': 'wrong' }; }); fs.writeFileSync(at('spec/conformance/jcs-vectors.json'), '{"vectors":{}}'); }, /jcs\/x is withdrawn, but there is no such case/],
   ['roles.json under another name', () => fs.renameSync(at(ROLES), at('spec/r2.json')), /spec\/roles\.json is gone/],
   ['a wrong record of the next patch', () => edit(RECORD, (d) => { d.spec[PATCH] = { date: '', files: {} }; }), new RegExp(`is new, and spec ${re(PATCH)} is frozen without it`)],
   ['a record of a version far away', () => edit(RECORD, (d) => { d.spec['9.9.9'] = { date: '', files: {} }; }), /went back from 9\.9\.9/],
@@ -247,15 +250,31 @@ test('no way past the check that its review found is open, and each says a sente
   }
 });
 
+test('a state that counts for nothing is named, a broken one too', () => {
+  for (const text of ['null', '<<<<<<< HEAD']) assert.match(after(() => { fs.writeFileSync(at(RECORD), text); commit('bad'); git('checkout', '-q', FIRST, '--', '.'); commit('back'); }, '--base', 'HEAD^1').said, /^[0-9a-f]{9} counts for nothing: spec\/frozen\.json/m, text);
+});
+
+test('main\'s line can\'t be swapped for that of an old clone', () => {
+  // a commit made before the freeze, main merged into it, and that pushed: main's records are then on the side
+  const pull = () => { git('checkout', '-q', '--orphan', 'old'); fs.writeFileSync(at('note.txt'), ''); edit(RECORD, (d) => { d.spec = {}; d.policy = {}; }); suiteDraft('1.0.0-draft'); commit('local'); git('merge', '-q', '--no-ff', '--allow-unrelated-histories', '-X', 'theirs', '-m', 'pull', FIRST); git('checkout', '-q', FIRST, '--', '.'); if (git('status', '--porcelain')) commit('same files'); git('checkout', '-q', '--detach'); git('branch', '-q', '-D', 'old'); return git('rev-parse', 'HEAD'); };
+  const r = after(() => { pull(); }, '--base', FIRST);
+  assert.equal(r.status, 1, r.said);
+  assert.match(r.said, new RegExp(`${FIRST.slice(0, 9)} isn't on this commit's line of first parents[^]*git merge --no-ff`));
+  // the way out that the message names: that push is red once more, and the next one is green
+  const out = () => { const pushed = pull(); git('checkout', '-q', '--detach', FIRST); git('merge', '-q', '--no-ff', '-m', 'main again', pushed); return pushed; };
+  assert.equal(after(() => { out(); }, '--base', 'HEAD^2').status, 1);
+  ok(after(() => { out(); fs.writeFileSync(at('later.txt'), ''); commit('later'); }, '--base', 'HEAD^1'));
+});
+
 test('whatever got into main, putting it back makes main green again, and it stays so', () => {
   const back = () => { git('rm', '-r', '-q', '--cached', '.'); git('checkout', '-q', FIRST, '--', '.'); git('clean', '-qfd'); return commit('back'); };
   for (const [what, change] of WAYS) {
     // a newer version that was right isn't put back, so there the state before the mistake is
     if (what.startsWith('an older version')) continue;
-    const r = after(() => { change(); commit('bad'); back(); }, '--base', 'HEAD^1');
-    assert.equal(r.status, 0, `${what}: ${r.said}`);
-    const later = after(() => { change(); commit('bad'); back(); fs.writeFileSync(at('note.txt'), ''); commit('later'); }, '--base', 'HEAD^1');
-    assert.equal(later.status, 0, `${what}, the push after: ${later.said}`);
+    const checked = () => run('--root', REPO, '--base', 'HEAD^1');
+    const [r, later] = undone(() => { change(); commit('bad'); back(); }, () => { const first = checked(); fs.writeFileSync(at('note.txt'), ''); commit('later'); return [first, checked()]; });
+    assert.equal(r!.status, 0, `${what}: ${r!.said}`);
+    assert.equal(later!.status, 0, `${what}, the push after: ${later!.said}`);
   }
   // and the version a wrong commit took is free for the right one
   ok(after(() => { edit(RECORD, (d) => { d.spec[PATCH] = { date: '', files: {} }; }); commit('bad'); back(); name(PATCH); ok(record(`spec=${PATCH}`)); commit('right'); }, '--base', 'HEAD^1'));
@@ -306,6 +325,8 @@ test('CI runs the check before anything the change controls', () => {
   const first = steps.findIndex((s) => /^(run|name):|^ {8}run:/m.test(s));
   assert.match(steps[first]!, /^name: Frozen spec, policy and suite\n/);
   assert.deepEqual(steps.slice(0, first).map((s) => /^uses: (actions\/[a-z-]+)@[0-9a-f]{40} /.exec(s)?.[1]), ['actions/checkout', 'actions/setup-node']);
+  // the pin is a commit, or empty while nothing is frozen
+  assert.match(steps[first]!, /^ {10}PIN: (''|[0-9a-f]{40})( #.*)?$/m);
   // so it needs nothing that is installed, and nothing lets it be skipped or fail quietly
   assert.doesNotMatch(steps[first]!, /^ {8}(if|continue-on-error|shell|working-directory):/m);
 });
@@ -313,12 +334,36 @@ test('CI runs the check before anything the change controls', () => {
 test('CI\'s step holds a push of several commits, and a change that weakens the check itself', () => {
   const step = /- name: Frozen spec, policy and suite\n[^]*?run: \|\n((?: {10}.*\n)+)/.exec(fs.readFileSync(path.join(ROOT, '.github/workflows/test.yml'), 'utf8'))![1]!;
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'ice-freeze-ci-'));
-  const ci = (change: () => void, base: string) => undone(change, () => { const r = spawnSync('bash', ['-e', '-c', step], { cwd: REPO, encoding: 'utf8', env: { ...process.env, BASE: base, RUNNER_TEMP: temp } }); return { status: r.status, said: r.stdout + r.stderr }; });
+  const ci = (change: () => void, base: string, pin = FIRST) => undone(change, () => { const r = spawnSync('bash', ['-e', '-c', step], { cwd: REPO, encoding: 'utf8', env: { ...process.env, BASE: base, PIN: pin, RUNNER_TEMP: temp } }); return { status: r.status, said: r.stdout + r.stderr }; });
   const fine = ci(() => { fs.writeFileSync(at('note.txt'), ''); commit('one'); }, FIRST);
   assert.equal(fine.status, 0, fine.said);
   assert.match(ci(() => { rewrite(); commit('one'); fs.writeFileSync(at('note.txt'), ''); commit('two'); }, FIRST).said, /changed or is gone/);
   assert.match(ci(() => { rewrite(); fs.writeFileSync(at('scripts/freeze.mjs'), ''); commit('one'); }, FIRST).said, /changed or is gone/);
   assert.notEqual(ci(() => {}, '0'.repeat(40)).status, 0, 'a base that is not there stops it');
+  assert.notEqual(ci(() => {}, FIRST, '0'.repeat(40)).status, 0, 'nor a pin that is not there');
+  // the pin can't be forgotten: without one, only an empty record passes
+  const unpinned = ci(() => {}, FIRST, '');
+  assert.deepEqual([unpinned.status, /PIN/.test(unpinned.said)], [1, true], unpinned.said);
+  ok(ci(() => { git('checkout', '-q', '--orphan', 'before'); edit(RECORD, (d) => { d.spec = {}; d.policy = {}; }); suiteDraft('1.0.0-draft'); commit('before the freeze'); git('checkout', '-q', '--detach'); git('branch', '-q', '-D', 'before'); }, 'HEAD', ''));
+
+  // two changes in a row: the first weakens the script and passes, the second uses that. Only the pinned copy sees it
+  const script = (from: string, to: string) => { const text = fs.readFileSync(at('scripts/freeze.mjs'), 'utf8'); assert.equal(text.split(from).length, 2, from); fs.writeFileSync(at('scripts/freeze.mjs'), text.replace(from, () => to)); };
+  const both = () => { fs.appendFileSync(at(ROLES), '\n'); edit(RECORD, (d) => { d.spec[V].files[ROLES] = hash(ROLES); }); };
+  const held = 'conformance/load/ok-minimal/expect.json';
+  const TWO: [string, () => void, () => void][] = [
+    ['nothing is learnt', () => script('const learn = (commit) => {', 'const learn = (commit) => { return;'), both],
+    ['nothing is judged', () => script('function judge(state, before) {', 'function judge(state, before) { return [];'), both],
+    ['by accident, the policy isn\'t among the files of a state', () => script("const HELD = ['spec', 'policy', ", "const HELD = ['spec', "), both],
+    ['by accident, beside a draft, a rule that old states break', () => { keep(); next(); suiteDraft('2.0.0-draft'); commit('0.3 starts'); script('const problems = [], add = (p) => { problems.push(p); };', "const problems = [], add = (p) => { problems.push(p); }; if (!state.has('spec/examples/new/')) add('no new example');"); fs.mkdirSync(at('spec/examples/new')); fs.writeFileSync(at('spec/examples/new/a.json'), '{}'); },
+      () => { fs.appendFileSync(at(`spec/${held}`), '\n'); edit(SUITE, (d) => { d.files[held] = hash(`spec/${held}`); }); }],
+  ];
+  for (const [what, first, second] of TWO) {
+    const one = ci(() => { first(); commit('one'); }, 'HEAD^1');
+    assert.equal(one.status, 0, `${what}: ${one.said}`);
+    const r = ci(() => { first(); commit('one'); second(); commit('two'); }, 'HEAD^1');
+    assert.equal(r.status, 1, `${what}: ${r.said}`);
+    assert.match(r.said, /changed or is gone|expect\.json changed/, what);
+  }
   fs.rmSync(temp, { recursive: true });
   // that copy runs outside the repository, so it can't bring a file of its own
   assert.doesNotMatch(fs.readFileSync(SCRIPT, 'utf8'), /^import .* from '(?!node:)/m);

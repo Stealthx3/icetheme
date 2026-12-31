@@ -36,16 +36,25 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
       # A pull request is checked out merged into main, so its first parent is main. A push may bring several commits, so
-      # it is compared with what main was before. That state's own copy of the check runs first: a change that weakens
-      # the check is still held to the old one. (A change to this file isn't; whoever reviews it has to see to that.)
+      # it is compared with what main was before. Two older copies of the check run first: that state's own, so a change
+      # that weakens the check is still held to the old one, and the pinned one, so the change after it is too. (A change
+      # to this file isn't held; whoever reviews it has to see to that.)
       # It comes before anything the change controls has run, `npm ci` and the tests included, since that could put the
       # files back for as long as the check looks.
       - name: Frozen spec, policy and suite
         env:
+          # The commit on main whose copy of the check holds all others. The pull request that freezes 0.2 sets it; whoever
+          # loosens a rule of the check on purpose moves it, in a change of its own after that one is merged.
+          PIN: ''
           BASE: ${{ github.event_name == 'push' && github.event.before || 'HEAD^1' }}
         run: |
-          git show "$BASE:scripts/freeze.mjs" > "$RUNNER_TEMP/freeze.mjs"
-          node "$RUNNER_TEMP/freeze.mjs" --root "$PWD" --base "$BASE"
+          if [ -z "$PIN" ]; then
+            node -e 'const r = JSON.parse(require("node:fs").readFileSync("spec/frozen.json")); if (Object.keys({ ...r.spec, ...r.policy }).length) { console.error("FAIL a version is recorded, so PIN in this workflow must name the commit whose copy of the check holds it"); process.exit(1); }'
+          fi
+          for commit in $PIN "$BASE"; do
+            git show "$commit:scripts/freeze.mjs" > "$RUNNER_TEMP/freeze.mjs"
+            node "$RUNNER_TEMP/freeze.mjs" --root "$PWD" --base "$BASE"
+          done
           node scripts/freeze.mjs --base "$BASE"
       - run: npm ci
       - name: Compiler and spec tests

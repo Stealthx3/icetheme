@@ -345,6 +345,8 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
     - **The old cases stay on disk as they are, during a draft too.** The runner and the protocol may change in one; the finished suite version records them.
     - **The receiver's declaration names the suite it passed** (`suite`, optional), because the standard asks for it and a new member after the freeze would be 0.3. _By claude:_ it takes no draft version.
     - _By claude:_ **one file or one check of a case can be withdrawn,** since a case holds up to dozens of files and one wrong one took the others with it. That changes the runner, which is free only before the freeze.
+    - **A third, pinned copy of the check runs in CI,** from a commit that the workflow names. Two changes in a row got past the other two: one that weakens the script, by accident or not, and one that uses it. The pull request that freezes 0.2 sets the pin, and CI is red while a version is recorded without one. Whoever loosens a rule moves it. There is no list of records that may be dropped: a recorded version never changes, and a wrong 0.2.1 is corrected by 0.2.2.
+    - **A file without an object in it** (`null`) is broken like one that is no JSON, and the check names a broken state too. **A push that moves main's earlier commits off its line of first parents** is red, with the way out in the message.
     - **Known and left:** a change to `.gitattributes` needs the reviewer's eye, like the workflow file. The reference code can't judge 0.2 packs by the copy of 0.2 yet; it has to before 0.3 starts (refinement 17).
 
   — _why:_ a check that a second commit or a changed script gets round holds nothing, and a promise that can't be kept is found out by the first correction
