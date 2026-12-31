@@ -2,8 +2,12 @@
 // SPDX-License-Identifier: MIT
 // Writes the sample packs' generated assets, deterministically, so they can be checked and rebuilt:
 //   spec/samples/full/assets/sounds/{select,navigate}.wav   short cues around -20 LUFS (within the policy)
+//   spec/samples/behaviour/assets/sounds/open.wav            the same kind of cue
+//   spec/samples/behaviour/assets/music/menu.ogg             a quiet four-second chord; needs ffmpeg with libvorbis, since a
+//                                                            music slot takes no WAV. Another ffmpeg may write other bytes
 //   spec/samples/hostile/loudness/assets/sounds/select.wav  a full-scale square wave (over the policy)
 // The sample font (assets/fonts/sample-sans.ttf) is drawn by scripts/make-sample-font.py (fontTools).
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -30,3 +34,9 @@ const out = (rel, buf) => { const f = path.join(ROOT, rel); fs.mkdirSync(path.di
 out('spec/samples/full/assets/sounds/select.wav', wav(cue(880, 0.12, 0.35)));
 out('spec/samples/full/assets/sounds/navigate.wav', wav(cue(1320, 0.06, 0.25)));
 out('spec/samples/hostile/loudness/assets/sounds/select.wav', wav(square(440, 0.5, 1)));
+out('spec/samples/behaviour/assets/sounds/open.wav', wav(cue(660, 0.18, 0.3)));
+// three sines, faded in and out so that a loop has no click
+const chord = Array.from({ length: 4 * RATE }, (_, i) => { const t = i / RATE; return 0.05 * Math.min(1, t, 4 - t) * [220, 277.18, 329.63].reduce((n, f) => n + Math.sin(2 * Math.PI * f * t), 0); });
+const ogg = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 'wav', '-i', 'pipe:0', '-map_metadata', '-1', '-c:a', 'libvorbis', '-q:a', '1', '-fflags', '+bitexact', '-flags:a', '+bitexact', '-f', 'ogg', 'pipe:1'], { input: wav(chord) });
+if (ogg.status === 0) out('spec/samples/behaviour/assets/music/menu.ogg', ogg.stdout);
+else console.log(`menu.ogg left as it is: ${ogg.error?.message ?? String(ogg.stderr).trim()}`);

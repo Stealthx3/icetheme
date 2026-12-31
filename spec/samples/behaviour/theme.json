@@ -1,0 +1,17 @@
+{
+  "$schema": "../../schema/theme.schema.json",
+  "spec": "0.2.0",
+  "id": "org.icesuite.example-behaviour",
+  "name": "Behaviour example",
+  "version": "0.1.0",
+  "description": "An example for the spec's tests, not a theme: effects with fallbacks, scripted actions and an app's own modifier. Never offered to users.",
+  "author": { "name": "IceSuite" },
+  "license": "CC0-1.0",
+  "tags": ["example"],
+  "targets": { "receivers": ["web", "qml", "compose"], "apps": ["icerom"] },
+  "resolver": "pack.resolver.json",
+  "slots": { "music.menu": "assets/music/menu.ogg" },
+  "sounds": { "open": "assets/sounds/open.wav" },
+  "actions": "pack.actions.json",
+  "preview": { "layout": "preview/layout.svg" }
+}

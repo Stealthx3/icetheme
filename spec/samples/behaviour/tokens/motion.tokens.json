@@ -1,0 +1,41 @@
+{
+  "motion": {
+    "animation": {
+      "$type": "transition",
+      "card-rise": {
+        "$description": "Moves and blurs, so it is heavy. The fallback of the sheen, and a step of the welcome action",
+        "$value": { "duration": "{motion.duration.medium}", "delay": { "value": 0, "unit": "ms" }, "timingFunction": "{motion.easing.standard}" },
+        "$extensions": { "org.icesuite.animation": {
+          "keyframes": [ { "offset": 0, "opacity": 0, "translateY": { "value": 12, "unit": "px" }, "blur": { "value": 4, "unit": "px" } }, { "offset": 1, "opacity": 1, "translateY": { "value": 0, "unit": "px" }, "blur": { "value": 0, "unit": "px" } } ],
+          "fill": "both", "cost": "heavy", "reduced": "{motion.animation.fade-in}" } }
+      },
+      "fade-in": {
+        "$value": { "duration": "{motion.duration.short}", "delay": { "value": 0, "unit": "ms" }, "timingFunction": "{motion.easing.standard}" },
+        "$extensions": { "org.icesuite.animation": { "keyframes": [ { "offset": 0, "opacity": 0 }, { "offset": 1, "opacity": 1 } ], "fill": "both", "cost": "light", "reduced": "none" } }
+      }
+    },
+    "effect": {
+      "$type": "number",
+      "depth": {
+        "$description": "Heavy; falls back to another effect, which falls back to a third",
+        "$value": 0.4,
+        "$extensions": { "org.icesuite.effect": { "use": "parallax", "parameters": { "distance": 24 }, "fallback": "{motion.effect.panel}", "cost": "heavy" } }
+      },
+      "panel": {
+        "$description": "Heavy; two parameters are tokens, and the tint differs between dark and light",
+        "$value": 0.6,
+        "$extensions": { "org.icesuite.effect": { "use": "glass", "parameters": { "blur": 24, "tint": "{color.surface}", "edge": "{color.accent}" }, "fallback": "{motion.effect.sheen}", "cost": "heavy" } }
+      },
+      "sheen": {
+        "$description": "Light; falls back to an animation that moves",
+        "$value": 0.5,
+        "$extensions": { "org.icesuite.effect": { "use": "shimmer", "parameters": { "tint": "{color.accent}", "period": "{motion.duration.long}" }, "fallback": "{motion.animation.card-rise}", "cost": "light" } }
+      },
+      "scanlines": {
+        "$description": "None of the example receivers draws it, and nothing takes its place",
+        "$value": 0.2,
+        "$extensions": { "org.icesuite.effect": { "use": "crt", "fallback": "none", "cost": "heavy" } }
+      }
+    }
+  }
+}

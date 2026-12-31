@@ -1,0 +1,8 @@
+{
+  "color": {
+    "$type": "color",
+    "background": { "$value": { "colorSpace": "srgb", "components": [0.97, 0.97, 0.98] } },
+    "text": { "$root": { "$value": { "colorSpace": "srgb", "components": [0.08, 0.1, 0.14] } } },
+    "accent": { "$root": { "$value": { "colorSpace": "srgb", "components": [0, 0.33, 0.6] } } }
+  }
+}

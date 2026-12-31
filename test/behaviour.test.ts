@@ -1,0 +1,96 @@
+// SPDX-License-Identifier: MIT
+// spec/samples/behaviour through the compiler and the fit report: effects with fallbacks, scripted actions and an
+// app's own modifier, written the way a pack author writes them. No theme uses these yet. The expected results are
+// worked out by hand from the receiver standard (R3, R5 and R6), not taken from the compiler.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { compile } from '../src/compile.ts';
+import { directorySource } from '../src/source.ts';
+import { loadModel } from '../src/model.ts';
+import { check } from '../src/check/index.ts';
+import { fitReport, verifyCompiled } from '../src/fit.ts';
+import { standInFor, variantFor } from '../src/compiled.ts';
+import { ROOT, type Trust } from '../src/spec.ts';
+
+const read = (rel: string) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
+const source = () => directorySource(path.join(ROOT, 'spec/samples/behaviour'));
+const built = compile(source(), { state: 'submitted', trust: 'trusted', audio: false });
+assert.ok(built.ok, built.findings.map((f) => f.message).join('\n'));
+const pack = built.compiled as any;
+const RECEIVERS = ['web', 'qml', 'compose'] as const, declared = (id: string) => read(`spec/examples/receiver.${id}.json`);
+const E = 'motion.effect.', RISE = 'motion.animation.card-rise', FADE = 'motion.animation.fade-in';
+
+/** An app that uses everything the receiver can do and has the places the pack names, unless a test takes one away. */
+const app = (id: string, change: Record<string, unknown> = {}) => ({
+  format: 'icetheme-app-profile', spec: '0.2.0', app: 'icerom', version: '0.0.0-test', receiver: id, roles: {}, slots: ['music.menu'], soundEvents: ['open'],
+  screens: ['home', 'game'], regions: ['home.shelf'], animationHooks: [], effects: [], capabilities: declared(id).capabilities,
+  contexts: { 'app.icerom.shelf': { source: 'app', ...(id === 'web' ? { values: { covers: { condition: '.covers' }, list: { condition: '.list' } } } : {}) } }, ...change,
+});
+const report = (id: string, trust: Trust, profile?: any) => fitReport(pack, declared(id), { trust, profile }) as any;
+/** One line for each of the report's items of these kinds. */
+const lines = (r: any, ...kinds: string[]) => Object.fromEntries(r.items.filter((i: any) => kinds.includes(i.kind)).map((i: any) => [i.id, [i.status, i.how, i.rule && `rule ${i.rule}`].filter(Boolean).join(', ')]));
+
+test('the example is a clean trusted pack, and marked as an example', () => {
+  assert.deepEqual(verifyCompiled(pack), []);
+  assert.equal(pack.spec, '0.2.0', 'effect parameters that name tokens need 0.2');
+  assert.equal(pack.coverage.minTrust, 'trusted');
+  assert.deepEqual(read('spec/samples/behaviour/theme.json').tags, ['example']);
+  const untrusted = check(loadModel(source()), { state: 'submitted', trust: 'untrusted', audio: false });
+  assert.deepEqual([...new Set(untrusted.filter((f) => f.severity === 'error').map((f) => f.rule))], ['trust'], 'only its trust stands between it and any user');
+});
+
+test('effects, trusted: each receiver draws what it can and follows the fallbacks for the rest', () => {
+  const want = {
+    web: { depth: `adapted, fallback ${E}panel`, panel: 'applied', sheen: 'applied', scanlines: 'declined' }, // glass and shimmer
+    qml: { depth: 'applied', panel: 'applied', sheen: `adapted, fallback ${RISE}`, scanlines: 'declined' }, // glass and parallax
+    compose: { depth: `adapted, fallback ${E}sheen`, panel: `adapted, fallback ${E}sheen`, sheen: 'applied', scanlines: 'declined' }, // shimmer
+  };
+  for (const id of RECEIVERS) for (const profile of [undefined, app(id)]) {
+    assert.deepEqual(lines(report(id, 'trusted', profile), 'effect'), Object.fromEntries(Object.entries(want[id]).map(([k, v]) => [E + k, v])), id);
+  }
+});
+
+test('effects, untrusted: every chain ends at the animation, which untrusted packs may play', () => {
+  for (const id of RECEIVERS) for (const profile of [undefined, app(id)]) {
+    const r = report(id, 'untrusted', profile), gives = `adapted, fallback ${RISE}, rule trust`;
+    assert.deepEqual(lines(r, 'effect'), { [`${E}depth`]: gives, [`${E}panel`]: gives, [`${E}sheen`]: gives, [`${E}scanlines`]: 'declined, rule trust' }, id);
+    assert.deepEqual(lines(r, 'animation'), { [RISE]: 'applied', [FADE]: 'applied' }, id);
+  }
+});
+
+test('reduced motion and low power: no effect moves on, and a heavy one gives way', () => {
+  const draws = (id: string) => (e: any) => declared(id).effects.includes(e.use);
+  for (const id of RECEIVERS) for (const k of ['depth', 'panel', 'sheen']) {
+    // the fallback moves, so its own reduced alternative plays
+    assert.deepEqual(standInFor(pack, E + k, id, draws(id), { reduced: true }), { animation: FADE }, `${id} ${k}, reduced`);
+    // the two heavy effects are passed over; the light one plays where it can be drawn, else the heavy animation's alternative
+    assert.deepEqual(standInFor(pack, E + k, id, draws(id), { low: true }), id === 'qml' ? { animation: FADE } : { effect: `${E}sheen` }, `${id} ${k}, low`);
+  }
+  for (const id of RECEIVERS) assert.equal(standInFor(pack, `${E}scanlines`, id, draws(id), { reduced: true }), null);
+});
+
+test('a parameter that names a token keeps the name, and the token follows the mode', () => {
+  assert.deepEqual(pack.effects[`${E}panel`].parameters, { blur: 24, tint: 'color.surface', edge: 'color.accent' });
+  const accent = (key: string) => pack.variants[key]['color.accent'].value.components;
+  assert.notDeepEqual(accent('scheme=light'), accent('default'));
+});
+
+test('scripted actions: run for a trusted pack, declined for an untrusted one, and for an app without the place', () => {
+  assert.deepEqual(pack.actions[0].steps.map((s: any) => Object.keys(s)[0]), ['play-sound', 'play-music', 'play-animation']);
+  for (const id of RECEIVERS) {
+    assert.deepEqual(lines(report(id, 'trusted', app(id)), 'action'), { welcome: 'applied', 'quiet-game': 'applied' }, id);
+    const untrusted = report(id, 'untrusted', app(id));
+    assert.deepEqual(lines(untrusted, 'action'), { welcome: 'declined, rule trust', 'quiet-game': 'declined, rule trust' }, id);
+    assert.deepEqual(lines(untrusted, 'slot', 'sound'), { 'music.menu': 'applied', open: 'applied' }, 'its sound and music files need no trust');
+    assert.deepEqual(lines(report(id, 'trusted', app(id, { regions: [] })), 'action'), { welcome: 'declined', 'quiet-game': 'applied' }, 'the shelf is missing');
+  }
+});
+
+test('the app\'s own modifier: a variant for each combination, picked by the app', () => {
+  assert.deepEqual(Object.keys(pack.variants).sort(), ['app.icerom.shelf=list', 'default', 'scheme=light', 'scheme=light,app.icerom.shelf=list']);
+  const key = variantFor(pack, { 'app.icerom.shelf': 'list', scheme: 'light' })!;
+  assert.deepEqual([pack.variants.default, pack.variants[key]].map((v) => v['radius.card'].value.value), [12, 4]);
+  for (const id of RECEIVERS) assert.equal(lines(report(id, 'trusted', app(id)), 'context')['app.icerom.shelf'], 'applied', id);
+});

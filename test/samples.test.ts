@@ -11,7 +11,7 @@ import { rules } from '../src/spec.ts';
 import { samples } from './helpers.ts';
 
 const dirs = [
-  ...['minimal', 'full'].map((d) => path.join(samples, d)),
+  ...['minimal', 'full', 'behaviour'].map((d) => path.join(samples, d)),
   ...fs.readdirSync(path.join(samples, 'hostile')).sort().map((d) => path.join(samples, 'hostile', d)),
 ];
 
