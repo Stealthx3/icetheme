@@ -50,6 +50,8 @@ The spec is the pack format, the compiled-pack and fit-report formats, the polic
 
 ## Versions and corrections
 
+**Before the freeze:** the owner's three questions, with what each answer means, are in [Freezing IceTheme 0.2](FREEZE-0.2.md).
+
 Three things are frozen, each with a version of its own. `spec/frozen.json` holds the SHA-256 of every file of the spec and the policy, `spec/conformance/suite.json` those of the suite.
 
 | Frozen | Files |
