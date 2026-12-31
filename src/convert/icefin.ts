@@ -13,6 +13,7 @@ export interface IceFinTheme {
   extra?: Record<string, string>;       // colours the mapping patch adds: token name → #rrggbb
   unset?: Record<string, string>;       // what IceFin draws for a token no theme value gives (icefin-colours/unset.json)
   reads?: (token: string) => boolean;   // whether this theme or IceFin itself reads a token at all
+  left?: Record<string, string>;        // tokens no pack can hold: token name → why
 }
 export interface IceFinOptions {
   license: string; licenseText?: Buffer; description?: string;
@@ -22,6 +23,8 @@ export interface IceFinOptions {
 export interface Pending { target: string; value: string; why: string; now: string }
 export interface IceFinResult { files: Map<string, string | Buffer>; expected: Expected[]; pending: Pending[]; problems: string[]; unread: string[] }
 
+/** In unset.json: IceFin's own default for the token is the same role as the profile's fallback. */
+const FALLBACK = 'fallback';
 const REF = /\{([A-Za-z][A-Za-z0-9]*(?:\.[A-Za-z][A-Za-z0-9]*)*)\}/g;
 const kebab = (s: string) => s.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 
@@ -71,6 +74,7 @@ export function convertIceFin(theme: IceFinTheme, profile: any, read: (rel: stri
   const unset = (name: string, s: Scheme): string | null => {
     const css = theme.unset?.[name];
     if (css === undefined) return null;
+    if (css === FALLBACK) return css;
     const own = /^var\(--icefin-color-([A-Za-z0-9]+)\)$/.exec(css);
     return own ? maps[s][`color.${own[1]}`] ?? null : channels(css, maps[s]);
   };
@@ -90,6 +94,14 @@ export function convertIceFin(theme: IceFinTheme, profile: any, read: (rel: stri
     const css = { light: maps.light[name] ?? (filled ? unset(name, 'light') : null), dark: maps.dark[name] ?? (filled ? unset(name, 'dark') : null) };
     if (css.light === null && !filled) continue; // another theme's colour
     if (css.light === null && theme.reads && !theme.reads(name)) { unread.push(name); continue; } // written, and read by nobody
+    if (css.light === FALLBACK) continue; // IceFin's default is the profile's fallback, so there is nothing to say
+    for (const s of ['light', 'dark'] as const) { // a length by the screen's height: what it is at 1080p, since the format has no such unit
+      const vh = e.type === 'dimension' ? /^([\d.]+)vh$/.exec(css[s] ?? '') : null;
+      if (!vh) continue;
+      const px = `${Math.round(Number(vh[1]) * 1080) / 100}px`;
+      if (s === 'light') pending.push({ target: targets[0].name, value: css[s]!, why: 'a length by the height of the screen', now: `${px}, which it is at 1080p` });
+      css[s] = px;
+    }
     let relative: Record<Scheme, unknown> = { light: null, dark: null };
     let v: Record<Scheme, any> = { light: null, dark: null }, kept = css.light === null;
     if (css.light !== null) {
@@ -108,7 +120,11 @@ export function convertIceFin(theme: IceFinTheme, profile: any, read: (rel: stri
     else { light[e.path] = tok('light'); dark[e.path] = tok('dark'); }
   }
   // palette.* only feeds the theme's own references: no stylesheet or script reads it
-  for (const n of Object.keys(maps.light)) if (!mapped.has(n) && !n.startsWith('palette.')) problems.push(`${n}: not in IceFin's profile`);
+  for (const n of Object.keys(maps.light)) if (!mapped.has(n) && !n.startsWith('palette.')) {
+    if (theme.left?.[n]) pending.push({ target: `--icefin-${n.replace('.', '-')}`, value: maps.light[n], why: theme.left[n], now: "left to IceFin's own theme, so it is unchanged" });
+    else if (theme.reads && !theme.reads(n)) unread.push(n);
+    else problems.push(`${n}: not in IceFin's profile`);
+  }
 
   // ---- sounds and music ----
   const made: string[] = [];

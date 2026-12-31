@@ -92,12 +92,12 @@ export function iceFinTheme(repo: string, ref: string, id: string): { theme: Ice
   const before = { [`${dir}/styles.css`]: text('styles.css'), [`${dir}/tokens.json`]: text('tokens.json') };
   const manifest = JSON.parse(text('theme.json')), tokens = JSON.parse(before[`${dir}/tokens.json`]);
   const modes = [null, ...Object.keys(manifest.schemes ?? {})].map((s) => resolveTheme({ manifest, tokens }, s));
-  const r = rewriteLiterals(before[`${dir}/styles.css`], iceFinColours(id), modes);
+  const table = iceFinColours(id), r = rewriteLiterals(before[`${dir}/styles.css`], table, modes);
   const after = { [`${dir}/styles.css`]: r.css, [`${dir}/tokens.json`]: addTokens(before[`${dir}/tokens.json`], r.tokens) };
   // the theme's own files and IceFin's are all that can read a token
   const reads = (token: string) => spawnSync('git', ['-C', repo, 'grep', '-qwF', '-e', `--icefin-${token.replace('.', '-')}`, '-e', `--icefin-${token.replace('.', '-')}-channel`, ref, '--', dir, 'native', 'src']).status === 0;
   const { $comment: _, commit: __, ...unset } = colours('unset.json');
-  return { theme: { manifest, tokens, unset, reads, extra: Object.fromEntries(r.tokens.map((t) => [t.name, t.value])) }, colours: r.tokens, before, after };
+  return { theme: { manifest, tokens, unset, reads, ...(table.left ? { left: table.left } : {}), extra: Object.fromEntries(r.tokens.map((t) => [t.name, t.value])) }, colours: r.tokens, before, after };
 }
 
 /** The unified diff from `before` to `after`, with a header saying what it applies to. */

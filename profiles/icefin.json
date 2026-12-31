@@ -1,6 +1,6 @@
 {
   "$schema": "../spec/schema/app-profile.schema.json",
-  "$comment": "IceFin Player's real profile (theme thread), for its WebEngine page. Written for icefin-player d7d0fb44, where Tokens.cpp writes every theme token as --icefin-<group>-<name>, and each colour's R G B as …-channel. app.icefin.plaza.* and app.icefin.almanac.* are the colours patches/icefin-player/ names in those themes' stylesheets; IceFin reads them once it carries the patches. Moves to icesuite-theme-profiles in Phase 6.",
+  "$comment": "IceFin Player's real profile (theme thread), for its WebEngine page. Written for icefin-player d7d0fb44, where Tokens.cpp writes every theme token as --icefin-<group>-<name>, and each colour's R G B as …-channel. app.icefin.<theme>.* are the colours patches/icefin-player/ names in that theme's stylesheet; IceFin reads them once it carries the patches. Moves to icesuite-theme-profiles in Phase 6.",
   "format": "icetheme-app-profile",
   "spec": "0.2.0",
   "app": "icefin",
@@ -95,6 +95,13 @@
     ],
     "radius.card": [
       "--icefin-shape-cardRadius"
+    ],
+    "color.scrim": [
+      "--icefin-color-scrim",
+      {
+        "name": "--icefin-color-scrim-channel",
+        "format": "rgb-channels"
+      }
     ]
   },
   "appTokens": [
@@ -356,6 +363,383 @@
       "targets": [
         "--icefin-osd-progressHeight"
       ]
+    },
+    {
+      "path": "app.icefin.color.panel",
+      "type": "color",
+      "targets": [
+        "--icefin-color-panel",
+        {
+          "name": "--icefin-color-panel-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "fallback": {
+        "derive": "over",
+        "of": "color.surface.raised",
+        "base": "color.background",
+        "amount": 1
+      },
+      "meaning": "A panel or a card of its own"
+    },
+    {
+      "path": "app.icefin.color.panel-lo",
+      "type": "color",
+      "targets": [
+        "--icefin-color-panelLo",
+        {
+          "name": "--icefin-color-panelLo-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "fallback": {
+        "role": "color.surface"
+      },
+      "meaning": "A panel's lower or quieter ground"
+    },
+    {
+      "path": "app.icefin.color.panel-edge",
+      "type": "color",
+      "targets": [
+        "--icefin-color-panelEdge",
+        {
+          "name": "--icefin-color-panelEdge-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "fallback": {
+        "role": "color.border"
+      },
+      "meaning": "A panel's edge, and the band of a focused entry"
+    },
+    {
+      "path": "app.icefin.color.pill",
+      "type": "color",
+      "targets": [
+        "--icefin-color-pill",
+        {
+          "name": "--icefin-color-pill-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "fallback": {
+        "derive": "over",
+        "of": "color.surface.raised",
+        "base": "color.background",
+        "amount": 1
+      }
+    },
+    {
+      "path": "app.icefin.color.focus-ring",
+      "type": "color",
+      "targets": [
+        "--icefin-color-focusRing",
+        {
+          "name": "--icefin-color-focusRing-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "fallback": {
+        "role": "color.focus"
+      }
+    },
+    {
+      "path": "app.icefin.color.backdrop-top",
+      "type": "color",
+      "targets": [
+        "--icefin-color-backdropTop",
+        {
+          "name": "--icefin-color-backdropTop-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "fallback": {
+        "role": "color.background"
+      },
+      "meaning": "The drawn backdrop, from top to bottom"
+    },
+    {
+      "path": "app.icefin.color.backdrop-mid",
+      "type": "color",
+      "targets": [
+        "--icefin-color-backdropMid",
+        {
+          "name": "--icefin-color-backdropMid-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "fallback": {
+        "role": "color.background"
+      }
+    },
+    {
+      "path": "app.icefin.color.backdrop-bottom",
+      "type": "color",
+      "targets": [
+        "--icefin-color-backdropBottom",
+        {
+          "name": "--icefin-color-backdropBottom-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "fallback": {
+        "role": "color.background"
+      }
+    },
+    {
+      "path": "app.icefin.color.floor",
+      "type": "color",
+      "targets": [
+        "--icefin-color-floor",
+        {
+          "name": "--icefin-color-floor-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "fallback": {
+        "role": "color.background"
+      }
+    },
+    {
+      "path": "app.icefin.color.rail",
+      "type": "color",
+      "targets": [
+        "--icefin-color-rail",
+        {
+          "name": "--icefin-color-rail-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "fallback": {
+        "role": "color.surface"
+      },
+      "meaning": "The menu at the side"
+    },
+    {
+      "path": "app.icefin.color.rail-edge",
+      "type": "color",
+      "targets": [
+        "--icefin-color-railEdge",
+        {
+          "name": "--icefin-color-railEdge-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "fallback": {
+        "role": "color.background"
+      }
+    },
+    {
+      "path": "app.icefin.color.glow",
+      "type": "color",
+      "targets": [
+        "--icefin-color-glow",
+        {
+          "name": "--icefin-color-glow-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "fallback": {
+        "role": "color.background"
+      },
+      "meaning": "The light in the backdrop, from its middle outwards"
+    },
+    {
+      "path": "app.icefin.color.glow-mid",
+      "type": "color",
+      "targets": [
+        "--icefin-color-glowMid",
+        {
+          "name": "--icefin-color-glowMid-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "fallback": {
+        "role": "color.background"
+      }
+    },
+    {
+      "path": "app.icefin.color.glow-edge",
+      "type": "color",
+      "targets": [
+        "--icefin-color-glowEdge",
+        {
+          "name": "--icefin-color-glowEdge-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "fallback": {
+        "role": "color.background"
+      }
+    },
+    {
+      "path": "app.icefin.color.tile",
+      "type": "color",
+      "targets": [
+        "--icefin-color-tile",
+        {
+          "name": "--icefin-color-tile-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "A coloured tile. Left to the theme's own value unless a pack sets it, with the text on it"
+    },
+    {
+      "path": "app.icefin.color.on-tile",
+      "type": "color",
+      "targets": [
+        "--icefin-color-onTile",
+        {
+          "name": "--icefin-color-onTile-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "Text on a coloured tile"
+    },
+    {
+      "path": "app.icefin.color.error-soft",
+      "type": "color",
+      "targets": [
+        "--icefin-color-errorSoft",
+        {
+          "name": "--icefin-color-errorSoft-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "fallback": {
+        "role": "color.status.error"
+      }
+    },
+    {
+      "path": "app.icefin.color.input-border",
+      "type": "color",
+      "targets": [
+        "--icefin-color-inputBorder",
+        {
+          "name": "--icefin-color-inputBorder-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "fallback": {
+        "role": "color.border"
+      }
+    },
+    {
+      "path": "app.icefin.color.focus-tint",
+      "type": "color",
+      "targets": [
+        "--icefin-color-focusTint",
+        {
+          "name": "--icefin-color-focusTint-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "fallback": {
+        "role": "color.state.hover"
+      }
+    },
+    {
+      "path": "app.icefin.color.button",
+      "type": "color",
+      "targets": [
+        "--icefin-color-button",
+        {
+          "name": "--icefin-color-button-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "fallback": {
+        "role": "color.surface.raised"
+      }
+    },
+    {
+      "path": "app.icefin.color.button-hover",
+      "type": "color",
+      "targets": [
+        "--icefin-color-buttonHover",
+        {
+          "name": "--icefin-color-buttonHover-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "fallback": {
+        "role": "color.state.hover"
+      }
+    },
+    {
+      "path": "app.icefin.color.toast",
+      "type": "color",
+      "targets": [
+        "--icefin-color-toast",
+        {
+          "name": "--icefin-color-toast-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "fallback": {
+        "role": "color.surface.raised"
+      },
+      "meaning": "A short message"
+    },
+    {
+      "path": "app.icefin.color.toast-text",
+      "type": "color",
+      "targets": [
+        "--icefin-color-toastText",
+        {
+          "name": "--icefin-color-toastText-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "fallback": {
+        "role": "color.text"
+      }
+    },
+    {
+      "path": "app.icefin.osd.menu-background",
+      "type": "color",
+      "targets": [
+        "--icefin-osd-menuBackground"
+      ],
+      "fallback": {
+        "role": "color.surface.raised"
+      }
+    },
+    {
+      "path": "app.icefin.osd.text-muted",
+      "type": "color",
+      "targets": [
+        "--icefin-osd-textSecondary"
+      ],
+      "fallback": {
+        "role": "color.text.muted"
+      }
+    },
+    {
+      "path": "app.icefin.osd.title-weight",
+      "type": "fontWeight",
+      "targets": [
+        "--icefin-osd-titleWeight"
+      ]
+    },
+    {
+      "path": "app.icefin.osd.title-size",
+      "type": "dimension",
+      "targets": [
+        "--icefin-osd-titleSize"
+      ]
+    },
+    {
+      "path": "app.icefin.osd.bar-background",
+      "type": "gradient",
+      "targets": [
+        {
+          "name": "--icefin-osd-barBackground",
+          "format": "linear-gradient",
+          "angle": 0
+        }
+      ],
+      "meaning": "The shade behind the player's bar"
     },
     {
       "path": "app.icefin.plaza.blackout",
@@ -1241,7 +1625,9 @@
     "app.icefin.music.boxsets",
     "app.icefin.music.playlists",
     "app.icefin.music.folder",
-    "app.icefin.music.goodbye"
+    "app.icefin.music.goodbye",
+    "app.icefin.music.menu",
+    "app.icefin.music.guide"
   ],
   "soundEvents": [
     "focus",

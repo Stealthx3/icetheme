@@ -1,5 +1,5 @@
 {
-  "$comment": "What IceFin draws in the player for a colour the theme leaves out, word for word from native/icefin/osdLayout.js at this commit. A pack has to say it, because the profile's fallbacks are meant for packs made for any app and differ.",
+  "$comment": "What IceFin draws for a colour the theme leaves out, word for word from native/icefin/osdLayout.js and jellyfin-web.css at this commit. A pack has to say it, because the profile's fallbacks are meant for packs made for any app and may differ. Where IceFin's default is the same role as the profile's fallback, it says \"fallback\", and the pack says nothing.",
   "commit": "d7d0fb449bd2895350e2e4ceb6bd22f997555138",
   "osd.panelBackground": "rgb(var(--icefin-color-surface-channel) / 0.86)",
   "osd.buttonBackground": "transparent",
@@ -7,5 +7,14 @@
   "osd.focusText": "var(--icefin-color-onFocus)",
   "osd.focusRing": "transparent",
   "osd.progress": "var(--icefin-color-accent)",
-  "osd.text": "var(--icefin-color-text)"
+  "osd.text": "var(--icefin-color-text)",
+  "color.errorSoft": "fallback",
+  "color.inputBorder": "fallback",
+  "color.focusTint": "fallback",
+  "color.button": "fallback",
+  "color.buttonHover": "fallback",
+  "color.toast": "fallback",
+  "color.toastText": "fallback",
+  "osd.menuBackground": "fallback",
+  "osd.textSecondary": "fallback"
 }
