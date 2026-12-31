@@ -140,7 +140,7 @@ test('ruling 6, blocker 3: kept values are the app\'s while the pack doesn\'t va
   const shape = fitReport(glacier, web, { profile: p, trust: 'untrusted' }).items.find((i: any) => i.id === 'shape');
   assert.equal(shape.status, 'adapted');
   assert.match(shape.why, /keeps its own values for size.focus.width/);
-  const withInput = changed(glacier, (d) => { d.modifiers.input = { contexts: ['pointer', 'gamepad'], default: 'pointer' }; });
+  const withInput = changed(glacier, (d) => { d.modifiers.input = { contexts: ['pointer', 'gamepad'], default: 'pointer' }; for (const [k, v] of Object.entries(d.variants)) d.variants[k === 'default' ? 'input=gamepad' : `${k},input=gamepad`] = v; });
   const s2 = fitReport(withInput, web, { profile: p, trust: 'untrusted' }).items.find((i: any) => i.id === 'shape');
   assert.doesNotMatch(s2.why ?? '', /keeps its own values/);
 });
@@ -157,6 +157,8 @@ test('G4, G5: context items follow what the app and the receiver can select; cov
   const w = fitReport(glacier, web, { profile: example(), trust: 'untrusted' });
   assert.deepEqual(items(w, 'context').map((i: any) => `${i.id}:${i.status}`), ['scheme:applied', 'preset:applied']);
   assert.deepEqual(items(w, 'preference').map((i: any) => `${i.id}:${i.status}`), ['scheme:applied', 'contrast:applied']);
+  const moving = { modifiers: { motion: { contexts: ['full', 'reduced', 'low'], default: 'full' } }, variants: {} };
+  assert.deepEqual(selectableContexts(moving, { ...example(), contexts: { motion: { source: 'app', values: { full: { condition: '.f' }, low: { condition: '.l' } } } } }, 'web').motion, ['full', 'reduced', 'low'], 'reduced keeps its place in `contexts`');
   assert.deepEqual(selectableContexts(glacier, { ...example(), contexts: { scheme: { source: 'app', values: { dark: { condition: '.d' } } } } }, 'web').scheme, ['dark']);
 });
 

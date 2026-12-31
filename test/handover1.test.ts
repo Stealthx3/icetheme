@@ -131,7 +131,7 @@ test('row 8: a pack\'s licence texts are copied and hashed into the compiled pac
   const texts = { 'assets/license.txt': 'The licence text.\n', 'assets/notice.txt': 'Who made the art.\n' };
   const { compiled, files } = sample((m) => { m.licenseFiles = Object.keys(texts); }, texts).compile();
   assert.deepEqual(compiled.licenseFiles.map((a: any) => a.path), Object.keys(texts));
-  assert.equal(compiled.spec, '0.2.0-draft');
+  assert.equal(compiled.spec, '0.2.0');
   assert.equal(files.get('assets/notice.txt')!.toString(), texts['assets/notice.txt']);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ice-lic-'));
   for (const [rel, buf] of files) { fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); fs.writeFileSync(path.join(dir, rel), buf); }
@@ -165,7 +165,7 @@ test('row 9: a relative length rides beside a DTCG dimension, for the web only, 
   for (const p of ['radius.round', 'radius.pill', 'radius.medium', 'radius.card']) assert.deepEqual(base[p], { type: 'dimension', value: { value: 9999, unit: 'px' }, relative }, p);
   assert.deepEqual(compiled.overlays.compose.default['radius.medium'], { type: 'dimension', value: { value: 9999, unit: 'dp' } });
   assert.ok(!('relative' in compiled.overlays.qml.default['radius.medium']));
-  assert.equal(compiled.spec, '0.2.0-draft');
+  assert.equal(compiled.spec, '0.2.0');
   assert.deepEqual(verifyCompiled(compiled), []);
   const shape = (rid: string) => fitReport(compiled, read(`spec/examples/receiver.${rid}.json`), { trust: 'untrusted' }).items.find((i: any) => i.id === 'shape');
   assert.equal(shape('web').status, 'applied');

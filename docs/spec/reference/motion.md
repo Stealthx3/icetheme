@@ -41,7 +41,7 @@ A pack lists motion-library packs in `imports` and references their animations w
 
 ## Receivers
 
-Under reduced motion a receiver plays `reduced` alternatives and effect fallbacks; in low-power mode it **SHOULD** do the same for `heavy` ones (receiver rule R6). Web plays animations through the Web Animations API, QML through Qt Quick animations, Compose through its animation APIs.
+Under reduced motion a receiver plays `reduced` alternatives, once and never further, and no effects: it follows an effect's `fallback` to an animation, whose `reduced` it plays, or to `none`. A receiver that can't draw an effect follows `fallback` to the first one it can, an animation or `none` (receiver standard R5 and R6); in low-power mode it **SHOULD** do the same for `heavy` ones, and play the `reduced` alternative of a `heavy` animation (receiver rule R6). An effect the receiver may not draw, for want of trust for example, gives way to its `fallback` too. Web plays animations through the Web Animations API, QML through Qt Quick animations, Compose through its animation APIs.
 
 ## Checker rules
 

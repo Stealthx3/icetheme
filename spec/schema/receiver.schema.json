@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://icetheme.invalid/schema/0.1/receiver.schema.json",
+  "$id": "https://icetheme.invalid/schema/0.2/receiver.schema.json",
   "title": "IceTheme receiver declaration",
   "description": "What one receiver build declares about itself (receiver standard, section 3): the spec and policy versions it reads, and each capability family it supports with the family's version. The compiler reads declarations to report a pack's coverage; the receiver copies its capabilities into every fit report it writes.",
   "type": "object",

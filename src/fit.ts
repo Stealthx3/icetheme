@@ -10,6 +10,7 @@ import { contrast, composite, type Color } from './color.ts';
 import { PLATFORM_SETTINGS, targetsOf } from './profile.ts';
 import { fontListsIn, faceFor, familySet, isGeneric } from './check/index.ts';
 import { strictJsonBytes } from './json.ts';
+import { modifiersOf, variantFor, referenceProblems, standInFor, lostParameters } from './compiled.ts';
 
 export interface Problem { rule: string; message: string }
 type Status = 'applied' | 'adapted' | 'declined';
@@ -45,7 +46,7 @@ export function limitProblems(doc: any, bytes?: number, limits: any = policy.rec
   return out;
 }
 
-/** Schema, spec version, hash, and (with `assetsDir`) every asset's own hash. Empty when the pack may be used. */
+/** Schema, references inside the document, spec version, hash, and (with `assetsDir`) every asset's own hash. Empty when the pack may be used. */
 export function verifyCompiled(doc: any, assetsDir?: string, specs: string[] = SPEC_MINORS): Problem[] {
   const out: Problem[] = [];
   // the version first: a pack for a minor this receiver doesn't declare is refused for that, plainly
@@ -53,6 +54,9 @@ export function verifyCompiled(doc: any, assetsDir?: string, specs: string[] = S
   const errors = validate(compiledSchemaFor(specs), doc);
   for (const e of errors.slice(0, 10)) out.push({ rule: 'schema', message: `compiled pack: ${e}` });
   if (errors.length) return out;
+  // the document agrees with itself: every variant is there and R2's references lead somewhere. A rule of 0.2, and only 0.2's schema makes the walk safe
+  const dangling = specs.includes('0.2') ? referenceProblems(doc) : [];
+  if (dangling.length) return dangling.slice(0, 10).map((e) => ({ rule: 'schema', message: `compiled pack: ${e}` }));
   if (!specs.includes(minor(doc.spec))) out.push({ rule: 'integrity', message: `spec ${doc.spec} is not supported (supported: ${specs.join(', ')})` });
   if (packHash(doc) !== doc.hash) out.push({ rule: 'integrity', message: 'hash does not match the compiled pack\'s canonical JSON' });
   const assets = assetsOf(doc);
@@ -91,7 +95,7 @@ export function verifyCompiledBytes(buf: Uint8Array, assetsDir?: string, specs: 
 
 const GROUP_FAMILY: Record<string, string> = { surfaces: 'color', text: 'color', accent: 'color', 'lines-focus-states': 'color', status: 'color', shape: 'shape', type: 'typography', elevation: 'elevation', motion: 'motion-basics' };
 const OPTION_FAMILY = (k: string) => (k === 'density' ? 'density' : k === 'focus.effect' ? 'focus-effects' : 'component-options');
-const SLOT_FAMILY = (k: string) => (/^(background\.|wallpaper$)/.test(k) ? 'backgrounds' : /^music\.|^app\.[a-z-]+\.music\./.test(k) ? 'music' : k === 'font.files' ? 'fonts' : 'image-slots');
+const SLOT_FAMILY = (k: string) => (/^(background\.|wallpaper$)/.test(k) ? 'backgrounds' : /^music\.|^app\.[a-z0-9-]+\.music\./.test(k) ? 'music' : k === 'font.files' ? 'fonts' : 'image-slots');
 const MATERIAL_CHAIN = ['glass', 'translucent', 'solid'];
 
 export interface FitOptions { profile?: any; trust: Trust; assetsDir?: string; state?: State }
@@ -114,7 +118,7 @@ export function platformReads(setting: string, receiver: string, declared?: Reco
 export function selectableContexts(doc: any, profile: any, receiverLike: ReceiverLike): Record<string, string[]> {
   const { id: receiver, platformSettings: declared } = decl(receiverLike);
   const out: Record<string, string[]> = {};
-  for (const [m, def] of Object.entries<any>(doc.modifiers ?? {})) {
+  for (const [m, def] of modifiersOf(doc)) {
     const all: string[] = def.contexts, c = profile?.contexts?.[m];
     const pages = !!profile && 'preference-pages' in (profile.capabilities ?? {}) && (doc.preferences ?? []).some((p: any) => p.controls?.modifier === m);
     let sel: string[];
@@ -129,17 +133,12 @@ export function selectableContexts(doc: any, profile: any, receiverLike: Receive
       sel = (c.values ? all.filter((x) => x in c.values) : receiver === 'web' ? [] : all).filter((x) => !selects || selects.includes(x));
     }
     // R6: the app's own switch selects reduced motion whatever the profile's source for `motion` can't show
-    if (m === 'motion' && profile && c?.source !== 'fixed' && all.includes('reduced')) sel = [...new Set([...sel, 'reduced'])];
+    if (m === 'motion' && profile && c?.source !== 'fixed' && all.includes('reduced')) sel = all.filter((x) => x === 'reduced' || sel.includes(x));
     // A fixed context is the only one the app ever shows; otherwise the default block (R4.1) is always there too.
     out[m] = c?.source === 'fixed' ? sel : [...new Set([def.default, ...sel])];
   }
   return out;
 }
-
-const keyOf = (doc: any, ctx: Record<string, string>) => {
-  const parts = Object.entries<any>(doc.modifiers ?? {}).filter(([m, def]) => ctx[m] && ctx[m] !== def.default).map(([m]) => `${m}=${ctx[m]}`);
-  return parts.length ? parts.join(',') : 'default';
-};
 
 /**
  * The variants the receiver can show while the app is in the contexts `when` names (ruling 1): for a modifier
@@ -155,7 +154,7 @@ export function variantsWhen(doc: any, profile: any, receiver: ReceiverLike, whe
   }
   let combos: Record<string, string>[] = [{}];
   for (const [m, list] of Object.entries(sel)) combos = combos.flatMap((ctx) => list.map((c) => ({ ...ctx, [m]: c })));
-  return [...new Set(combos.map((ctx) => keyOf(doc, ctx)))].filter((k) => k in (doc.variants ?? {}));
+  return [...new Set(combos.map((ctx) => variantFor(doc, ctx)))].filter((k) => k !== undefined);
 }
 
 /**
@@ -176,9 +175,9 @@ function drawnAs(doc: any, profile: any, receiver: string, pair: any, key: strin
       if (pin.targets && !(name !== null && pin.targets.includes(name))) continue;
       const token = name === null ? undefined : pin.values?.[name];
       const fixed = Object.fromEntries(Object.entries<string>(pin.contexts).filter(([m]) => doc.modifiers?.[m]).map(([m, c]) => [m, doc.modifiers[m].contexts.includes(c) ? c : doc.modifiers[m].default]));
-      const pinnedKey = keyOf(doc, { ...active, ...fixed });
+      const pinnedKey = variantFor(doc, { ...active, ...fixed });
       if (token && token in at(key, token).tokens) drawn = at(key, token);
-      else if (pinnedKey in doc.variants) drawn = at(pinnedKey, pair.role);
+      else if (pinnedKey !== undefined) drawn = at(pinnedKey, pair.role);
     }
     out.set(`${drawn.key} ${drawn.path}`, drawn);
   }
@@ -304,7 +303,7 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
     });
     // contexts: how the app picks each of the pack's modifiers (G4, G5)
     const selectable = profile ? selectableContexts(doc, profile, receiver) : {};
-    if (profile) for (const [m, def] of Object.entries<any>(doc.modifiers ?? {})) {
+    if (profile) for (const [m, def] of modifiersOf(doc)) {
       const c = profile.contexts?.[m], sel = selectable[m];
       const never = def.contexts.filter((x: string) => !sel.includes(x));
       const via = !c ? (m === 'motion' ? 'the reduced-motion setting (R6)' : 'a pack preferences page') : c.source === 'app' ? `${app}'s own switch` : c.source === 'platform' ? `the platform's ${c.platform} setting` : c.source === 'preference' ? 'a pack preferences page' : `${app}'s fixed ${m}`;
@@ -362,14 +361,21 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
     }
     // motion
     for (const [k, a] of Object.entries<any>(doc.animations ?? {})) push('animation', k, 'animations', () => (profile && a.trigger && !(profile.animationHooks ?? []).includes(a.trigger) ? { kind: 'animation', id: k, status: 'declined', why: `${app} has no ${a.trigger} hook`, family: 'animations' } : null));
-    for (const [k, e] of Object.entries<any>(doc.effects ?? {})) push('effect', k, 'effects', () => {
-      const known: string[] = [...(receiver.effects ?? []), ...(profile?.effects ?? [])];
-      // a parameter that names a token some variant lacks has no value to give the effect
-      const lost = Object.values<any>(e.parameters ?? {}).filter((x) => typeof x === 'string' && Object.keys(doc.variants).some((v) => !(x in doc.variants[v]) && !(x in (doc.overlays?.[rid]?.[v] ?? {}))));
-      if (lost.length) return { kind: 'effect', id: k, status: 'declined', why: `the pack has no ${lost.join(', ')}, which the effect needs`, family: 'effects' };
-      if (known.includes(e.use)) return null;
-      return { kind: 'effect', id: k, status: e.fallback === 'none' ? 'declined' : 'adapted', ...(e.fallback !== 'none' ? { how: `fallback ${e.fallback}` } : {}), why: `the ${rid} receiver has no ${e.use} effect`, family: 'effects' } as FitItem;
-    });
+    // an effect this receiver may not or can't draw gives way to its fallback, whatever the reason (R5)
+    const effects = Object.entries<any>(doc.effects ?? {});
+    if (effects.length) {
+      const b = blocked('effects'), known: string[] = [...(receiver.effects ?? []), ...(profile?.effects ?? [])];
+      const draws = (e: any) => !b && known.includes(e.use);
+      const lacks = new Map(effects.map(([, e]) => [e, lostParameters(doc, e, rid)])); // once each: a long chain asks again and again
+      for (const [k, e] of effects) {
+        const gone = lacks.get(e)!, to = standInFor(doc, k, rid, draws, { lost: (x) => lacks.get(x)!.length > 0 });
+        if (to && 'effect' in to && to.effect === k) { items.push({ kind: 'effect', id: k, status: 'applied', family: 'effects' }); continue; }
+        const plays = to && ('effect' in to ? to.effect : blocked('animations') ? null : to.animation);
+        // a parameter that names a token some variant lacks has no value to give the effect
+        const why = b?.why ?? (gone.length ? `the pack has no ${gone.join(', ')}, which the effect needs` : `the ${rid} receiver has no ${e.use} effect`);
+        items.push({ kind: 'effect', id: k, status: plays ? 'adapted' : 'declined', ...(plays ? { how: `fallback ${plays}` } : {}), why, family: 'effects', ...(b?.rule ? { rule: b.rule } : {}) });
+      }
+    }
     // scripted actions (targets: regions and slots the profile declares; reserved commands never)
     for (const a of doc.actions ?? []) push('action', a.id, 'scripted-actions', () => {
       if (!profile) return null;
@@ -393,7 +399,10 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
     }
     // a preference whose modifier the app picks itself is honoured there, not on a pack page (G4)
     for (const p of doc.preferences ?? []) {
-      const c = profile?.contexts?.[p.controls?.modifier];
+      const c = profile?.contexts?.[p.controls?.modifier], { modifier, option } = p.controls ?? {};
+      // R3: it controls something the pack doesn't have, so there is nothing to choose
+      const gone = modifier && !(modifier in (doc.modifiers ?? {})) ? `modifier ${modifier}` : option && !(option in (doc.options ?? {})) ? `option ${option}` : null;
+      if (gone) { familiesSeen.add('preference-pages'); items.push({ kind: 'preference', id: p.id, status: 'declined', why: `it controls ${gone}, which the pack does not have`, family: 'preference-pages' }); continue; }
       if (c && c.source !== 'preference') {
         familiesSeen.add('preference-pages');
         const ctxItem = items.find((i) => i.kind === 'context' && i.id === p.controls.modifier);

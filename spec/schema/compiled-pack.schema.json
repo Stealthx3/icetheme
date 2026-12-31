@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://icetheme.invalid/schema/0.1/compiled-pack.schema.json",
+  "$id": "https://icetheme.invalid/schema/0.2/compiled-pack.schema.json",
   "title": "IceTheme compiled pack (compiled.json)",
   "description": "What receivers load. Every reference, fallback and derivation is resolved; values are flat. `variants` hold one full token map per combination of the modifiers the pack uses (except `receiver`; a pack's own `motion` contexts are variants like any other, and receivers also substitute reduced alternatives at run time, receiver rule 6); `overlays` hold each receiver's changes on top of a variant, including unit conversion. Receivers pick a variant, apply their overlay, then the app profile and the user's overrides (receiver rule 4). The hash covers the canonical JSON (RFC 8785) of the document with `hash` removed; each asset is bound through its own `hash` inside that document.",
   "type": "object",
   "required": ["format", "spec", "compiler", "pack", "hash", "modifiers", "variants", "overlays", "coverage"],
   "properties": {
     "format": { "const": "icetheme-compiled" },
-    "spec": { "type": "string" },
+    "spec": { "type": "string", "pattern": "^0\\.[12]\\.\\d+(-[a-z0-9.]+)?$", "description": "The lowest spec version the pack needs" },
     "compiler": {
       "type": "object", "required": ["name", "version"],
       "properties": { "name": { "type": "string" }, "version": { "type": "string" } },
@@ -24,34 +24,34 @@
     },
     "hash": { "$ref": "#/$defs/sha256" },
     "modifiers": {
-      "type": "object",
-      "description": "Each modifier the pack uses, its contexts and its default. Spec 0.2: names and contexts are restricted, because receivers write them into selectors",
-      "propertyNames": { "pattern": "^([a-z]+|app\\.[a-z0-9-]+\\.[a-z0-9-]+)$" },
+      "type": "object", "maxProperties": 64,
+      "description": "Each modifier the pack uses, its contexts and its default, which is one of them. The order of the members means nothing: the hash doesn't cover it. Spec 0.2: names and contexts are restricted, because receivers write them into selectors",
+      "propertyNames": { "$ref": "names.schema.json#/$defs/modifierName" },
       "additionalProperties": {
         "type": "object", "required": ["contexts", "default"],
-        "properties": { "contexts": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$" } }, "default": { "type": "string", "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$" } },
+        "properties": { "contexts": { "type": "array", "minItems": 1, "maxItems": 64, "uniqueItems": true, "items": { "type": "string", "$ref": "names.schema.json#/$defs/contextName" } }, "default": { "$ref": "names.schema.json#/$defs/contextName" } },
         "additionalProperties": false
       }
     },
     "variants": {
       "type": "object", "minProperties": 1, "maxProperties": 64,
-      "propertyNames": { "pattern": "^(default|[a-z.-]+=[a-z0-9-]+(,[a-z.-]+=[a-z0-9-]+)*)$" },
-      "description": "Keyed `default` or `modifier=context,…` with modifiers in resolver order, for example `scheme=light,preset=high-contrast`",
+      "propertyNames": { "$ref": "names.schema.json#/$defs/variantKey" },
+      "description": "Keyed `default` or `modifier=context,…`, for example `scheme=light,preset=high-contrast`: exactly one for every combination of the contexts in `modifiers`. Spec 0.2: a receiver finds one by its set of pairs, whatever their order; the order inside the key with the most pairs is the order that decides ties (receiver standard R4)",
       "additionalProperties": { "$ref": "#/$defs/tokenMap" }
     },
     "overlays": {
       "type": "object",
       "propertyNames": { "enum": ["web", "qml", "compose"] },
       "additionalProperties": {
-        "type": "object",
-        "description": "Per variant key, the tokens whose value differs for this receiver",
+        "type": "object", "propertyNames": { "$ref": "names.schema.json#/$defs/variantKey" },
+        "description": "Per key of `variants`, the tokens whose value differs for this receiver",
         "additionalProperties": { "$ref": "#/$defs/tokenMap" }
       }
     },
     "animations": {
-      "type": "object",
+      "type": "object", "maxProperties": 1024,
       "description": "Every animation, flattened: timing from its transition token, keyframes with references resolved, and its reduced alternative's id or `none`. An id is a token path, since a receiver may write it into CSS (`@keyframes`)",
-      "propertyNames": { "$ref": "#/$defs/tokenPath" },
+      "propertyNames": { "$ref": "#/$defs/tokenPath", "not": { "const": "none" } },
       "additionalProperties": {
         "type": "object", "required": ["duration", "delay", "timingFunction", "keyframes", "cost", "reduced"],
         "properties": {
@@ -70,8 +70,8 @@
       }
     },
     "effects": {
-      "type": "object",
-      "propertyNames": { "$ref": "#/$defs/tokenPath" },
+      "type": "object", "maxProperties": 1024,
+      "propertyNames": { "$ref": "#/$defs/tokenPath", "not": { "const": "none" } },
       "additionalProperties": {
         "type": "object", "required": ["use", "intensity", "fallback"],
         "properties": { "use": { "$ref": "#/$defs/tokenPath" }, "intensity": { "type": "number" }, "parameters": { "type": "object", "maxProperties": 16, "propertyNames": { "pattern": "^[A-Za-z][A-Za-z0-9-]*$" }, "additionalProperties": { "anyOf": [ { "type": ["number", "boolean"] }, { "$ref": "tokens.schema.json#/$defs/color" }, { "$ref": "#/$defs/tokenPath" } ] }, "description": "A string is the path of a token, whose value the receiver takes from the active variant" }, "fallback": { "$ref": "#/$defs/tokenPath" }, "cost": { "enum": ["light", "heavy"] } },
@@ -80,7 +80,7 @@
     },
     "slots": {
       "type": "object", "description": "Asset slots, keyed as in the manifest. Spec 0.2: each takes only its own kinds of file, the vocabulary's formats for a shared slot and a picture or audio for an app's",
-      "propertyNames": { "pattern": "^([a-z0-9-]+(\\.[a-z0-9-]+)*|app\\.[a-z-]+(\\.[a-z0-9-]+)+)$" },
+      "propertyNames": { "$ref": "names.schema.json#/$defs/slotName" },
       "patternProperties": {
         "^brand\\.icon(\\.touch)?$": { "anyOf": [ { "$ref": "#/$defs/iconFile" }, { "type": "array", "minItems": 1, "maxItems": 8, "items": { "$ref": "#/$defs/iconFile" } } ] },
         "^(brand\\.(logo|mark)|cover\\.(missing|unmatched))$": { "anyOf": [ { "$ref": "#/$defs/artFile" }, { "type": "array", "minItems": 1, "maxItems": 8, "items": { "$ref": "#/$defs/artFile" } } ] },
@@ -91,8 +91,8 @@
       },
       "additionalProperties": { "anyOf": [ { "$ref": "#/$defs/appSlotFile" }, { "type": "array", "minItems": 1, "maxItems": 8, "items": { "$ref": "#/$defs/appSlotFile" } } ] }
     },
-    "sounds": { "type": "object", "propertyNames": { "pattern": "^([a-z]+(\\.[a-z]+)?|app\\.[a-z-]+\\.sound\\.[a-z0-9.-]+)$" }, "additionalProperties": { "$ref": "#/$defs/soundFile" } },
-    "haptics": { "type": "object", "propertyNames": { "pattern": "^([a-z]+(\\.[a-z]+)?|app\\.[a-z-]+\\.sound\\.[a-z0-9.-]+)$" }, "additionalProperties": { "$ref": "theme.schema.json#/properties/haptics/additionalProperties" } },
+    "sounds": { "type": "object", "propertyNames": { "$ref": "names.schema.json#/$defs/soundEvent" }, "additionalProperties": { "$ref": "#/$defs/soundFile" } },
+    "haptics": { "type": "object", "propertyNames": { "$ref": "names.schema.json#/$defs/soundEvent" }, "additionalProperties": { "$ref": "theme.schema.json#/properties/haptics/additionalProperties" } },
     "fonts": {
       "type": "array",
       "items": {
@@ -157,7 +157,7 @@
   "else": { "properties": { "coverage": { "type": "object", "properties": { "given": false } } } },
 
   "$defs": {
-    "roleList": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/tokenPath" } },
+    "roleList": { "type": "array", "maxItems": 1024, "uniqueItems": true, "items": { "type": "string", "$ref": "#/$defs/tokenPath" } },
     "sha256": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
     "asset": {
       "type": "object", "required": ["path", "hash", "bytes"],

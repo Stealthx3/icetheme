@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://icetheme.invalid/schema/0.1/tokens.schema.json",
+  "$id": "https://icetheme.invalid/schema/0.2/tokens.schema.json",
   "title": "IceTheme token file",
   "description": "A Design Tokens Community Group format 2025.10 file as IceTheme accepts it: the format's own types and references, plus IceTheme's `$extensions` (`org.icesuite.animation`, `org.icesuite.effect`). Other DTCG tools read the same files. Token and group names may not start with `$` or contain `{`, `}` or `.`; roles with sub-roles use `$root`.",
   "$ref": "#/$defs/group",

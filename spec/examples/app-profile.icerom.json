@@ -2,7 +2,7 @@
   "$schema": "../schema/app-profile.schema.json",
   "$comment": "Example for spec 0.2, from the Phase 3 spike. Every target is a name IceRom (RomM 5.4.1) has: its token catalog plus the cover and Vuetify variables its compiler writes (test/fixtures/catalog.icerom.txt). IceSuite's real profiles live in icesuite-theme-profiles.",
   "format": "icetheme-app-profile",
-  "spec": "0.2.0-draft",
+  "spec": "0.2.0",
   "app": "icerom",
   "version": "0.2.0-example",
   "receiver": "web",

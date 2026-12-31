@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://icetheme.invalid/schema/0.1/vocabulary.schema.json",
+  "$id": "https://icetheme.invalid/schema/0.2/vocabulary.schema.json",
   "title": "IceTheme vocabulary (spec/vocabulary.json)",
   "type": "object",
   "required": ["spec", "apps", "receivers", "modifiers", "slots", "soundEvents", "componentOptions", "layoutPresets", "commands", "actionSteps", "actionTriggers", "documentTargets", "platformSettings"],

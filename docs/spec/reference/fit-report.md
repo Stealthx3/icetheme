@@ -30,6 +30,7 @@ Before a pack is applied, a **fit report** says what will happen to each part of
 
 - **Role groups.** A group is `applied` when the app draws every role in it, `adapted` when it draws only some (`how` names the roles drawn, `why` the ones it doesn't), and `declined` when it draws none. A role is drawn when the profile gives it a target the app doesn't keep (`keepAppValues`, for a modifier the pack doesn't vary), or on the web when `readsPrefix` is true. On a receiver that draws in sRGB, wide-gamut colours also make a group `adapted`. So does a target taking one `part` of a shadow given as a list: `how` says "first of N layers".
 - **Contexts.** Each modifier the pack uses gets a `context` item. A `fixed` modifier selects only its value, and otherwise the pack's default is always selectable (the default block). It is `applied` when the app can select every one of the pack's contexts: through its own switch, a pack preferences page, or a platform setting this receiver can read according to the vocabulary's `platformSettings`. It is `adapted` when the modifier is fixed, can't be picked, or some contexts are never selected (`why` names them), and when the receiver reads the setting only on some platforms.
+- **Effects.** One the receiver can't draw, or may not (`rule: trust`), is `adapted` when its `fallback` leads to something that plays, which `how` names, and `declined` when nothing plays.
 - **Preferences.** A pack preference whose modifier the app picks itself follows that modifier's context item, instead of being declined for want of a preferences page.
 - **Regions.** Each `partial` entry that applies to this pack (always, or when the pack picks its `when` layout or option) is a `region` item, `adapted` with `how: partial`.
 - **Findings.** The profile's fixed pairs are checked with rule `contrast-app`, and any finding makes the outcome `needs-review`. `icetheme fit` exits 1 when a finding is an error at the pack's `--state`.
@@ -38,7 +39,7 @@ Before a pack is applied, a **fit report** says what will happen to each part of
 
 - **`clean`:** everything applied. **An app may confirm a pack for the user only when the outcome is `clean`.**
 - **`needs-review`:** something was adapted or declined, or a check against the profile found something. The user sees the report beside the layout preview and decides; at build time the administrator does. At later starts with the same pack they are asked again only if the result got worse (0.2, receiver standard R9), and the pack stays drawn meanwhile. A receiver stores the accepted report per receiver and app and compares by `status`, `missing`, and each finding's rule, path, variant and `ratio`.
-- **`refused`:** the pack is not applied at all (receiver rule R2 or R9): wrong spec version, a hash mismatch, an invalid document or a failed apply.
+- **`refused`:** the pack is not applied at all (receiver rule R2 or R9): wrong spec version, a hash mismatch or an invalid document, or a failed apply. A failed apply is the receiver's own failure and has its own rule, `apply`, so that it never looks like a bad pack (0.2).
 
 ## Checker rules
 

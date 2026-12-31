@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://icetheme.invalid/schema/0.2/names.schema.json",
+  "title": "IceTheme names",
+  "description": "Spec 0.2: one pattern for each kind of name, which every other schema refers to, so a name one document takes is taken by all of them",
+  "$defs": {
+    "appId": { "type": "string", "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$", "description": "An app's id, such as `icerom`. The schemas list no apps, so a new app needs no new spec version; the compiler checks a pack's apps against the vocabulary, and adding one there is no spec change either" },
+    "appName": { "type": "string", "pattern": "^app\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9-]+)+$", "description": "Something of one app's own: `app.<app>.<name>`, such as an app token" },
+    "roleId": { "type": "string", "pattern": "^(?!app\\.)[a-z][a-z0-9-]*(\\.[a-z0-9-]+)+$", "description": "A shared role, such as `color.text.muted`" },
+    "modifierName": { "type": "string", "pattern": "^([a-z][a-z0-9-]*|app\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?\\.[a-z0-9-]+)$", "description": "A modifier: a shared one, or `app.<app>.<name>`" },
+    "contextName": { "type": "string", "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$", "description": "One of a modifier's contexts" },
+    "variantKey": { "type": "string", "pattern": "^(default|([a-z][a-z0-9-]*|app\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?\\.[a-z0-9-]+)=[a-z0-9]([a-z0-9-]*[a-z0-9])?(,([a-z][a-z0-9-]*|app\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?\\.[a-z0-9-]+)=[a-z0-9]([a-z0-9-]*[a-z0-9])?)*)$", "description": "A variant's key: `default`, or the `modifier=context` pairs that differ from their defaults" },
+    "slotName": { "type": "string", "pattern": "^((?!app\\.)[a-z][a-z0-9-]*(\\.[a-z0-9-]+)*|app\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9-]+)+)$", "description": "An asset slot: a shared one, or `app.<app>.<name>`" },
+    "soundEvent": { "type": "string", "pattern": "^((?!app\\.)[a-z][a-z0-9-]*(\\.[a-z0-9-]+)*|app\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?\\.sound(\\.[a-z0-9-]+)+)$", "description": "A sound event: a shared one, or `app.<app>.sound.<event>`" },
+    "optionName": { "type": "string", "pattern": "^((?!app\\.)[a-z][a-z0-9-]*(\\.[a-z0-9-]+)*|app\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9-]+)+)$", "description": "A component option: a shared one, or `app.<app>.<name>`" },
+    "layoutPreset": { "type": "string", "pattern": "^([a-z][a-z0-9-]*|app\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?\\.layout\\.[a-z0-9-]+)$", "description": "A layout preset: a shared one, or `app.<app>.layout.<name>`" }
+  }
+}

@@ -2,7 +2,7 @@
 
 _Spec 0.2 draft, 31 December 2026. Normative. The nine rules come from the plan (§6.2). Spec 0.1 was approved on 18 December. The 0.2 changes come from the owner's decisions on the Phase 3 gaps (24 December) and are marked **0.2**._
 
-A **receiver** is the library an app bundles to load IceTheme packs: **web** (IceRom, IceTome), **qml** (IceFin Player, IceTome Reader, with the web receiver for WebEngine views) or **compose** (IceBreaker). This document says what every receiver must do, whatever its platform, so that one pack behaves the same wherever it can and is safe wherever it can't. The conformance suite ([`docs/spec/reference/conformance.md`](../docs/spec/reference/conformance.md)) tests each rule.
+A **receiver** is the library an app bundles to load IceTheme packs: **web** (IceRom, IceTome), **qml** (IceFin Player, IceTome Reader, with the web receiver for WebEngine views) or **compose** (IceBreaker). This document says what every receiver must do, whatever its platform, so that one pack behaves the same wherever it can and is safe wherever it can't. The conformance suite ([`docs/spec/reference/conformance.md`](../docs/spec/reference/conformance.md)) tests part of it; §2 says which.
 
 ## 1. Terms
 
@@ -23,7 +23,16 @@ The key words **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT** and **MAY** are
 
 ## 2. Conformance
 
-A receiver **conforms** to spec 0.2 (or 0.1) when it publishes a declaration (§3), follows rules R1 to R9 (§4), and passes every conformance case for the families it declares. A receiver **MAY** be stricter than the policy; it **MUST NOT** be looser. Being stricter is declared in `stricter` (§3).
+A receiver **conforms** to spec 0.2 (or 0.1) when it publishes a declaration (§3), follows rules R1 to R9 (§4), and passes every case of the conformance suite that applies to it. A receiver **MAY** be stricter than the policy; it **MUST NOT** be looser. Being stricter is declared in `stricter` (§3).
+
+**0.2: what the suite covers.** Passing it shows only what it tests; the rules bind a receiver whether a case exists or not. Its core covers:
+
+- canonical JSON (RFC 8785), and with it a pack's hash;
+- R2: which compiled packs are accepted and which are refused;
+- which app profiles are refused;
+- on the web, the lengths written for a pack and a profile (R4).
+
+It has no cases yet for the order of blocks and overrides (R4), fallbacks and font lists (R5), reduced motion (R6), sanitizing on load (R7), reserved commands (R8) or keeping the last good pack (R9). **The suite has its own version**, apart from the spec's. A case that tests a rule already in the spec may be added under the same spec version; a new rule may not. A receiver says which version of the suite it passed.
 
 An app that bundles a conforming receiver conforms when its app profile validates against `app-profile.schema.json` and names only roles, slots, sound events, options, presets and families that exist in the spec.
 
@@ -49,7 +58,7 @@ Rules for the declaration:
 - D1. A receiver **MUST** declare every family that the registry marks as expected of it (`expected` includes its id) and does not mark `optional`. `npm run validate` checks this for the examples.
 - D2. A receiver **MUST NOT** declare a family version higher than the registry's.
 - D3. A receiver **MUST** copy its declared `capabilities` into the `receiver.capabilities` of every fit report it writes, so the report says what it was judged against.
-- D4. The compiler reads declarations to fill a compiled pack's coverage and to write build-time fit reports. A receiver's real behaviour **MUST** match its declaration; the conformance suite tests each declared family.
+- D4. The compiler reads declarations to fill a compiled pack's coverage and to write build-time fit reports. A receiver's real behaviour **MUST** match its declaration.
 - D5. The capabilities an app uses at run time are the declared families **narrowed by its app profile's** `capabilities`. An app that turns a family off says so in its profile, never by editing the receiver's declaration.
 
 ## 4. The nine rules
@@ -69,19 +78,38 @@ _Why:_ the hard work (references, modes, conversion, checks) stays in one place,
 Before using any part of a compiled pack, a receiver **MUST**, in this order:
 
 1. refuse a pack written for a spec minor it doesn't declare. Then refuse every document that the compiled-pack schema of the newest minor it declares refuses. **0.2:**
-   - The bytes must be strict JSON: UTF-8 with no byte-order mark, no member name twice in one object, no lone surrogate, nesting no deeper than 32.
+   - The bytes must be strict JSON: UTF-8 with no byte-order mark, no member name twice in one object, no lone surrogate, nesting no deeper than 32. The document's own object is at depth 0 and each object or array inside another is one deeper, so 33 may be open at once, and a 34th refuses the pack. Strings, numbers and literals don't count.
    - The document must be no larger than the policy's `receiver.maxCompiledBytes`.
    - The receiver may use schema validation or its own checks. Either way it refuses whatever the schema refuses; the conformance suite's malformed packs test this.
+   - **These references lead somewhere.** The receiver refuses a pack in which any of them fails, though the schema can't see it:
+     - a modifier's `default` is one of its `contexts`;
+     - `variants` has exactly one entry for every combination of the contexts in `modifiers` (a key holds only the pairs that differ from the modifiers' defaults, and is `default` when none do), all keys name their modifiers in the same order, and every key in `overlays` is one of them;
+     - an animation's `reduced` is `none` or one of the pack's `animations`, and one that doesn't itself move. An animation moves when any of its keyframes has a `translateX` or `translateY` other than 0 in any unit, a `scale` other than 1, or a `rotate` other than 0; a member that is missing is at rest;
+     - an effect's `fallback` is `none` or one of the pack's `effects` or `animations`, and following fallbacks from effect to effect never comes back to one already passed. An id is looked up in `effects` first, then in `animations`;
+     - an action's `play-animation` names one of the pack's `animations`. The step holds the reference as `{<path>}`: drop the braces and a final `.$root`, then look it up. `{motion.animation.card-rise}` is the animation `motion.animation.card-rise`.
+
+     The list is complete. Any other name the pack doesn't have refuses nothing: it is ignored and reported under R3. `referenceProblems()` in `src/compiled.ts` is the reference.
+   - **Its caps come first.** A pack has at most 64 modifiers with at most 64 contexts each, 64 variants, 1024 animations, 1024 effects, and 1024 roles in each list of `coverage.given`. The schema says so, and a receiver checks these before it follows any reference, so a small file can't keep it busy.
    - The spec keeps one compiled-pack schema per minor (`spec/schema/frozen/` holds 0.1's).
 2. recompute the hash (SHA-256 over the RFC 8785 canonical JSON with `hash` removed) and compare it with `hash`. Then, for **every** asset the pack names, sounds and fonts included, **0.2:**
    - the path must follow the manifest's rule (lowercase, relative, inside the pack, no segment that starts or ends with `.`, no Windows device name) and be read only from the pack's own files, never fetched from anywhere else;
-   - no component of the path, folders included, may be a symbolic link;
-   - the pack must name at most `receiver.maxAssets` assets, and all their `bytes` together must be within `receiver.maxTotalAssetBytes`, both checked before any file is read;
+   - no component of the path, folders included, may be a symbolic link. Whoever reads the file system checks this; a page that fetches over HTTP can't see one;
+   - the pack must name at most `receiver.maxAssets` assets, and all their `bytes` together must be within `receiver.maxTotalAssetBytes`, both checked before any file is read. Each mention counts, even of a file already named;
    - the file's size must equal the asset's `bytes` and be within `receiver.maxAssetBytes`;
    - its SHA-256 must equal the asset's `hash`.
 
    Any mismatch refuses the pack;
 3. find the pack's trust level: `trusted` only if an administrator bound that level to this exact hash, `built-in` only if the pack ships inside the app or carries its publisher's signature, otherwise `untrusted`.
+
+**0.2: which rule a refusal names.** Every refusal names the rule for a check that failed. A receiver may stop at the first or report them all, so it may name others too:
+
+| What failed | Rule |
+| --- | --- |
+| The spec minor isn't one the receiver declares | `integrity` |
+| The document's size, its strict JSON, the schema (asset paths and `media` included), or one of the references above | `schema` |
+| The document's hash | `integrity` |
+| An asset: missing, a symbolic link, another size or SHA-256 than its entry says, one over `maxAssetBytes`, or together over `maxAssets` or `maxTotalAssetBytes` | `integrity` |
+| Nothing in the pack: the receiver couldn't put it into use (R9), for example for want of memory | `apply` |
 
 A refusal is reported as a fit report with `outcome: refused` and at least one entry in `refusals`. A changed pack has a new hash and is a new pack: trust never carries over.
 
@@ -99,13 +127,16 @@ A refusal is reported as a fit report with `outcome: refused` and at least one e
 - A receiver **MUST** ignore, without failing, every part of a valid compiled pack it can't use: a family it does not declare, another app's namespace, another receiver's extensions, a slot, sound, option value or preset its app profile does not list.
 - It **MUST** report each such part in the fit report as `declined` with `why`, and each part it uses in a changed form as `adapted` with `how` and `why`. Where the vocabulary or registry names a nearer value (an option value such as `surface.material: glass` → `translucent` → `solid`, a fallback slot), the receiver **SHOULD** adapt to it rather than decline.
 - It **MUST NOT** decline the whole pack for a part it can't use. One pack may target all three receivers without failing in any.
-- A part above the pack's trust level (for example an engine effect in an untrusted pack) is `declined` with `rule: trust`; the rest of the pack still applies.
+- **0.2:** a preference that controls a modifier or an option the pack doesn't have is `declined`: there is nothing to choose. An action may play a sound event or a music slot the pack has no file for; that isn't a missing name, and the app's own sound or music plays where it has one.
+- A part above the pack's trust level (for example an extension in an untrusted pack) is `declined` with `rule: trust`, but an effect gives way to its `fallback` (R5); the rest of the pack still applies.
 
 ### R4. One layer order
 
 A receiver **MUST** build the values it applies in this order, each layer overriding the one before:
 
-1. **Base:** the variant whose key matches the active contexts (`scheme`, `preset`, `input`, `time`, `motion` and any `app.<app>.` modifier the pack uses), or `default` when the pack uses none. A context the pack does not define falls back to the modifier's `default` in `modifiers`.
+1. **Base:** the variant whose key matches the active contexts (`scheme`, `preset`, `input`, `time`, `motion` and any `app.<app>.` modifier the pack uses). A key holds only the pairs that differ from the modifier's default, and is `default` when none do: with the default `scheme=dark`, dark high contrast is `preset=high-contrast`. A context the pack does not define falls back to the modifier's `default` in `modifiers`.
+   - **0.2: a receiver MUST find a variant by the set of its `modifier=context` pairs**, whatever their order in the key. It **MUST NOT** build a key from the member order of `modifiers` and look only for that: the hash doesn't cover that order, and some JSON readers sort members (Qt's `QJsonObject` does).
+   - **Where the order of modifiers decides a tie**, it is the order inside the variant key with the most pairs, which the hash does cover. A modifier with one context is in no key and decides nothing. Two contexts of one modifier follow the order of its `contexts` list, which the hash covers too. `variantFor()` and `modifiersOf()` in `src/compiled.ts` are the reference.
 2. **Receiver overlay:** `overlays.<receiver id>.<variant key>`, if present.
 3. **Active run-time contexts** the variant can't express: reduced and low motion (R6) and the input mode's focus behaviour.
 4. **App profile:** role targets, app-token fallbacks and `derive` entries, applied to the values above. **0.2, in this order of precedence, highest first** (the user's overrides, layer 5, win over all four):
@@ -119,7 +150,7 @@ A receiver **MUST** build the values it applies in this order, each layer overri
    **A web receiver MUST write its blocks in this order:**
 
    1. **The base block**, unconditional: the pack's `default` variant with every `fixed` context applied. A `{name}` placeholder is the page's own state, whether or not the pack has that modifier. In every block it expands to the app's fixed context, or else to every value the profile lists, except that a block for one context of `name` takes only that one. A pack therefore never disappears under a context it doesn't define, and an app fixed at light is drawn light.
-   2. **One block per variant the app can select.** Variants with fewer contexts that differ from the base come first; ties go in the pack's modifier order. **Every scope gets every one of these blocks**, because every scope has the base block's values to override.
+   2. **One block per variant the app can select.** Variants with fewer contexts that differ from the base come first; ties go in the pack's modifier order, then in the order of each modifier's `contexts` (layer 1). **Every scope gets every one of these blocks**, because every scope has the base block's values to override.
    3. **The pins**, in the profile's order. A pin fixes only the modifiers it names, and the others follow the active contexts, so high contrast still reaches a pinned sign-in screen. For each selector `S` a scope gives a block, and a pin's selector `P`, the pinned block goes under two selectors:
       - `S :is(P)`, for the pinned element itself, whose content inherits from it. Plain `S P` would want everything `P` names to be below `S`, and lose a pin such as `.is-login .auth` when `is-login` is on the root element;
       - `S:is(P, P *)`, for the scope's own element when it is inside the pinned one or **is** it, the root element included. Otherwise a `.v-theme--light` element on a pinned dark screen would take its values straight from the blocks above.
@@ -174,19 +205,23 @@ A receiver **MUST** build the values it applies in this order, each layer overri
 
 The plan's wording "base, receiver overlay, active contexts" is the same order: the compiler has already folded the pack's contexts into its variants, so the receiver picks the variant first.
 
-**0.2: effect parameters.** A parameter that is a string names a token, whose value comes from the active variant and the receiver's overlay. If any variant lacks that token, the receiver **MUST** decline the effect and play nothing for it.
+**0.2: effect parameters.** A parameter that is a string names a token, whose value comes from the active variant and the receiver's overlay. If any variant lacks that token, the receiver **MUST** decline the effect and play nothing for it, its fallback included. The same holds when it reaches such an effect through another's `fallback`, and under reduced motion and in low-power mode (R6): the walk ends there.
+
+**0.2: colours.** A colour's `components`, in its `colorSpace` and with its `alpha`, decide what is drawn. A component of `none` counts as 0, and a missing `alpha` as 1. `hex` is there for people who read the file: a receiver **MUST NOT** draw it, since it may be missing, rounded, or for a wide-gamut colour only near, and the checker measures contrast on the components.
 
 **0.2: gradients.** A gradient token has no direction; the app gives it. Where neither the profile's `angle` nor the app's own drawing gives one, every receiver (web, QML and Compose) draws it from top to bottom, the first stop at the top. That is CSS's own default (180 degrees).
 
-**0.2: relative lengths.** A `dimension` with `relative` is written on the web as that length (`1.1em`, `50%`), and its `value` is ignored. Every other receiver uses `value` and reports the length as `adapted`.
+**0.2: relative lengths.** A `dimension` with `relative` is written on the web as that length (`1.1em`, `50%`), and its `value` is ignored. The number is written as RFC 8785 writes it, with the unit right after it: `0.5em`, never `.5em` or `0.50em`. Every other receiver uses `value` and reports the length as `adapted`.
 
 - `%` is allowed only on `radius.*` and `app.*` tokens, and a radius or `size.focus.width` can't be negative, plain or relative; a compiled pack that breaks this is refused (R2). CSS drops a whole declaration for one value it can't take, so `outline: 50% solid` would remove the focus ring.
 - A target marked `relative: false` in the app profile feeds a property that takes no such length, or a value the app reads in script. There the web receiver **MUST** write `value`, also when a pin gives that target its value, and the fit report says `adapted`. Everywhere else it writes the relative length. The receiver can't know what a variable feeds, so this is the profile author's to say.
+- A role's `--ice-` name always carries the pack's length as given, and so does an alias, which is a second name for it. A property that takes no such length reads an ordinary target marked `relative: false` instead.
 
 ### R5. Registry fallbacks
 
 - When a pack uses a family the receiver does not declare, or a version higher than it declares, the receiver **MUST** apply that family's `fallback` from the registry.
 - It **MUST** report the family in the fit report (`kind: capability`, status `adapted` with the fallback as `how`, or `declined` when the fallback is to do nothing).
+- **0.2, effects:** when a receiver can't draw an effect, it follows `fallback` from effect to effect to the first one it can draw, to an animation, which it plays, or to `none`. It can't draw any effect of a pack without the trust for `effects`, without that family itself, in an app that doesn't use it, or when the user switched effects off. An animation it can't play counts as `none`. The report says `adapted` when something else plays and `declined` when nothing does, and names the `rule` (`trust`) in both cases. `standInFor()` in `src/compiled.ts` is the reference, here and in R6.
 - Slot fallbacks follow the vocabulary (`brand.mark` → `brand.logo`, `cover.unmatched` → `cover.missing`, …).
 - **0.2:** next, for sign-in art and placeholder covers, comes the app's **neutral art in the pack's colours**, where the app profile lists the slot in `neutralArt`. Only then comes the app's own art.
 - **An empty `background.app`** **MUST** fall to `color.background`, then to neutral art; never to the app's brand art.
@@ -205,9 +240,9 @@ The plan's wording "base, receiver overlay, active contexts" is the same order: 
 - **0.2: the app's own switch always counts.** Turning reduced motion on in the app **MUST** reduce motion even where the profile chooses the context by `media` and the system asks for full motion. Either one is enough. So a profile **MUST NOT** fix or pin `motion` at anything but `reduced`.
 - **0.2, live changes:** a change to the contrast or reduced-motion setting while the app runs **MUST** be followed at once, with no new fit report.
 - **0.2:** a receiver **MUST** read only the settings in the vocabulary's `platformSettings` that it declares. A source not in the vocabulary (the desktop portal for Qt 6.8, say) may be added there with its documentation; until then the app's own switch stands in.
-- Under reduced motion it **MUST** pick the `motion=reduced` variant when the pack has one, play each animation's `reduced` alternative instead of the animation (or nothing for `none`), and use each engine effect's `fallback`.
-- In its own low-power mode (`motion=low`) it **SHOULD** play `heavy` animations' reduced alternatives and `heavy` effects' fallbacks.
-- It **MUST NOT** play an animation whose `reduced` is missing; the checker refuses such packs before they are compiled, so meeting one means the compiled pack is invalid.
+- Under reduced motion it **MUST** pick the `motion=reduced` variant when the pack has one, play each animation's `reduced` alternative instead of the animation (or nothing for `none`), and use each engine effect's `fallback`. **0.2:** `reduced` is followed once, never again from the alternative. No effect plays: the receiver follows `fallback` past every effect to `none` or an animation (or to an effect that lacks a token, which ends the walk with nothing, R4), and of that animation it plays the `reduced` alternative. So a fallback may be an animation that moves.
+- In its own low-power mode (`motion=low`) it **SHOULD** play `heavy` animations' reduced alternatives and `heavy` effects' fallbacks. **0.2:** it finds a fallback as in R5, passing over `heavy` effects, and of a `heavy` animation it ends at it plays the `reduced` alternative. An effect without `cost` is `light`.
+- It **MUST NOT** play an animation whose `reduced` is missing; the checker refuses such packs before they are compiled, so meeting one means the compiled pack is invalid. **0.2:** R2 refuses such a pack, and one whose `reduced` names no animation or one that moves.
 
 ### R7. No pack code
 
@@ -230,7 +265,7 @@ The plan's wording "base, receiver overlay, active contexts" is the same order: 
 
 - A receiver **MUST** apply a pack atomically: the app draws either the whole new pack or the previous one, never a mixture.
 - On any failure before the switch (refusal, a missing or corrupt asset, an out-of-memory decode) it **MUST** keep the last good pack, or its built-in default when there is none.
-- It **MUST** tell the user in plain words which pack was refused and why.
+- It **MUST** tell the user in plain words which pack was refused and why. **0.2:** a failure of its own, with nothing wrong in the pack, is reported under rule `apply`, and it says that the app couldn't apply the pack, not that the pack is bad.
 - **0.2:** it **MUST** keep the last good compiled pack across restarts, so it falls back to that pack at the next start too.
 - **0.2: a stored pack is checked again at every start.** Before drawing it, the receiver **MUST** run R2 and R7 on the stored copy as if it were new, against its current `spec` list, policy and trust bindings, and write a new fit report. A pack refused then is dropped for the **built-in default**, and the user is told. The stored report is a record only: a receiver **MUST NOT** take the trust level, or any other result, from it.
 - **0.2: the user is asked again only when the result got worse.** The receiver keeps the report the user accepted, with the pack's hash. At a later start with the same pack, it asks only if something they accepted as `applied` is now `adapted` or `declined`, something `adapted` is now `declined` or lacks more than before (`missing`), or a check found something new or worse. An item the accepted report doesn't have counts as `applied` there. Findings are the same when their rule, path and variant are; a contrast that rose is better, not new. It then asks as in step 5 of section 6 and says what got worse. Otherwise it applies the pack without asking, and the new report is only recorded.

@@ -39,10 +39,10 @@ test('1: a relative length only in a receiver\'s overlay, or an effect parameter
   const { compiled } = byReceiver('web', 'radius.medium', length(8, { value: 50, unit: '%' }), 'compose').compile();
   assert.ok(Object.values<any>(compiled.variants).every((v) => !v['radius.medium'].relative), 'not in the variants');
   assert.ok(compiled.overlays.web.default['radius.medium'].relative);
-  assert.equal(compiled.spec, '0.2.0-draft');
+  assert.equal(compiled.spec, '0.2.0');
   const effect = (parameters: any) => sample(() => {}, {}, (t) => { t.fx = { glow: { $type: 'number', $value: 1, $extensions: { 'org.icesuite.effect': { use: 'glass', fallback: 'none', parameters } } } }; }).compile().compiled.spec;
   assert.equal(effect({ blur: 24, on: true }), '0.1.0-draft');
-  assert.equal(effect({ edge: '{color.accent}' }), '0.2.0-draft');
+  assert.equal(effect({ edge: '{color.accent}' }), '0.2.0');
 });
 
 test('2: a pin wins on a scope\'s element however the two selectors interleave, on the root, and over an earlier pin', () => {
@@ -176,7 +176,7 @@ test('6: a colour the app works out can be a target too, and hides nothing the p
   // set for one receiver alone: only that one loses it, whichever is the pack's default
   for (const [file, dflt] of [['compose', 'web'], ['web', 'web'], ['web', 'compose'], ['compose', 'compose']] as const) {
     const { compiled } = byReceiver(file, ROLE, white, dflt).compile();
-    assert.equal(compiled.spec, '0.2.0-draft');
+    assert.equal(compiled.spec, '0.2.0');
     assert.equal(compiled.coverage.roles[ROLE], file === dflt ? 'set' : 'derived', `${file} by default ${dflt}`);
     assert.deepEqual([compiled.coverage.given.compose.includes(ROLE), compiled.coverage.given.web.includes(ROLE)], [file === 'compose', file === 'web']);
     assert.deepEqual(lost(compiled), file === 'compose' ? ['adapted', [ROLE]] : ['applied', undefined], `${file} by default ${dflt}`);

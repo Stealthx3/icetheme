@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://icetheme.invalid/schema/0.1/actions.schema.json",
+  "$id": "https://icetheme.invalid/schema/0.2/actions.schema.json",
   "title": "IceTheme scripted actions (*.actions.json)",
   "description": "Declarative steps a receiver runs through its policy interpreter on app triggers. Trusted and above only. No step can load data, control playback, edit queues, sign in, reach the network or touch a reserved command.",
   "type": "object",
@@ -35,8 +35,8 @@
     "step": {
       "oneOf": [
         { "type": "object", "required": ["play-animation"], "properties": { "play-animation": { "type": "object", "required": ["animation", "target"], "properties": { "animation": { "$ref": "tokens.schema.json#/$defs/alias" }, "target": { "type": "string" } }, "additionalProperties": false } }, "additionalProperties": false },
-        { "type": "object", "required": ["play-sound"], "properties": { "play-sound": { "type": "object", "required": ["event"], "properties": { "event": { "type": "string" } }, "additionalProperties": false } }, "additionalProperties": false },
-        { "type": "object", "required": ["play-music"], "properties": { "play-music": { "type": "object", "required": ["slot"], "properties": { "slot": { "type": "string", "pattern": "^(music\\.|app\\.[a-z-]+\\.music\\.)" } }, "additionalProperties": false } }, "additionalProperties": false },
+        { "type": "object", "required": ["play-sound"], "properties": { "play-sound": { "type": "object", "required": ["event"], "properties": { "event": { "$ref": "names.schema.json#/$defs/soundEvent" } }, "additionalProperties": false } }, "additionalProperties": false },
+        { "type": "object", "required": ["play-music"], "properties": { "play-music": { "type": "object", "required": ["slot"], "properties": { "slot": { "allOf": [ { "$ref": "names.schema.json#/$defs/slotName" }, { "type": "string", "pattern": "^(music\\.|app\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?\\.music\\.)" } ] } }, "additionalProperties": false } }, "additionalProperties": false },
         { "type": "object", "required": ["hold-music"], "properties": { "hold-music": { "type": "object", "maxProperties": 0 } }, "additionalProperties": false },
         { "type": "object", "required": ["set-state"], "properties": { "set-state": { "type": "object", "required": ["name", "value"], "properties": { "name": { "type": "string" }, "value": { "type": "string" } }, "additionalProperties": false } }, "additionalProperties": false },
         { "type": "object", "required": ["move-focus"], "properties": { "move-focus": { "type": "object", "required": ["target"], "properties": { "target": { "type": "string" } }, "additionalProperties": false } }, "additionalProperties": false },

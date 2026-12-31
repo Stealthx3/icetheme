@@ -1,6 +1,6 @@
 {
   "$schema": "./schema/roles.schema.json",
-  "spec": "0.1.0-draft",
+  "spec": "0.2.0",
   "description": "The 40 shared roles every receiver understands (approved at the Phase 0 gate, 17 December 2026). A role's path is its token path in a pack; roles that have sub-roles are written as `$root` tokens in token files (for example `color.text.$root`). Fallbacks are filled by the compiler, in the order given by `dependsOn`, so a receiver never meets a hole.",
   "derivations": {
     "alpha": "The `of` colour with its alpha multiplied by `amount`.",

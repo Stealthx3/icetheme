@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://icetheme.invalid/schema/0.1/roles.schema.json",
+  "$id": "https://icetheme.invalid/schema/0.2/roles.schema.json",
   "title": "IceTheme shared roles (spec/roles.json)",
   "type": "object",
   "required": ["spec", "roles"],
@@ -12,7 +12,7 @@
       "items": {
         "type": "object", "required": ["id", "group", "type", "meaning"],
         "properties": {
-          "id": { "type": "string", "pattern": "^[a-z]+(\\.[a-z-]+)+$" },
+          "id": { "$ref": "names.schema.json#/$defs/roleId" },
           "group": { "enum": ["surfaces", "text", "accent", "lines-focus-states", "status", "shape", "type", "elevation", "motion"] },
           "type": { "$ref": "tokens.schema.json#/$defs/typeName" },
           "meaning": { "type": "string" },

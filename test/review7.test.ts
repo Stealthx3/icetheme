@@ -157,7 +157,7 @@ test('second reading: the frozen 0.1 schemas reference only frozen files', () =>
 });
 
 test('second reading: compiled packs use the manifest\'s path rule: lowercase, no trailing dot, no Windows device name', () => {
-  const manifestPath = ajv.getSchema('https://icetheme.invalid/schema/0.1/theme.schema.json#/$defs/path')!;
+  const manifestPath = ajv.getSchema('https://icetheme.invalid/schema/0.2/theme.schema.json#/$defs/path')!;
   const refuses = (p: string) => [/pattern/.test(refused((x) => { x.slots = { 'app.icerom.art': { ...x.preview.layout, path: p } }; })), !manifestPath(p)];
   for (const p of ['assets/Logo.svg', 'assets/logo.svg.', 'assets./logo.svg', 'assets/con.svg', 'aux/logo.svg', 'com1', 'assets/lpt9.tar.svg', 'assets//x.svg', 'assets/']) assert.deepEqual(refuses(p), [true, true], p);
   for (const p of ['assets/console.svg', 'assets/logo.v2.svg', 'assets/my-aux.svg']) assert.deepEqual(refuses(p), [false, false], p);

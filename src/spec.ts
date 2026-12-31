@@ -18,8 +18,11 @@ export const ROOT = (() => {
 })();
 const readJson = (rel: string) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
 
-export const SCHEMA_BASE = 'https://icetheme.invalid/schema/0.1/';
-export const SPEC_VERSION = '0.2.0-draft';
+const SCHEMAS = 'https://icetheme.invalid/schema/';
+export const SCHEMA_BASE = `${SCHEMAS}0.2/`;
+export const SPEC_VERSION = '0.2.0';
+/** The stamp of a compiled pack that needs nothing from 0.2, so 0.1 receivers load it. 0.1's packs always said `-draft`. */
+export const SPEC_0_1 = '0.1.0-draft';
 /** Spec minor versions this compiler reads packs for and receivers may declare. 0.2 only adds to 0.1. */
 export const SPEC_MINORS = ['0.1', '0.2'];
 export const COMPILER = { name: 'icetheme', version: (readJson('package.json') as { version: string }).version };
@@ -69,7 +72,8 @@ export const compiledSchemaFor = (minors: string[]) => (minors.includes('0.2') ?
 
 /** Validate `data` against one of the spec's schemas; returns readable errors (empty when valid). */
 export function validate(schema: string, data: unknown): string[] {
-  const v = ajv.getSchema(SCHEMA_BASE + schema);
+  const old = /^frozen\/.*\.(\d+\.\d+)\.schema\.json/.exec(schema); // a frozen schema keeps the address its own version gave it
+  const v = ajv.getSchema(old ? `${SCHEMAS}${old[1]}/${schema}` : SCHEMA_BASE + schema);
   if (!v) throw new Error(`schema ${schema} not found`);
   if (v(data)) return [];
   return (v.errors as any[]).map((e) => `${e.instancePath || '/'} ${e.message}${e.params?.additionalProperty ? ` (${e.params.additionalProperty})` : ''}`);

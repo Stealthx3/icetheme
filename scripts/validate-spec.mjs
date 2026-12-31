@@ -15,7 +15,7 @@ import addFormats from 'ajv-formats';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const VERBOSE = process.argv.includes('--verbose');
-const BASE = 'https://icetheme.invalid/schema/0.1/';
+const BASE = 'https://icetheme.invalid/schema/0.2/';
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
 let failures = 0;
 const fail = (msg) => { failures++; console.log(`  FAIL ${msg}`); };

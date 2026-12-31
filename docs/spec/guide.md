@@ -23,7 +23,7 @@ my-pack/
 
 ```json
 {
-  "spec": "0.1.0-draft",
+  "spec": "0.2.0",
   "id": "my-pack",
   "name": "My pack",
   "version": "1.0.0",

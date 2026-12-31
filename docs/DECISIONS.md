@@ -220,4 +220,23 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
 
   — _why:_ one word per role can't hold several looks and receivers; a role set only for the web was reported as lost on Compose
 - **2026-12-31** · decision · The packs move to spec 0.2 (exchange rows 5 to 9, 13, 15, 17 and 20). IceRom's profile 0.3.0 gives the classic screens' text the pack's own text colour unless a pack sets one, so no pack can hide it. The two high-contrast packs carry IceRom's pending fix ahead of IceRom, marked in the converter, their notices and their fixtures, and dropped once IceRom has it. IceBreaker's profile 0.2.0 lists all seven slots it works out from a picked accent, not only `cs.primaryContainer`. Of the lengths the web profiles feed, only IceRom's focus-ring offset takes no `%` (`relative: false`); the rest all end in a `border-radius`. Glacier 0.1.3 ships the CC BY 4.0 text, unmodified — _by claude_ (theme thread, ruling of the coordinating session)
+- **2026-12-31** · decision · What the outside review of the conformance suite left open in the spec, settled before the 0.2 freeze (rulings of the coordinating session; the owner's veto is open):
+  - **Order of modifiers:** a variant is found by its set of `modifier=context` pairs; ties follow the longest variant key. All packs and profiles here give the same blocks, values and reports as before.
+  - **References:** R2 refuses a compiled pack with a name that leads nowhere, and one without a variant for every combination, since the compiler always writes them all. Added by claude for the same reason: overlay keys, an action's animation, fallbacks that go round in a circle, and keys that disagree on the order.
+  - **The suite** has its own version, and cases for existing rules may join it under the same spec version. The standard lists what the core covers.
+  - **Refusals:** a table of check to rule id. A receiver may name more rules than the expected one.
+  - **Names:** one pattern for each kind, and no list of apps in the compiled pack.
+  - **Colours:** the components decide; `hex` is never drawn.
+  - **Versions:** the stamp is `0.2.0`, and 0.2's schemas get their own `$id`s. A pack that needs nothing from 0.2 keeps `0.1.0-draft`, or 0.1 receivers would refuse it.
+  - **After the review of the pull request** (rulings of the same session):
+    - caps in the 0.2 schema of 64 modifiers, 1024 effects and 1024 animations. Variants stay at the 64 that 0.1 had, and one modifier has at most 64 contexts, since more could never have their variants (both by claude);
+    - `reduced` is followed once; an effect's `fallback` is followed to the first effect the receiver can draw, an animation or `none`, and under reduced motion past every effect, so a moving animation may be a fallback;
+    - an effect that lacks a token ends that walk with nothing, in every mode. In low-power mode `heavy` effects are passed over, a `heavy` animation gives way to its `reduced`, and a missing `cost` is light. Too little trust, no `effects` family or the user's own switch all count as "can't draw it", so the `fallback` plays; the report is `adapted` with the rule. No animation or effect may be called `none`;
+    - the list of references in R2 is complete. A preference that controls something the pack doesn't have is ignored and reported;
+    - an app's id has the shape of a context's name, also inside other names;
+    - a failed apply has its own rule, `apply`: a receiver's own failure must not look like a bad pack;
+    - the policy and the package are version 0.2.0. The compiler's version is part of every compiled pack, so every hash changes once. Trust is bound to the hash, but no receiver exists yet that could have stored one.
+  - **`relative: false` on an alias** isn't added: listing the variable as an ordinary target of the role does the same, so it would be a second way to say one thing (by claude).
+
+  — _why:_ a Qt or Kotlin receiver could have read each of these differently, and a frozen spec can't settle them later
 - **2026-12-31** · decision · How a pack is compared with its app on screen (`docs/themes/screen-comparison.md`, `scripts/screens/`): four pictures per screen, the app, a control that must look different, the pack, and the app again. A pixel differs when a channel is more than 2 of 255 away, and one such pixel fails the screen; no area is left out. Plaza's control blanks IceFin's own values first, since the pack is drawn over screens that already look right and a pack that did nothing would pass. Only a report and one contact sheet per app go into the repository, after someone has looked at every picture — _by claude_ (theme thread, asked for by the coordinating session)

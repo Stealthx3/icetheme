@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://icetheme.invalid/schema/0.1/policy.schema.json",
+  "$id": "https://icetheme.invalid/schema/0.2/policy.schema.json",
   "title": "IceTheme policy (policy/icetheme-policy.json)",
   "type": "object",
   "required": ["policy", "spec", "trustLevels", "archive", "licenses", "ids", "css", "svg", "preview", "sound", "motion", "actions", "reservedCommands", "checker"],
