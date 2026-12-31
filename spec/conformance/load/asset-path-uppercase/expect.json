@@ -1,1 +1,1 @@
-{"refuses":["schema"],"why":"An asset path with a capital, which some file systems do not tell apart (hash recomputed)","since":"0.2"}
+{"refuses":["schema"],"why":"An asset path with a capital, which some file systems do not tell apart (hash recomputed)","make":[{"from":"preview/layout.svg","to":"preview/Layout.svg"}],"since":"0.2"}

@@ -19,7 +19,7 @@ Before a pack is applied, a **fit report** says what will happen to each part of
 | `producedAt` | Date-time, optional |
 | `outcome` | `clean`, `needs-review` or `refused` |
 | `summary` | Counts of applied, adapted, declined |
-| `items` | One per part: `kind`, `id`, `status`, `how` (adapted), `why` (adapted, declined), `missing` (0.2, adapted: each part not drawn as the pack gives it), `family`, `rule` |
+| `items` | One per part: `kind`, `id`, `status`, `how` (adapted), `why` (adapted, declined), `missing` (0.2, adapted: each part not drawn as the pack gives it), `family`, `rule`, `provisional` (0.2: `true` for effects and scripted actions, which may still change in a later 0.x) |
 | `refusals` | Findings `{rule, severity, message, path?, fix?}`; at least one when `outcome` is `refused` |
 | `findings` | 0.2: findings that don't refuse the pack, such as rule `contrast-app` on the profile's fixed pairs, each with its `variant` and measured `ratio`; severities follow the pack's state |
 | `preview` | The layout preview shown beside the report |

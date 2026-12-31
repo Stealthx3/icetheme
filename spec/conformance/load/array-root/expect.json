@@ -1,1 +1,1 @@
-{"refuses":["schema"],"why":"The document is an array, not an object"}
+{"refuses":["schema"],"allows":{"integrity":"an array has no `hash` and no `spec`, and a receiver may compare its own with none"},"why":"The document is an array, not an object"}

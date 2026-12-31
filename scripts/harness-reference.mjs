@@ -39,10 +39,10 @@ for await (const line of lines(process.stdin)) {
       const problems = [...pack.problems, ...(profile.ok ? validateProfile(profile.value) : [{ message: profile.problem }])];
       if (problems.length) reply({ id, error: problems.map((p) => p.message).slice(0, 3).join('; ') });
       else reply({ id, lengths: lengthValues(JSON.parse(fs.readFileSync(req.compiled, 'utf8')), profile.value, req.contexts, profile.value.pins?.[req.pin]) });
-    } else if (op === 'colors') { // no token here differs by receiver, so the web's overlay stands for all
+    } else if (op === 'colors') { // each receiver has its own overlay; this harness stands for all of them
       const { doc, problems } = verifyCompiledBytes(fs.readFileSync(req.compiled), path.dirname(req.compiled));
       if (problems.length) reply({ id, error: problems.map((p) => p.message).slice(0, 3).join('; ') });
-      else { const tokens = tokensAt(doc, 'web', req.contexts); reply({ id, colors: Object.fromEntries(req.tokens.map((t) => [t, srgbColor(toSrgb(tokens[t].value)).hex])) }); }
+      else { const tokens = tokensAt(doc, req.receiver, req.contexts); reply({ id, colors: Object.fromEntries(req.tokens.map((t) => [t, srgbColor(toSrgb(tokens[t].value)).hex])) }); }
     } else if (op === 'sanitize') {
       const dir = path.dirname(req.compiled), { doc, problems } = verifyCompiledBytes(fs.readFileSync(req.compiled), dir);
       if (problems.length) reply({ id, error: problems.map((p) => p.message).slice(0, 3).join('; ') });

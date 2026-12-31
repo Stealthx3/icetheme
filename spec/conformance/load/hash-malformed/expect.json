@@ -1,1 +1,1 @@
-{"refuses":["schema"],"why":"`hash` is not sha256:<64 hex>"}
+{"refuses":["schema"],"allows":{"integrity":"a receiver that goes on finds another hash"},"why":"`hash` is not sha256:<64 hex>"}

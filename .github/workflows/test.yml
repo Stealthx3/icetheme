@@ -28,6 +28,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2 # the commit before, which the frozen files are compared with
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node }}
@@ -37,6 +38,9 @@ jobs:
         run: npm test
       - name: Spec checks
         run: npm run validate
+      # a pull request is checked out merged into main, so the commit before is main; on main it is the last merge
+      - name: Frozen spec, policy and suite
+        run: node scripts/freeze.mjs --base HEAD^1
       - name: Conformance core (reference harness)
         run: node scripts/conformance.mjs
       - name: Spike receiver checks

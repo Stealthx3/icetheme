@@ -10,7 +10,8 @@ import { compile } from '../src/compile.ts';
 import { directorySource } from '../src/source.ts';
 import { loadModel } from '../src/model.ts';
 import { check } from '../src/check/index.ts';
-import { fitReport, verifyCompiled } from '../src/fit.ts';
+import { fitReport, untrustedView, verifyCompiled } from '../src/fit.ts';
+import { packHash } from '../src/hash.ts';
 import { standInFor, variantFor } from '../src/compiled.ts';
 import { ROOT, type Trust } from '../src/spec.ts';
 
@@ -93,4 +94,27 @@ test('the app\'s own modifier: a variant for each combination, picked by the app
   const key = variantFor(pack, { 'app.icerom.shelf': 'list', scheme: 'light' })!;
   assert.deepEqual([pack.variants.default, pack.variants[key]].map((v) => v['radius.card'].value.value), [12, 4]);
   for (const id of RECEIVERS) assert.equal(lines(report(id, 'trusted', app(id)), 'context')['app.icerom.shelf'], 'applied', id);
+});
+
+test('the fit report marks effects and scripted actions as provisional, and nothing else', () => {
+  for (const trust of ['trusted', 'untrusted'] as const) {
+    const items = report('web', trust, app('web')).items as any[];
+    assert.ok(items.some((i) => i.kind === 'effect') && items.some((i) => i.kind === 'action') && items.some((i) => i.kind === 'animation'));
+    for (const i of items) assert.equal(i.provisional, ['effect', 'action'].includes(i.kind) ? true : undefined, `${i.kind} ${i.id}`);
+  }
+});
+
+test('a provisional family is drawn only in the version the pack uses; any other family also by a newer receiver', () => {
+  const made = (families: Record<string, number>) => { const d = structuredClone(pack); Object.assign(d.coverage.families, families); d.hash = packHash(d); return d; };
+  const by = (doc: any, capabilities: Record<string, number>) => { const web = declared('web'); return fitReport(doc, { ...web, capabilities: { ...web.capabilities, ...capabilities } }, { trust: 'trusted', profile: app('web') }) as any; };
+  const same = lines(by(pack, {}), 'effect', 'action'), gives = `adapted, fallback ${RISE}`;
+  const fallback = { [`${E}depth`]: gives, [`${E}panel`]: gives, [`${E}sheen`]: gives, [`${E}scanlines`]: 'declined', welcome: 'declined', 'quiet-game': 'declined' };
+  const v = (n: number) => ({ effects: n, 'scripted-actions': n });
+  assert.deepEqual(lines(by(made(v(2)), v(2)), 'effect', 'action'), same, 'the same version, whatever the registry has');
+  assert.deepEqual(lines(by(pack, v(2)), 'effect', 'action'), fallback, 'an old pack on a new receiver');
+  assert.deepEqual(lines(by(made(v(2)), {}), 'effect', 'action'), fallback, 'a new pack on an old receiver');
+  assert.match(by(pack, v(2)).items.find((i: any) => i.id === 'welcome').why, /the pack uses version 1 of scripted-actions and the web receiver follows version 2/);
+  assert.equal(lines(by(pack, { animations: 2 }), 'animation')[RISE], 'applied', 'a settled family only grows');
+  assert.equal(lines(by(made({ animations: 2 }), {}), 'animation')[RISE], 'declined');
+  assert.equal(untrustedView(made(v(2))), untrustedView(pack), 'trust is all that holds an untrusted pack back');
 });

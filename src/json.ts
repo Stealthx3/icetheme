@@ -2,14 +2,15 @@
 // Strict JSON for compiled packs and pack sources. JSON.parse keeps the last of two members with the same
 // name, while other parsers keep the first, so one document could mean two things to two readers. The
 // canonical hash is taken over the parsed value, so such a document must be refused, not resolved. This
-// reader also refuses lone surrogates (RFC 8785 can't serialise them) and nesting past MAX_JSON_DEPTH.
+// reader also refuses lone surrogates and numbers too large for a double (RFC 8785 can't serialise either) and nesting past MAX_JSON_DEPTH.
 
 export const MAX_JSON_DEPTH = 32;
-/** Too deep to walk safely, or a string a canonical hash cannot hold (a lone surrogate). Iterative, so it cannot overflow. */
+/** Too deep to walk safely, or a value a canonical hash cannot hold (a lone surrogate, a number read as infinite). Iterative, so it cannot overflow. */
 export function shapeProblem(root: unknown): string | null {
   const stack: [unknown, number][] = [[root, 0]];
   while (stack.length) {
     const [v, d] = stack.pop()!;
+    if (typeof v === 'number' && !Number.isFinite(v)) return 'a number is too large for a double';
     if (typeof v === 'string') { if (!v.isWellFormed()) return 'a string holds a lone surrogate'; continue; }
     if (!v || typeof v !== 'object') continue;
     if (d > MAX_JSON_DEPTH) return `nested deeper than ${MAX_JSON_DEPTH} levels`;

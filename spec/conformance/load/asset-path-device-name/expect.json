@@ -1,1 +1,1 @@
-{"refuses":["schema"],"why":"An asset path that is a Windows device name (hash recomputed)","since":"0.2"}
+{"refuses":["schema"],"why":"An asset path that is a Windows device name (hash recomputed)","make":[{"from":"preview/layout.svg","to":"preview/con.svg"}],"since":"0.2"}

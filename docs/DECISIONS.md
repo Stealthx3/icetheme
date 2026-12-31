@@ -268,3 +268,22 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
   - **The sanitizing cases** need an operation in the harness protocol (`sanitize`), because a bad file is declined and doesn't refuse the pack. It is provisional, as `lengths` and `colors` are.
 
   — _why:_ each new pattern left the next gap
+- **2026-12-31** · decision · The conformance suite after its review (icetheme#28; rulings of the coordinating session, the owner's veto is open):
+  - **`rec2020`:** CSS Color 4 §10.8 says gamma 2.40 in its drafts of 13 April and 17 December 2026, read in the drafts themselves. The code follows it, and R4 names the draft of 17 December for all conversions. All eleven spaces that use the draft's sample code were compared with a version typed from it separately and agree. The suite holds no `rec2020` colour, because a curve that changed this year has no place in answers that can't be corrected; an `a98-rgb` one stands in.
+  - **Rule ids:** exactly the right one. `allows` in `expect.json` names an exception with its reason; nine cases have one (the list by claude).
+  - **`since`** is written by hand, for vectors too. A test compares it with 0.1's frozen schema and hashes, not with the compiler's checks.
+  - **After the freeze:** what joins the suite raises its version, new vectors get a new file, and CI compares the list with the commit before (`scripts/freeze.mjs`), so changing a case and its line together fails.
+  - **Protocol 1** gains `receiver` in `lengths` and `colors`, "ignore members you don't know", and the `error` answer.
+  - **`files: false`** only from `web`. The runner checks each file against `suite.json` before it asks anything, and shuffles the order.
+  - **Strict JSON** also refuses a number too large for a double (by claude): the vector `1e400` needed a rule, and such a pack has no hash anyway.
+
+  — _why:_ after the freeze a wrong answer can only be withdrawn, and a receiver that names every rule or skips a check would have passed
+- **2026-12-31** · decision · Effects and scripted actions are provisional in 0.2, until one app uses them (coordinating session, on the example pack's points 6 to 10; the owner's veto is open). Frozen all the same: the schema's caps, R2's references, trust, fallbacks and reduced motion, and that a receiver may decline them. Animations are frozen, with the rule that they are the same in every mode. A receiver says which version it follows with the family version it already declares, which a change to a provisional part raises, so no new field was needed (by claude).
+
+  — _why:_ no app draws or runs them yet, so nobody has tried where an effect shows or how steps follow each other
+- **2026-12-31** · decision · After the review of icetheme#35 (coordinating session; the owner's veto is open):
+  - **A provisional family is drawn only in the version the pack uses.** For any other, higher or lower, a receiver applies the fallback, because the same name may mean something else there. _By claude:_ "one the receiver implements" became "the version the receiver declares", since a declaration holds one version for each family and a fit report can only be judged against that.
+  - **Every number becomes the nearest double:** one too small becomes 0, and one that would round to infinity refuses the pack.
+  - **An overlay may lack a colour,** and the receiver converts it itself.
+  - **`spec-unsupported` is asked only from 0.2 on,** because 0.1's standard names no rule ids and stays as it is.
+  - **The runner needs Linux or macOS.** A case whose files can't be written fails instead of ending the run.

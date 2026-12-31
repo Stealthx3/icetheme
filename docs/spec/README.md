@@ -45,6 +45,40 @@ The spec is the pack format, the compiled-pack and fit-report formats, the polic
 - **Explanatory:** the reference pages below and the [guide](guide.md). Where they disagree with the normative files, the normative files win; report the difference.
 - **Checked by:** `npm run validate` (schemas compile; spec data agrees with itself; every sample is accepted or refused with the expected rule ids).
 
+## Versions and corrections
+
+Three things are frozen, each with a version of its own. `spec/frozen.json` holds the SHA-256 of every file of the spec and the policy, `spec/conformance/suite.json` of every case.
+
+| Frozen | Files |
+| --- | --- |
+| **The spec** | `spec/schema/` (with the older versions in `spec/schema/frozen/`), `spec/roles.json`, `spec/vocabulary.json`, `spec/registry/capabilities.json`, `spec/receiver-standard.md` |
+| **The policy** | `policy/icetheme-policy.json` |
+| **The conformance suite** | `spec/conformance/`, `spec/samples/compiled/` |
+
+These may change at any time: the compiler, these pages and the guide, the examples, the sample packs that are sources, and the tests.
+
+**What CI refuses** (`node scripts/freeze.mjs --base <commit before>`):
+
+- a frozen file that changed, went or joined, unless a new version is recorded;
+- a changed or removed record of a version, so rewriting the list together with the file doesn't help;
+- a suite whose cases were added or withdrawn under the same version, or whose version went back;
+- a policy that changed under the same version;
+- work on the next minor without a frozen copy of this one's compiled-pack schema.
+
+**How a mistake is corrected:**
+
+| The mistake | The correction |
+| --- | --- |
+| Words or a schema that are unclear, or that contradict what the reference code and the suite do | **A patch, 0.2.1.** Every pack, profile and receiver that was right under 0.2.0 stays right, and every pack draws the same. |
+| Something is missing or should work differently: a new name, member, value or rule, or anything a 0.2 receiver would refuse or draw otherwise | **The next minor, 0.3.** Its first change copies 0.2's schemas into `spec/schema/frozen/`, so 0.2 packs still load by 0.2's rules. |
+| A provisional part (effects, scripted actions: receiver standard §2) turns out wrong when the first app uses it | **The next minor,** without counting as a break. The family's version in the registry goes up. |
+| A limit in the policy is too loose | **A patch of the policy.** A receiver may be stricter at any time, never looser. |
+| A hole in security that only a stricter schema or rule closes | **A patch of the spec as an exception,** with the owner's yes and a list of what is refused from then on. |
+| A case of the suite is wrong | **A new version of the suite, 1.1.0.** The case stays in place, `withdrawn` in `suite.json` names it with the reason, and nobody is asked it any more. A corrected case gets a new name. |
+| The compiler is wrong, and the spec isn't | A new version of the compiler. The spec stays. |
+
+A patch changes nothing a pack needs, so packs keep the stamp `0.2.0`, and receivers compare only the minor. To record a version: `node scripts/freeze.mjs --record spec=0.2.1`, or `policy=0.2.1`.
+
 ## Spec items
 
 A spec item counts as done for 1.0 only when its reference page, guide section and conformance tests exist (plan §6.4). For 0.1, every item has a reference page and a started guide section; conformance is samples plus `npm run validate` until the receivers' harnesses (Phase 4).

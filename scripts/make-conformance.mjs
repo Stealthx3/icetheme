@@ -10,7 +10,8 @@
 //   sanitize/<case>/  a pack with many small SVGs or style sheets, of which a receiver declines some (R7)
 //   suite.json        the suite's version, and the SHA-256 of every file in it
 // The cases are made from the minimal and full samples' compiled packs. While the suite's version is a draft, it
-// follows the compiler. After that its files never change: a run adds the cases that are new and touches no other.
+// follows the compiler. After that its files never change: a run adds the cases and vectors that are new, raises the
+// version (1.0.0 to 1.1.0) and touches no other. New vectors go into a file of their own, jcs-vectors-<version>.json.
 // Usage: node scripts/make-conformance.mjs [--out <dir>]   (default spec/conformance; tests use --out)
 import fs from 'node:fs';
 import os from 'node:os';
@@ -21,8 +22,7 @@ import { compile } from '../dist/src/compile.js';
 import { directorySource } from '../dist/src/source.js';
 import { canonicalize } from '../dist/src/jcs.js';
 import { packHash } from '../dist/src/hash.js';
-import { verifyCompiledBytes } from '../dist/src/fit.js';
-import { SPEC_VERSION, SPEC_MINORS } from '../dist/src/spec.js';
+import { SPEC_VERSION } from '../dist/src/spec.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outAt = process.argv.indexOf('--out');
@@ -39,9 +39,13 @@ const numberBits = ['0000000000000000', '8000000000000000', '0000000000000001', 
   '41b3de4355555554', '41b3de4355555555', '41b3de4355555556', '41b3de4355555557', 'becbf647612f3696', '43143ff3c1cb0959'];
 const extraNumbers = [0.1, 0.2, 0.30000000000000004, 1, 10, 100, 1e20, 1e21, 1.5e-6, 1e-6, 1e-7, 123456789.125, 0.1765, 0.8431, 220, -0.5, 2 ** 53, 2 ** 53 + 2, 4.35, 0.07];
 const vectors = [];
-const add = (id, json, note) => { const v = JSON.parse(json); const c = canonicalize(v); vectors.push({ id, json, canonical: c, sha256: sha(c), ...(note ? { note } : {}) }); };
+const add = (id, json, note, since) => { const v = JSON.parse(json); const c = canonicalize(v); vectors.push({ id, json, canonical: c, sha256: sha(c), ...(since ? { since } : {}), ...(note ? { note } : {}) }); };
 numberBits.forEach((b) => { const x = f64(b); add(`number-${b}`, Object.is(x, -0) ? '-0.0' : x.toPrecision(17), 'RFC 8785 Appendix B; the input has 17 significant digits, the output is the shortest form'); });
 extraNumbers.forEach((x, i) => add(`number-extra-${i + 1}`, x.toPrecision(17)));
+vectors.push({ id: 'number-too-large', json: '1e400', refuse: true, note: 'RFC 8785 §3.2.2.3: a number no double can hold has no canonical form' });
+add('number-beyond-2-53', '9007199254740993', 'Numbers are doubles, so an integer above 2^53 becomes the nearest one; a reader that keeps 64-bit integers gets another hash');
+add('number-too-small', '[1e-400, -1e-400]', 'A number too small for a double is 0, as in most parsers; some refuse it (receiver standard R2)', '0.2');
+add('number-many-digits', '[1.00000000000000011102230246251565404236316680908203125, 1.00000000000000011102230246251565404236316680908203126]', 'Every digit counts: the first lies exactly half way between two doubles and goes to the even one, the second just above it; a reader that stops after 17 or so digits gets 1 for both (receiver standard R2)', '0.2');
 add('number-exponent-forms', '[1E2, 1e+2, 1.0e2, 100.00, 0.01e4]');
 add('string-escapes', '"\\u20ac$\\u000F\\u000aA\'\\u0042\\u0022\\u005c\\\\\\"\\/"', 'RFC 8785 §3.2.2.2');
 add('string-controls', JSON.stringify(Array.from({ length: 32 }, (_, i) => String.fromCharCode(i)).join('') + '\u007f\u0080\u2028\u2029'));
@@ -57,19 +61,26 @@ const refusedJson = [
 ];
 for (const [id, json] of refusedJson) vectors.push({ id, json, refuse: true, note: 'RFC 8785 can\'t serialise a lone surrogate; refuse' });
 add('nesting-33-open', '['.repeat(33) + ']'.repeat(33), 'The deepest a document may nest: the outermost array is at depth 0, the innermost at depth 32');
-vectors.push({ id: 'nesting-34-open', json: '['.repeat(34) + ']'.repeat(34), refuse: true, note: 'One level more than a document may nest (receiver standard R2)' });
-fs.writeFileSync(path.join(OUT, 'jcs-vectors.json'), `${JSON.stringify({ format: 'icetheme-conformance-jcs', note: 'Each `json` is a JSON text. Parse it, canonicalize it (RFC 8785), and compare with `canonical` and, as SHA-256 over its UTF-8 bytes, with `sha256`. A vector with `refuse` must be refused: strict JSON, as for a compiled pack (receiver standard R2).', vectors }, null, 1)}\n`);
+vectors.push({ id: 'nesting-34-open', json: '['.repeat(34) + ']'.repeat(34), refuse: true, since: '0.2', note: 'One level more than a document may nest (receiver standard R2)' });
+const writeVectors = (name, vectors) => fs.writeFileSync(path.join(OUT, name), `${JSON.stringify({ format: 'icetheme-conformance-jcs', note: 'Each `json` is a JSON text. Parse it, canonicalize it (RFC 8785), and compare with `canonical` and, as SHA-256 over its UTF-8 bytes, with `sha256`. A vector with `refuse` must be refused: strict JSON, as for a compiled pack (receiver standard R2).', vectors }, null, 1)}\n`);
 
 // ---------- load cases ----------
 const write = (dir, rel, data) => { const f = path.join(dir, ...rel.split('/')); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, data); };
+/**
+ * The load cases spec 0.1 settles, by its schema (spec/schema/frozen/compiled-pack.0.1.schema.json), the document's
+ * hash or an asset's. Listed by hand from 0.1's text, not asked of the compiler, which the suite is there to test.
+ * Strict JSON, the sizes and numbers of assets, links, and every rule of 0.2 are for receivers that declare 0.2.
+ */
+const SETTLED_BY_0_1 = new Set(['ok-minimal', 'ok-full', 'not-json', 'array-root', 'wrong-format', 'missing-hash', 'missing-variants', 'no-variants', 'bad-variant-key', 'unknown-property', 'hash-malformed', 'newline-hash',
+  'hash-mismatch', 'asset-missing', 'asset-changed', 'css-modifier-name', 'css-context-name', 'css-relative-unit', 'css-token-path', 'newline-token-path', 'newline-context-name',
+  'token-untyped', 'token-unknown-type', 'token-extra-member', 'relative-on-number', 'coverage-given-in-0.1']);
 const caseDir = (id) => path.join(OUT, 'load', id);
 function emit(id, base, { doc, text, bytes, expect, rehash = true, compact = false, assets = true, extra = [], dir = caseDir(id) }) {
   let d = doc ? structuredClone(doc) : null;
   if (d && rehash) d.hash = packHash(d);
   const data = bytes ?? Buffer.from(text ?? `${compact ? JSON.stringify(d) : JSON.stringify(d, null, 1)}\n`, 'utf8');
-  // `since`: a case 0.1's own rules don't settle the same way, so a receiver that declares only 0.1 isn't asked
-  const rules = (specs) => JSON.stringify([...new Set(verifyCompiledBytes(data, undefined, specs).problems.map((p) => p.rule))]);
-  if (!expect.since && rules(['0.1']) !== rules(SPEC_MINORS)) expect = { ...expect, since: '0.2' };
+  // `since`: a receiver that declares only 0.1 is asked no more than 0.1's own rules settle
+  if (!expect.since && !SETTLED_BY_0_1.has(id)) expect = { ...expect, since: '0.2' };
   write(dir, 'compiled.json', data);
   if (assets) for (const [rel, buf] of [...base.files, ...extra]) write(dir, rel, buf);
   write(dir, 'expect.json', `${JSON.stringify(expect)}\n`);
@@ -84,7 +95,8 @@ const mutate2 = (fn) => mutate((d) => {
   d.coverage.given = { web: own, qml: own, compose: own };
   fn(d);
 });
-const refuses = (rule, why) => ({ refuses: [rule], why });
+/** Refused by exactly this rule. `allows` names another a right receiver may report as well, with the reason. */
+const refuses = (rule, why, allows) => ({ refuses: [rule], ...(allows ? { allows } : {}), why });
 
 emit('ok-minimal', minimal, { doc: M, rehash: false, expect: { accepts: true, why: 'The minimal sample, as compiled' } });
 emit('ok-full', full, { doc: full.compiled, rehash: false, expect: { accepts: true, why: 'The full sample, as compiled: fonts, sounds, animations, actions and extensions' } });
@@ -96,22 +108,21 @@ emit('not-json', minimal, { text: good.slice(0, good.length / 2), expect: refuse
   emit('not-utf8', minimal, { bytes: Buffer.concat([Buffer.from(before), Buffer.from([0xff]), Buffer.from(after)]), expect: refuses('schema', "A byte in the pack's name that is not UTF-8 (the hash is right for a reader that replaces it)") });
 }
 emit('byte-order-mark', minimal, { bytes: Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(good)]), expect: refuses('schema', 'Starts with a UTF-8 byte-order mark') });
-emit('array-root', minimal, { text: `[${good}]`, expect: refuses('schema', 'The document is an array, not an object') });
+emit('array-root', minimal, { text: `[${good}]`, expect: refuses('schema', 'The document is an array, not an object', { integrity: 'an array has no `hash` and no `spec`, and a receiver may compare its own with none' }) });
 emit('wrong-format', minimal, { doc: mutate((d) => { d.format = 'icetheme-pack'; }), expect: refuses('schema', '`format` is not icetheme-compiled (hash recomputed)') });
-emit('missing-hash', minimal, { doc: mutate((d) => {}), rehash: false, text: JSON.stringify((({ hash, ...r }) => r)(M)), expect: refuses('schema', 'No `hash`') });
+emit('missing-hash', minimal, { doc: mutate((d) => {}), rehash: false, text: JSON.stringify((({ hash, ...r }) => r)(M)), expect: refuses('schema', 'No `hash`', { integrity: 'a receiver that goes on compares its own hash with none' }) });
 emit('missing-variants', minimal, { doc: mutate((d) => { delete d.variants; }), expect: refuses('schema', 'No `variants` (hash recomputed)') });
 emit('no-variants', minimal, { doc: mutate((d) => { d.variants = {}; }), expect: refuses('schema', '`variants` is empty (hash recomputed)') });
 emit('bad-variant-key', minimal, { doc: mutate((d) => { d.variants = { Default: d.variants.default }; }), expect: refuses('schema', 'A variant key that is neither `default` nor `modifier=context` (hash recomputed)') });
 emit('token-wrong-shape', minimal, { doc: mutate((d) => { d.variants.default['color.text'] = { type: 'color', value: '#ffffff' }; }), expect: refuses('schema', 'A colour token whose value is a string, not a colour object (hash recomputed)') });
 emit('unknown-property', minimal, { doc: mutate((d) => { d.script = 'alert(1)'; }), expect: refuses('schema', 'A top-level member the schema does not have (hash recomputed)') });
-emit('hash-malformed', minimal, { doc: mutate((d) => { d.hash = 'md5:0123456789abcdef'; }), rehash: false, expect: refuses('schema', '`hash` is not sha256:<64 hex>') });
+emit('hash-malformed', minimal, { doc: mutate((d) => { d.hash = 'md5:0123456789abcdef'; }), rehash: false, expect: refuses('schema', '`hash` is not sha256:<64 hex>', { integrity: 'a receiver that goes on finds another hash' }) });
 emit('duplicate-name', minimal, { text: good.replace('"format":"icetheme-compiled"', '"format":"icetheme-compiled","format":"icetheme-compiled"'), expect: refuses('schema', '`format` appears twice with one value, so the pack is good for a reader that keeps the first and for one that keeps the last') });
 emit('duplicate-escaped-name', minimal, { text: good.replace('"format":"icetheme-compiled"', '"format":"icetheme-compiled","\\u0066ormat":"icetheme-compiled"'), expect: refuses('schema', '`format` appears twice, once escaped') });
-emit('lone-surrogate', minimal, { text: good.replace(`"name":${JSON.stringify(M.pack.name)}`, '"name":"x\\ud800"'), expect: refuses('schema', 'A lone surrogate, which no canonical hash can hold') });
-emit('too-deep', minimal, { text: good.replace('"format":"icetheme-compiled"', `"format":"icetheme-compiled","checks":${'['.repeat(20000)}${']'.repeat(20000)}`).replace(/,"checks":\[\](?=[,}])/, ''), expect: refuses('schema', 'Nested 20,000 levels deep, which a reader that calls itself for each level may not survive (the vectors nesting-33-open and nesting-34-open test where the limit lies)') });
-emit('spec-unsupported', minimal, { doc: mutate((d) => { d.spec = '9.0.0'; }), expect: refuses('integrity', 'Written for spec 9.0 (hash recomputed)') });
+emit('lone-surrogate', minimal, { text: good.replace(`"name":${JSON.stringify(M.pack.name)}`, '"name":"x\\ud800"'), expect: refuses('schema', 'A lone surrogate, which no canonical hash can hold', { integrity: 'no hash can be right for it' }) });
+emit('too-deep', minimal, { text: good.replace('"format":"icetheme-compiled"', `"format":"icetheme-compiled","checks":${'['.repeat(20000)}${']'.repeat(20000)}`).replace(/,"checks":\[\](?=[,}])/, ''), expect: refuses('schema', 'Nested 20,000 levels deep, which a reader that calls itself for each level may not survive (the vectors nesting-33-open and nesting-34-open test where the limit lies)', { integrity: 'the hash is the one from before the nesting was added' }) });
+emit('spec-unsupported', minimal, { doc: mutate((d) => { d.spec = '9.0.0'; }), expect: refuses('integrity', 'Written for spec 9.0 (hash recomputed)', { schema: 'the schema of every minor names the stamps it takes' }) });
 emit('hash-mismatch', minimal, { doc: mutate((d) => { d.variants.default['color.text'].value.components = [1, 0, 0]; d.variants.default['color.text'].value.hex = '#ff0000'; }), rehash: false, expect: refuses('integrity', 'A value changed after compiling; the hash no longer matches') });
-emit('asset-traversal', minimal, { doc: mutate((d) => { d.preview.layout.path = '../ok-minimal/preview/layout.svg'; }), expect: refuses('schema', 'An asset path that leaves the pack (hash recomputed)') });
 emit('asset-missing', minimal, { doc: mutate((d) => { d.preview.layout.path = 'preview/missing.svg'; }), expect: refuses('integrity', 'An asset the pack names is not there (hash recomputed)') });
 emit('asset-changed', minimal, { doc: M, rehash: false, expect: refuses('integrity', 'One byte of an asset changed after compiling: its size is right, its SHA-256 is not') });
 { const f = path.join(caseDir('asset-changed'), 'preview/layout.svg'), b = fs.readFileSync(f), at = b.findIndex((c) => c === 0x31); b[at] = 0x32; fs.writeFileSync(f, b); }
@@ -145,11 +156,24 @@ bad('token-unknown-type', withToken({ type: 'script', value: 'x' }), 'A token ty
 bad('token-extra-member', withToken({ type: 'number', value: 1, note: 'x' }), 'A token with a member the schema does not have');
 bad('token-reference', withToken({ type: 'color', value: '{color.text}' }), 'A reference the compiler should have resolved');
 bad('relative-on-number', withToken({ type: 'number', value: 1, relative: { value: 1, unit: 'em' } }), 'A relative length on a token that is not a dimension');
+{ // the hash is one a reader would find that takes the number for infinity and writes it as JavaScript does, `null`
+  const d = withToken({ type: 'number', value: null }), text = JSON.stringify({ ...d, hash: packHash(d) }).replace('"value":null', '"value":1e400');
+  emit('number-too-large', minimal, { text, expect: refuses('schema', 'A token whose number no double can hold', { integrity: 'no hash can be right for it' }) });
+}
 bad('gradient-one-stop', withToken({ type: 'gradient', value: [{ color: black, position: 0 }] }), 'A gradient with a single stop');
 // asset paths and sizes
 const layout = (fn) => mutate((d) => fn(d.preview.layout));
-for (const [id, rel, why] of [['absolute', '/etc/hostname', 'An absolute asset path'], ['url', 'https://example.com/layout.svg', 'An asset path that is a URL'], ['backslash', 'preview\\layout.svg', 'An asset path with a backslash'],
-  ['dot-segment', 'preview/./layout.svg', 'An asset path with a dot segment'], ['device-name', 'preview/con.svg', 'An asset path that is a Windows device name'], ['uppercase', 'preview/Layout.svg', 'An asset path with a capital, which some file systems do not tell apart']]) bad(`asset-path-${id}`, layout((a) => { a.path = rel; }), why);
+// The right file lies where a receiver without the path rule would look, so nothing but the rule refuses these. A
+// receiver that reads only inside the pack may say as well that it finds no such file.
+const OUTSIDE = { integrity: "a receiver that looks only among the pack's files doesn't find it either" };
+const badPath = (id, rel, why, allows) => bad(id, layout((a) => { a.path = rel; }), why, 'schema', { ...(allows ? { allows } : {}), make: [{ from: M.preview.layout.path, to: rel }] });
+badPath('asset-traversal', '../layout.svg', 'An asset path that leaves the pack', OUTSIDE);
+badPath('asset-path-absolute', '/etc/hostname', 'An absolute asset path', OUTSIDE);
+badPath('asset-path-url', 'https://example.com/layout.svg', 'An asset path that is a URL', OUTSIDE);
+badPath('asset-path-backslash', 'preview\\layout.svg', 'An asset path with a backslash');
+badPath('asset-path-device-name', 'preview/con.svg', 'An asset path that is a Windows device name');
+badPath('asset-path-uppercase', 'preview/Layout.svg', 'An asset path with a capital, which some file systems do not tell apart');
+bad('asset-path-dot-segment', layout((a) => { a.path = 'preview/./layout.svg'; }), 'An asset path with a dot segment', 'schema', { allows: OUTSIDE });
 bad('asset-size-wrong', layout((a) => { a.bytes += 1; }), 'An asset whose size is not the one its entry gives', 'integrity');
 // Every file is there with the size and hash its entry gives, so only the limit can refuse the pack. The runner makes
 // the files: `make` copies `from` to `to` (n from 1 to `count` in place of `{n}`), padded with spaces to `padTo` bytes.
@@ -167,17 +191,21 @@ const NL = '\n';
 bad('newline-pack-id', mutate((d) => { d.pack.id += NL; }), 'A pack id that ends in a line feed');
 bad('newline-token-path', mutate((d) => { d.variants.default[`app.icerom.x${NL}`] = { type: 'number', value: 1 }; }), 'A token path that ends in a line feed');
 bad('newline-context-name', mutate((d) => second(d, 'preset', `two${NL}`)), 'A context name that ends in a line feed');
-bad('newline-asset-path', layout((a) => { a.path += NL; }), 'An asset path that ends in a line feed');
-emit('newline-hash', minimal, { doc: mutate((d) => { d.hash += NL; }), rehash: false, expect: refuses('schema', 'The right hash with a line feed after it') });
+badPath('newline-asset-path', `${LAYOUT}${NL}`, 'An asset path that ends in a line feed');
+emit('newline-hash', minimal, { doc: mutate((d) => { d.hash += NL; }), rehash: false, expect: refuses('schema', 'The right hash with a line feed after it', { integrity: 'a receiver that goes on finds another hash' }) });
 // names that lead nowhere, and variants (R2, R4)
 const loose = (id, doc, why) => bad(id, doc, why, 'schema', { since: '0.2' });
 const slide = [{ offset: 0, translateX: px(20) }, { offset: 1, translateX: px(0) }];
 loose('reduced-missing', moving({ a: animation({ reduced: 'gone' }) }), 'An animation whose reduced alternative is not in the pack');
 loose('reduced-moves', moving({ a: animation({ keyframes: slide, reduced: 'b' }), b: animation({ keyframes: slide }) }), 'An animation whose reduced alternative moves too');
+for (const [id, member, what] of [['down', { translateY: px(20) }, 'moves down'], ['scaled', { scale: 0.5 }, 'changes size'], ['turned', { rotate: 90 }, 'turns']])
+  loose(`reduced-moves-${id}`, moving({ a: animation({ keyframes: slide, reduced: 'b' }), b: animation({ keyframes: [{ offset: 0, ...member }, { offset: 1 }] }) }), `An animation whose reduced alternative ${what}`);
 loose('animation-named-none', moving({ none: animation() }), 'An animation called `none`, the word for no alternative');
 loose('effect-named-none', moving({}, { none: effect() }), 'An effect called `none`, the word for no fallback');
 loose('fallback-missing', moving({}, { a: effect({ fallback: 'gone' }) }), 'An effect whose fallback is not in the pack');
 loose('fallback-circular', moving({}, { a: effect({ fallback: 'b' }), b: effect({ fallback: 'a' }) }), 'Two effects that fall back to each other');
+loose('fallback-circular-later', moving({}, { a: effect({ fallback: 'b' }), b: effect({ fallback: 'c' }), c: effect({ fallback: 'b' }) }), 'An effect that leads into a circle it is not part of');
+loose('fallback-circular-shared-id', moving({ b: animation() }, { a: effect({ fallback: 'b' }), b: effect({ fallback: 'a' }) }), 'Two effects that fall back to each other, one with the id of an animation too: an id is an effect first');
 loose('action-animation-missing', mutate((d) => { d.actions = [{ id: 'hello', on: { trigger: 'screen.open' }, steps: [{ 'play-animation': { animation: '{gone}', target: 'header' } }] }]; }), 'An action that plays an animation that is not in the pack');
 const MODES = { scheme: { contexts: ['dark', 'light'], default: 'dark' }, preset: { contexts: ['default', 'high-contrast'], default: 'default' } };
 const KEYS = ['default', 'scheme=light', 'preset=high-contrast', 'scheme=light,preset=high-contrast'];
@@ -225,6 +253,7 @@ fine('ok-cap-variants', grid([64]), '64 variants, the most a pack may have, from
 emit('cap-variants', minimal, { doc: grid([5, 13]), compact: true, expect: { ...refuses('schema', '65 variants, one over the cap, for every combination of two modifiers (hash recomputed)'), since: '0.2' } });
 // made by the runner in a temporary copy, since neither belongs in a repository
 emit('document-too-large', minimal, { doc: M, rehash: false, expect: { ...refuses('schema', 'Spaces after the document take it one byte over the 4 MiB limit; refused before it is read'), make: [{ from: 'compiled.json', to: 'compiled.json', padTo: 4194305 }] } });
+emit('asset-folder-linked', minimal, { doc: M, rehash: false, expect: { ...refuses('integrity', 'An asset in a folder that is a symbolic link to one outside the pack, with the right content'), link: 'preview' } });
 emit('asset-linked', minimal, { doc: M, rehash: false, expect: { ...refuses('integrity', 'An asset that is a symbolic link to a file outside the pack, with the right content'), link: 'preview/layout.svg' } });
 // what 0.2 adds, used well
 const licence = Buffer.from('A licence text.\n');
@@ -241,6 +270,10 @@ bad('cap-coverage-given', mutate2((d) => { d.coverage.given.web = contexts(1025)
 bad('coverage-given-in-0.1', mutate((d) => { d.coverage.given = { web: [], qml: [], compose: [] }; }), 'A pack stamped 0.1 with a member only 0.2 has');
 bad('asset-media-wrong', layout((a) => { a.media = 'text/css'; }), 'An SVG whose entry calls it a style sheet');
 bad('role-wrong-type', mutate((d) => { d.variants.default['color.text'] = { type: 'number', value: 1 }; }), 'A shared colour role that holds a number');
+const percent = (value) => ({ type: 'dimension', value: px(8), relative: { value, unit: '%' } });
+bad('relative-percent-focus', mutate2((d) => { d.variants.default['size.focus.width'] = percent(50); }), 'A percentage on a length that is neither a radius nor one of an app', 'schema', { since: '0.2' });
+bad('radius-negative', mutate((d) => { d.variants.default['radius.card'] = { type: 'dimension', value: px(-1) }; }), 'A negative radius', 'schema', { since: '0.2' });
+bad('radius-negative-relative', mutate2((d) => { d.variants.default['radius.card'] = percent(-50); }), 'A negative relative radius', 'schema', { since: '0.2' });
 bad('option-unknown-value', mutate((d) => { d.options = { density: 'huge' }; }), "A shared option with a value the vocabulary doesn't have");
 
 // ---------- app profiles ----------
@@ -342,10 +375,22 @@ colors('components-decide', mutate((d) => { for (const [k, [value]] of Object.en
   [{ contexts: {}, colors: Object.fromEntries(Object.entries(DRAWN).map(([k, [, hex]]) => [`app.icerom.${k}`, hex])) }],
   "A colour's components are drawn, never its `hex`, which here names another colour or is missing; a component of `none` is 0");
 // converted, a channel of each is far outside 0 to 1, and a mapping that keeps the hue would move the others too
-const WIDE = { a: [{ colorSpace: 'display-p3', components: [0.2, 0.9, 0.3] }, '#00ea24'], b: [{ colorSpace: 'rec2020', components: [0.9, 0.5, 0.1] }, '#ff7a00'], c: [{ colorSpace: 'oklch', components: [0.7, 0.3, 150] }, '#00cb00'] };
+const WIDE = { a: [{ colorSpace: 'display-p3', components: [0.2, 0.9, 0.3] }, '#00ea24'], b: [{ colorSpace: 'a98-rgb', components: [0.1, 0.8, 0.4] }, '#00cd5e'], c: [{ colorSpace: 'oklch', components: [0.7, 0.3, 150] }, '#00cb00'], d: [{ colorSpace: 'prophoto-rgb', components: [0.2, 0.6, 0.3] }, '#00b84c'] };
 colors('outside-srgb', mutate((d) => { for (const [k, [value]] of Object.entries(WIDE)) d.variants.default[`app.icerom.${k}`] = color(value); }),
   [{ contexts: {}, colors: Object.fromEntries(Object.entries(WIDE).map(([k, [, hex]]) => [`app.icerom.${k}`, hex])) }],
   'A colour outside sRGB is converted, then each channel is limited to 0 to 1 on its own', { receiver: ['qml', 'compose'] });
+
+// each receiver has its own overlay here. One that never reads overlays, or reads another's, draws another colour
+const OVERLAID = { web: [srgb(1, 0, 0), '#ff0000'], qml: [srgb(0, 1, 0), '#00ff00'], compose: [srgb(0, 0, 1), '#0000ff'] };
+colors('overlay', mutate((d) => {
+  const base = d.variants.default;
+  d.modifiers = { scheme: S };
+  d.variants = { default: { ...base, 'color.background': color(srgb(0, 0, 0)), 'color.text': color(srgb(1, 1, 1)) }, 'scheme=light': { ...base, 'color.background': color(srgb(1, 1, 1)), 'color.text': color(srgb(0, 0, 0)) } };
+  d.overlays = Object.fromEntries(Object.entries(OVERLAID).map(([r, [value]]) => [r, { default: { 'color.background': color(value) } }]));
+}), [
+  ...Object.entries(OVERLAID).map(([receiver, [, hex]]) => ({ receiver, contexts: {}, colors: { 'color.background': hex, 'color.text': '#ffffff' } })),
+  background({ scheme: 'light' }, '#ffffff'),
+], "The receiver's own overlay lies over the variant, token by token; a variant it has no overlay for stays as it is");
 
 // ---------- what an SVG and extension CSS may contain (R7) ----------
 /**
@@ -358,27 +403,27 @@ function sanitize(id, { files, at, place, why, receiver }) {
   const listed = Object.fromEntries(files.map(([bad, , good], i) => [at(i + 1), { declines: bad !== null, why: bad ?? good }]));
   emit(id, minimal, { doc, extra, dir: path.join(OUT, 'sanitize', id), expect: { ...(receiver ? { receiver } : {}), since: '0.2', files: listed, why } });
 }
-const OUTSIDE = 'https://example.com/x', SVG_NS = 'xmlns="http://www.w3.org/2000/svg"', XLINK = 'xmlns:xlink="http://www.w3.org/1999/xlink"', XHTML = 'xmlns:h="http://www.w3.org/1999/xhtml"';
+const ELSEWHERE = 'https://example.com/x', SVG_NS = 'xmlns="http://www.w3.org/2000/svg"', XLINK = 'xmlns:xlink="http://www.w3.org/1999/xlink"', XHTML = 'xmlns:h="http://www.w3.org/1999/xhtml"';
 const svg = (body, more = '') => `<svg ${SVG_NS} viewBox="0 0 9 9"${more ? ` ${more}` : ''}>${body}</svg>\n`;
 const drawings = (id, files, why) => sanitize(id, { files, why, at: (n) => `assets/a${n}.svg`, place: (d, assets) => { d.slots = Object.fromEntries(assets.map((a, i) => [`app.icerom.a${i + 1}`, a])); } });
 drawings('svg-addresses', [
   [null, svg('<defs><linearGradient id="a"><stop offset="0"/></linearGradient></defs><rect fill="url(#a)" style="stroke:url( \'#a\' )"/><use href="#a"/><use xlink:href="#a"/>', XLINK), 'Every address is `#id`'],
-  ['An address in `href`', svg(`<use href="${OUTSIDE}#a"/>`)],
-  ['`xlink:href`', svg(`<use xlink:href="${OUTSIDE}#a"/>`, XLINK)],
-  ['The XLink namespace under another prefix', svg(`<use x:href="${OUTSIDE}#a"/>`, 'xmlns:x="http://www.w3.org/1999/xlink"')],
-  ['An `href` that a search for `href=` misses, since one stands in the attribute before it', svg(`<use id="href='#" href="${OUTSIDE}#a" class="'"/>`)],
+  ['An address in `href`', svg(`<use href="${ELSEWHERE}#a"/>`)],
+  ['`xlink:href`', svg(`<use xlink:href="${ELSEWHERE}#a"/>`, XLINK)],
+  ['The XLink namespace under another prefix', svg(`<use x:href="${ELSEWHERE}#a"/>`, 'xmlns:x="http://www.w3.org/1999/xlink"')],
+  ['An `href` that a search for `href=` misses, since one stands in the attribute before it', svg(`<use id="href='#" href="${ELSEWHERE}#a" class="'"/>`)],
   ['Backslashes, which a browser reads as slashes; `\\23` is no `#` here, since `href` is not CSS', svg('<use href="\\\\23.example.com/x#a"/>')],
   ['A character reference inside an address', svg('<use href="&#104;ttps://example.com/x#a"/>')],
-  ['An animation that sets `href`', svg(`<use href="#a"><set attributeName="href" to="${OUTSIDE}#a"/></use>`)],
-  ['An animation whose value is an address between two quotes: its values are split at `;` first', svg(`<rect><animate attributeName="fill" values="';url(${OUTSIDE}#a);'"/></rect>`)],
-  ['`url()` in an attribute', svg(`<rect fill="url(${OUTSIDE}#a)"/>`)],
-  ['`url()` never closed, which CSS closes at the end of the value', svg(`<rect fill="url(${OUTSIDE}#a"/>`)],
-  ['`url` with a CSS escape that a CR LF ends, as one line end', svg(`<rect fill="\\75&#13;&#10;rl(${OUTSIDE}#a)"/>`)],
-  ['`image-set()` in a style, whose address is a string', svg('', `style="background:image-set('${OUTSIDE}' 1x)"`)],
-  ['`url` in a style sheet, with a comment of the XML in the middle', svg(`<style>a{fill:ur<!-- -->l(${OUTSIDE})}</style>`)],
-  ['The same with CDATA', svg(`<style>a{fill:ur<![CDATA[l(${OUTSIDE})}]]></style>`)],
-  ['`@import` in a style sheet, with an escape', svg(`<style>@\\69mport "${OUTSIDE}";</style>`)],
-  ['`xml:base`, which moves every address', svg('<use href="#a"/>', `xml:base="${OUTSIDE}"`)],
+  ['An animation that sets `href`', svg(`<use href="#a"><set attributeName="href" to="${ELSEWHERE}#a"/></use>`)],
+  ['An animation whose value is an address between two quotes: its values are split at `;` first', svg(`<rect><animate attributeName="fill" values="';url(${ELSEWHERE}#a);'"/></rect>`)],
+  ['`url()` in an attribute', svg(`<rect fill="url(${ELSEWHERE}#a)"/>`)],
+  ['`url()` never closed, which CSS closes at the end of the value', svg(`<rect fill="url(${ELSEWHERE}#a"/>`)],
+  ['`url` with a CSS escape that a CR LF ends, as one line end', svg(`<rect fill="\\75&#13;&#10;rl(${ELSEWHERE}#a)"/>`)],
+  ['`image-set()` in a style, whose address is a string', svg('', `style="background:image-set('${ELSEWHERE}' 1x)"`)],
+  ['`url` in a style sheet, with a comment of the XML in the middle', svg(`<style>a{fill:ur<!-- -->l(${ELSEWHERE})}</style>`)],
+  ['The same with CDATA', svg(`<style>a{fill:ur<![CDATA[l(${ELSEWHERE})}]]></style>`)],
+  ['`@import` in a style sheet, with an escape', svg(`<style>@\\69mport "${ELSEWHERE}";</style>`)],
+  ['`xml:base`, which moves every address', svg('<use href="#a"/>', `xml:base="${ELSEWHERE}"`)],
   [null, svg('<style><![CDATA[ .a > .b { fill: url("#a") } ]]>@media (prefers-reduced-motion: reduce) { .a { animation: none } }</style><!-- https://example.com/x --><title>https://example.com/x</title><path id="a" class="a" d="M0 0h9v9z"/>'), 'An address in a comment or a title is text'],
 ], 'An SVG may only point into itself, however an address is written');
 drawings('svg-elements', [
@@ -386,41 +431,41 @@ drawings('svg-elements', [
   ['`<script>`', svg('<script>x()</script>')],
   ['An event attribute', svg('<rect onclick="x()"/>')],
   ['`<foreignObject>`, which holds HTML', svg('<foreignObject><p xmlns="http://www.w3.org/1999/xhtml">x</p></foreignObject>')],
-  ['`<image>`', svg(`<image href="${OUTSIDE}"/>`)],
-  ['An HTML element under a prefix', svg(`<h:img src="${OUTSIDE}"/>`, XHTML)],
-  ['An HTML element that reloads the page', svg(`<h:meta http-equiv="refresh" content="0;url=${OUTSIDE}"/>`, XHTML)],
-  ['An element nobody listed', svg(`<audio src="${OUTSIDE}"/>`)],
-  ['An attribute nobody listed', svg(`<rect src="${OUTSIDE}"/>`)],
+  ['`<image>`', svg(`<image href="${ELSEWHERE}"/>`)],
+  ['An HTML element under a prefix', svg(`<h:img src="${ELSEWHERE}"/>`, XHTML)],
+  ['An HTML element that reloads the page', svg(`<h:meta http-equiv="refresh" content="0;url=${ELSEWHERE}"/>`, XHTML)],
+  ['An element nobody listed', svg(`<audio src="${ELSEWHERE}"/>`)],
+  ['An attribute nobody listed', svg(`<rect src="${ELSEWHERE}"/>`)],
   ['Not an SVG: the root has another namespace', '<svg xmlns="http://www.w3.org/1999/xhtml"><rect/></svg>\n'],
 ], 'Only the elements, attributes and namespaces the policy lists');
 drawings('svg-xml', [
   [null, `\ufeff<?xml version="1.0" encoding="UTF-8"?>\n${svg('<rect/>')}`, 'A byte-order mark and a declaration are XML'],
-  ['A DTD with an entity', `<!DOCTYPE svg [<!ENTITY x "${OUTSIDE}">]>\n${svg('<text>&x;</text>')}`],
-  ['An XML style sheet', `<?xml-stylesheet href="${OUTSIDE}"?>\n${svg('')}`],
+  ['A DTD with an entity', `<!DOCTYPE svg [<!ENTITY x "${ELSEWHERE}">]>\n${svg('<text>&x;</text>')}`],
+  ['An XML style sheet', `<?xml-stylesheet href="${ELSEWHERE}"?>\n${svg('')}`],
   ['An encoding other than UTF-8', `<?xml version="1.0" encoding="utf-7"?>\n${svg('')}`],
-  ['An entity that only HTML knows', svg(`<style>&commat;import "${OUTSIDE}";</style>`)],
+  ['An entity that only HTML knows', svg(`<style>&commat;import "${ELSEWHERE}";</style>`)],
   ['A comment that HTML ends at once and XML does not', svg('<!--><script>x()</script>-->')],
   ['A comment that HTML ends at `--!>`', svg('<!-- --!><script>x()</script>-->')],
   ['Not well formed: an element never closed', `<svg ${SVG_NS}><rect>`],
-  ['Not well formed: an attribute twice', svg(`<use href="#a" href="${OUTSIDE}"/>`)],
+  ['Not well formed: an attribute twice', svg(`<use href="#a" href="${ELSEWHERE}"/>`)],
 ], 'Well-formed XML that an HTML parser reads the same way');
 const inCss = (id, files, why) => sanitize(id, { files, why, receiver: 'web', at: (n) => `extensions/web/a${n}.css`, place: (d, assets) => { d.extensions = { web: assets }; } });
 const OWN = '../../preview/layout.svg';
 inCss('css-addresses', [
   [null, `a{background:url(${OWN})}b{background:image-set("${OWN}" 1x);content:"https://example.com/x"}`, "The pack's own file, and an address that is only text"],
-  ['An address', `a{background:url(${OUTSIDE})}`],
-  ['An address in an open `url(`', `a{background:url(${OUTSIDE}`],
-  ['`/*` inside an unquoted `url()` starts no comment', `a{background:url(${OWN}/*)}b{background:url(${OUTSIDE})}/**/)}`],
-  ['A CR ends a string', `a{--x:"\r}b{background:url(${OUTSIDE})}c{--y:"}`],
-  ['A form feed ends a string', `a{--x:"\f}b{background:url(${OUTSIDE})}c{--y:"}`],
+  ['An address', `a{background:url(${ELSEWHERE})}`],
+  ['An address in an open `url(`', `a{background:url(${ELSEWHERE}`],
+  ['`/*` inside an unquoted `url()` starts no comment', `a{background:url(${OWN}/*)}b{background:url(${ELSEWHERE})}/**/)}`],
+  ['A CR ends a string', `a{--x:"\r}b{background:url(${ELSEWHERE})}c{--y:"}`],
+  ['A form feed ends a string', `a{--x:"\f}b{background:url(${ELSEWHERE})}c{--y:"}`],
   // the lone CR in the comment makes git take the file as it is; without one it would turn CR LF into LF
-  ['An escaped CR LF is one line end', `/*\r*/a{content:"\\\r\n";background:url(${OUTSIDE});--y:""}`],
-  ['A string as an address, in a function of its own', `a{background:image-set("${OUTSIDE}" 1x)}`],
-  ['An address in a custom property, put in with `var()`', `a{--u:"${OUTSIDE}";background:image-set(var(--u) 1x)}`],
-  ['Escaped brackets are part of a name and close nothing', `a{background:image-set(var(--\\)\\),"${OUTSIDE}") 1x)}`],
+  ['An escaped CR LF is one line end', `/*\r*/a{content:"\\\r\n";background:url(${ELSEWHERE});--y:""}`],
+  ['A string as an address, in a function of its own', `a{background:image-set("${ELSEWHERE}" 1x)}`],
+  ['An address in a custom property, put in with `var()`', `a{--u:"${ELSEWHERE}";background:image-set(var(--u) 1x)}`],
+  ['Escaped brackets are part of a name and close nothing', `a{background:image-set(var(--\\)\\),"${ELSEWHERE}") 1x)}`],
   ['Backslashes, which a browser reads as slashes', `a{background:url("\\\\\\\\example.com/../${OWN}")}`],
   ['A percent sign, which hides a step up', `a{background:url(%2e%2e/${OWN})}`],
-  ['`@import` with an escape', `@\\69mport "${OUTSIDE}";`],
+  ['`@import` with an escape', `@\\69mport "${ELSEWHERE}";`],
   ['A `data:` SVG that fails the SVG rules', `a{background:url("data:image/svg+xml,${encodeURIComponent(svg('<script>x()</script>').trim())}")}`],
   [null, `a{background:url("data:image/svg+xml,${encodeURIComponent(svg('<rect/>').trim())}")}`, 'A `data:` SVG that passes them'],
   ['A selector that reads what a user types', 'input[value^=a]{color:red}'],
@@ -431,16 +476,27 @@ inCss('css-addresses', [
 const list = (dir) => fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.relative(dir, path.join(e.parentPath, e.name)).split(path.sep).join('/')).sort();
 const suiteAt = path.join(TARGET, 'suite.json'), committed = path.join(ROOT, 'spec/conformance/suite.json');
 const previous = fs.existsSync(suiteAt) ? JSON.parse(fs.readFileSync(suiteAt, 'utf8')) : null;
-const { version } = previous ?? JSON.parse(fs.readFileSync(committed, 'utf8'));
+let { version } = previous ?? JSON.parse(fs.readFileSync(committed, 'utf8'));
 const fixed = previous && !version.includes('-') ? previous.files : {};
 const caseOf = (f) => f.split('/').slice(0, 3).join('/');
+const samples = path.join(ROOT, 'spec/samples/compiled');
 const taken = new Set(Object.keys(fixed).map(caseOf));
-if (!Object.keys(fixed).length) fs.rmSync(TARGET, { recursive: true, force: true });
+const frozen = Object.keys(fixed).length > 0;
+if (frozen) { // what joins a frozen suite raises its version, and new vectors get a file of their own
+  const known = new Set(Object.keys(fixed).filter((f) => /^conformance\/jcs-[^/]*\.json$/.test(f)).flatMap((f) => JSON.parse(fs.readFileSync(path.join(TARGET, f.slice('conformance/'.length)), 'utf8')).vectors.map((v) => v.id)));
+  const fresh = vectors.filter((v) => !known.has(v.id)), [major, minor] = version.split('.');
+  if (fresh.length || list(OUT).some((f) => !taken.has(caseOf(`conformance/${f}`))) || list(samples).some((f) => !fixed[`samples/compiled/${f}`])) version = `${major}.${Number(minor) + 1}.0`;
+  if (fresh.length) writeVectors(`jcs-vectors-${version}.json`, fresh);
+} else {
+  writeVectors('jcs-vectors.json', vectors);
+  // the folder is emptied, so it must be a suite
+  if (fs.existsSync(TARGET) && fs.readdirSync(TARGET).length && previous?.format !== 'icetheme-conformance-suite') { fs.rmSync(OUT, { recursive: true }); console.error(`make-conformance: ${TARGET} is not empty and holds no suite, so nothing was written there`); process.exit(2); }
+  fs.rmSync(TARGET, { recursive: true, force: true });
+}
 const made = list(OUT).filter((f) => !taken.has(caseOf(`conformance/${f}`)));
 for (const f of made) { fs.mkdirSync(path.dirname(path.join(TARGET, f)), { recursive: true }); fs.copyFileSync(path.join(OUT, f), path.join(TARGET, f)); }
-const samples = path.join(ROOT, 'spec/samples/compiled');
 const hashes = { ...Object.fromEntries([...made.map((f) => [`conformance/${f}`, path.join(TARGET, f)]), ...list(samples).map((f) => [`samples/compiled/${f}`, path.join(samples, f)])].map(([f, at]) => [f, sha(fs.readFileSync(at))])), ...fixed };
-write(TARGET, 'suite.json', `${JSON.stringify({ format: 'icetheme-conformance-suite', version, spec: '0.2', protocol: 1, note: 'The version is the suite\'s own. `files` holds the SHA-256 of every file, by its path in spec/; once the version is no draft, none of them changes and cases are only added.', files: Object.fromEntries(Object.entries(hashes).sort(([a], [b]) => (a < b ? -1 : 1))) }, null, 1)}\n`);
+write(TARGET, 'suite.json', `${JSON.stringify({ format: 'icetheme-conformance-suite', version, spec: '0.2', protocol: 1, note: 'The version is the suite\'s own. `files` holds the SHA-256 of every file, by its path in spec/; once the version is no draft, none of them changes, and cases that are added raise it. A case found wrong is named in `withdrawn` with the reason, and nobody is asked it any more.', ...(previous?.withdrawn ? { withdrawn: previous.withdrawn } : {}), files: Object.fromEntries(Object.entries(hashes).sort(([a], [b]) => (a < b ? -1 : 1))) }, null, 1)}\n`);
 fs.rmSync(OUT, { recursive: true, force: true });
 const count = (kind) => new Set(Object.keys(hashes).filter((f) => f.startsWith(`conformance/${kind}/`)).map(caseOf)).size;
-console.log(`conformance suite ${version}: ${vectors.length} JCS vectors, ${count('load')} load, ${count('profile')} profile, ${count('lengths')} length, ${count('colors')} colour and ${count('sanitize')} sanitizing cases -> ${path.relative(ROOT, TARGET) || TARGET}${Object.keys(fixed).length ? ` (${new Set(made.map((f) => caseOf(`conformance/${f}`))).size} added)` : ''}`);
+console.log(`conformance suite ${version}: ${vectors.length} JCS vectors, ${count('load')} load, ${count('profile')} profile, ${count('lengths')} length, ${count('colors')} colour and ${count('sanitize')} sanitizing cases -> ${path.relative(ROOT, TARGET) || TARGET}${frozen ? ` (${new Set(made.map((f) => caseOf(`conformance/${f}`))).size} added)` : ''}`);

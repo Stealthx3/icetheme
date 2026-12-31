@@ -14,7 +14,7 @@ import { modifiersOf, variantFor, referenceProblems, standInFor, lostParameters 
 
 export interface Problem { rule: string; message: string }
 type Status = 'applied' | 'adapted' | 'declined';
-export interface FitItem { kind: string; id: string; status: Status; how?: string; why?: string; missing?: string[]; family?: string; rule?: string }
+export interface FitItem { kind: string; id: string; status: Status; how?: string; why?: string; missing?: string[]; family?: string; rule?: string; provisional?: true }
 
 const minor = (v: string) => /^(\d+)\.(\d+)/.exec(v)?.slice(1, 3).join('.') ?? v;
 
@@ -218,7 +218,7 @@ export function fixedPairFindings(doc: any, receiverLike: ReceiverLike, profile:
  * It comes from the fit reports of a receiver that can do everything, so only trust is left to hold something back.
  */
 export function untrustedView(doc: any): string | null {
-  const capabilities = Object.fromEntries(registry.families.map((f) => [f.id, f.version]));
+  const capabilities = { ...Object.fromEntries(registry.families.map((f) => [f.id, f.version])), ...doc.coverage?.families };
   const effects = [...new Set(Object.values<any>(doc.effects ?? {}).map((x) => x.use))];
   const held = new Map<string, FitItem>();
   for (const id of ['web', 'qml', 'compose']) for (const i of fitReport(doc, { id, version: '0', spec: SPEC_MINORS, capabilities, effects }, { trust: 'untrusted' }).items as FitItem[]) if (i.rule === 'trust') held.set(`${i.kind} ${i.id}`, i);
@@ -234,14 +234,18 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
   const items: FitItem[] = [];
   const caps: Record<string, number> = receiver.capabilities ?? {};
   const allowed = capabilitiesOf(opts.trust);
-  const famVersion = (f: string) => registry.families.find((x) => x.id === f)?.version ?? 1;
+  // the version the pack uses, which may be older than the registry's (R5)
+  const famVersion = (f: string): number => doc.coverage?.families?.[f] ?? registry.families.find((x) => x.id === f)?.version ?? 1;
+  const provisional = (f: string) => registry.families.some((x) => x.id === f && x.provisional);
   const fallbackOf = (f: string) => registry.families.find((x) => x.id === f)?.fallback ?? 'none';
   const familiesSeen = new Set<string>();
   /** Why a family cannot be applied here (receiver or trust), or null. */
   const blocked = (fam: string): { why: string; rule?: string } | null => {
     familiesSeen.add(fam);
     if (!allowed.has(fam)) return { why: `${fam} needs a more trusted pack than ${opts.trust}`, rule: 'trust' };
-    if (!(fam in caps) || caps[fam] < famVersion(fam)) return { why: `the ${rid} receiver does not support ${fam}; ${fallbackOf(fam)}` };
+    if (!(fam in caps)) return { why: `the ${rid} receiver does not support ${fam}; ${fallbackOf(fam)}` };
+    // a provisional family may change its meaning, so another version is no version to draw, higher or lower
+    if (caps[fam] < famVersion(fam) || (provisional(fam) && caps[fam] !== famVersion(fam))) return { why: `the pack uses version ${famVersion(fam)} of ${fam} and the ${rid} receiver follows version ${caps[fam]}; ${fallbackOf(fam)}` };
     if (profile && profile.capabilities && !(fam in profile.capabilities)) return { why: `${app} does not use ${fam}; ${fallbackOf(fam)}` };
     return null;
   };
@@ -462,6 +466,7 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
     }
   }
 
+  for (const i of items) if (i.family && provisional(i.family)) i.provisional = true;
   const findings = !problems.length && profile ? fixedPairFindings(doc, receiver, profile, opts.state ?? 'draft') : [];
   const count = (s: Status) => items.filter((i) => i.status === s).length;
   const outcome = problems.length ? 'refused' : count('adapted') + count('declined') + findings.length ? 'needs-review' : 'clean';

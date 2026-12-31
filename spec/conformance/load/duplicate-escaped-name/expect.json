@@ -1,1 +1,1 @@
-{"refuses":["schema"],"why":"`format` appears twice, once escaped"}
+{"refuses":["schema"],"why":"`format` appears twice, once escaped","since":"0.2"}

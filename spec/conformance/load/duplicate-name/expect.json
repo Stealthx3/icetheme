@@ -1,1 +1,1 @@
-{"refuses":["schema"],"why":"`format` appears twice with one value, so the pack is good for a reader that keeps the first and for one that keeps the last"}
+{"refuses":["schema"],"why":"`format` appears twice with one value, so the pack is good for a reader that keeps the first and for one that keeps the last","since":"0.2"}

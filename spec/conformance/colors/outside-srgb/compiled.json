@@ -12,7 +12,7 @@
   "author": "IceSuite",
   "license": "CC0-1.0"
  },
- "hash": "sha256:73eb1e013ecd0f1694c84371ba4bdcd22566f587c085149f7a29f7dc420f61bb",
+ "hash": "sha256:2831614e77779d3a2ab69f31ca4d5bc840d788639347037e18d44825f9d815c2",
  "modifiers": {},
  "variants": {
   "default": {
@@ -467,11 +467,11 @@
    "app.icerom.b": {
     "type": "color",
     "value": {
-     "colorSpace": "rec2020",
+     "colorSpace": "a98-rgb",
      "components": [
-      0.9,
-      0.5,
-      0.1
+      0.1,
+      0.8,
+      0.4
      ]
     }
    },
@@ -483,6 +483,17 @@
       0.7,
       0.3,
       150
+     ]
+    }
+   },
+   "app.icerom.d": {
+    "type": "color",
+    "value": {
+     "colorSpace": "prophoto-rgb",
+     "components": [
+      0.2,
+      0.6,
+      0.3
      ]
     }
    }

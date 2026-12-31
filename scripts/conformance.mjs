@@ -5,12 +5,14 @@
 // spec/samples/compiled/. The harness is any command that speaks the harness protocol on stdin and stdout.
 // Only the runner skips a case, never the harness, and it always prints why. A harness that crashes, hangs or answers
 // nonsense fails that case; it is started again for the next one.
-// Usage: node scripts/conformance.mjs [--harness "<command>"] [--receiver <id>] [--timeout <seconds>] [--only <text>] [--json]
+// Usage: node scripts/conformance.mjs [--harness "<command>"] [--receiver <id>] [--timeout <seconds>] [--only <text>] [--seed <n>] [--json]
 //   --harness   the command to test (default: the reference harness)
 //   --receiver  the receiver it must say it is
 //   --timeout   seconds for one answer (default 30; `hello` gets at least 180, since a browser may have to start)
+//   --seed      the order to ask in, as an earlier run printed it (default: another order each time)
 //   --only      only the cases whose id holds this text; that shows nothing about conformance
-// Exit code: 0 all passed, 1 a case failed, 2 nothing could be tested (wrong arguments, or no valid `hello`).
+// Exit code: 0 all passed, 1 a case failed, 2 nothing could be tested (wrong arguments, no valid `hello`, or a file of
+// the suite that isn't the one suite.json lists).
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -23,7 +25,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), S
 const PROTOCOL = 1, RECEIVERS = ['web', 'qml', 'compose', 'reference'], MINORS = ['0.1', '0.2'];
 const stop = (message) => { console.error(`conformance: ${message}`); process.exit(2); };
 
-const options = { harness: undefined, receiver: undefined, timeout: '30', only: undefined, json: false };
+const options = { harness: undefined, receiver: undefined, timeout: '30', only: undefined, seed: undefined, json: false };
 for (let args = process.argv.slice(2); args.length;) {
   const flag = args.shift(), name = flag.slice(2);
   if (!flag.startsWith('--') || !(name in options)) stop(`unknown argument ${JSON.stringify(flag)}`);
@@ -36,6 +38,8 @@ for (let args = process.argv.slice(2); args.length;) {
 if (options.receiver && !RECEIVERS.includes(options.receiver)) stop(`--receiver takes ${RECEIVERS.join(', ')}`);
 const seconds = Number(options.timeout);
 if (!(seconds > 0)) stop('--timeout takes a number of seconds');
+const seed = options.seed === undefined ? randomBytes(4).readUInt32BE() : Number(options.seed);
+if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) stop('--seed takes a whole number from 0 to 4294967295');
 const command = options.harness ?? `"${process.execPath}" "${path.join(ROOT, 'scripts/harness-reference.mjs')}"`;
 
 // ---------- the harness ----------
@@ -73,7 +77,8 @@ async function start() {
     : !RECEIVERS.includes(hello.receiver) ? `it says it is ${JSON.stringify(hello.receiver)}, not one of ${RECEIVERS.join(', ')}`
     : options.receiver && hello.receiver !== options.receiver ? `it says it is ${hello.receiver}, not ${options.receiver}`
     : !Array.isArray(hello.spec) || !hello.spec.includes('0.1') || hello.spec.some((s) => !MINORS.includes(s)) ? `it declares spec ${JSON.stringify(hello.spec)}; it must be ["0.1"] or ["0.1","0.2"]`
-    : hello.files !== undefined && typeof hello.files !== 'boolean' ? '`files` must be true or false' : null;
+    : hello.files !== undefined && typeof hello.files !== 'boolean' ? '`files` must be true or false'
+    : hello.files === false && hello.receiver !== 'web' ? '`files: false` is for a page that fetches over HTTP, so only web may say it' : null;
   return wrong ? { problem: `the \`hello\` can't be used: ${wrong}` } : { hello };
 }
 /** The answer to one request, or `{error}`. After a crash, a hang or nonsense the harness starts afresh for the next request. */
@@ -118,9 +123,8 @@ function skipReason(expect) {
 }
 
 const results = [], skipped = [], wanted = (id) => !options.only || id.includes(options.only);
-const record = (kind, id, detail) => results.push({ kind, id, ok: !detail, ...(detail ? { detail } : {}) });
 const show = (r) => JSON.stringify(r, (k, v) => (k === 'id' ? undefined : v)).slice(0, 300);
-const sha = (s) => createHash('sha256').update(s, 'utf8').digest('hex');
+const sha = (s) => createHash('sha256').update(s).digest('hex');
 const flat = (o) => JSON.stringify(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)));
 /** Whether two colours are the same but for one step of a channel: right receivers may round or convert a hair apart. */
 const near = (a, b) => /^#[0-9a-f]{6}$/.test(a) && [1, 3, 5].every((i) => Math.abs(parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16)) <= 1);
@@ -132,7 +136,9 @@ function verdict(r, expect) {
   const listed = Array.isArray(r.refusals) && r.refusals.every((x) => typeof x === 'string') ? r.refusals : null;
   if (r.error !== undefined) return `expected it ${expect.accepts ? 'accepted' : 'refused'}; ${r.error}`;
   if (expect.accepts) return r.outcome === 'accepted' && (r.refusals === undefined || listed?.length === 0) ? null : `expected it accepted, with no refusals; got ${show(r)}`;
-  return r.outcome === 'refused' && expect.refuses.every((x) => listed?.includes(x)) ? null : `expected it refused by ${expect.refuses.join(', ')} (${expect.why}); got ${show(r)}`;
+  // each such pack has one fault, so another rule beside the right one is wrong too, unless the case allows it
+  const right = r.outcome === 'refused' && listed && expect.refuses.every((x) => listed.includes(x)) && listed.every((x) => expect.refuses.includes(x) || Object.hasOwn(expect.allows ?? {}, x));
+  return right ? null : `expected it refused by ${expect.refuses.join(', ')}${expect.allows ? ` (and perhaps ${Object.keys(expect.allows).join(', ')})` : ' alone'}: ${expect.why}; got ${show(r)}`;
 }
 function vectorVerdict(r, v) {
   if (r.error !== undefined) return String(r.error);
@@ -140,35 +146,61 @@ function vectorVerdict(r, v) {
   return r.refused === undefined && r.canonical === v.canonical && sha(r.canonical) === v.sha256 ? null : `expected ${v.canonical.slice(0, 80)}, got ${show(r)}`;
 }
 
+// a changed copy of the suite shows nothing about the version it names
+const read = (f) => { try { return fs.readFileSync(path.join(SPEC, f)); } catch { return null; } };
+const suite = JSON.parse(read('conformance/suite.json') ?? stop('there is no spec/conformance/suite.json'));
+for (const [f, hash] of Object.entries(suite.files)) { const data = read(f); if (!data || sha(data) !== hash) stop(`spec/${f} ${data ? "isn't the file" : 'is missing, though'} suite.json lists`); }
+const files = Object.keys(suite.files), withdrawn = suite.withdrawn ?? {}; // a case found wrong stays in place, and nobody is asked it any more
+
 const first = await start(), hello = first.hello;
 if (!hello) stop(first.problem);
 
-const suite = JSON.parse(fs.readFileSync(path.join(SPEC, 'conformance/suite.json'), 'utf8'));
-const files = Object.keys(suite.files);
+// ---------- what to ask ----------
+const questions = []; // {kind, id, ask}: `ask` gives what is wrong with the answer, or null
+const consider = (kind, id, reason, ask) => { if (reason) skipped.push({ kind, id, reason }); else questions.push({ kind, id, ask }); };
 for (const f of files.filter((x) => /^conformance\/jcs-[^/]*\.json$/.test(x))) {
-  for (const v of JSON.parse(fs.readFileSync(path.join(SPEC, f), 'utf8')).vectors.filter((x) => wanted(`jcs/${x.id}`))) record('jcs', v.id, vectorVerdict(await ask({ op: 'canonicalize', json: v.json }), v));
+  for (const v of JSON.parse(read(f)).vectors.filter((x) => wanted(`jcs/${x.id}`))) {
+    const reason = Object.hasOwn(withdrawn, `jcs/${v.id}`) ? `withdrawn: ${withdrawn[`jcs/${v.id}`]}` : skipReason(v);
+    consider('jcs', v.id, reason, async () => vectorVerdict(await ask({ op: 'canonicalize', json: v.json }), v));
+  }
 }
 for (const f of files.filter((x) => x.endsWith('/expect.json'))) {
   const at = path.posix.dirname(f), kind = f.startsWith('samples/') ? 'load' : f.split('/')[1], id = `spec/${at}`;
   if (!wanted(id)) continue;
-  const expect = JSON.parse(fs.readFileSync(path.join(SPEC, f), 'utf8')), reason = skipReason(expect);
-  if (reason) { skipped.push({ kind, id, reason }); continue; }
-  const dir = neutral(path.join(SPEC, at), expect), compiled = path.join(dir, 'compiled.json'), profile = path.join(dir, 'profile.json');
-  if (kind === 'load') record(kind, id, verdict(await ask({ op: 'load', compiled, trust: 'untrusted' }), expect));
-  else if (kind === 'profile') record(kind, id, verdict(await ask({ op: 'profile', profile }), expect));
-  else if (kind === 'sanitize') {
-    const r = await ask({ op: 'sanitize', compiled, trust: 'untrusted' }), listed = Array.isArray(r.declined) && r.declined.every((x) => typeof x === 'string') ? r.declined : null;
-    // each file is a result of its own, so one gap doesn't hide another
-    for (const [file, { declines, why }] of Object.entries(expect.files)) record(kind, `${id}#${file}`, listed && listed.includes(file) === declines ? null : `expected it ${declines ? 'declined' : 'used'} (${why}); got ${r.error ?? (listed ? 'the opposite' : show(r))}`);
-    const others = listed?.filter((f) => !(f in expect.files)) ?? [];
-    record(kind, `${id}#others`, !listed || others.length ? `expected no other file declined; got ${listed ? others.join(', ') : r.error ?? show(r)}` : null);
+  const expect = JSON.parse(read(f)), reason = Object.hasOwn(withdrawn, at) ? `withdrawn: ${withdrawn[at]}` : skipReason(expect);
+  const inCopy = (put) => async () => {
+    let dir;
+    try { dir = neutral(path.join(SPEC, at), expect); } catch (e) { return `the runner couldn't write this case's files here, so it wasn't asked (${e.message}); some need file names that Windows forbids`; }
+    try { return await put({ compiled: path.join(dir, 'compiled.json'), profile: path.join(dir, 'profile.json') }); } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  };
+  if (reason || kind === 'load') consider(kind, id, reason, inCopy(async ({ compiled }) => verdict(await ask({ op: 'load', compiled, trust: 'untrusted' }), expect)));
+  else if (kind === 'profile') consider(kind, id, null, inCopy(async ({ profile }) => verdict(await ask({ op: 'profile', profile }), expect)));
+  else if (kind === 'sanitize') { // asked once; each file is a result of its own, so one gap doesn't hide another
+    let answer;
+    const each = (id, judge) => consider(kind, id, null, async () => {
+      const r = await (answer ??= inCopy(({ compiled }) => ask({ op: 'sanitize', compiled, trust: 'untrusted' }))());
+      if (typeof r === 'string') return r; // the files weren't written
+      const listed = r.error === undefined && Array.isArray(r.declined) && r.declined.every((x) => typeof x === 'string') ? r.declined : null;
+      return judge(listed, r.error ?? show(r));
+    });
+    for (const [file, { declines, why }] of Object.entries(expect.files)) each(`${id}#${file}`, (listed, said) => (listed && listed.includes(file) === declines ? null : `expected it ${declines ? 'declined' : 'used'} (${why}); got ${listed ? 'the opposite' : said}`));
+    each(`${id}#others`, (listed, said) => { const others = listed?.filter((f) => !Object.hasOwn(expect.files, f)); return others?.length === 0 ? null : `expected no other file declined; got ${others?.join(', ') ?? said}`; });
   } else for (const [i, c] of expect.checks.entries()) {
     const want = c[kind];
-    const r = await ask(kind === 'lengths' ? { op: 'lengths', compiled, profile, contexts: c.contexts, ...(c.pin !== undefined ? { pin: c.pin } : {}) } : { op: 'colors', compiled, contexts: c.contexts, tokens: Object.keys(want) });
-    record(kind, `${id}#${i + 1}`, r.error === undefined && isMap(r[kind]) && same[kind](r[kind], want) ? null : `expected ${flat(want)}; got ${r.error ?? show(r)}`);
+    // the receiver whose values are meant: the harness's own, and for the reference one the case is for
+    const receiver = c.receiver ?? (hello.receiver === 'reference' ? [expect.receiver ?? 'web'].flat()[0] : hello.receiver);
+    consider(kind, `${id}#${i + 1}`, skipReason(c), inCopy(async ({ compiled, profile }) => {
+      const r = await ask(kind === 'lengths' ? { op: 'lengths', receiver, compiled, profile, contexts: c.contexts, ...(c.pin !== undefined ? { pin: c.pin } : {}) } : { op: 'colors', receiver, compiled, contexts: c.contexts, tokens: Object.keys(want) });
+      return r.error === undefined && isMap(r[kind]) && same[kind](r[kind], want) ? null : `expected ${flat(want)}; got ${r.error ?? show(r)}`;
+    }));
   }
-  fs.rmSync(dir, { recursive: true, force: true });
 }
+// In another order each time, so that nothing a harness keeps from one pack to the next goes unseen. The seed repeats a run.
+let state = seed;
+const random = () => { state = (state + 0x6d2b79f5) | 0; let t = Math.imul(state ^ (state >>> 15), 1 | state); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const order = questions.map((_, i) => i);
+for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+for (const [n, i] of order.entries()) { const { kind, id, ask: put } = questions[i], detail = await put(); results[i] = { kind, id, ok: !detail, asked: n + 1, ...(detail ? { detail } : {}) }; }
 
 // the harness is done when its input ends; one that stays is ended, and one that fails then is named
 const notes = [];
@@ -184,11 +216,11 @@ if (options.only) notes.push(`only the cases whose id holds ${JSON.stringify(opt
 if (!results.length) stop(`no case ran${skipped.length ? `: ${skipped.length} skipped` : ''}`);
 const passed = results.filter((r) => r.ok).length;
 const out = [];
-if (options.json) out.push(JSON.stringify({ suite: suite.version, harness: hello, passed, total: results.length, skipped, notes, results }, null, 1));
+if (options.json) out.push(JSON.stringify({ suite: suite.version, seed, harness: hello, passed, total: results.length, skipped, notes, results }, null, 1));
 else {
   for (const r of results.filter((x) => !x.ok)) out.push(`FAIL ${r.kind.padEnd(7)} ${r.id}: ${r.detail}`);
   for (const s of skipped) out.push(`SKIP ${s.kind.padEnd(7)} ${s.id}: ${s.reason}`);
   for (const n of notes) out.push(`NOTE ${n}`);
-  out.push(`conformance suite ${suite.version} (${hello.receiver} harness): ${passed}/${results.length} pass, ${skipped.length} skipped`);
+  out.push(`conformance suite ${suite.version} (${hello.receiver} harness): ${passed}/${results.length} pass, ${skipped.length} skipped (order: --seed ${seed})`);
 }
 process.stdout.write(`${out.join('\n')}\n`, () => process.exit(passed === results.length ? 0 : 1));

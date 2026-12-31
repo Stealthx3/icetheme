@@ -37,6 +37,18 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
   - **Another app's modifiers, slots and sounds** are left out of the fit report, as its tokens were, so they no longer make a pack `needs-review` in the apps they aren't for. A modifier for an app that doesn't exist is refused.
   - **Test:** every pack and profile here goes through the conformance suite's reference harness, which the suite itself never does.
   - **Messages:** a schema error starts at the mistake and lists the allowed values, a missing `cost` says what to write, and music that can't be measured without ffmpeg is no longer called too loud.
+- What the review of the suite itself found (icetheme#28), before its version stops being a draft:
+  - **Fixed: `rec2020` colours** follow CSS Color 4 as it stands (draft of 17 December 2026): gamma 2.40 instead of BT.2020's camera curve. The receiver standard names that draft for every conversion. No pack or profile uses the space.
+  - **Effects and scripted actions are provisional** until an app uses them. The standard says which part of them is frozen; the registry and the fit report mark them (`provisional`). A receiver draws them only in the version the pack uses, and otherwise applies the fallback.
+  - **Numbers:** every number becomes the nearest double, one too small becomes 0, and one that would round to infinity refuses the pack. The guide warns QML receivers about Qt's own JSON parser.
+  - **Motion is the same in every mode** is now in the standard (R4), as rule `motion-modes` checks it.
+  - **Rule ids count:** a refusal must name exactly the rule that fits, unless the case allows another and says why. The right file now lies at each forbidden asset path, so only the path rule refuses it.
+  - **`since` is written by hand,** so a receiver that declares only 0.1 isn't asked about strict JSON, sizes or links.
+  - **New cases:** an overlay of the receiver's own, a linked folder, a circle of fallbacks further on, an id that an effect and an animation share, a `reduced` that moves down, scales or turns, a percentage and a negative length where none may be, an integer above 2^53 and a number too large for a double.
+  - **The runner** asks in another order each time (`--seed` repeats one), checks every file against `suite.json` first, takes `files: false` from the web receiver only, and says which receiver a question is about.
+  - **The generator** raises a frozen suite's version when it adds something, puts new vectors into a file of their own, and empties no folder that isn't a suite.
+  - **Strict JSON** refuses a number too large for a double, which no canonical hash can hold.
+- **Freezing** (`scripts/freeze.mjs`, `spec/frozen.json`): the SHA-256 of every file of a frozen spec and policy. CI compares them, the record itself and the suite's list with the commit before. `docs/spec/README.md` says how a mistake is corrected, and the suite can withdraw a case.
 - The conformance suite's core (G10, G17), with a version of its own (`spec/conformance/suite.json`).
   - **Canonical-JSON vectors** (`spec/conformance/jcs-vectors.json`).
   - **Load and profile cases** that receivers must accept or refuse (`load/`, `profile/`): malformed documents and CSS text, names that lead nowhere, asset paths, sizes, limits and hashes. Each refused pack is wrong in one way only.
