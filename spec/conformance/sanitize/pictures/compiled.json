@@ -12,7 +12,7 @@
   "author": "IceSuite",
   "license": "CC0-1.0"
  },
- "hash": "sha256:dbebf82201c53e46526c59461f1c0bdd54ba89ccce76561a6b45ca6e7c91ef71",
+ "hash": "sha256:ccddb49efd358eaed95415b07e202d7ba0ac6108148ef96183f254ff373f2059",
  "modifiers": {},
  "variants": {
   "default": {
@@ -687,6 +687,41 @@
    "hash": "sha256:56ddf20bae94693a26732a7629d110957d63d8afd31c95f098b32b0d9ec5b387",
    "bytes": 12,
    "media": "image/webp"
+  },
+  "app.icerom.a8": {
+   "path": "assets/a8.png",
+   "hash": "sha256:48887d088a93b08f3468a243b522e7d25a4fd6389a27e1d2de5697cea9cf98f2",
+   "bytes": 108,
+   "media": "image/png"
+  },
+  "app.icerom.a9": {
+   "path": "assets/a9.png",
+   "hash": "sha256:5ae7fa1e2c7581c959300775f6de66faa10cacefab13200c71843f16efe4ef66",
+   "bytes": 108,
+   "media": "image/png"
+  },
+  "app.icerom.a10": {
+   "path": "assets/a10.webp",
+   "hash": "sha256:0e1fdbaa72a93532600301972e2d8ef2a0bcf59200a54a00710e4be3166b735f",
+   "bytes": 36,
+   "media": "image/webp"
+  },
+  "app.icerom.a11": {
+   "path": "assets/a11.webp",
+   "hash": "sha256:b5d33000893b98650aeedfa4b9d94efe797a49f59f30bbfaaa174552717dd004",
+   "bytes": 24,
+   "media": "image/webp"
+  },
+  "app.icerom.a12": {
+   "path": "assets/a12.webp",
+   "hash": "sha256:1db84e9043b659ac16f30ccdb1baeba179d7f8deed5f93965321254b56c23424",
+   "bytes": 46,
+   "media": "image/webp"
+  },
+  "app.icerom.a13": {
+   "path": "assets/a13.svg",
+   "hash": "sha256:5cd34117d9ff661acafe57772f3021e29047beb7aa2733b317b25d86b42daf8b",
+   "bytes": 85
   }
  }
 }

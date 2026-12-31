@@ -14,7 +14,7 @@ import { policy, roles, vocabulary, ruleById, capabilitiesOf, type State, type T
 import { familiesUsed } from '../families.ts';
 import { ANIMATION, EFFECT, durationMs, motionDifferences, type Mode } from '../motion.ts';
 import { cssProblems } from './css.ts';
-import { isPicture, svgProblems, svgSize, pngSize, utf8Text } from './svg.ts';
+import { pictureProblem, movesIn, svgProblems, svgSize, pngSize, utf8Text } from './svg.ts';
 import { isAudio, parseWav, measurePcm, measureWithFfmpeg, type Loudness } from '../audio.ts';
 import { MAX_VARIANTS } from '../resolver.ts';
 
@@ -71,11 +71,12 @@ export function check(model: PackModel, opts: CheckOptions): CheckFinding[] {
   guard('reserved', () => checkActions(model, add));
   guard('way-back', () => checkLayout(model, add));
 
+  const moves = movesIn((x) => source.read(x).toString('utf8'));
   const fontFiles = list((Array.isArray(m.fonts) ? m.fonts : []).map((f: any) => f?.src));
-  for (const f of list(m.extensions?.web).filter((f) => !leavesPack(f) && source.has(f))) guard('sanitize-css', () => {
+  for (const f of [...new Set(list(m.extensions?.web))].filter((f) => !leavesPack(f) && source.has(f))) guard('sanitize-css', () => {
     const src = utf8Text(source.read(f));
     if (src === null) { add('sanitize-css', 'not UTF-8', f); return; }
-    for (const p of cssProblems(src, f, policy.trustLevels[opts.trust].css, (x) => source.has(x), fontFiles)) add(p.rule, p.message, p.line ? `${f}:${p.line}` : f);
+    for (const p of cssProblems(src, f, policy.trustLevels[opts.trust].css, (x) => source.has(x), fontFiles, moves)) add(p.rule, p.message, p.line ? `${f}:${p.line}` : f);
   }, f);
   for (const f of source.files.filter((x) => x.rel.toLowerCase().endsWith('.svg') && source.has(x.rel))) guard('sanitize-svg', () => {
     if (f.bytes > policy.svg.maxBytes) { add('sanitize-svg', `larger than ${policy.svg.maxBytes} bytes`, f.rel); return; }
@@ -227,8 +228,8 @@ function checkVocabulary(model: PackModel, add: Add) {
     if (s.kind === 'image-list' && Array.isArray(v) && s.max && v.length > s.max) add('schema', `slot ${k} takes at most ${s.max} files`, 'theme.json#slots');
   }
   for (const k of [...Object.keys(m.sounds ?? {}), ...Object.keys(m.haptics ?? {})]) if (!isApp(k) && !vocabulary.soundEvents.some((s: any) => s.id === k)) add('schema', `unknown sound event ${k}`, 'theme.json');
-  // pictures are what their names say: one that isn't what its name says could be an SVG that nobody checked (R7)
-  for (const f of model.source.files) { const media = PICTURES[path.posix.extname(f.rel).toLowerCase()]; if (media && model.source.has(f.rel) && !isPicture(media, model.source.read(f.rel))) add('schema', `${f.rel} is not the picture its name says`, f.rel); }
+  // pictures are still, and are what their names say: one that isn't what its name says could be an SVG that nobody checked (R7)
+  for (const f of model.source.files) { const media = PICTURES[path.posix.extname(f.rel).toLowerCase()]; const problem = media && model.source.has(f.rel) ? pictureProblem(media, model.source.read(f.rel)) : null; if (problem) add('schema', `${f.rel}: ${problem}`, f.rel); }
   // sounds and music are what their names say, before any player opens them (R7)
   for (const { path: p, field } of manifestPaths(m)) if (/^(sounds|slots)\./.test(field) && ['ogg', 'opus', 'mp3', 'wav'].includes(path.posix.extname(p).slice(1).toLowerCase()) && !leavesPack(p) && model.source.has(p) && !isAudio(path.posix.extname(p).slice(1), model.source.read(p))) add('schema', `${p} is not the audio its name says`, `theme.json#${field}`);
   for (const mod of [...model.plan.modifiers, ...(model.plan.receiver ? [model.plan.receiver] : [])]) {
