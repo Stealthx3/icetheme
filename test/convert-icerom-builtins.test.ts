@@ -62,6 +62,14 @@ const THEMES: Record<string, { pending: string[]; /** One palette in both modes.
     ['color.background', 'default', byte, [18, 10, 7]], ['color.background', 'scheme=light', byte, [251, 245, 241]],
     ['color.surface', 'default', (v) => [...byte(v), v.alpha], [255, 214, 190, 0.08]], ['color.surface', 'scheme=light', (v) => [...byte(v), v.alpha], [0, 0, 0, 0.035]],
     ['app.icerom.color.canvas-deep', 'default', byte, [13, 17, 23]], ['radius.card', 'default', (v) => v, { value: 18, unit: 'px' }]] },
+  neon: { pending: ['tab and app icons', 'browser-bar colour', 'avatar gradient'], hand: [
+    ['color.background', 'default', byte, [10, 3, 22]], ['color.background', 'scheme=light', byte, [253, 243, 255]],
+    ['color.surface', 'default', (v) => [...byte(v), v.alpha], [214, 150, 255, 0.07]], ['app.icerom.color.canvas-deep', 'default', byte, [20, 6, 44]],
+    ['color.accent', 'scheme=light', (v) => v.hex, '#b0127f']] },
+  carbon: { pending: ['tab and app icons', 'browser-bar colour', 'avatar gradient'], hand: [
+    ['color.background', 'default', byte, [5, 7, 11]], ['color.background', 'scheme=light', byte, [242, 245, 249]],
+    ['app.icerom.color.panel', 'scheme=light', (v) => [...byte(v), v.alpha], [236, 241, 247, 0.98]], ['radius.card', 'default', (v) => v, { value: 16, unit: 'px' }],
+    ['color.accent', 'scheme=light', (v) => v.hex, '#0b5fd6']] },
 };
 
 for (const [id, { pending, hand, oneMode }] of Object.entries(THEMES)) {
@@ -104,7 +112,7 @@ for (const [id, { pending, hand, oneMode }] of Object.entries(THEMES)) {
   });
 }
 
-// What "AAA text contrast" promises, on every ground a theme draws, translucent ones composited. Text IceRom fixes itself (its sign-in screen) is not the theme's: exchange row 18.
+// What "AAA text contrast" promises, on every ground a theme draws, translucent ones composited. Text IceRom fixes itself (its sign-in screen) is not the theme's: exchange row 18. Only IceRom's new screens: the classic ones pick their own text colours, row 20.
 for (const [id, textMin] of [['contrast-dark', 7], ['contrast-light', 7], ['signal', 4.5]] as const) test(`${id}: every text colour reaches ${textMin}:1 on every ground, the focus ring 3:1, white button text 4.5:1`, () => {
   const c = compiled(id), white = srgbColor([1, 1, 1]);
   for (const key of ['default', 'scheme=light']) {

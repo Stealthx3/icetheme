@@ -19,7 +19,7 @@ npm run convert -- icerom --repo ../romm-themeable --ref e1ca4a757 --profile pro
 | Cabinet | converted (batch 3) | Its display font is Impact, which it names but doesn't ship; IceRom has the same behaviour today, so nothing changes |
 | Handheld | converted (batch 3) | A coloured light page, where stock status colours fail badly (row 19) |
 | Ember | converted (batch 3) | Leaves much of its light mode to IceRom's stock values, which the converter fills in |
-| Neon, Carbon | next | Convert today with nothing new to add |
+| Neon, Carbon | converted (batch 4) | Nothing new needed. All ten built-ins are now converted |
 
 ## Results
 
@@ -57,9 +57,20 @@ Aurora and Phosphor don't set status colours, so they show IceRom's stock ones a
 
 None of the three sets status colours or a focus colour, so they show IceRom's stock ones. Muted and faint text are Cabinet's and Handheld's own, and IceRom's stock ones in Ember. **Handheld's light mode is the weakest of the ten** (row 19).
 
+| Lowest on any ground, dark / light | Neon | Carbon |
+| --- | --- | --- |
+| Text | 16.25 / 14.76 | 17.28 / 15.21 |
+| Muted text | 6.36 / 7.14 | 6.70 / 7.18 |
+| Faint text | **4.03** / **4.25** | **4.21** / **4.25** |
+| Focus (needs 3) | 4.46 / 3.26 | 4.47 / 3.25 |
+| Status colours, lowest | 5.78 / **2.46** | 5.82 / **2.43** |
+| White on the accent (needs 3 here) | 4.90 / 6.48 | 4.36 / 5.80 |
+
+Both use IceRom's stock status and focus colours; muted and faint text are their own.
+
 ### The accessibility themes
 
-Measured on all six grounds a theme draws (page, surface, raised, toast, panel, tooltip), in both modes:
+**On IceRom's new screens, the default.** The classic screens are an exception, below. Measured on all six grounds a theme draws there (page, surface, raised, toast, panel, tooltip), in both modes:
 
 | Lowest value | High Contrast Dark | High Contrast Light | Signal |
 | --- | --- | --- | --- |
@@ -68,4 +79,17 @@ Measured on all six grounds a theme draws (page, surface, raised, toast, panel, 
 | Strong border (needs 3) | 18.10 | 18.80 | 6.16 |
 | White on the accent, its hover and pressed states | 4.56 | 9.17 | 5.18 |
 
-**Every pair passes, and nothing was corrected in the packs.** "AAA text contrast", as IceRom describes the two high-contrast themes, is true of every text colour they control. "No motion" means their sign-in art is still; transitions keep IceRom's normal timing. The one place they fall short is IceRom's own: its sign-in and setup screens fix their own text strengths, 4.41:1 for field labels and 2.02:1 for placeholder text (row 18).
+**Every pair passes on the new screens, and nothing was corrected in the packs.** "AAA text contrast", as IceRom describes the two high-contrast themes, is true there of every text colour they control. "No motion" means their sign-in art is still; transitions keep IceRom's normal timing. There they fall short only where IceRom fixes the colours itself: its sign-in and setup screens fix their own text strengths, 4.41:1 for field labels and 2.02:1 for placeholder text (row 18).
+
+**The classic screens are not covered by any of this, and the two high-contrast themes fail there** (row 20). Dark / light mode, worked out from IceRom's and Vuetify 4.2.2's source, not yet seen on screen:
+
+| On the classic screens | High Contrast Dark | High Contrast Light | Signal |
+| --- | --- | --- | --- |
+| Body text on the page | 21.00 / **1.00** | **1.00** / 16.07 | 18.92 / 16.07 |
+| Text on cards | 18.73 / **1.11** | **1.00** / 16.07 | 17.12 / 16.07 |
+| `toplayer`'s own text | 15.76 / 17.21 | 15.76 / 17.21 | 15.76 / 17.21 |
+| `text-medium-emphasis` on `toplayer` | 8.37 / 5.40 | 8.37 / 5.40 | 8.37 / 5.40 |
+| `text-romm-red` on `toplayer` | **3.42** / **3.78** | **3.42** / **3.78** | **3.42** / **3.78** |
+| `text-romm-green` on `toplayer` | 6.20 / **2.08** | 6.20 / **2.08** | 6.20 / **2.08** |
+
+Bold is under 4.5:1; the two high-contrast themes aim for 7:1, which medium-emphasis text misses in light mode. The `toplayer` rows are the same as stock IceRom's, because no accessibility theme changes any colour in them. The other seven built-ins keep readable body text there, since none turns a dark mode light or a light one dark.
