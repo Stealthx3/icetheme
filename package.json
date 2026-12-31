@@ -15,13 +15,14 @@
     "icetheme": "node dist/src/cli.js",
     "exit-test": "tsc -p . && node --test dist/test/exit.test.js dist/test/samples.test.js",
     "spike-test": "tsc -p . && node --test spike/receiver-web/*.test.mjs",
-    "browser-test": "tsc -p . && node scripts/browser-pins.mjs",
+    "browser-test": "tsc -p . && node scripts/browser-pins.mjs && node scripts/browser-headers.mjs",
     "screens-test": "tsc -p . && node scripts/screens/selftest.mjs",
     "frozen": "node scripts/freeze.mjs",
     "conformance": "tsc -p . && node scripts/conformance.mjs",
     "convert": "node dist/src/convert/cli.js"
   },
   "devDependencies": {
+    "@csstools/css-tokenizer": "^4.0.3",
     "@types/node": "^22.20.8",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",

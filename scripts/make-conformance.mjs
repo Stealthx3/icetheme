@@ -7,6 +7,7 @@
 //   profile/<case>/   app profiles a receiver must accept (ok-*) or refuse, each with expect.json
 //   lengths/<case>/   a pack, a profile and the text the web writes into each dimension target (relative lengths, R4)
 //   colors/<case>/    a pack and the colours any receiver draws for some of its tokens (R4)
+//   sanitize/<case>/  a pack with many small SVGs or style sheets, of which a receiver declines some (R7)
 //   suite.json        the suite's version, and the SHA-256 of every file in it
 // The cases are made from the minimal and full samples' compiled packs. While the suite's version is a draft, it
 // follows the compiler. After that its files never change: a run adds the cases and vectors that are new, raises the
@@ -391,6 +392,134 @@ colors('overlay', mutate((d) => {
   background({ scheme: 'light' }, '#ffffff'),
 ], "The receiver's own overlay lies over the variant, token by token; a variant it has no overlay for stays as it is");
 
+// ---------- what an SVG and extension CSS may contain (R7) ----------
+/**
+ * One pack with many small files, numbered in the order given, so that a name says nothing. Each is wrong in one way, or
+ * in none (`null` in front), and is a result of its own.
+ */
+const MEDIA = { '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
+function sanitize(id, { files, at, place, why, receiver }) {
+  const extra = files.map(([, text], i) => [at(i + 1, text), Buffer.from(text, 'utf8')]);
+  const doc = mutate2((d) => place(d, extra.map(([p, buf]) => ({ path: p, hash: `sha256:${sha(buf)}`, bytes: buf.length, media: MEDIA[path.extname(p)] }))));
+  const listed = Object.fromEntries(files.map(([bad, , good], i) => [extra[i][0], { declines: bad !== null, why: bad ?? good }]));
+  emit(id, minimal, { doc, extra, dir: path.join(OUT, 'sanitize', id), expect: { ...(receiver ? { receiver } : {}), since: '0.2', files: listed, why } });
+}
+const ELSEWHERE = 'https://example.com/x', SVG_NS = 'xmlns="http://www.w3.org/2000/svg"', XLINK = 'xmlns:xlink="http://www.w3.org/1999/xlink"', XHTML = 'xmlns:h="http://www.w3.org/1999/xhtml"';
+const svg = (body, more = '') => `<svg ${SVG_NS} viewBox="0 0 9 9"${more ? ` ${more}` : ''}>${body}</svg>\n`;
+const drawings = (id, files, why) => sanitize(id, { files, why, at: (n) => `assets/a${n}.svg`, place: (d, assets) => { d.slots = Object.fromEntries(assets.map((a, i) => [`app.icerom.a${i + 1}`, a])); } });
+drawings('svg-addresses', [
+  [null, svg('<defs><linearGradient id="a"><stop offset="0"/></linearGradient></defs><rect fill="url(#a)" style="stroke:url( \'#a\' )"/><use href="#a"/><use xlink:href="#a"/>', XLINK), 'Every address is `#id`'],
+  ['An address in `href`', svg(`<use href="${ELSEWHERE}#a"/>`)],
+  ['`xlink:href`', svg(`<use xlink:href="${ELSEWHERE}#a"/>`, XLINK)],
+  ['The XLink namespace under another prefix', svg(`<use x:href="${ELSEWHERE}#a"/>`, 'xmlns:x="http://www.w3.org/1999/xlink"')],
+  ['An `href` that a search for `href=` misses, since one stands in the attribute before it', svg(`<use id="href='#" href="${ELSEWHERE}#a" class="'"/>`)],
+  ['Backslashes, which a browser reads as slashes; `\\23` is no `#` here, since `href` is not CSS', svg('<use href="\\\\23.example.com/x#a"/>')],
+  ['A character reference inside an address', svg('<use href="&#104;ttps://example.com/x#a"/>')],
+  ['An animation that sets `href`', svg(`<use href="#a"><set attributeName="href" to="${ELSEWHERE}#a"/></use>`)],
+  ['An animation whose value is an address between two quotes: its values are split at `;` first', svg(`<rect><animate attributeName="fill" values="';url(${ELSEWHERE}#a);'"/></rect>`)],
+  ['`url()` in an attribute', svg(`<rect fill="url(${ELSEWHERE}#a)"/>`)],
+  ['`url()` never closed, which CSS closes at the end of the value', svg(`<rect fill="url(${ELSEWHERE}#a"/>`)],
+  ['`url` with a CSS escape that a CR LF ends, as one line end', svg(`<rect fill="\\75&#13;&#10;rl(${ELSEWHERE}#a)"/>`)],
+  ['`image-set()` in a style, whose address is a string', svg('', `style="background:image-set('${ELSEWHERE}' 1x)"`)],
+  ['`url` in a style sheet, with a comment of the XML in the middle', svg(`<style>a{fill:ur<!-- -->l(${ELSEWHERE})}</style>`)],
+  ['The same with CDATA', svg(`<style>a{fill:ur<![CDATA[l(${ELSEWHERE})}]]></style>`)],
+  ['`@import` in a style sheet, with an escape', svg(`<style>@\\69mport "${ELSEWHERE}";</style>`)],
+  ['`xml:base`, which moves every address', svg('<use href="#a"/>', `xml:base="${ELSEWHERE}"`)],
+  [null, svg('<style><![CDATA[ .a > .b { fill: url("#a") } ]]>@media (prefers-reduced-motion: reduce) { .a { animation: none } }</style><!-- https://example.com/x --><title>https://example.com/x</title><path id="a" class="a" d="M0 0h9v9z"/>'), 'An address in a comment or a title is text'],
+  // browsers don't follow CSS Syntax Level 3 to the letter, so each of these is read in two ways
+  ['`u+a` before `url(`: a unicode range to some, and part of a name to browsers', svg(`<rect style="fill:u+aurl(#a/*)'*/);stroke:url(${ELSEWHERE}#a);--y:'"/>`)],
+  ['`×` before `url(`, which browsers count to a name', svg(`<rect style="fill:×url(#a/*)'*/);stroke:url(${ELSEWHERE}#a);--y:'"/>`)],
+  ['A line end written as a reference beside a real one, which XML alone turns into a space', svg(`<rect style="--x:\\&#10;url(#a/*)&quot;*/&quot;\\\nurl(#b/*)'*/);fill:url(${ELSEWHERE}#a);--y:'"/>`)],
+  // each of these breaks one rule only
+  ['`/*` in an unquoted `url()`', svg('<rect fill="url(#a/*b)"/>')],
+  ['`×` outside a string', svg('<rect style="--x:×"/>')],
+  ['A unicode range with an escape right after it', svg('<rect style="--x:u+a\\62(x)"/>')],
+  ['A string in a function nobody listed', svg('', `style="background:some-new-image('${ELSEWHERE}')"`)],
+], 'An SVG may only point into itself, however an address is written');
+drawings('svg-elements', [
+  [null, svg('<g color-rendering="auto"/>', 'xmlns:svg="http://www.w3.org/2000/svg"'), "The SVG namespace under a prefix that nothing uses, as Inkscape's plain export has it"],
+  ['An element under that prefix', svg('<svg:script>x()</svg:script>', 'xmlns:svg="http://www.w3.org/2000/svg"')],
+  [null, svg('<title>A &amp; B</title><desc>Plain</desc><filter id="f"><feGaussianBlur stdDeviation="1"/></filter><g filter="url(#f)"><circle r="2"><animate attributeName="opacity" values="0;1" dur="4s"/></circle><text x="1" y="2" font-family="serif">a</text></g>'), 'Shapes, text, a filter and an animation'],
+  ['`<script>`', svg('<script>x()</script>')],
+  ['An event attribute', svg('<rect onclick="x()"/>')],
+  ['`<foreignObject>`, which holds HTML', svg('<foreignObject><p xmlns="http://www.w3.org/1999/xhtml">x</p></foreignObject>')],
+  ['`<image>`', svg(`<image href="${ELSEWHERE}"/>`)],
+  ['An HTML element under a prefix', svg(`<h:img src="${ELSEWHERE}"/>`, XHTML)],
+  ['An HTML element that reloads the page', svg(`<h:meta http-equiv="refresh" content="0;url=${ELSEWHERE}"/>`, XHTML)],
+  ['An element nobody listed', svg(`<audio src="${ELSEWHERE}"/>`)],
+  ['An attribute nobody listed', svg(`<rect src="${ELSEWHERE}"/>`)],
+  ['Not an SVG: the root has another namespace', '<svg xmlns="http://www.w3.org/1999/xhtml"><rect/></svg>\n'],
+  [null, svg('<text font-family="O\'Reilly" aria-label="a) b×c: (\'">a</text><text font-family="D’Nealian">b</text>'), 'Attributes that are no CSS: only text, or without a bracket, a backslash and a colon'],
+], 'Only the elements, attributes and namespaces the policy lists');
+drawings('svg-xml', [
+  [null, `\ufeff<?xml version="1.0" encoding="UTF-8"?>\n${svg('<rect/>')}`, 'A byte-order mark and a declaration are XML'],
+  ['A DTD with an entity', `<!DOCTYPE svg [<!ENTITY x "${ELSEWHERE}">]>\n${svg('<text>&x;</text>')}`],
+  ['An XML style sheet', `<?xml-stylesheet href="${ELSEWHERE}"?>\n${svg('')}`],
+  ['An encoding other than UTF-8', `<?xml version="1.0" encoding="utf-7"?>\n${svg('')}`],
+  ['An entity that only HTML knows', svg(`<style>&commat;import "${ELSEWHERE}";</style>`)],
+  ['A comment that HTML ends at once and XML does not', svg('<!--><script>x()</script>-->')],
+  ['A comment that HTML ends at `--!>`', svg('<!-- --!><script>x()</script>-->')],
+  ['A reference that HTML reads as another character', svg('<text>&#131;</text>')],
+  ['Not well formed: an element never closed', `<svg ${SVG_NS}><rect>`],
+  ['Not well formed: an attribute twice', svg(`<use href="#a" href="${ELSEWHERE}"/>`)],
+], 'Well-formed XML that an HTML parser reads the same way');
+const inCss = (id, files, why) => sanitize(id, { files, why, receiver: 'web', at: (n) => `extensions/web/a${n}.css`, place: (d, assets) => { d.extensions = { web: assets }; } });
+const OWN = '../../preview/layout.svg';
+inCss('css-addresses', [
+  [null, `a{background:url(${OWN})}b{background:image-set("${OWN}" 1x);content:"https://example.com/x"}`, "The pack's own file, and an address that is only text"],
+  ['An address', `a{background:url(${ELSEWHERE})}`],
+  ['An address in an open `url(`', `a{background:url(${ELSEWHERE}`],
+  ['`/*` inside an unquoted `url()` starts no comment', `a{background:url(${OWN}/*)}b{background:url(${ELSEWHERE})}/**/)}`],
+  ['A CR ends a string', `a{--x:"\r}b{background:url(${ELSEWHERE})}c{--y:"}`],
+  ['A form feed ends a string', `a{--x:"\f}b{background:url(${ELSEWHERE})}c{--y:"}`],
+  // the lone CR in the comment makes git take the file as it is; without one it would turn CR LF into LF
+  ['An escaped CR LF is one line end', `/*\r*/a{content:"\\\r\n";background:url(${ELSEWHERE});--y:""}`],
+  ['A string as an address, in a function of its own', `a{background:image-set("${ELSEWHERE}" 1x)}`],
+  ['An address in a custom property, put in with `var()`', `a{--u:"${ELSEWHERE}";background:image-set(var(--u) 1x)}`],
+  ['Escaped brackets are part of a name and close nothing', `a{background:image-set(var(--\\)\\),"${ELSEWHERE}") 1x)}`],
+  ['Backslashes, which a browser reads as slashes', `a{background:url("\\\\\\\\example.com/../${OWN}")}`],
+  ['A percent sign, which hides a step up', `a{background:url(%2e%2e/${OWN})}`],
+  ['`@import` with an escape', `@\\69mport "${ELSEWHERE}";`],
+  ['A `data:` SVG that fails the SVG rules', `a{background:url("data:image/svg+xml,${encodeURIComponent(svg('<script>x()</script>').trim())}")}`],
+  [null, `a{background:url("data:image/svg+xml,${encodeURIComponent(svg('<rect/>').trim())}")}`, 'A `data:` SVG that passes them'],
+  [null, `a{background:image-set("${OWN}" type("image/svg+xml"));mask:url(${OWN}#a)}b{background:url("data:image/svg+xml;utf8,${svg('<rect/>').trim().replaceAll('"', "'")}")}`, 'A format in `type()`, a name after the path, and `;utf8` in a `data:` address'],
+  ['A CR in a `data:` address, which a browser drops', `a{background:url("data:image/svg+xml,${svg('<!-- -\\d -><script>x()</script>-->').trim().replaceAll('"', "'")}")}`],
+  ['`u+a` before `url(`: a unicode range to some, and part of a name to browsers', `a{--x:u+aurl(${OWN}/*)"*/);background:url(${ELSEWHERE});--y:"}`],
+  ['`×` before `url(`, which browsers count to a name', `a{--x:×url(${OWN}/*)"*/);background:url(${ELSEWHERE});--y:"}`],
+  ['A selector that reads what a user types', 'input[value^=a]{color:red}'],
+  ['The same behind a `;` in brackets', 'input[value]:not(:is(;)){color:red}'],
+  ['`-moz-image-rect()`, which Firefox knew up to 119', `a{background-image:-moz-image-rect("${ELSEWHERE}",0,9,9,0)}`],
+  ['The same with the address from a custom property', `a{--u:"${ELSEWHERE}";background-image:-moz-image-rect(var(--u),0,9,9,0)}`],
+  ['A string in a function nobody listed', `a{background:some-new-image("${ELSEWHERE}")}`],
+  ['A harmless function inside one that takes addresses', `a{--u:"${ELSEWHERE}";background:image-set(calc(var(--u)) 1x)}`],
+  [null, 'a{content:counter(x,"a") attr(data-x,"b");clip-path:path("M0 0h9v9z");width:calc(1px + var(--w));background:-webkit-linear-gradient(top,red,blue)}a:not([data-x="y"]){color:rgb(var(--c))}', 'Strings and `var()` in functions that take no address, and an unlisted function without either'],
+  ['`×` outside a string', 'a{--x:×}'],
+  ['A unicode range with an escape right after it', 'a{--x:u+a\\62(x)}'],
+], "A style sheet's addresses may only be the pack's own files, read as a browser reads them");
+inCss('css-edges', [
+  [null, '\ufeff@media (min-width:1px){a{content:"} </ style> ×"}}/* } */', 'Balanced, with a byte-order mark, and brackets only in a string and a comment'],
+  ['A `}` that closes nothing, and would leave whatever stands around the sheet', 'a{color:red}}b{color:red}'],
+  ['A block never closed', 'a{color:red'],
+  ['A string never closed', 'a{color:red}b{content:"x}'],
+  ['A `(` never closed', 'a{color:red}b{color:rgb(1,2,3'],
+  ['A `url(` never closed', `a{background:url(${OWN}`],
+  ['A backslash at the end', 'a{color:red}\\'],
+  ['A comment never closed, which would swallow what follows the sheet', 'a{color:red}/*'],
+  ['`</style`, even in a string', 'a{content:"</style><b>"}'],
+  ['A byte-order mark before `@font-face` with a font of the system', '\ufeff@font-face{font-family:x;src:local(Arial)}'],
+], 'A style sheet ends where it began, and nothing in it reaches out');
+const START = { png: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13], jpg: [0xff, 0xd8, 0xff, 0xe0], webp: [...Buffer.from('RIFF\0\0\0\0WEBP')] };
+/** Only the first bytes: whether a receiver can decode the rest is not asked here. */
+const picture = (kind) => Object.assign(Buffer.from(START[kind]), { kind });
+const as = (kind, data) => Object.assign(Buffer.from(data), { kind });
+sanitize('pictures', { files: [
+  [null, picture('png'), 'A PNG'], [null, picture('jpg'), 'A JPEG'], [null, picture('webp'), 'A WebP'],
+  ['An SVG that calls itself a PNG', as('png', svg('<script>x()</script>'))],
+  ['An SVG that calls itself a JPEG', as('jpg', svg('<script>x()</script>'))],
+  ['An SVG that calls itself a WebP', as('webp', svg('<script>x()</script>'))],
+  ['A WAV, which starts with `RIFF` too', as('webp', 'RIFF\0\0\0\0WAVE')],
+], at: (n, data) => `assets/a${n}.${data.kind}`, place: (d, assets) => { d.slots = Object.fromEntries(assets.map((a, i) => [`app.icerom.a${i + 1}`, a])); }, why: 'A picture starts as its type says' });
+
 // ---------- the suite's version and files ----------
 const list = (dir) => fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.relative(dir, path.join(e.parentPath, e.name)).split(path.sep).join('/')).sort();
 const suiteAt = path.join(TARGET, 'suite.json'), committed = path.join(ROOT, 'spec/conformance/suite.json');
@@ -418,4 +547,4 @@ const hashes = { ...Object.fromEntries([...made.map((f) => [`conformance/${f}`, 
 write(TARGET, 'suite.json', `${JSON.stringify({ format: 'icetheme-conformance-suite', version, spec: '0.2', protocol: 1, note: 'The version is the suite\'s own. `files` holds the SHA-256 of every file, by its path in spec/; once the version is no draft, none of them changes, and cases that are added raise it. A case found wrong is named in `withdrawn` with the reason, and nobody is asked it any more.', ...(previous?.withdrawn ? { withdrawn: previous.withdrawn } : {}), files: Object.fromEntries(Object.entries(hashes).sort(([a], [b]) => (a < b ? -1 : 1))) }, null, 1)}\n`);
 fs.rmSync(OUT, { recursive: true, force: true });
 const count = (kind) => new Set(Object.keys(hashes).filter((f) => f.startsWith(`conformance/${kind}/`)).map(caseOf)).size;
-console.log(`conformance suite ${version}: ${vectors.length} JCS vectors, ${count('load')} load, ${count('profile')} profile, ${count('lengths')} length and ${count('colors')} colour cases -> ${path.relative(ROOT, TARGET) || TARGET}${frozen ? ` (${new Set(made.map((f) => caseOf(`conformance/${f}`))).size} added)` : ''}`);
+console.log(`conformance suite ${version}: ${vectors.length} JCS vectors, ${count('load')} load, ${count('profile')} profile, ${count('lengths')} length, ${count('colors')} colour and ${count('sanitize')} sanitizing cases -> ${path.relative(ROOT, TARGET) || TARGET}${frozen ? ` (${new Set(made.map((f) => caseOf(`conformance/${f}`))).size} added)` : ''}`);
