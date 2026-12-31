@@ -1,0 +1,75 @@
+{
+  "app": {
+    "icefin": {
+      "color": {
+        "live": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.1176,
+              0.298,
+              0.5882
+            ],
+            "hex": "#1e4c96"
+          }
+        }
+      },
+      "osd": {
+        "panel-background": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.051,
+              0.1647,
+              0.3608
+            ],
+            "alpha": 0.86,
+            "hex": "#0d2a5c"
+          }
+        }
+      }
+    }
+  },
+  "color": {
+    "background": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.0275,
+          0.102,
+          0.2392
+        ],
+        "hex": "#071a3d"
+      }
+    },
+    "surface": {
+      "$root": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.051,
+            0.1647,
+            0.3608
+          ],
+          "hex": "#0d2a5c"
+        }
+      },
+      "raised": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.0902,
+            0.2314,
+            0.4706
+          ],
+          "hex": "#173b78"
+        }
+      }
+    }
+  }
+}

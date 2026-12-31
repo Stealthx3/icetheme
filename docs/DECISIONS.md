@@ -348,3 +348,5 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
     - **Known and left:** a change to `.gitattributes` needs the reviewer's eye, like the workflow file. The reference code can't judge 0.2 packs by the copy of 0.2 yet; it has to before 0.3 starts (refinement 17).
 
   — _why:_ a check that a second commit or a changed script gets round holds nothing, and a promise that can't be kept is found out by the first correction
+- **2026-12-31** · decision · IceFin's other themes are converted now, Almanac first, one pull request each, from a pinned commit (coordinating session). Each theme's hard-coded colours are named in a table, `src/convert/icefin-colours/<theme>.json`, not in the converter's code; contrast is fixed in IceFin and the pack converted again
+  - **By claude:** a hard-coded colour becomes one of the theme's own only if it is that colour in every mode; otherwise it gets a new name with the theme's prefix. What a theme leaves out takes IceFin's own default, not the profile's fallback — _why:_ both keep the look unchanged

@@ -1,0 +1,22 @@
+{
+  "$comment": "Almanac's hard-coded colours, each with the token it becomes. How to read this: README.md.",
+  "theme": "almanac",
+  "commit": "d7d0fb449bd2895350e2e4ceb6bd22f997555138",
+  "prefix": "almanac",
+  "description": "IceFin Player's Almanac theme: its deep blue guide in its own colours and a darker mode, its sounds and its music, over IceFin's own Almanac screens.",
+  "preview": { "layout": { "preset": "shelf", "parameters": { "rows.visible": 6, "hero": true } }, "options": { "navigation.position": "top", "card.shape": "landscape" } },
+  "styles.css": [
+    { "colour": "#eef3ff", "token": "color.text" },
+    { "colour": "#a0beff", "token": "color.divider" },
+    { "colour": "#c8e639", "token": "color.focus" },
+    { "colour": "#0a1a33", "in": "\\.icefin-focused", "token": "color.onFocus" },
+    { "colour": "#000000", "prop": "shadow", "name": "shadow" },
+    { "colour": "#000000", "name": "shade", "meaning": "Behind a progress line and the skip line, over a picture" },
+    { "colour": "#02081a", "name": "dim", "meaning": "Over the screen behind a panel, and behind a picture's label" },
+    { "colour": "#071a3d", "name": "playerShade", "meaning": "Behind the player's controls, over the video. The same in both modes, so it isn't the background" },
+    { "colour": "#ff8a7a", "name": "danger", "meaning": "The text of an entry that deletes something" },
+    { "colour": "#b8261a", "name": "recordingFocused", "meaning": "The recording mark on a focused programme" },
+    { "colour": "#ffffff", "prop": "^background$", "name": "knob", "meaning": "The knob of a progress line" },
+    { "colour": "#ffffff", "prop": "^color$", "name": "onNow", "meaning": "Text on the colour of what is on now" }
+  ]
+}

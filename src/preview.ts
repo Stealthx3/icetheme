@@ -46,7 +46,9 @@ export function drawPreview(model: PackModel, opts: PreviewOptions = {}): string
   else { parts.push(`<path d="M${x0} 32 l10 -8 v16 z" ${fill('color.text.muted')}/>`); y0 = 52; }
 
   const cards: { x: number; y: number; w: number; h: number }[] = [];
-  const shelf = (top: number, rows: number, avail: number) => {
+  // a drawing this small can't show six rows: only as many as leave a card at least 24 units high
+  const shelf = (top: number, asked: number, avail: number) => {
+    const rows = Math.min(asked, Math.max(1, Math.floor((avail + 16) / (24 + 12 + 16))));
     const rowH = rows ? Math.min(140, (avail - (rows - 1) * 16) / rows) : 0;
     const ch = rowH - 12, cw = ch / aspect;
     for (let row = 0; row < rows; row++) {
