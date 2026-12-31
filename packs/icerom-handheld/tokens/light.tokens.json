@@ -114,6 +114,19 @@
             "hex": "#0f380f"
           }
         },
+        "signin-field": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.0588,
+              0.2196,
+              0.0588
+            ],
+            "alpha": 0.03,
+            "hex": "#0f380f"
+          }
+        },
         "switch-knob-on": {
           "$type": "color",
           "$value": {
@@ -228,6 +241,42 @@
               0.6314
             ],
             "hex": "#c4cfa1"
+          }
+        },
+        "on-background": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0,
+              0,
+              0
+            ],
+            "hex": "#000000"
+          }
+        },
+        "on-surface": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0,
+              0,
+              0
+            ],
+            "hex": "#000000"
+          }
+        },
+        "on-toplayer": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0,
+              0,
+              0
+            ],
+            "hex": "#000000"
           }
         },
         "primary": {

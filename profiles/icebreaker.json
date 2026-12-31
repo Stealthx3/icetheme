@@ -4,7 +4,7 @@
   "format": "icetheme-app-profile",
   "spec": "0.2.0-draft",
   "app": "icebreaker",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "receiver": "compose",
   "roles": {
     "color.background": [
@@ -340,6 +340,71 @@
         "role": "color.status.success"
       }
     }
+  ],
+  "appComputed": [
+    {
+      "name": "cs.primaryContainer",
+      "when": "user-override",
+      "from": [
+        "color.accent"
+      ],
+      "why": "Worked out from the accent by IceBreaker's own formula (Theme.kt), so once the user picks an accent the pack's value no longer fits"
+    },
+    {
+      "name": "cs.onPrimaryContainer",
+      "when": "user-override",
+      "from": [
+        "color.accent"
+      ],
+      "why": "Worked out from the accent by IceBreaker's own formula (Theme.kt), so once the user picks an accent the pack's value no longer fits"
+    },
+    {
+      "name": "cs.secondaryContainer",
+      "when": "user-override",
+      "from": [
+        "color.accent",
+        "color.accent.secondary"
+      ],
+      "why": "Worked out from the second colour, which is the accent until the user picks one (Theme.kt `effectiveSecondary`)"
+    },
+    {
+      "name": "cs.onSecondaryContainer",
+      "when": "user-override",
+      "from": [
+        "color.accent",
+        "color.accent.secondary"
+      ],
+      "why": "Worked out from the second colour, which is the accent until the user picks one (Theme.kt `effectiveSecondary`)"
+    },
+    {
+      "name": "cs.tertiaryContainer",
+      "when": "user-override",
+      "from": [
+        "color.accent",
+        "color.accent.secondary"
+      ],
+      "why": "Worked out from the second colour, which is the accent until the user picks one (Theme.kt `effectiveSecondary`)"
+    },
+    {
+      "name": "cs.onTertiaryContainer",
+      "when": "user-override",
+      "from": [
+        "color.accent",
+        "color.accent.secondary"
+      ],
+      "why": "Worked out from the second colour, which is the accent until the user picks one (Theme.kt `effectiveSecondary`)"
+    },
+    {
+      "name": "launcher.focusGlowColor",
+      "when": "user-override",
+      "from": [
+        "color.accent"
+      ],
+      "why": "The accent at 40%"
+    }
+  ],
+  "appFonts": [
+    "Roboto"
   ],
   "contexts": {
     "scheme": {

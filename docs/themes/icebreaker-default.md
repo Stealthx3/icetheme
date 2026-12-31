@@ -57,7 +57,7 @@ White on the dark accent is the serious one: it is the text on every filled butt
 
 ## Licence: the pack ships values only
 
-- **No fonts.** IceBreaker already bundles Roboto (18 files, Apache-2.0) and draws it for everyone. The pack names it, and the profile will list it as a font the app provides (row 13).
+- **No fonts.** IceBreaker already bundles Roboto (18 files, Apache-2.0) and draws it for everyone. The pack names it, and the profile lists it as a font the app provides (`appFonts`, row 13).
 - **No sounds.** The app has 15 samples, but the repository doesn't say where they came from or under what terms, and interface sounds are off by default. They stay the app's.
 - **No art.** The logo always stays the app's (G13).
 - **Licence:** GPL-3.0-only, as IceBreaker's README and LICENSE give v3.0 and no "or later".
@@ -85,5 +85,7 @@ npm run convert -- icebreaker --repo ../icebreaker-client --ref 6756ee9 --profil
 - **Android.** The computed colours are the desktop's (`PlatformColor.desktop.kt`). On Android, IceBreaker uses the platform's own HSV functions, which may round a step differently, so containers there are to be compared when the Compose receiver runs on Android.
 - **The screen comparison in a guest**, and **the start time** within IceBreaker's baseline (1,639 ms to the window, warm). Both wait for the Compose receiver.
 - **IceBreaker itself has no hook for a pack yet.** The spike's was a scratch patch; the real one is IceBreaker's work after its v3.5.0 merge.
+
+**What IceBreaker works out itself:** once the user picks an accent, seven slots no longer come from the pack: the six container colours and the focus glow. The profile lists them in `appComputed` as `user-override`, and a test checks the list against IceBreaker's own formula.
 
 **Follow-up when `icebreaker-client#8` merges:** `accentInk` and `focusLabel` (row 15), the surface materials, and the new "now playing", folder and art-scrim colours.

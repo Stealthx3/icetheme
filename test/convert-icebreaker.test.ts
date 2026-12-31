@@ -82,11 +82,14 @@ test('the pack\'s containers are right for its own accent only: another accent n
   assert.equal(picked['cs.primaryContainer'], '#343138');
   const changed = Object.keys(own).filter((k) => own[k] !== picked[k]).sort();
   // exactly the slots an app must recompute when the user picks an accent; everything else stays the pack's
+  const taken = ['argosy.focusAccent', 'cs.primary', 'cs.secondary', 'cs.tertiary', 'palette.effectivePrimary', 'palette.effectiveSecondary']; // the user's own colour, as it is
+  assert.deepEqual(profile.appComputed.map((a: any) => a.name).sort(), changed.filter((n) => !taken.includes(n)), 'the profile names each one IceBreaker works out');
+  assert.ok(profile.appComputed.every((a: any) => a.when === 'user-override' && a.from.includes('color.accent')));
   assert.deepEqual(changed, ['argosy.focusAccent', 'cs.onPrimaryContainer', 'cs.onSecondaryContainer', 'cs.onTertiaryContainer', 'cs.primary', 'cs.primaryContainer', 'cs.secondary', 'cs.secondaryContainer', 'cs.tertiary', 'cs.tertiaryContainer', 'launcher.focusGlowColor', 'palette.effectivePrimary', 'palette.effectiveSecondary']);
 });
 
 test('the pack ships values only', () => {
-  assert.deepEqual(directorySource(pack).files.map((f) => f.rel).sort(), ['license.txt', 'notice.txt', 'pack.resolver.json', 'preview/layout.svg', 'theme.json', 'tokens/base.tokens.json', 'tokens/dark.tokens.json', 'tokens/light.tokens.json']);
+  assert.deepEqual(directorySource(pack).files.map((f) => f.rel).sort(), ['assets/license.txt', 'assets/notice.txt', 'pack.resolver.json', 'preview/layout.svg', 'theme.json', 'tokens/base.tokens.json', 'tokens/dark.tokens.json', 'tokens/light.tokens.json']);
 });
 
 const repo = process.env.ICEBREAKER_REPO ?? path.resolve(ROOT, '../icebreaker-client');

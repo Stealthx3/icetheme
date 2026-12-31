@@ -1,6 +1,6 @@
 {
   "$schema": "../../spec/schema/theme.schema.json",
-  "spec": "0.1.0-draft",
+  "spec": "0.2.0-draft",
   "id": "icerom-neon",
   "name": "Neon",
   "version": "1.0.0",
@@ -9,6 +9,10 @@
     "name": "romm-themeable"
   },
   "license": "AGPL-3.0-only",
+  "licenseFiles": [
+    "assets/license.txt",
+    "assets/notice.txt"
+  ],
   "targets": {
     "receivers": [
       "web"
@@ -24,6 +28,8 @@
     "app.icerom.loading-logo": "assets/app-icerom-loading-logo.svg",
     "background.signin": "assets/background-signin.svg",
     "background.signin.still": "assets/background-signin-still.svg",
+    "brand.icon": "assets/brand-icon.svg",
+    "brand.icon.touch": "assets/brand-icon-touch.png",
     "cover.missing": [
       "assets/cover-missing-1.svg",
       "assets/cover-missing-2.svg",

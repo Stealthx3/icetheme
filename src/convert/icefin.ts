@@ -4,8 +4,8 @@
 // (G1, option (a)); the pack carries its colours per scheme, its sounds and its music. IceFin's own colours
 // are the theme without a scheme, which is the pack's default. A value the format can't hold exactly is never
 // approximated silently: it is listed in `pending`, and left to IceFin's own theme wherever that is possible.
-import { parseAs, parseDimension, sameValue } from './css.ts';
-import { json, roleType, semver, toTree, type Expected, type Scheme, type Target } from './icerom.ts';
+import { parseAs, parseRelative, sameValue, type Dimension } from './css.ts';
+import { json, LICENSE_TEXT, licenseLine, NOTICE, parsePart, roleType, semver, toTree, type Expected, type Scheme, type Target } from './icerom.ts';
 
 export interface IceFinTheme {
   manifest: { id: string; name: string; version?: string; description?: string; sounds?: Record<string, string>; music?: { startup?: string; ambient?: string; jingles?: Record<string, string> }; schemes?: Record<string, { tokens?: any }> };
@@ -50,6 +50,9 @@ export function resolveTheme(theme: IceFinTheme, scheme: string | null): Record<
   return out;
 }
 
+/** What a receiver that draws no relative length shows instead: em as rem, and a radius in % as fully round. */
+export const standIn = (css: string): Dimension => { const r = parseRelative(css)!; return r.unit === 'em' ? { value: r.value, unit: 'rem' } : { value: 9999, unit: 'px' }; };
+
 export function convertIceFin(theme: IceFinTheme, profile: any, read: (rel: string) => Buffer, opts: IceFinOptions): IceFinResult {
   if (!opts?.license) throw new Error('a licence for the converted pack is required (--license)');
   const problems: string[] = [], pending: Pending[] = [], expected: Expected[] = [];
@@ -64,7 +67,7 @@ export function convertIceFin(theme: IceFinTheme, profile: any, read: (rel: stri
     ...(profile.appTokens ?? []).map((a: any) => ({ path: a.path, type: a.type, targets: a.targets ?? [], role: false, fallback: a.fallback !== undefined })),
   ];
   const nameOf = (t: Target) => t.name.replace(/^--icefin-/, '').replace(/-channel$/, '').replace('-', '.');
-  const base: Record<string, { type: string; value: unknown }> = {}, light: typeof base = {}, dark: typeof base = {};
+  const base: Record<string, { type: string; value: unknown; relative?: unknown }> = {}, light: typeof base = {}, dark: typeof base = {};
   const mapped = new Set<string>();
   for (const e of entries) {
     const targets: Target[] = e.targets.filter((t: any) => typeof t === 'string' || !t.name.startsWith('meta:')).map((t: any) => (typeof t === 'string' ? { name: t } : t));
@@ -72,22 +75,22 @@ export function convertIceFin(theme: IceFinTheme, profile: any, read: (rel: stri
     names.forEach((n) => mapped.add(n));
     if (names.size !== 1) { problems.push(`${e.path}: its targets are different IceFin tokens (${[...names].join(', ')})`); continue; }
     const css = { light: maps.light[[...names][0]] ?? null, dark: maps.dark[[...names][0]] ?? null };
+    let relative: Record<Scheme, unknown> = { light: null, dark: null };
     let v: Record<Scheme, any> = { light: null, dark: null }, kept = css.light === null;
     if (css.light !== null) {
-      v = { light: parseAs(e.type, css.light), dark: parseAs(e.type, css.dark!) };
+      const read = (c: string) => (e.type === 'dimension' && parseRelative(c) ? standIn(c) : parsePart(e.type, targets[0], c));
+      v = { light: read(css.light), dark: read(css.dark!) };
+      relative = e.type === 'dimension' ? { light: parseRelative(css.light), dark: parseRelative(css.dark!) } : relative;
       if (v.light === null || v.dark === null) {
-        const rel = /^([\d.]+)em$/.exec(css.light);
-        if (e.role && rel) { // a role always reaches the page, so it needs a value: the nearest the format holds
-          v = { light: parseDimension(`${rel[1]}rem`), dark: parseDimension(`${rel[1]}rem`) };
-          pending.push({ target: targets[0].name, value: css.light, why: 'relative length (exchange row 9)', now: `${rel[1]}rem` });
-        } else if (e.role || e.fallback) { problems.push(`${e.path}: ${css.light} can't be written as a ${e.type}`); continue; }
-        else { pending.push({ target: targets[0].name, value: css.light.slice(0, 60), why: /gradient/.test(css.light) ? 'gradient direction (exchange row 7)' : 'relative length (exchange row 9)', now: "left to IceFin's own theme, so it is unchanged" }); kept = true; }
+        if (e.role || e.fallback) { problems.push(`${e.path}: ${css.light} can't be written as a ${e.type}`); continue; }
+        else { pending.push({ target: targets[0].name, value: css.light.slice(0, 60), why: `a ${e.type} the format can't hold`, now: "left to IceFin's own theme, so it is unchanged" }); kept = true; }
       }
     } else if (e.role || e.fallback) { problems.push(`${e.path}: the theme sets no ${[...names][0]}, but the receiver would write one`); continue; }
     for (const t of targets) expected.push({ target: t, type: e.type, path: e.path, values: kept ? { dark: null, light: null } : css as Record<Scheme, string> });
     if (kept) continue;
-    if (sameValue(v.light, v.dark)) base[e.path] = { type: e.type, value: v.light };
-    else { light[e.path] = { type: e.type, value: v.light }; dark[e.path] = { type: e.type, value: v.dark }; }
+    const tok = (s: Scheme) => ({ type: e.type, value: v[s], ...(relative[s] ? { relative: relative[s] } : {}) });
+    if (sameValue(tok('light'), tok('dark'))) base[e.path] = tok('light');
+    else { light[e.path] = tok('light'); dark[e.path] = tok('dark'); }
   }
   // palette.* only feeds the theme's own references: no stylesheet or script reads it
   for (const n of Object.keys(maps.light)) if (!mapped.has(n) && !n.startsWith('palette.')) problems.push(`${n}: not in IceFin's profile`);
@@ -115,14 +118,14 @@ export function convertIceFin(theme: IceFinTheme, profile: any, read: (rel: stri
     resolutionOrder: [{ $ref: '#/sets/base' }, { $ref: '#/modifiers/scheme' }],
   }));
   files.set('theme.json', json({
-    $schema: '../../spec/schema/theme.schema.json', spec: '0.1.0-draft', id: `icefin-${m.id}`, name: m.name, version: semver(m.version),
+    $schema: '../../spec/schema/theme.schema.json', spec: '0.2.0-draft', id: `icefin-${m.id}`, name: m.name, version: semver(m.version),
     description: `IceFin Player's ${m.name} theme: its colours in light and dark, its sounds and its music, over IceFin's own ${m.name} screens.`,
-    author: { name: 'IceFin Player' }, license: opts.license, tags: ['icefin', 'light', 'dark'],
+    author: { name: 'IceFin Player' }, license: opts.license, licenseFiles: [...(opts.licenseText ? [LICENSE_TEXT] : []), NOTICE], tags: ['icefin', 'light', 'dark'],
     targets: { receivers: ['web'], apps: ['icefin'] }, resolver: 'pack.resolver.json',
     ...(Object.keys(slots).length ? { slots } : {}), ...(Object.keys(sounds).length ? { sounds } : {}),
     layout: { preset: `app.icefin.layout.${m.id}` }, preview: { layout: 'preview/layout.svg' },
   }));
-  if (opts.licenseText) files.set('license.txt', opts.licenseText);
-  files.set('notice.txt', [`${m.name} (icefin-${m.id}): from IceFin Player`, '', `Source: ${opts.source.repository}, commit ${opts.source.ref}`, `Licence: ${opts.license}${opts.licenseText ? ' (full text in license.txt)' : ''}`, '', opts.source.credit, '', 'Files and the recipes that make them (paths in the source repository):', ...made, ''].join('\n'));
+  if (opts.licenseText) files.set(LICENSE_TEXT, opts.licenseText);
+  files.set(NOTICE, [`${m.name} (icefin-${m.id}): from IceFin Player`, '', `Source: ${opts.source.repository}, commit ${opts.source.ref}`, licenseLine(opts.license, opts.licenseText), '', opts.source.credit, '', 'Files and the recipes that make them (paths in the source repository):', ...made, ''].join('\n'));
   return { files, expected, pending, problems };
 }

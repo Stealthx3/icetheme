@@ -1,6 +1,6 @@
 # Plaza (IceFin Player)
 
-_Theme thread · second of the three proof themes (plan §9) · status: converted, compared by values; one value waits for H1, and the clone test waits for the web receiver_
+_Theme thread · second of the three proof themes (plan §9) · status: converted, compared by values; the clone test waits for the web receiver_
 
 **Source, pinned.** `icefin-player` at `d7d0fb44`, read only with `git show`: `themes/plaza/` (theme.json, tokens.json, styles.css, 14 scripts, 5 sounds, 14 music files).
 
@@ -9,7 +9,7 @@ _Theme thread · second of the three proof themes (plan §9) · status: converte
 - **No fonts and no images.** Its library illustrations are drawn in code (`art.js`).
 - **Sounds** (`sounds/*.wav`, 5): synthesised by `scripts/icefin/theme-sounds.py` from oscillator recipes. In its own words: "no recorded or sampled audio", "no sounds from a target". Its `--check` mode proves the files byte for byte.
 - **Music** (`music/*.ogg`, 14, about 1.9 MB): original compositions rendered by `scripts/icefin/theme_music/plaza.py` and `synth.py`, with hashes in `plaza.lock.json`.
-- **Licence:** IceFin Player is GPL-2.0 ("as inherited from Jellyfin Desktop") and its repository is public. Because the audio is generated, its source is the recipes. The pack ships the GPL-2.0 text as `license.txt`, and a `notice.txt` naming each file and the recipe that makes it at the pinned commit. The expression is GPL-2.0-only, since the README and LICENSE give no "or later" (coordinator, 31 Dec).
+- **Licence:** IceFin Player is GPL-2.0 ("as inherited from Jellyfin Desktop") and its repository is public. Because the audio is generated, its source is the recipes. The pack ships the GPL-2.0 text as `assets/license.txt`, and an `assets/notice.txt` naming each file and the recipe that makes it at the pinned commit. The expression is GPL-2.0-only, since the README and LICENSE give no "or later" (coordinator, 31 Dec).
 
 ## Contrast (Plaza's own colours, measured first)
 
@@ -43,10 +43,10 @@ npm run convert -- icefin --repo ../icefin-player --ref d7d0fb44 --theme plaza -
 
 ## Results
 
-- **Fidelity (by values, not yet on screen):** all 168 targets give Plaza's own value in light and dark, or are left alone so that IceFin's own theme keeps drawing them, with one exception below. 15 values are checked by hand against Plaza's files, without the converter. Converting again gives identical files.
+- **Fidelity (by values, not yet on screen):** all 168 targets give Plaza's own value in light and dark. 15 values are checked by hand against Plaza's files, without the converter. Converting again gives identical files.
 - **The patch changes no colour:** with the tokens' values put back, every changed line equals the original.
-- **Not exact yet:** `shape.cardRadius` is 1.1em and the pack says 1.1rem, the same only where the text is at the page's base size (row 9, agreed for H1). Three OSD radii (1.6em, 1.2em, 50%) and the OSD header's gradient (row 7) are left to IceFin's own theme, so they don't change.
-- **Fit report:** `needs-review`. IceFin has no variables for some roles, and the 14 music slots and 5 sounds are declined because the web receiver has no audio yet (row 11). Plaza on IceFin still plays its own today.
+- **Relative lengths and the header's shade are exact on the web** since spec 0.2 (rows 7 and 9): the four radii (1.1em, 1.6em, 1.2em, 50%) are carried as written, with a rem or fully round value beside them for receivers that draw none.
+- **Fit report:** `needs-review`, because IceFin has no variables for some roles and reads Plaza's named colours only once it carries the patch. The music and sounds are for IceFin's own player to play.
 - **Checker:** 0 errors at `draft`. Submitted, it would be refused for Plaza's own contrast and for its music's loudness (row 10), so it stays a draft.
 
 ## Where a pack's colours don't win

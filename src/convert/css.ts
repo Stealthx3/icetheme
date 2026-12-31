@@ -70,20 +70,24 @@ export function parseNumber(css: string): number | null {
   return /^-?\d*\.?\d+$/.test(s) ? Number(s) : null;
 }
 
-/** `none`, or one or more `offsetX offsetY blur? spread? color` layers (color last, as the apps write them). */
-export function parseShadow(css: string): Shadow[] | null {
-  const s = css.trim();
-  if (s === 'none') return [];
-  const layers: string[] = [];
+/** Splits at the commas outside brackets. */
+function splitTop(s: string): string[] {
+  const out: string[] = [];
   let depth = 0, start = 0;
   for (let i = 0; i < s.length; i++) {
     if (s[i] === '(') depth++;
     else if (s[i] === ')') depth--;
-    else if (s[i] === ',' && depth === 0) { layers.push(s.slice(start, i)); start = i + 1; }
+    else if (s[i] === ',' && depth === 0) { out.push(s.slice(start, i)); start = i + 1; }
   }
-  layers.push(s.slice(start));
+  return [...out, s.slice(start)];
+}
+
+/** `none`, or one or more `offsetX offsetY blur? spread? color` layers (color last, as the apps write them). */
+export function parseShadow(css: string): Shadow[] | null {
+  const s = css.trim();
+  if (s === 'none') return [];
   const out: Shadow[] = [];
-  for (const layer of layers) {
+  for (const layer of splitTop(s)) {
     const m = /^\s*(inset\s+)?((?:-?[\d.]+(?:px|rem)?\s+){1,3}-?[\d.]+(?:px|rem)?)\s+(.+?)\s*$/.exec(layer);
     if (!m) return null;
     const dims = m[2].trim().split(/\s+/).map(parseDimension);
@@ -93,6 +97,31 @@ export function parseShadow(css: string): Shadow[] | null {
     out.push({ color, offsetX, offsetY, blur, spread, ...(m[1] ? { inset: true } : {}) });
   }
   return out;
+}
+
+export interface Gradient { angle: number; stops: { color: Color; position: number }[] }
+
+/** `linear-gradient(135deg, #a18fff, #6043c8)`: its angle, which an app profile holds, and its stops, which a pack does. */
+export function parseGradient(css: string): Gradient | null {
+  const m = /^linear-gradient\((.*)\)$/s.exec(css.trim());
+  if (!m) return null;
+  const parts = splitTop(m[1]).map((p) => p.trim());
+  const deg = /^(-?[\d.]+)deg$/.exec(parts[0]);
+  if (deg) parts.shift();
+  if (parts.length < 2) return null;
+  const stops: Gradient['stops'] = [];
+  for (const [i, p] of parts.entries()) {
+    const at = /^(.*?)\s+([\d.]+)%$/.exec(p), color = parseColor(at ? at[1] : p);
+    if (!color || (!at && parts.length > 2 && i > 0 && i < parts.length - 1)) return null; // a middle stop without a place is the browser's to work out
+    stops.push({ color, position: at ? r4(Number(at[2]) / 100) : i === 0 ? 0 : 1 });
+  }
+  return stops.every((s, i) => s.position <= 1 && (i === 0 || s.position >= stops[i - 1].position)) ? { angle: deg ? Number(deg[1]) : 180, stops } : null;
+}
+
+/** `1.1em`, `50%`: a length relative to the element that uses it, for `org.icesuite.relative`. */
+export function parseRelative(css: string): { value: number; unit: 'em' | '%' } | null {
+  const m = /^(\d*\.?\d+)(em|%)$/.exec(css.trim());
+  return m ? { value: Number(m[1]), unit: m[2] as 'em' | '%' } : null;
 }
 
 /** Parse a CSS value as a DTCG value of `type`; null when it can't be represented exactly. */
@@ -105,6 +134,7 @@ export function parseAs(type: string, css: string): unknown {
     case 'fontFamily': return parseFontFamily(css);
     case 'fontWeight': case 'number': return parseNumber(css);
     case 'shadow': return parseShadow(css);
+    case 'gradient': return parseGradient(css)?.stops ?? null;
     default: return null;
   }
 }
