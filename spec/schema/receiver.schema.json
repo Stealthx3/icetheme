@@ -27,6 +27,13 @@
       "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9-]+)*$" },
       "description": "Engine effect names the receiver itself provides (an app's profile may add `app.<app>.` effects)"
     },
+    "systemFonts": { "type": "boolean", "default": true, "description": "Spec 0.2: whether the receiver can load an installed font by its family name. When false, a family the pack doesn't ship falls to the app's own font, and fit reports mark typography `adapted` (rule `font-files`)" },
+    "platformSettings": {
+      "type": "object",
+      "description": "Spec 0.2: the system settings this receiver build reads, each with how. Every key is a setting in the vocabulary's `platformSettings`, and may only be claimed where the vocabulary records that this receiver's platform can read it (`yes` or `conditional`); `npm run validate` checks the examples. A setting left out is not read, whatever the platform allows",
+      "propertyNames": { "pattern": "^[a-z][a-z0-9-]*$" },
+      "additionalProperties": { "type": "string" }
+    },
     "stricter": {
       "type": "array",
       "items": { "type": "string" },

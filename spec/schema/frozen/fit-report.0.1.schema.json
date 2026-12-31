@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://icetheme.invalid/schema/0.1/frozen/fit-report.0.1.schema.json",
+  "title": "IceTheme fit report",
+  "description": "What a receiver (at run time) or the compiler (at build time, for one app profile) will do with a compiled pack: each part applied, adapted (and how) or declined (and why), plus any refusal. An app may confirm a pack for the user only when the outcome is `clean`; otherwise the user, or at build time the administrator, sees the report beside the layout preview.",
+  "type": "object",
+  "required": ["format", "spec", "pack", "receiver", "trust", "producedBy", "outcome", "items"],
+  "properties": {
+    "format": { "const": "icetheme-fit-report" },
+    "spec": { "type": "string" },
+    "pack": {
+      "type": "object", "required": ["id", "version", "hash"],
+      "properties": { "id": { "type": "string" }, "version": { "type": "string" }, "hash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" } },
+      "additionalProperties": false
+    },
+    "receiver": {
+      "type": "object", "required": ["id", "version", "app"],
+      "properties": {
+        "id": { "enum": ["web", "qml", "compose"] },
+        "version": { "type": "string" },
+        "app": { "type": "string" },
+        "profile": { "type": "string", "description": "The app profile's id and version" },
+        "capabilities": { "type": "object", "additionalProperties": { "type": "integer" } }
+      },
+      "additionalProperties": false
+    },
+    "trust": { "enum": ["untrusted", "trusted", "built-in"] },
+    "producedBy": { "enum": ["receiver", "compiler"] },
+    "producedAt": { "type": "string", "format": "date-time" },
+    "outcome": {
+      "enum": ["clean", "needs-review", "refused"],
+      "description": "`clean`: everything applied. `needs-review`: something adapted or declined. `refused`: the pack is not applied at all (a refusal below)"
+    },
+    "summary": {
+      "type": "object",
+      "properties": { "applied": { "type": "integer" }, "adapted": { "type": "integer" }, "declined": { "type": "integer" } },
+      "additionalProperties": false
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object", "required": ["kind", "id", "status"],
+        "properties": {
+          "kind": { "enum": ["role-group", "token", "app-namespace", "slot", "sound", "font", "option", "layout", "animation", "effect", "action", "extension", "preference", "capability"] },
+          "id": { "type": "string" },
+          "status": { "enum": ["applied", "adapted", "declined"] },
+          "how": { "type": "string", "description": "For `adapted`: what the receiver did instead" },
+          "why": { "type": "string", "description": "For `adapted` and `declined`: the reason" },
+          "family": { "type": "string", "description": "The capability family involved" },
+          "rule": { "type": "string", "description": "A checker rule id, when a rule caused it" }
+        },
+        "allOf": [
+          { "if": { "properties": { "status": { "const": "adapted" } } }, "then": { "required": ["how", "why"] } },
+          { "if": { "properties": { "status": { "const": "declined" } } }, "then": { "required": ["why"] } }
+        ],
+        "additionalProperties": false
+      }
+    },
+    "refusals": { "type": "array", "items": { "$ref": "#/$defs/finding" } },
+    "preview": { "type": "string", "description": "The preview the user sees beside the report" }
+  },
+  "allOf": [
+    { "if": { "properties": { "outcome": { "const": "refused" } } }, "then": { "required": ["refusals"], "properties": { "refusals": { "type": "array", "minItems": 1 } } } }
+  ],
+  "additionalProperties": false,
+
+  "$defs": {
+    "finding": {
+      "type": "object", "required": ["rule", "severity", "message"],
+      "properties": {
+        "rule": { "type": "string" },
+        "severity": { "enum": ["error", "warning"] },
+        "message": { "type": "string" },
+        "path": { "type": "string", "description": "File and JSON pointer or line, such as `extensions/web/pack.css:12`" },
+        "fix": { "type": "string" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

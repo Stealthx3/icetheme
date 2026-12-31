@@ -87,6 +87,10 @@ export function validateProfile(profile: any): ProfileProblem[] {
   (profile.derive ?? []).forEach((d: any, j: number) => { for (const r of rolesIn(d.from)) if (!roleType.has(r)) bad(`unknown role ${r} in derive ${j}`, `/derive/${j}/from`); });
   for (const s of profile.slots ?? []) if (!SLOTS.has(s) && !own(s)) bad(`unknown slot ${s}`, '/slots');
   for (const s of profile.soundEvents ?? []) if (!SOUNDS.has(s) && !own(s)) bad(`unknown sound event ${s}`, '/soundEvents');
+  for (const s of profile.neutralArt ?? []) {
+    if (!(profile.slots ?? []).includes(s)) bad(`neutral art for ${s}, which is not in slots`, '/neutralArt');
+    if (s === 'brand.logo' || s === 'brand.mark') bad(`${s} can't have neutral art: the app's logo always stays unless the pack supplies one`, '/neutralArt');
+  }
   for (const o of Object.keys(profile.options ?? {})) if (!OPTIONS.has(o) && !own(o)) bad(`unknown option ${o}`, `/options/${o}`);
   for (const p of profile.layoutPresets ?? []) if (!PRESETS.has(p.id) && !own(p.id)) bad(`unknown layout preset ${p.id}`, '/layoutPresets');
   for (const f of Object.keys(profile.capabilities)) if (!FAMILIES.has(f)) bad(`unknown capability family ${f}`, `/capabilities/${f}`);
@@ -131,12 +135,13 @@ export function validateProfile(profile: any): ProfileProblem[] {
     const at = `/web/scopes/${i}`;
     const t: string = typeof scope === 'string' ? scope : scope.template;
     const follows: string[] | null = typeof scope === 'string' ? null : scope.for;
+    if (!/^:root(?![\w-])/.test(t)) bad(`web scope ${t} must start with :root: the receiver marks the active contexts on the root element`, at);
     if (!balanced(t)) bad(`web scope ${t} has unbalanced brackets or quotes`, at);
     const names = (t.match(/\{([a-z.0-9-]+)\}/g) ?? []).map((x: string) => x.slice(1, -1));
     if (!t.includes('&') && !names.length) bad(`web scope ${t} has neither & nor a {modifier} placeholder, so every variant would land on it`, at);
     for (const m of names) {
       if (!modifierOk(m)) bad(`web scope ${t} names unknown modifier {${m}}`, at);
-      else if (!profile.contexts?.[m]?.values) bad(`web scope ${t} uses {${m}}, but contexts.${m} lists no values to expand it to`, at);
+      else if (!profile.contexts?.[m]?.values && profile.contexts?.[m]?.source !== 'fixed') bad(`web scope ${t} uses {${m}}, but contexts.${m} lists no values (or fixed value) to expand it to`, at);
     }
     for (const m of follows ?? []) if (!modifierOk(m)) bad(`web scope ${t} follows unknown modifier ${m}`, at);
     for (const [m, c] of Object.entries<any>(profile.contexts ?? {})) {

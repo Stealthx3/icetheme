@@ -19,7 +19,9 @@ export const ROOT = (() => {
 const readJson = (rel: string) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
 
 export const SCHEMA_BASE = 'https://icetheme.invalid/schema/0.1/';
-export const SPEC_VERSION = '0.1.0-draft';
+export const SPEC_VERSION = '0.2.0-draft';
+/** Spec minor versions this compiler reads packs for and receivers may declare. 0.2 only adds to 0.1. */
+export const SPEC_MINORS = ['0.1', '0.2'];
 export const COMPILER = { name: 'icetheme', version: (readJson('package.json') as { version: string }).version };
 
 export type Trust = 'untrusted' | 'trusted' | 'built-in';
@@ -60,6 +62,10 @@ export const ajv = new Ajv2020({ strict: true, allErrors: true, allowUnionTypes:
 addFormats(ajv);
 const schemaDir = path.join(ROOT, 'spec/schema');
 for (const f of fs.readdirSync(schemaDir).filter((f) => f.endsWith('.json')).sort()) ajv.addSchema(JSON.parse(fs.readFileSync(path.join(schemaDir, f), 'utf8')));
+// one compiled-pack schema per spec minor a receiver may declare: older minors are kept frozen (spec 0.2)
+for (const f of fs.readdirSync(path.join(schemaDir, 'frozen')).filter((f) => f.endsWith('.json')).sort()) ajv.addSchema(JSON.parse(fs.readFileSync(path.join(schemaDir, 'frozen', f), 'utf8')));
+/** The compiled-pack schema for a receiver declaring `minors`: its newest minor's (spec 0.2 only restricts 0.1). */
+export const compiledSchemaFor = (minors: string[]) => (minors.includes('0.2') ? 'compiled-pack.schema.json' : 'frozen/compiled-pack.0.1.schema.json');
 
 /** Validate `data` against one of the spec's schemas; returns readable errors (empty when valid). */
 export function validate(schema: string, data: unknown): string[] {

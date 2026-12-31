@@ -114,6 +114,70 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
   - **Breaking against 0.1, the full list:** a target written twice; target names outside the pattern; `aliases` on QML or Compose; aliases to non-role names; unknown roles in `derive` or `fallback`.
 
   — _why:_ the coordinating session's second review, 31 Dec; additions a–c are the coordinating session's calls, owner's veto open
+- **2026-12-31** · decision · Spec 0.2, part 2: the receiver standard and fonts.
+  - **R2.** Step 1 is met by schema validation or by the receiver's own structural check, as long as it refuses every malformed-pack case in the conformance suite (G10). The receiver's host process may carry out steps 1 and 2 and hand over checked bytes through a channel the pack can't write to. A web receiver with no such host carries its own SHA-256 (G9).
+  - **R4.** User preferences a pack can also set get a "theme default" state, made the default; the upgrade rule is the owner's (G12).
+  - **R5.** Empty art slots follow their fallback slot, then the app's neutral art where its profile lists the slot in `neutralArt`, then its own art; `brand.logo` and `brand.mark` never take neutral art (G13).
+  - **§5, platform settings.** Receivers declare the settings they read in `platformSettings`. The table of what each platform documents, checked on 31 Dec against W3C, Qt, xdg-desktop-portal, Oracle, Android, gamescope and Microsoft docs (G5), says:
+    - the web reads `prefers-contrast`;
+    - Qt has a contrast API only from 6.10, not on Debian 13's 6.8;
+    - the desktop portal's `contrast` key is readable where the desktop implements it;
+    - Qt WebEngine, Compose Desktop on Linux and Steam Deck Game Mode document nothing.
+  - **Fonts.** Rule `font-files` warns in every state (G16). Receiver declarations gain `systemFonts` (the compose example is `false`), and the fit report adapts typography there.
+  - **Versions.** The compiler now writes spec `0.2.0-draft` and reads packs (`theme.json` pattern `0.1.x` or `0.2.x`) and compiled packs written for 0.1 or 0.2, since 0.2 only adds. The example receivers declare `["0.1", "0.2"]`. The hostile `spec-version` sample moves from `0.2.0` to `9.0.0`.
+  - **Exit test.** It allows Glacier's one `font-files` warning, which is exchange log row 1 for the theme thread; `packs/` is the theme thread's.
+
+  — _by claude_, veto open
+- **2026-12-31** · decision · Spec 0.2 part 2, adapted to the rulings on #3:
+  - **Platform settings, one source.** A receiver declaration's `platformSettings` keys must be settings in the vocabulary's `platformSettings` that the vocabulary records as readable (`yes` or `conditional`) for that receiver. `npm run validate` checks the examples, so the QML and Compose examples no longer claim `reduced-motion`, which is unchecked there. Fit reports treat a setting the declaration leaves out as not read.
+  - **Patterns.** Slot ids in profiles (`slots`, `neutralArt`) and declaration setting names now have patterns.
+  - **R4.** It states the precedence and the web receiver's unconditional default block, and requires receivers to refuse or escape strings that would leave their selector or declaration.
+  - **§5.** It now renders the vocabulary's list, with each claim's source page cited.
+  - **Versions.** A receiver that declares only 0.1 refuses a 0.2 compiled pack under R2, on purpose, and a test holds it.
+
+  — _by claude_, on the coordinating session's review; veto open
+- **2026-12-31** · decision · Part 2, brought onto `main` after #3's second review:
+  - R4 states the full web write order (the default block, then variants from fewer to more non-default contexts with ties in modifier order, then pins), the specificity rule, `{template, for}` scopes and nested `@media` lists, citing `src/webplan.ts` as the reference plan.
+  - §5's Qt rows use `QStyleHints::accessibility()`, drop the Linux claim Qt doesn't document, and add reduced motion: Qt 6.12 `motionPreference`, the web's `prefers-reduced-motion`, and Qt WebEngine undocumented.
+
+  — _by claude_, on the coordinating session's review; veto open
+- **2026-12-31** · decision · Review of #7 (spec 0.2 part 2). The coordinating session's rulings, written into the receiver standard as MUST rules; owner's veto open:
+  - **Host and page:** a page refuses by default and takes only host-verified bytes, never a refetch; the host does R2 steps 1–3 against the receiver's own `spec` list.
+  - **Refuse, don't escape:** a pattern-breaking string refuses the whole pack.
+  - **Order:** base, variants, user overrides, pins; the app's kept values are never written.
+  - **Pins** fix only the modifiers they name.
+  - **An empty `background.app`** falls to `color.background`, then neutral art, never brand art.
+  - **Fonts** end at the next shipped family, then the generic one, then the app's font.
+  - **Live changes:** contrast and reduced-motion changes are followed while running, with no new report.
+  - **Assets:** every asset is hashed at load, a mismatch refuses, and an undecodable asset is declined and reported.
+  - **Refusal:** the last good pack is kept across restarts, and the user is told which pack and why.
+  - **G12:** the migration runs once, with a stored marker.
+  - **Schemas and stamps:** one compiled-pack schema per declared minor (`spec/schema/frozen/` keeps 0.1's), and a compiled pack is stamped with the lowest minor it needs.
+  - **Platform settings:** only settings in the vocabulary may be read.
+  - **Security:** pack text is plain text (QML `Text.PlainText`); pack fonts are namespaced; the policy gains `receiver` limits (a 4 MiB document, 16 MiB assets checked against `bytes`, 16 Mpx and 8192 px for decoded images).
+  - **Wording:** browser claims cite MDN's tables, and an absence in one source is "not documented there".
+
+  The blocking fixes, by claude:
+  - **The block plan** covers every selectable context: `fixed` contexts form the base, and the receiver sets `data-ice-<modifier>="<context>"` for contexts with no page condition (pack preference pages, reduced motion, script-read settings).
+  - **Assets:** paths are relative and inside the pack only, and sizes are compared with `bytes` and the limit before hashing.
+  - **R2 step 1** gets its bar from #5's schema half (strict JSON, typed token values, `verifyCompiledBytes`), brought into this PR.
+  - **Platform settings:** a declaration without `platformSettings` reads nothing, and the declaration is threaded through every fit computation.
+  - **Slots:** empty slots the app covers are `applied` with `how`.
+  - **font-files** reads every variant and `type.*`, with case-insensitive generic names.
+  - **Fonts:** `fonts[].licenseFile` (exchange row 2, proposed by the theme thread) is carried as compiled `fonts[].licenseFile`, beside the licence id as `fonts[].license`.
+
+  — _why:_ the coordinating session's review of #7, 31 Dec
+- **2026-12-31** · decision · Second reading of #7; owner's veto open:
+  - **Every scope gets every variant.** `for` now says only which modifiers' page conditions work at a scope; the rest arrive through the receiver's attribute, renamed `data-ice-context-<modifier>` because a modifier named `pack` or `command` collided. Web scopes start with `:root`, so the attribute has a place.
+  - **The user's overrides** repeat every earlier block's selectors and media, rather than relying on a specificity trick.
+  - **Reduced motion:** the app's own switch counts beside the system's, wherever the context comes from.
+  - **R9:** a stored pack is checked again at every start, with current trust; one that fails gives way to the built-in default.
+  - **Stamps:** `fonts[].license` alone never raises a pack to 0.2.
+  - **Limit:** all assets of a compiled pack together are at most 128 MiB (by claude: room for the 60 MiB an archive may unpack to, plus its fonts converted for three receivers).
+  - **Tighter for source packs too:** the manifest's path rule refuses trailing dots and Windows device names, and `border`, `gradient` and `strokeStyle` tokens need the DTCG shape.
+
+  — _why:_ the coordinating session's second reading of #7, 31 Dec
+- **2026-12-31** · decision · Fonts, replacing the "ends at the next shipped family" ruling on #7 for the web (exchange row 12); owner's veto open. The web writes the pack's whole list, then the app's own, since a browser picks a font for each character. QML and Compose must pick one family: a registered pack font, an installed one where they can load it, the generic one, then the app's. Only fonts the receiver registered count as the pack's, and names are compared without case — _why:_ IceRom's list starts with a font that has only flags; found by the theme thread, wording approved by the coordinating session
 - **2026-12-31** · decision · Glacier ships DejaVu Sans (Book and Bold, version 2.37, unmodified) under `fonts`, with the fonts' own copyright and licence (name table entries 0, 13 and 14, word for word: Bitstream Vera, DejaVu's public-domain note and the Arev notice) in `assets/fonts/dejavu-license.txt`; `fonts[].license` is `LicenseRef-DejaVu`, since no single SPDX id covers Bitstream Vera and Arev. Bundling the suite's brand font was chosen over a generic family, so Glacier keeps the brand face. The licence file was written fresh, not copied from the suite's `fonts/DejaVu-LICENSE.txt`, which carries Debian packagers' names and addresses. Glacier is now 0.1.1. The compiled pack does not carry the licence yet (exchange row 2, a format gap) — _by claude_ (theme thread), veto open
 - **2026-12-31** · decision · "IceRom's default pack" is IceRom's stock look (no themeable pack applied), converted so that applying it changes nothing; the plan's acceptance ("IceRom's test build runs unchanged on IceTheme") reads that way. Its ten built-in packs follow piecemeal. The pack is `packs/icerom-default`, licensed AGPL-3.0-only because it ships RomM's sign-in art, with the AGPL text (`license.txt`) and a notice of the copied files, source and credit (`notice.txt`) beside it; lowercase `.txt` names because the archive rule allows no capitals. It says spec 0.1 until the compiler reads 0.2 (#7). The converter takes each pack's licence as an input and refuses to run without one; every converted pack's art and fonts get the same licence check — _by claude_ (theme thread), veto open
 - **2026-12-31** · decision · IceRom's real profile (`profiles/icerom.json`, moving to `icesuite-theme-profiles` in Phase 6) maps one target per role and gives every other variable the built-ins change its own `app.icerom.*` token, so a stock value never depends on a role sharing it. It covers the 57 `--r-` variables any built-in changes, the Vuetify palette and the cover colours. It leaves the 116 nobody changes (layout, spacing, stacking) to the app, and declares no options or layout presets IceRom doesn't implement. The converters live in `src/convert/` with their own command, `icetheme-convert`, and read apps only through `git show` at a pinned commit — _by claude_ (theme thread), veto open

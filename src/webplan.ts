@@ -3,75 +3,130 @@
 // receiver standard R4; app profiles: contexts, scopes, pins). The web receiver follows this plan; the
 // compiler uses it to test the order and specificity rules before any receiver exists.
 //
-// Order: the unconditional default block first; then one block per variant the app can select, from fewer
-// non-default contexts to more, ties in the pack's modifier order; then pins. Every variant block's
-// selectors have at least the specificity of the default block's, so the later block wins.
-import { selectableContexts } from './fit.ts';
+// Order: the base block (the pack's default, with every `fixed` context applied); then one block per variant
+// the app can select, from fewer contexts that differ from the base to more, ties in the pack's modifier
+// order; then the user's overrides, under every selector so far; then pins, which fix only the modifiers they name. Every block's selectors
+// have at least the specificity of the base block's selector from the same scope, so the later block wins.
+//
+// A context is selected on the page by the profile's `condition` or `media` for it, or by the attribute
+// `data-ice-context-<modifier>="<context>"` the receiver itself sets on the root: where the profile gives
+// neither (a pack preferences page, reduced motion under R6, a platform setting the receiver reads in script),
+// and in a scope that can't carry the page's condition. So every scope gets every variant.
+import { selectableContexts, type ReceiverLike } from './fit.ts';
+import { isGeneric } from './check/index.ts';
 
 export interface Block {
-  kind: 'default' | 'variant' | 'pin';
-  key: string;                // the variant whose values the block holds
+  kind: 'base' | 'variant' | 'user' | 'pin';
+  key: string;                // the variant whose values the block holds ('' for the user's overrides)
   selectors: string[];
   scopes: number[];           // for each selector, the index of the scope it came from
   media: string[][];          // nested @media: one group per modifier, any query in a group matches
-  targets?: string[];         // a pin's targets, when it names some
+  targets?: string[];         // a pin's targets, when it names some; the user's overridden targets
 }
 export interface Scope { template: string; for?: string[] }
+type Part = [string, string];
 
 export const scopesOf = (profile: any): Scope[] => (profile?.web?.scopes ?? [':root&']).map((s: any) => (typeof s === 'string' ? { template: s } : s));
 const mediaList = (m: string | string[] | undefined): string[] => (m === undefined ? [] : [m].flat());
+/** The attribute a receiver sets on the root element for an active context; the prefix keeps a modifier's name from colliding with the receiver's own `data-ice-pack` and `data-ice-command`. */
+export const receiverCondition = (m: string, c: string) => `[data-ice-context-${m.replace(/\./g, '-')}="${c}"]`;
 
-/** Expand a scope template for one set of contexts; `{name}` placeholders not in `ctx` expand to every listed value. */
-function expand(template: string, conditions: string, ctx: Record<string, string>, listed: Record<string, string[]>): string[] {
-  let out = [template.replace('&', conditions)];
+/**
+ * Expand a scope template: `&` takes the page's own conditions, the root element the receiver's attributes. A `{name}`
+ * placeholder is the page's state, not the pack's: it expands to `bound[name]`, else to every value the app may show.
+ */
+function expand(template: string, conditions: string, attributes: string, bound: Record<string, string>, shown: Record<string, string[]>): string[] {
+  let out = [template.replace('&', conditions).replace(/^:root/, `:root${attributes}`)];
   for (const name of new Set((template.match(/\{([a-z.0-9-]+)\}/g) ?? []).map((x) => x.slice(1, -1)))) {
-    const values = ctx[name] !== undefined ? [ctx[name]] : listed[name] ?? [];
+    const values = bound[name] !== undefined ? [bound[name]] : shown[name] ?? [];
     out = out.flatMap((sel) => values.map((v) => sel.replaceAll(`{${name}}`, v)));
   }
   return out;
 }
 
-export function blockPlan(doc: any, profile: any): Block[] {
+type Placed = Pick<Block, 'selectors' | 'scopes' | 'media'>;
+
+export function blockPlan(doc: any, profile: any, receiver: ReceiverLike = 'web', userTargets?: string[]): Block[] {
   const mods = Object.entries<any>(doc.modifiers ?? {});
   const order = new Map(mods.map(([m], i) => [m, i]));
   const contexts = profile?.contexts ?? {};
-  const listed: Record<string, string[]> = Object.fromEntries(Object.entries<any>(contexts).filter(([, c]) => c.values).map(([m, c]) => [m, Object.keys(c.values)]));
+  // what the app's page can show for each modifier, whether or not the pack has it: the fixed context, or every listed value
+  const shown: Record<string, string[]> = Object.fromEntries(Object.entries<any>(contexts).filter(([, c]) => c.source === 'fixed' || c.values).map(([m, c]) => [m, c.source === 'fixed' ? [c.value] : Object.keys(c.values)]));
   const scopes = scopesOf(profile);
-  const blocks: Block[] = [];
-  // 1. the default block: every scope, conditions empty, placeholders expanded to every listed value
-  const d = scopes.map((s, i) => expand(s.template, '', {}, listed).map((sel) => [sel, i] as const)).flat();
-  blocks.push({ kind: 'default', key: 'default', selectors: d.map(([sel]) => sel), scopes: d.map(([, i]) => i), media: [] });
-  // 2. variants the app can select on the page, fewer non-default contexts first, ties by modifier order
-  const sel = selectableContexts(doc, profile, 'web');
-  const parse = (key: string): [string, string][] => (key === 'default' ? [] : key.split(',').map((p) => p.split('=') as [string, string]));
-  const variants = Object.keys(doc.variants ?? {}).filter((k) => k !== 'default')
-    .map((k) => ({ key: k, parts: parse(k) }))
-    .filter((v) => v.parts.every(([m, c]) => sel[m]?.includes(c) && contexts[m]?.values?.[c]))
-    .sort((a, b) => a.parts.length - b.parts.length || cmp(a.parts.map(([m]) => order.get(m)!), b.parts.map(([m]) => order.get(m)!)));
-  for (const v of variants) {
-    const ctx: Record<string, string> = Object.fromEntries(mods.map(([m, def]) => [m, def.default]));
-    for (const [m, c] of v.parts) ctx[m] = c;
+  const sel = selectableContexts(doc, profile, receiver);
+  // the base: each modifier's fixed context, else the pack's default
+  const base: Record<string, string> = Object.fromEntries(mods.map(([m, def]) => [m, contexts[m]?.source === 'fixed' ? sel[m][0] : def.default]));
+  const keyOf = (ctx: Record<string, string>) => mods.filter(([m, def]) => ctx[m] !== def.default).map(([m]) => `${m}=${ctx[m]}`).join(',') || 'default';
+  const how = (m: string, c: string) => contexts[m]?.values?.[c] ?? {};
+  /** Where a block for these contexts goes. Every scope gets it: a scope that can't show a context through the page reaches it by the receiver's attribute. */
+  const place = (parts: Part[], bySwitch = false): Placed => {
     const selectors: string[] = [], from: number[] = [];
     for (const [i, s] of scopes.entries()) {
-      const covered = s.for ?? mods.map(([m]) => m);
-      if (v.parts.some(([m]) => !covered.includes(m))) continue; // this scope doesn't follow that modifier
-      const conditions = v.parts.filter(([m]) => covered.includes(m)).map(([m, c]) => contexts[m].values[c].condition ?? '').join('');
-      const out = expand(s.template, conditions, Object.fromEntries(Object.entries(ctx).filter(([m]) => m in listed)), listed);
+      let conditions = '', attributes = '';
+      for (const [m, c] of parts) {
+        const h = how(m, c);
+        if (bySwitch && m === 'motion') attributes += receiverCondition(m, c);
+        else if (m in shown && s.template.includes(`{${m}}`)) continue;
+        else if (h.condition && s.template.includes('&') && (!s.for || s.for.includes(m))) conditions += h.condition;
+        else if (h.condition || !h.media) attributes += receiverCondition(m, c);
+      }
+      const out = expand(s.template, conditions, attributes, Object.fromEntries(parts.filter(([m]) => !(bySwitch && m === 'motion'))), shown);
       selectors.push(...out); from.push(...out.map(() => i));
     }
-    const media = v.parts.map(([m, c]) => mediaList(contexts[m].values[c].media)).filter((g) => g.length);
-    if (selectors.length) blocks.push({ kind: 'variant', key: v.key, selectors, scopes: from, media });
+    return { selectors, scopes: from, media: parts.filter(([m]) => !(bySwitch && m === 'motion')).map(([m, c]) => mediaList(how(m, c).media)).filter((g) => g.length) };
+  };
+  /** A block's places: where the page's media chooses reduced motion, once more for the app's own switch (R6). */
+  const places = (parts: Part[]): Placed[] => (parts.some(([m, c]) => m === 'motion' && mediaList(how(m, c).media).length) ? [place(parts), place(parts, true)] : [place(parts)]);
+
+  const blocks: Block[] = [];
+  // 1. the base block: every scope, no conditions
+  blocks.push({ kind: 'base', key: keyOf(base), ...place([]) });
+  // 2. every combination of selectable contexts that differs from the base, as the pack has variants for it
+  let combos: Part[][] = [[]];
+  for (const [m] of mods) combos = combos.flatMap((parts) => [parts, ...sel[m].filter((c) => c !== base[m]).map((c) => [...parts, [m, c] as Part])]);
+  const variants = combos.filter((p) => p.length)
+    .map((parts) => ({ parts, ctx: { ...base, ...Object.fromEntries(parts) } }))
+    .filter((v) => keyOf(v.ctx) in (doc.variants ?? {}))
+    .sort((a, b) => a.parts.length - b.parts.length || cmp(a.parts.map(([m]) => order.get(m)!), b.parts.map(([m]) => order.get(m)!)));
+  for (const v of variants) for (const p of places(v.parts)) blocks.push({ kind: 'variant', key: keyOf(v.ctx), ...p });
+  // 3. the user's overrides, over every variant (R4.5): under the selectors of every block so far, so none is more specific
+  if (userTargets?.length) {
+    const groups = new Map<string, Placed>();
+    for (const b of blocks) {
+      const id = JSON.stringify(b.media);
+      const g = groups.get(id) ?? groups.set(id, { selectors: [], scopes: [], media: b.media }).get(id)!;
+      b.selectors.forEach((x, i) => { if (!g.selectors.includes(x)) { g.selectors.push(x); g.scopes.push(b.scopes[i]); } });
+    }
+    for (const g of groups.values()) blocks.push({ kind: 'user', key: '', ...g, targets: userTargets });
   }
-  // 3. pins: under their selector, after everything else
+  // 4. pins: fix only the modifiers they name; the others follow the active contexts (high contrast still reaches a pinned screen).
+  // The page around a pinned element still shows the app's own state, so placeholders of pinned modifiers stay unbound.
   for (const pin of profile?.pins ?? []) {
     if (!pin.selector) continue;
-    const ctx: Record<string, string> = {};
-    for (const [m, def] of mods) ctx[m] = pin.contexts?.[m] !== undefined && def.contexts.includes(pin.contexts[m]) ? pin.contexts[m] : def.default;
-    const key = mods.filter(([m, def]) => ctx[m] !== def.default).map(([m]) => `${m}=${ctx[m]}`).join(',') || 'default';
-    const roots = blocks[0].selectors;
-    blocks.push({ kind: 'pin', key, selectors: roots.map((r) => `${r} ${pin.selector}`), scopes: blocks[0].scopes, media: [], ...(pin.targets ? { targets: pin.targets } : {}) });
+    const pinned = (m: string) => pin.contexts?.[m] !== undefined;
+    const fixed = Object.fromEntries(mods.filter(([m]) => pinned(m)).map(([m, def]) => [m, def.contexts.includes(pin.contexts[m]) ? pin.contexts[m] : def.default]));
+    for (const v of [{ parts: [] as Part[] }, ...variants.filter((x) => !x.parts.some(([m]) => pinned(m)))]) {
+      const key = keyOf({ ...base, ...Object.fromEntries(v.parts), ...fixed });
+      if (!(key in (doc.variants ?? {}))) continue;
+      for (const p of places(v.parts)) blocks.push({ kind: 'pin', key, ...p, selectors: p.selectors.map((r) => `${r} ${pin.selector}`), ...(pin.targets ? { targets: pin.targets } : {}) });
+    }
   }
   return blocks;
+}
+
+/** CSSOM's "serialize a string": the only way a family name, the one free text that reaches CSS, is written. */
+export const cssString = (s: string) => `"${s.replace(/[\u0000-\u001f\u007f"\\]/g, (c) => (c === '\0' ? '\ufffd' : c === '"' || c === '\\' ? `\\${c}` : `\\${c.charCodeAt(0).toString(16)} `))}"`;
+const SYSTEM_NAMES = new Set(['-apple-system', 'blinkmacsystemfont']);
+
+/**
+ * A `font-family` value on the web (R5): the pack's whole list in order, then the app's own list, because the browser
+ * picks a font for each character. `registered` maps the pack fonts this receiver registered to their namespaced names;
+ * a declined one isn't in it and keeps its original name.
+ */
+export function fontStack(list: string[], registered: Record<string, string> = {}, appList: string[] = []): string {
+  const names = new Map(Object.entries(registered).map(([family, name]) => [family.toLowerCase(), name]));
+  const own = (f: string) => (isGeneric(f) || SYSTEM_NAMES.has(f.toLowerCase()) ? f : cssString(f));
+  return [...list.map((f) => (names.has(f.toLowerCase()) ? cssString(names.get(f.toLowerCase())!) : own(f))), ...appList.map(own)].join(', ');
 }
 
 function cmp(a: number[], b: number[]): number {

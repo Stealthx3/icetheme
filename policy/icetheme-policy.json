@@ -22,6 +22,14 @@
     }
   },
 
+  "receiver": {
+    "meaning": "Limits every receiver applies when it loads a compiled pack (spec 0.2), before reading further",
+    "maxCompiledBytes": 4194304,
+    "maxAssetBytes": 16777216,
+    "maxTotalAssetBytes": 134217728,
+    "maxImagePixels": 16777216,
+    "maxImageSide": 8192
+  },
   "archive": {
     "extension": ".icetheme",
     "format": "zip",
@@ -131,7 +139,8 @@
       { "id": "archive", "meaning": "The archive is within its limits and its paths are safe", "severity": { "draft": "error", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Shrink, rename or remove the file the report names" },
       { "id": "variants", "meaning": "The pack's contexts make at most 64 variants (one per combination of modifier contexts, `receiver` excluded)", "severity": { "draft": "error", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Drop contexts from the modifiers the report names, or move a modifier into a separate pack" },
       { "id": "integrity", "meaning": "A compiled pack's hash matches its canonical JSON, each asset matches its own hash, and its spec version is one the receiver or compiler supports", "severity": { "draft": "error", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Compile the pack again from its source; never edit a compiled pack by hand" },
-      { "id": "preview-layout", "meaning": "The layout preview is present, safe and readable", "severity": { "draft": "warning", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Run `icetheme preview` to draw one, then check it shows the main screen" }
+      { "id": "preview-layout", "meaning": "The layout preview is present, safe and readable", "severity": { "draft": "warning", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Run `icetheme preview` to draw one, then check it shows the main screen" },
+      { "id": "font-files", "meaning": "Each font family a pack names first is a generic family (`system-ui`, `sans-serif`, …) or a font the pack ships; a system font named by name may be missing, and receivers that can't load system fonts by name use the app's own font instead", "severity": { "draft": "warning", "submitted": "warning", "published": "warning", "built-in": "warning" }, "fix": "Ship the font under `fonts` in theme.json, or put a generic family first and the named font after it" }
     ]
   }
 }

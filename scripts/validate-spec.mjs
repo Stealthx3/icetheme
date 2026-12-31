@@ -25,6 +25,7 @@ const ajv = new Ajv2020({ strict: true, allErrors: true, allowUnionTypes: true, 
 addFormats(ajv);
 const schemaDir = path.join(ROOT, 'spec/schema');
 for (const f of fs.readdirSync(schemaDir).filter((f) => f.endsWith('.json'))) ajv.addSchema(readJson(path.join(schemaDir, f)));
+for (const f of fs.readdirSync(path.join(schemaDir, 'frozen')).filter((f) => f.endsWith('.json'))) ajv.addSchema(readJson(path.join(schemaDir, 'frozen', f)));
 const validator = (name) => ajv.getSchema(BASE + name);
 console.log('schemas');
 for (const f of fs.readdirSync(schemaDir).filter((f) => f.endsWith('.json'))) {
@@ -91,6 +92,11 @@ if (fs.existsSync(exDir)) for (const f of fs.readdirSync(exDir)) {
   for (const [fam, v] of Object.entries(declared)) {
     if (!famIds.has(fam)) fail(`spec/examples/${f}: unknown capability family ${fam}`);
     else if (v > famVersion[fam]) fail(`spec/examples/${f}: ${fam} version ${v} is above the registry's ${famVersion[fam]}`);
+  }
+  if (data.format === 'icetheme-receiver') for (const s of Object.keys(data.platformSettings ?? {})) { // claims backed by the vocabulary (§5)
+    const entry = vocab.platformSettings.find((x) => x.id === s);
+    if (!entry) fail(`spec/examples/${f}: unknown platform setting ${s}`);
+    else if (!['yes', 'conditional'].includes(entry.receivers[data.id]?.reads)) fail(`spec/examples/${f}: claims ${s}, which the vocabulary records as ${entry.receivers[data.id]?.reads ?? 'missing'} for ${data.id}`);
   }
   if (data.format === 'icetheme-receiver') { // a receiver supports every non-optional family the registry expects of it
     for (const x of registry.families) if (!x.optional && x.expected.includes(data.id) && !(x.id in data.capabilities)) fail(`spec/examples/${f}: ${data.id} receiver lacks expected family ${x.id}`);

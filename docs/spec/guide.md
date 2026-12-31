@@ -1,6 +1,6 @@
 # IceTheme guide
 
-_Spec 0.1 draft · guide · every section started, none finished_
+_Spec 0.2 draft · guide · every section started, none finished_
 
 This guide is for two readers: **pack creators**, who write theme packs, and **receiver authors**, who build the libraries apps use to load them. Each section matches one spec item; the exact fields are on its [reference page](reference/), and the index is [`README.md`](README.md). Sections grow as the receivers (Phase 4) land; the compiler's commands are in [docs/compiler](../compiler/README.md).
 
@@ -115,7 +115,15 @@ Reference: [motion](reference/motion.md).
 
 Keep sounds short (≤3 s) and normalised to −16 LUFS. SVGs must pass the SVG sanitizer: no scripts, no event attributes, no external links. If your sign-in background animates, add `background.signin.still`.
 
-**For receiver authors.** Verify each asset's hash before use. A slot your app doesn't use is declined, not an error. Play sounds at the user's volume.
+What you leave out isn't a hole. For backgrounds, sign-in art and placeholder covers, an app that can draws neutral art in your colours. The app's own logo stays unless you ship `brand.logo`.
+
+**For receiver authors.** Verify each asset's hash before use. A slot your app doesn't use is declined, not an error. Play sounds at the user's volume. For an empty art slot:
+
+1. Follow the slot's fallback slot.
+2. Use your neutral art in the pack's colours, if your profile lists the slot in `neutralArt`.
+3. Use your own art.
+
+Never replace your logo unless the pack supplies one.
 
 Reference: [slots and sounds](reference/slots-and-sounds.md).
 
@@ -204,7 +212,10 @@ Reference: [policy and trust](reference/policy-and-trust.md).
 
 ## Checker rules
 
-**For pack creators.** Every problem comes with a rule id and a fix hint. Drafts get warnings for contrast, loudness, motion marks, trust and the preview; once you submit, those become errors.
+**For pack creators.** Every problem comes with a rule id and a fix hint. Drafts get warnings for contrast, loudness, motion marks, trust and the preview; once you submit, those become errors. Two rules are new in 0.2:
+
+- **`font-files`** always warns. Ship the fonts you name first, or put a generic family such as `system-ui` first: some apps can't load an installed font by name.
+- **`contrast-app`** runs in `icetheme fit` with an app's profile. It checks your colours against the colours that app keeps fixed.
 
 **For receiver authors.** Report problems you find at load time with the same rule ids.
 
@@ -220,7 +231,11 @@ Reference: [capability registry](reference/capability-registry.md).
 
 ## Receiver standard
 
-**For receiver authors.** Nine rules: compiled packs only; check before apply; ignore and report; one layer order; registry fallbacks; reduced motion; no pack code; reserved commands; all or nothing. Read [`spec/receiver-standard.md`](../../spec/receiver-standard.md) in full before you start; it is short and normative.
+**For receiver authors.** Nine rules: compiled packs only; check before apply; ignore and report; one layer order; registry fallbacks; reduced motion; no pack code; reserved commands; all or nothing. Read [`spec/receiver-standard.md`](../../spec/receiver-standard.md) in full before you start; it is short and normative. What 0.2 adds:
+
+- **Checking.** You needn't carry a schema validator. Your own structural check is enough, as long as it refuses the conformance suite's malformed packs. If you run where you can't hash (a page on plain http), let your host process check the pack and hand you the checked bytes, or carry your own SHA-256.
+- **"Theme default."** Give every preference a pack can also set a "theme default" state, and make it the default. On upgrade, a stored value equal to your old default becomes "theme default"; anything else stays.
+- **Platform settings.** Declare in `platformSettings` the system settings you read, and claim only what your platform documents (§5 lists what each does). Say `systemFonts: false` if you can't load an installed font by name.
 
 **For pack creators.** The rules mean one pack can target every receiver safely: what an app can't show, it tells you about instead of failing.
 

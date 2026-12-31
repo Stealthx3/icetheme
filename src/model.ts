@@ -4,9 +4,9 @@
 import type { PackSource } from './source.ts';
 import { flatten, mergeTrees, Resolution, type TokenDef } from './tokens.ts';
 import { planFromList, planFromResolver, combinations, variantCount, variantKey, MAX_VARIANTS, type ResolverPlan } from './resolver.ts';
-import { validate, SPEC_VERSION } from './spec.ts';
+import { validate, SPEC_MINORS } from './spec.ts';
+import { strictJson } from './json.ts';
 
-const SPEC_MINOR = SPEC_VERSION.split('.').slice(0, 2).join('.');
 
 export interface Finding { rule: string; message: string; path?: string }
 
@@ -28,29 +28,12 @@ export interface PackModel {
 
 export function parseJson(source: PackSource, rel: string, findings: Finding[]): any | null {
   if (!source.has(rel)) return null;
-  let v: any;
-  try { v = JSON.parse(source.read(rel).toString('utf8')); } catch (e) {
-    findings.push({ rule: 'schema', message: `not valid JSON: ${(e as Error).message}`.slice(0, 300), path: rel });
-    return null;
-  }
-  const problem = shapeProblem(v);
-  if (problem) { findings.push({ rule: 'schema', message: problem, path: rel }); return null; }
-  return v;
+  const r = strictJson(source.read(rel).toString('utf8'));
+  if (!r.ok) { findings.push({ rule: 'schema', message: r.problem.replace(/^not JSON: /, 'not valid JSON: ').slice(0, 300), path: rel }); return null; }
+  return r.value as any;
 }
 
-export const MAX_JSON_DEPTH = 32;
-/** Too deep to walk safely, or a string a canonical hash cannot hold (a lone surrogate). Iterative, so it cannot overflow. */
-export function shapeProblem(root: unknown): string | null {
-  const stack: [unknown, number][] = [[root, 0]];
-  while (stack.length) {
-    const [v, d] = stack.pop()!;
-    if (typeof v === 'string') { if (!v.isWellFormed()) return 'a string holds a lone surrogate'; continue; }
-    if (!v || typeof v !== 'object') continue;
-    if (d > MAX_JSON_DEPTH) return `nested deeper than ${MAX_JSON_DEPTH} levels`;
-    for (const [k, x] of Object.entries(v)) { if (!k.isWellFormed()) return 'a name holds a lone surrogate'; stack.push([x, d + 1]); }
-  }
-  return null;
-}
+export { MAX_JSON_DEPTH, shapeProblem } from './json.ts';
 
 /** Is a manifest path a reference outside the pack (a URL, absolute, or with `..`)? */
 export const leavesPack = (p: string) => /^[a-z][a-z0-9+.-]*:/i.test(p) || p.startsWith('/') || p.split('/').includes('..');
@@ -75,7 +58,7 @@ function readInto(model: PackModel): void {
   const m = parseJson(source, 'theme.json', findings);
   if (!m || typeof m !== 'object' || Array.isArray(m)) return;
   model.manifest = m;
-  if (typeof m.spec === 'string' && !m.spec.startsWith(`${SPEC_MINOR}.`)) findings.push({ rule: 'schema', message: `written for spec ${m.spec}; this compiler reads spec ${SPEC_MINOR}`, path: 'theme.json#spec' });
+  if (typeof m.spec === 'string' && !SPEC_MINORS.some((v) => m.spec.startsWith(`${v}.`))) findings.push({ rule: 'schema', message: `written for spec ${m.spec}; this compiler reads spec ${SPEC_MINORS.join(' and ')}`, path: 'theme.json#spec' });
   else for (const e of validate('theme.schema.json', m)) findings.push({ rule: 'schema', message: e, path: 'theme.json' });
 
   // resolver or plain token list
@@ -141,7 +124,7 @@ export function manifestPaths(m: any): { path: string; field: string }[] {
   add(m.resolver, 'resolver'); add(m.actions, 'actions');
   for (const [k, v] of Object.entries<any>(m.slots ?? {})) for (const p of [v].flat()) add(p, `slots.${k}`);
   for (const [k, v] of Object.entries<any>(m.sounds ?? {})) add(v, `sounds.${k}`);
-  for (const f of Array.isArray(m.fonts) ? m.fonts : []) add(f?.src, 'fonts');
+  for (const f of Array.isArray(m.fonts) ? m.fonts : []) { add(f?.src, 'fonts'); add(f?.licenseFile, 'fonts'); }
   for (const [k, v] of Object.entries<any>(m.extensions ?? {})) for (const p of [v].flat()) add(p, `extensions.${k}`);
   add(m.preview?.layout, 'preview.layout');
   for (const [k, v] of Object.entries<any>(m.preview?.layoutByReceiver ?? {})) add(v, `preview.layoutByReceiver.${k}`);

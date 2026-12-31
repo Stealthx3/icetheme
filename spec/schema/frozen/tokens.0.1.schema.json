@@ -1,0 +1,193 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://icetheme.invalid/schema/0.1/frozen/tokens.0.1.schema.json",
+  "title": "IceTheme token file",
+  "description": "A Design Tokens Community Group format 2025.10 file as IceTheme accepts it: the format's own types and references, plus IceTheme's `$extensions` (`org.icesuite.animation`, `org.icesuite.effect`). Other DTCG tools read the same files. Token and group names may not start with `$` or contain `{`, `}` or `.`; roles with sub-roles use `$root`.",
+  "$ref": "#/$defs/group",
+
+  "$defs": {
+    "name": { "type": "string", "pattern": "^[^${}.][^{}.]*$" },
+
+    "group": {
+      "type": "object",
+      "properties": {
+        "$schema": { "type": "string" },
+        "$type": { "$ref": "#/$defs/typeName" },
+        "$description": { "type": "string" },
+        "$deprecated": { "type": ["boolean", "string"] },
+        "$extends": { "type": "string" },
+        "$extensions": { "$ref": "#/$defs/extensions" },
+        "$root": { "$ref": "#/$defs/token" }
+      },
+      "not": { "required": ["$value"] },
+      "patternProperties": {
+        "^[^${}.][^{}.]*$": { "anyOf": [ { "$ref": "#/$defs/token" }, { "$ref": "#/$defs/group" } ] }
+      },
+      "additionalProperties": false
+    },
+
+    "token": {
+      "type": "object",
+      "required": ["$value"],
+      "properties": {
+        "$value": true,
+        "$type": { "$ref": "#/$defs/typeName" },
+        "$description": { "type": "string" },
+        "$deprecated": { "type": ["boolean", "string"] },
+        "$extensions": { "$ref": "#/$defs/extensions" }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        { "if": { "required": ["$type"], "properties": { "$type": { "const": "color" } } }, "then": { "properties": { "$value": { "$ref": "#/$defs/colorOrRef" } } } },
+        { "if": { "required": ["$type"], "properties": { "$type": { "const": "dimension" } } }, "then": { "properties": { "$value": { "$ref": "#/$defs/dimensionOrRef" } } } },
+        { "if": { "required": ["$type"], "properties": { "$type": { "const": "duration" } } }, "then": { "properties": { "$value": { "$ref": "#/$defs/durationOrRef" } } } },
+        { "if": { "required": ["$type"], "properties": { "$type": { "const": "cubicBezier" } } }, "then": { "properties": { "$value": { "anyOf": [ { "$ref": "#/$defs/cubicBezier" }, { "$ref": "#/$defs/alias" } ] } } } },
+        { "if": { "required": ["$type"], "properties": { "$type": { "const": "number" } } }, "then": { "properties": { "$value": { "anyOf": [ { "type": "number" }, { "$ref": "#/$defs/alias" } ] } } } },
+        { "if": { "required": ["$type"], "properties": { "$type": { "const": "fontFamily" } } }, "then": { "properties": { "$value": { "$ref": "#/$defs/fontFamilyOrRef" } } } },
+        { "if": { "required": ["$type"], "properties": { "$type": { "const": "fontWeight" } } }, "then": { "properties": { "$value": { "$ref": "#/$defs/fontWeightOrRef" } } } },
+        { "if": { "required": ["$type"], "properties": { "$type": { "const": "shadow" } } }, "then": { "properties": { "$value": { "$ref": "#/$defs/shadowValue" } } } },
+        { "if": { "required": ["$type"], "properties": { "$type": { "const": "transition" } } }, "then": { "properties": { "$value": { "$ref": "#/$defs/transitionValue" } } } },
+        { "if": { "required": ["$type"], "properties": { "$type": { "const": "typography" } } }, "then": { "properties": { "$value": { "$ref": "#/$defs/typographyValue" } } } }
+      ]
+    },
+
+    "typeName": { "enum": ["color", "dimension", "fontFamily", "fontWeight", "duration", "cubicBezier", "number", "strokeStyle", "border", "transition", "shadow", "gradient", "typography"] },
+
+    "alias": { "type": "string", "pattern": "^\\{[^{}]+\\}$", "description": "A reference to a whole token, such as `{color.accent.$root}`" },
+
+    "color": {
+      "type": "object",
+      "required": ["colorSpace", "components"],
+      "properties": {
+        "colorSpace": { "enum": ["srgb", "srgb-linear", "hsl", "hwb", "lab", "lch", "oklab", "oklch", "display-p3", "a98-rgb", "prophoto-rgb", "rec2020", "xyz-d65", "xyz-d50"] },
+        "components": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "anyOf": [ { "type": "number" }, { "const": "none" } ] } },
+        "alpha": { "type": "number", "minimum": 0, "maximum": 1 },
+        "hex": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+      },
+      "additionalProperties": false
+    },
+    "colorOrRef": { "anyOf": [ { "$ref": "#/$defs/color" }, { "$ref": "#/$defs/alias" } ] },
+
+    "dimension": {
+      "type": "object", "required": ["value", "unit"],
+      "properties": { "value": { "type": "number" }, "unit": { "enum": ["px", "rem"] } },
+      "additionalProperties": false
+    },
+    "dimensionOrRef": { "anyOf": [ { "$ref": "#/$defs/dimension" }, { "$ref": "#/$defs/alias" } ] },
+
+    "duration": {
+      "type": "object", "required": ["value", "unit"],
+      "properties": { "value": { "type": "number", "minimum": 0 }, "unit": { "enum": ["ms", "s"] } },
+      "additionalProperties": false
+    },
+    "durationOrRef": { "anyOf": [ { "$ref": "#/$defs/duration" }, { "$ref": "#/$defs/alias" } ] },
+
+    "cubicBezier": {
+      "type": "array", "minItems": 4, "maxItems": 4,
+      "prefixItems": [ { "type": "number", "minimum": 0, "maximum": 1 }, { "type": "number" }, { "type": "number", "minimum": 0, "maximum": 1 }, { "type": "number" } ]
+    },
+
+    "fontFamilyOrRef": { "anyOf": [ { "type": "string", "not": { "pattern": "^\\{" } }, { "type": "array", "minItems": 1, "items": { "type": "string" } }, { "$ref": "#/$defs/alias" } ] },
+
+    "fontWeightOrRef": { "anyOf": [
+      { "type": "number", "minimum": 1, "maximum": 1000 },
+      { "enum": ["thin", "hairline", "extra-light", "ultra-light", "light", "normal", "regular", "book", "medium", "semi-bold", "demi-bold", "bold", "extra-bold", "ultra-bold", "black", "heavy", "extra-black", "ultra-black"] },
+      { "$ref": "#/$defs/alias" } ] },
+
+    "shadowLayer": {
+      "type": "object", "required": ["color", "offsetX", "offsetY", "blur", "spread"],
+      "properties": {
+        "color": { "$ref": "#/$defs/colorOrRef" },
+        "offsetX": { "$ref": "#/$defs/dimensionOrRef" },
+        "offsetY": { "$ref": "#/$defs/dimensionOrRef" },
+        "blur": { "$ref": "#/$defs/dimensionOrRef" },
+        "spread": { "$ref": "#/$defs/dimensionOrRef" },
+        "inset": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "shadowValue": { "anyOf": [ { "$ref": "#/$defs/shadowLayer" }, { "type": "array", "items": { "anyOf": [ { "$ref": "#/$defs/shadowLayer" }, { "$ref": "#/$defs/alias" } ] }, "description": "An empty array means no shadow (IceTheme convention)" }, { "$ref": "#/$defs/alias" } ] },
+
+    "transitionValue": { "anyOf": [ {
+      "type": "object", "required": ["duration", "delay", "timingFunction"],
+      "properties": {
+        "duration": { "$ref": "#/$defs/durationOrRef" },
+        "delay": { "$ref": "#/$defs/durationOrRef" },
+        "timingFunction": { "anyOf": [ { "$ref": "#/$defs/cubicBezier" }, { "$ref": "#/$defs/alias" } ] }
+      },
+      "additionalProperties": false }, { "$ref": "#/$defs/alias" } ] },
+
+    "typographyValue": { "anyOf": [ {
+      "type": "object", "required": ["fontFamily", "fontSize", "fontWeight", "letterSpacing", "lineHeight"],
+      "properties": {
+        "fontFamily": { "$ref": "#/$defs/fontFamilyOrRef" },
+        "fontSize": { "$ref": "#/$defs/dimensionOrRef" },
+        "fontWeight": { "$ref": "#/$defs/fontWeightOrRef" },
+        "letterSpacing": { "$ref": "#/$defs/dimensionOrRef" },
+        "lineHeight": { "anyOf": [ { "type": "number", "exclusiveMinimum": 0 }, { "$ref": "#/$defs/alias" } ] }
+      },
+      "additionalProperties": false }, { "$ref": "#/$defs/alias" } ] },
+
+    "extensions": {
+      "type": "object",
+      "properties": {
+        "org.icesuite.animation": { "$ref": "#/$defs/animation" },
+        "org.icesuite.effect": { "$ref": "#/$defs/effect" }
+      },
+      "propertyNames": { "not": { "pattern": "^org\\.icesuite\\.(?!animation$|effect$)" } },
+      "additionalProperties": true,
+      "description": "Vendor data. IceTheme defines the two keys below; other `org.icesuite.*` keys are reserved for later specs. Data under other vendors' keys is kept and ignored."
+    },
+
+    "animation": {
+      "type": "object",
+      "description": "A keyframe animation as data. It rides on a token of `$type: transition`, whose value gives its duration, delay and easing.",
+      "required": ["keyframes", "reduced", "cost"],
+      "properties": {
+        "keyframes": {
+          "type": "array", "minItems": 2, "maxItems": 32,
+          "items": {
+            "type": "object", "required": ["offset"],
+            "properties": {
+              "offset": { "type": "number", "minimum": 0, "maximum": 1 },
+              "easing": { "anyOf": [ { "$ref": "#/$defs/cubicBezier" }, { "$ref": "#/$defs/alias" } ] },
+              "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+              "translateX": { "$ref": "#/$defs/dimension" },
+              "translateY": { "$ref": "#/$defs/dimension" },
+              "scale": { "type": "number", "minimum": 0, "maximum": 4 },
+              "rotate": { "type": "number", "minimum": -360, "maximum": 360, "description": "Degrees" },
+              "blur": { "$ref": "#/$defs/dimension" },
+              "brightness": { "type": "number", "minimum": 0, "maximum": 4 },
+              "saturate": { "type": "number", "minimum": 0, "maximum": 4 },
+              "color": { "$ref": "#/$defs/colorOrRef" },
+              "backgroundColor": { "$ref": "#/$defs/colorOrRef" },
+              "borderColor": { "$ref": "#/$defs/colorOrRef" },
+              "outlineColor": { "$ref": "#/$defs/colorOrRef" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "iterations": { "anyOf": [ { "type": "integer", "minimum": 1, "maximum": 100 }, { "const": "infinite" } ] },
+        "direction": { "enum": ["normal", "reverse", "alternate", "alternate-reverse"] },
+        "fill": { "enum": ["none", "forwards", "backwards", "both"] },
+        "cost": { "enum": ["light", "heavy"] },
+        "reduced": { "anyOf": [ { "const": "none" }, { "$ref": "#/$defs/alias" } ], "description": "`none`, or a reference to another animation token used under `motion: reduced`" },
+        "trigger": { "type": "string", "description": "When the app plays it, from the profile's animation hooks (for example `focus.enter`, `screen.enter`)" }
+      },
+      "additionalProperties": false
+    },
+
+    "effect": {
+      "type": "object",
+      "description": "A named engine effect (trusted and above). It rides on a token of `$type: number` whose value is the effect's intensity from 0 to 1.",
+      "required": ["use", "fallback"],
+      "properties": {
+        "use": { "type": "string", "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9-]+)*$", "description": "A registered effect name, such as `glass`, `crt`, `shimmer` or `parallax`; app-only effects are `app.<app>.<name>`" },
+        "parameters": { "type": "object", "additionalProperties": { "type": ["number", "string", "boolean"] } },
+        "fallback": { "anyOf": [ { "const": "none" }, { "$ref": "#/$defs/alias" } ], "description": "Another effect token, an animation token, or `none`" },
+        "cost": { "enum": ["light", "heavy"] }
+      },
+      "additionalProperties": false
+    }
+  }
+}

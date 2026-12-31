@@ -1,6 +1,6 @@
 # Manifest (`theme.json`)
 
-_Spec 0.1 draft · reference · status: started_
+_Spec 0.2 draft · reference · status: started_
 
 **Defined by:** [`spec/schema/theme.schema.json`](../../../spec/schema/theme.schema.json) · **Guide:** [Manifest](../guide.md#manifest) · **Layer:** 1 of 5 (plan §4.3)
 
@@ -10,7 +10,7 @@ The manifest says who made a pack, what it targets, and where its other layers a
 
 | Field | Required | Type | Meaning |
 | --- | --- | --- | --- |
-| `spec` | yes | string `0.1.x[-tag]` | The spec version the pack was written for |
+| `spec` | yes | string `0.1.x[-tag]` or `0.2.x[-tag]` | The spec version the pack was written for. 0.2 only adds to 0.1, so the 0.2 compiler reads both |
 | `id` | yes | string | A short id (`glacier`, 3–64 of `a-z0-9-`) or a reverse-domain id (`org.example.glacier`) |
 | `name` | yes | string, 1–64 | Display name |
 | `version` | yes | semver | The pack's own version |
@@ -23,7 +23,7 @@ The manifest says who made a pack, what it targets, and where its other layers a
 | `imports` | no | ≤8 `{id, version?}` | Motion libraries, referenced as `{<pack id>.<animation>}` ([motion](motion.md)) |
 | `tokens` | no | token-file paths | Merged in order when the pack has no resolver; default `tokens/base.tokens.json` |
 | `resolver` | no | path `*.resolver.json` | The pack's contexts ([contexts](contexts.md)) |
-| `slots`, `sounds`, `haptics`, `fonts` | no | | See [slots and sounds](slots-and-sounds.md) |
+| `slots`, `sounds`, `haptics`, `fonts` | no | | See [slots and sounds](slots-and-sounds.md). 0.2: a font may name `licenseFile`, its licence text (a `.txt` file under `assets/`), which the compiled pack carries and hashes |
 | `options`, `layout`, `preferences` | no | | See [options and layout presets](options-and-layout.md) |
 | `actions` | no | path `*.actions.json` | See [scripted actions](scripted-actions.md) |
 | `extensions` | no | `{web, qml, compose, shaders}` | See [extensions](extensions.md) |
