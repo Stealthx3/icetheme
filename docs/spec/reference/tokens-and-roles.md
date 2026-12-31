@@ -17,7 +17,7 @@ A pack's values are **Design Tokens Community Group format 2025.10** token files
 
 | `$type` | Value form |
 | --- | --- |
-| `color` | `{colorSpace, components[3], alpha?, hex?}`. `colorSpace` is one of the 14 the DTCG colour module lists (`srgb`, `srgb-linear`, `hsl`, `hwb`, `lab`, `lch`, `oklab`, `oklch`, `display-p3`, `a98-rgb`, `prophoto-rgb`, `rec2020`, `xyz-d65`, `xyz-d50`); a component may be `"none"`; `hex` is 6-digit `#rrggbb` only, and only for people reading the file: receivers draw the components (receiver standard R4). Confirmed against the 2025.10 colour module on 17 Dec 2026 |
+| `color` | `{colorSpace, components[3], alpha?, hex?}`. `colorSpace` is one of the 14 the DTCG colour module lists (`srgb`, `srgb-linear`, `hsl`, `hwb`, `lab`, `lch`, `oklab`, `oklch`, `display-p3`, `a98-rgb`, `prophoto-rgb`, `rec2020`, `xyz-d65`, `xyz-d50`); a component may be `"none"`; `hex` is 6-digit `#rrggbb` only, and only for people reading the file: receivers draw the components (receiver standard R4, which also says how a colour outside sRGB is limited). Confirmed against the 2025.10 colour module on 17 Dec 2026 |
 | `dimension` | `{value, unit}`, unit `px` or `rem`; an `em` or `%` length goes beside it, in `org.icesuite.relative` (below) |
 | `duration` | `{value, unit}`, unit `ms` or `s`, value ≥ 0 |
 | `cubicBezier` | `[x1, y1, x2, y2]`, x in 0–1 |

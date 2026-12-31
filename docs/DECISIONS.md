@@ -226,7 +226,7 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
   - **The suite** has its own version, and cases for existing rules may join it under the same spec version. The standard lists what the core covers.
   - **Refusals:** a table of check to rule id. A receiver may name more rules than the expected one.
   - **Names:** one pattern for each kind, and no list of apps in the compiled pack.
-  - **Colours:** the components decide; `hex` is never drawn.
+  - **Colours:** the components decide; `hex` is never drawn. Outside sRGB, a receiver that draws in sRGB limits each channel after converting, as the compiler does for QML and Compose. One with a wider screen may draw the wider colour, and a browser may use its own mapping. Whole numbers are the nearest of 255, and one step may differ.
   - **Versions:** the stamp is `0.2.0`, and 0.2's schemas get their own `$id`s. A pack that needs nothing from 0.2 keeps `0.1.0-draft`, or 0.1 receivers would refuse it.
   - **After the review of the pull request** (rulings of the same session):
     - caps in the 0.2 schema of 64 modifiers, 1024 effects and 1024 animations. Variants stay at the 64 that 0.1 had, and one modifier has at most 64 contexts, since more could never have their variants (both by claude);

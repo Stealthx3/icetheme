@@ -13,7 +13,7 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
   - **Variants** are found by their set of contexts, whatever the order. The order that decides ties comes from the longest variant key, which the hash covers, and no longer from the member order of `modifiers`, which it doesn't.
   - **Names that lead nowhere** refuse a compiled pack (R2): a missing or moving `reduced`, a missing or circular `fallback`, an action's missing animation, a `default` outside its `contexts`, a combination without a variant, an overlay for no variant. The compiler no longer writes such a pack either.
   - **One pattern for each kind of name** (`spec/schema/names.schema.json`), with digits. `layout.byApp` takes any app's id in the schemas; the compiler checks it against the vocabulary.
-  - **Colours:** the components decide, and `hex` is never drawn.
+  - **Colours:** the components decide, and `hex` is never drawn. A receiver that draws in sRGB limits each channel to 0–1 after converting, as the compiler does for QML and Compose; one step of 255 may differ.
   - **Versions:** packs that need 0.2 are stamped `0.2.0`, and 0.2's schemas have addresses of their own. Packs stamped `0.1.0-draft` or `0.2.0-draft` still load.
   - **Caps** keep a small hostile pack from holding a receiver up: 64 modifiers with 64 contexts each, 1024 animations and 1024 effects.
   - **Fallback chains:** `reduced` is followed once. An effect's `fallback` leads to the first effect the receiver can draw, an animation or `none`, and under reduced motion past every effect (`standInFor()`). An effect the pack isn't trusted for gives way to its `fallback` too, and one that lacks a token ends the walk with nothing. No animation or effect may be called `none`.

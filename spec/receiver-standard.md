@@ -209,6 +209,9 @@ The plan's wording "base, receiver overlay, active contexts" is the same order: 
 
 **0.2: colours.** A colour's `components`, in its `colorSpace` and with its `alpha`, decide what is drawn. A component of `none` counts as 0, and a missing `alpha` as 1. `hex` is there for people who read the file: a receiver **MUST NOT** draw it, since it may be missing, rounded, or for a wide-gamut colour only near, and the checker measures contrast on the components.
 
+- **A colour outside sRGB:** a receiver that draws in sRGB converts the components to gamma-encoded sRGB and then **MUST** limit each channel to 0–1 on its own, with no other mapping. The compiler does the same in the `qml` and `compose` overlays. A receiver whose screen shows more than sRGB **MAY** draw the wider colour, and the web receiver may leave the mapping to the browser.
+- **Rounding:** a receiver that needs whole numbers multiplies a channel by 255 and rounds to the nearest. A difference of one step in a channel is allowed, since conversions differ by a hair. `toSrgb()` in `src/color.ts` is the reference for both.
+
 **0.2: gradients.** A gradient token has no direction; the app gives it. Where neither the profile's `angle` nor the app's own drawing gives one, every receiver (web, QML and Compose) draws it from top to bottom, the first stop at the top. That is CSS's own default (180 degrees).
 
 **0.2: relative lengths.** A `dimension` with `relative` is written on the web as that length (`1.1em`, `50%`), and its `value` is ignored. The number is written as RFC 8785 writes it, with the unit right after it: `0.5em`, never `.5em` or `0.50em`. Every other receiver uses `value` and reports the length as `adapted`.
