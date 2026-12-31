@@ -291,6 +291,19 @@
    "sha256": "91539d7445b231b3612c4f68bd077160bb791bd7b826df57ce0ee7f2807986cb"
   },
   {
+   "id": "number-too-large",
+   "json": "1e400",
+   "refuse": true,
+   "note": "RFC 8785 §3.2.2.3: a number no double can hold has no canonical form"
+  },
+  {
+   "id": "number-beyond-2-53",
+   "json": "9007199254740993",
+   "canonical": "9007199254740992",
+   "sha256": "c681da39d7273a6a24c15c9cac3a75526ff2ecf8ba4ee60346a0c70c8163bdb2",
+   "note": "Numbers are doubles, so an integer above 2^53 becomes the nearest one; a reader that keeps 64-bit integers gets another hash"
+  },
+  {
    "id": "number-exponent-forms",
    "json": "[1E2, 1e+2, 1.0e2, 100.00, 0.01e4]",
    "canonical": "[100,100,100,100,100]",
@@ -371,6 +384,7 @@
    "id": "nesting-34-open",
    "json": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]",
    "refuse": true,
+   "since": "0.2",
    "note": "One level more than a document may nest (receiver standard R2)"
   }
  ]

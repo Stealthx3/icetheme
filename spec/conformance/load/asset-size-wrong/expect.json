@@ -1,1 +1,1 @@
-{"refuses":["integrity"],"why":"An asset whose size is not the one its entry gives (hash recomputed)"}
+{"refuses":["integrity"],"why":"An asset whose size is not the one its entry gives (hash recomputed)","since":"0.2"}

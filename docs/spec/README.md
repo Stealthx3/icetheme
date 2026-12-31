@@ -71,6 +71,7 @@ These may change at any time: the compiler, these pages and the guide, the examp
 | --- | --- |
 | Words or a schema that are unclear, or that contradict what the reference code and the suite do | **A patch, 0.2.1.** Every pack, profile and receiver that was right under 0.2.0 stays right, and every pack draws the same. |
 | Something is missing or should work differently: a new name, member, value or rule, or anything a 0.2 receiver would refuse or draw otherwise | **The next minor, 0.3.** Its first change copies 0.2's schemas into `spec/schema/frozen/`, so 0.2 packs still load by 0.2's rules. |
+| A provisional part (effects, scripted actions: receiver standard §2) turns out wrong when the first app uses it | **The next minor,** without counting as a break. The family's version in the registry goes up. |
 | A limit in the policy is too loose | **A patch of the policy.** A receiver may be stricter at any time, never looser. |
 | A hole in security that only a stricter schema or rule closes | **A patch of the spec as an exception,** with the owner's yes and a list of what is refused from then on. |
 | A case of the suite is wrong | **A new version of the suite, 1.1.0.** The case stays in place, `withdrawn` in `suite.json` names it with the reason, and nobody is asked it any more. A corrected case gets a new name. |

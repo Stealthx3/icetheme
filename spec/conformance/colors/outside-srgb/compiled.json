@@ -12,7 +12,7 @@
   "author": "IceSuite",
   "license": "CC0-1.0"
  },
- "hash": "sha256:73eb1e013ecd0f1694c84371ba4bdcd22566f587c085149f7a29f7dc420f61bb",
+ "hash": "sha256:2d9f2a9ee176b49799207b43ec97b087b2c3b011406190ece6c1b20d02e367be",
  "modifiers": {},
  "variants": {
   "default": {
@@ -467,11 +467,11 @@
    "app.icerom.b": {
     "type": "color",
     "value": {
-     "colorSpace": "rec2020",
+     "colorSpace": "a98-rgb",
      "components": [
-      0.9,
-      0.5,
-      0.1
+      0.1,
+      0.8,
+      0.4
      ]
     }
    },

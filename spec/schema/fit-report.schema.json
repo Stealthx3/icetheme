@@ -48,6 +48,7 @@
           "why": { "type": "string", "description": "For `adapted` and `declined`: the reason" },
           "missing": { "type": "array", "uniqueItems": true, "items": { "type": "string" }, "description": "Spec 0.2, for `adapted`: each part not drawn as the pack gives it (a role id, a context, a font family, an option value), so that a later report can show whether more is missing (receiver standard R9)" },
           "family": { "type": "string", "description": "The capability family involved" },
+          "provisional": { "const": true, "description": "Spec 0.2: the family is provisional in the registry (`effects`, `scripted-actions`), so the part may look or behave differently in a later 0.x" },
           "rule": { "type": "string", "description": "A checker rule id, when a rule caused it" }
         },
         "allOf": [

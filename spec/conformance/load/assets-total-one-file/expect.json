@@ -1,1 +1,1 @@
-{"refuses":["integrity"],"why":"One file of 16 MiB named eight times, which with the preview makes more than 128 MiB (hash recomputed)","make":[{"from":"preview/layout.svg","to":"assets/a{n}.svg","count":1,"padTo":16777216}]}
+{"refuses":["integrity"],"why":"One file of 16 MiB named eight times, which with the preview makes more than 128 MiB (hash recomputed)","make":[{"from":"preview/layout.svg","to":"assets/a{n}.svg","count":1,"padTo":16777216}],"since":"0.2"}

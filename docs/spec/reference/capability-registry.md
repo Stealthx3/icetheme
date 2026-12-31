@@ -22,7 +22,7 @@ The registry lists **25 capability families**. A pack uses families; a receiver 
 | `elevation` | untrusted | all three | No shadow; surfaces separate by colour |
 | `motion-basics` | untrusted | all three | Role fallbacks; zero under reduced motion |
 | `animations` | untrusted | all three | The `reduced` alternative, else none |
-| `effects` | trusted | all three | The effect's `fallback`, else none |
+| `effects` (provisional) | trusted | all three | The effect's `fallback`, else none |
 | `focus-effects` | untrusted | all three | `ring` |
 | `layout-presets` | untrusted | all three | The app's default layout |
 | `component-options` | untrusted | all three | Each option's default |
@@ -33,7 +33,7 @@ The registry lists **25 capability families**. A pack uses families; a receiver 
 | `haptics` (optional) | untrusted | compose | None |
 | `ambient-light` (optional) | trusted | — | None |
 | `input-contexts` | untrusted | all three | The `pointer` context |
-| `scripted-actions` | trusted | all three | No action |
+| `scripted-actions` (provisional) | trusted | all three | No action |
 | `web-css` | untrusted | web, qml | Ignored and reported |
 | `qml-extensions` | built-in | qml | Ignored and reported |
 | `shaders` (optional) | trusted | qml | `background.app`, then `color.background` |

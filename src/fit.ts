@@ -14,7 +14,7 @@ import { modifiersOf, variantFor, referenceProblems, standInFor, lostParameters 
 
 export interface Problem { rule: string; message: string }
 type Status = 'applied' | 'adapted' | 'declined';
-export interface FitItem { kind: string; id: string; status: Status; how?: string; why?: string; missing?: string[]; family?: string; rule?: string }
+export interface FitItem { kind: string; id: string; status: Status; how?: string; why?: string; missing?: string[]; family?: string; rule?: string; provisional?: true }
 
 const minor = (v: string) => /^(\d+)\.(\d+)/.exec(v)?.slice(1, 3).join('.') ?? v;
 
@@ -462,6 +462,7 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
     }
   }
 
+  for (const i of items) if (registry.families.some((f) => f.provisional && f.id === i.family)) i.provisional = true;
   const findings = !problems.length && profile ? fixedPairFindings(doc, receiver, profile, opts.state ?? 'draft') : [];
   const count = (s: Status) => items.filter((i) => i.status === s).length;
   const outcome = problems.length ? 'refused' : count('adapted') + count('declined') + findings.length ? 'needs-review' : 'clean';

@@ -94,3 +94,11 @@ test('the app\'s own modifier: a variant for each combination, picked by the app
   assert.deepEqual([pack.variants.default, pack.variants[key]].map((v) => v['radius.card'].value.value), [12, 4]);
   for (const id of RECEIVERS) assert.equal(lines(report(id, 'trusted', app(id)), 'context')['app.icerom.shelf'], 'applied', id);
 });
+
+test('the fit report marks effects and scripted actions as provisional, and nothing else', () => {
+  for (const trust of ['trusted', 'untrusted'] as const) {
+    const items = report('web', trust, app('web')).items as any[];
+    assert.ok(items.some((i) => i.kind === 'effect') && items.some((i) => i.kind === 'action') && items.some((i) => i.kind === 'animation'));
+    for (const i of items) assert.equal(i.provisional, ['effect', 'action'].includes(i.kind) ? true : undefined, `${i.kind} ${i.id}`);
+  }
+});
