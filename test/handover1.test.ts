@@ -298,3 +298,29 @@ test('R9: at a later start the user is asked again only if the result got worse'
   // nothing to compare with: ask as for a new pack
   for (const none of [undefined, {}, { ...accepted, outcome: 'refused' }, { ...accepted, pack: { ...accepted.pack, hash: 'sha256:0' } }]) assert.equal(fitGotWorse(none, accepted), null);
 });
+
+// ---- row 15: colours the app works out itself ----
+
+test('row 15: a colour the app works out itself is no target, and its role is not missing', () => {
+  const compose = read('spec/examples/receiver.compose.json');
+  const text = { 'color.text': ['cs.onSurface'], 'color.text.muted': ['a.dim'], 'color.text.subtle': ['a.mute'] };
+  const p = (appComputed?: any[], roles: any = text) => ({ format: 'icetheme-app-profile', spec: '0.2.0-draft', app: 'icebreaker', version: '0', receiver: 'compose', roles, capabilities: { color: 1 }, ...(appComputed ? { appComputed } : {}) });
+  const ink = { name: 'argosy.accentInk', role: 'color.text.on-accent', from: ['color.accent', 'color.surface'], why: 'must read on any accent' };
+  assert.equal(errors(p([ink])), '');
+  assert.equal(errors(p([{ ...ink, role: undefined }].map((x) => JSON.parse(JSON.stringify(x))))), '');
+  const doc = sample(() => {}).compile().compiled;
+  const group = (profileUsed: any) => fitReport(doc, compose, { profile: profileUsed, trust: 'untrusted' }).items.find((i: any) => i.id === 'text');
+  assert.match(group(p()).why, /no target for color\.text\.on-accent/);
+  assert.equal(group(p([ink])).status, 'applied');
+  assert.match(group(p([ink])).how, /works out color\.text\.on-accent itself, from color\.accent, color\.surface/);
+  // it hides no other gap
+  const gap = group(p([ink], { 'color.text': ['cs.onSurface'] }));
+  assert.equal(gap.status, 'adapted');
+  assert.doesNotMatch(gap.why, /on-accent/);
+  assert.equal(group(p([ink], {})).status, 'declined');
+  for (const [bad, message] of [
+    [{ ...ink, name: 'cs.onSurface' }, /no entry may write it/], [{ ...ink, role: 'color.text' }, /has targets/], [{ ...ink, role: 'radius.medium' }, /not a colour role/],
+    [{ ...ink, from: ['color.nope'] }, /not a colour role/], [{ ...ink, from: ['color.text.on-accent'] }, /can't be worked out from the role/],
+  ] as [any, RegExp][]) assert.match(errors(p([bad])), message);
+  assert.match(errors(p([ink, { ...ink, name: 'b' }])), /twice/);
+});

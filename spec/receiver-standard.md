@@ -143,6 +143,17 @@ A receiver **MUST** build the values it applies in this order, each layer overri
    If an app styles a pinned element itself with higher specificity, its own value wins there.
 5. **User overrides:** the user's own choices (a custom accent, an option value picked on a preference page, density). They win over the pack, never over the policy. A preference page that picks a modifier context (`preset`, `scheme`, `time`) changes the active contexts, so it selects the layer-1 variant instead.
 
+**0.2: colours the app works out itself.** Some apps compute further colours at run time from the ones in effect, such as text that must read on whatever accent the user picked. The order is fixed:
+
+1. The receiver settles the **final values**: every layer above, the user's overrides included.
+2. It hands them to the app.
+3. **Only then** does the app compute its own colours from them.
+
+- This **MUST** happen again after every change of pack, context (the scheme included) or user override, and when the pack is removed.
+- The app draws the new values and the colours computed from them together, as one switch (R9), never a new accent with text computed from the old one.
+- The receiver never writes such a colour and never reads one back. The profile lists each in `appComputed`, so it can't be a target, and the fit report doesn't count a role it stands in for as missing. A value the pack gives for that role isn't drawn, and the report says so in `how`.
+- The app answers for these colours' contrast. The compiler can't check them.
+
 **0.2: "theme default".** An app preference that a pack can also set (an accent, a corner radius, a font) **MUST** have a "theme default" state, and that state **MUST** be its default.
 
 - In "theme default" the pack's value shows. With no pack applied, the app's own built-in value shows, so nothing looks different.
@@ -150,6 +161,8 @@ A receiver **MUST** build the values it applies in this order, each layer overri
 - A preference without this state would hide the pack whatever the user wanted (spike gap G12).
 
 The plan's wording "base, receiver overlay, active contexts" is the same order: the compiler has already folded the pack's contexts into its variants, so the receiver picks the variant first.
+
+**0.2: gradients.** A gradient token has no direction; the app gives it. Where neither the profile's `angle` nor the app's own drawing gives one, every receiver (web, QML and Compose) draws it from top to bottom, the first stop at the top. That is CSS's own default (180 degrees).
 
 **0.2: relative lengths.** A `dimension` with `relative` is written on the web as that length (`1.1em`, `50%`), and its `value` is ignored. Every other receiver uses `value` and reports the length as `adapted`.
 

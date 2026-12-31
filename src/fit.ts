@@ -229,8 +229,10 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
     };
     for (const g of groups) push('role-group', g, GROUP_FAMILY[g], () => {
       const inGroup = roles.roles.filter((r) => r.group === g);
-      const missing = inGroup.filter((r) => !drawn(r.id)).map((r) => r.id);
-      if (missing.length === inGroup.length) return { kind: 'role-group', id: g, status: 'declined', why: `${app} draws none of these roles`, family: GROUP_FAMILY[g] };
+      const own = (profile?.appComputed ?? []).filter((c: any) => c.role && !drawn(c.role) && inGroup.some((r) => r.id === c.role)); // exchange row 15: the app's own work, not a gap
+      const missing = inGroup.filter((r) => !drawn(r.id) && !own.some((c: any) => c.role === r.id)).map((r) => r.id);
+      const works = own.map((c: any) => `${app} works out ${c.role} itself, from ${c.from.join(', ')}`).join('; ');
+      if (missing.length && missing.length + own.length === inGroup.length) return { kind: 'role-group', id: g, status: 'declined', why: `${app} draws none of these roles`, family: GROUP_FAMILY[g] };
       const hows: string[] = [], whys: string[] = [];
       if (missing.length) {
         hows.push(`only ${inGroup.filter((r) => drawn(r.id)).map((r) => r.id).join(', ')} drawn`);
@@ -256,7 +258,8 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
         for (const [, list] of lists) if (!shipped.has(list[0].toLowerCase()) && !isGeneric(list[0])) swaps.set(list[0], faceFor(list, shipped) ?? `${app}'s own font`);
         if (swaps.size) { hows.push([...swaps].map(([f, to]) => `${to} for ${f}`).join(', ')); whys.push(`the ${rid} receiver can't load system fonts by name, and neither the pack nor ${app} ships ${[...swaps.keys()].join(', ')}`); }
       }
-      return hows.length ? { kind: 'role-group', id: g, status: 'adapted', how: hows.join('; '), why: whys.join('; '), family: GROUP_FAMILY[g] } : null;
+      if (hows.length) return { kind: 'role-group', id: g, status: 'adapted', how: [...hows, ...(works ? [works] : [])].join('; '), why: whys.join('; '), family: GROUP_FAMILY[g] };
+      return works ? { kind: 'role-group', id: g, status: 'applied', how: works, family: GROUP_FAMILY[g] } : null;
     });
     // contexts: how the app picks each of the pack's modifiers (G4, G5)
     const selectable = profile ? selectableContexts(doc, profile, receiver) : {};

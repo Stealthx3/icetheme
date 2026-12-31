@@ -98,6 +98,18 @@ export function validateProfile(profile: any): ProfileProblem[] {
     for (const r of rolesIn(a.fallback)) if (!roleType.has(r)) bad(`unknown role ${r} in ${a.path}'s fallback`, `/appTokens/${j}/fallback`);
   });
   (profile.derive ?? []).forEach((d: any, j: number) => { for (const r of rolesIn(d.from)) if (!roleType.has(r)) bad(`unknown role ${r} in derive ${j}`, `/derive/${j}/from`); });
+  const writes = new Set(targets.map((t) => t.name)), stood = new Set<string>();
+  (profile.appComputed ?? []).forEach((c: any, j: number) => { // exchange row 15
+    const at = `/appComputed/${j}`;
+    if (writes.has(c.name)) bad(`${c.name} is worked out by the app, so no entry may write it`, `${at}/name`);
+    for (const r of c.from) if (roleType.get(r) !== 'color') bad(`${c.name}: ${r} is not a colour role`, `${at}/from`);
+    if (c.role === undefined) return;
+    if (roleType.get(c.role) !== 'color') bad(`${c.name}: ${c.role} is not a colour role`, `${at}/role`);
+    if (c.from.includes(c.role)) bad(`${c.name} can't be worked out from the role it stands in for (${c.role})`, `${at}/from`);
+    if ((profile.roles[c.role] ?? []).length) bad(`${c.role} has targets, so ${c.name} doesn't stand in for it`, `${at}/role`);
+    if (stood.has(c.role)) bad(`${c.role} is stood in for twice`, `${at}/role`);
+    stood.add(c.role);
+  });
   for (const s of profile.slots ?? []) if (!SLOTS.has(s) && !own(s)) bad(`unknown slot ${s}`, '/slots');
   for (const s of profile.soundEvents ?? []) if (!SOUNDS.has(s) && !own(s)) bad(`unknown sound event ${s}`, '/soundEvents');
   for (const s of profile.neutralArt ?? []) {

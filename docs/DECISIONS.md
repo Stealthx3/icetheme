@@ -186,6 +186,9 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
   - **Licences (8):** `licenseFiles`, and rule `license-files`: a warning in a draft, an error once submitted. The licences that need no file are policy data. Glacier, IceRom's default pack and Plaza can't be submitted until they name theirs.
   - **Relative lengths (9):** `em` and `%` ride beside a DTCG-valid `$value`, for the web only. No `emBase`: no app needs it.
   - **Audio (11):** optional for the web receiver, played by the app's own player. A declined or missing sound or music keeps the app's own, on every receiver; the registry said silence for music.
+  - **App-computed colours (15):** final values first, then the app's own work, in one switch. `appComputed` lists them; a role one stands in for stays `applied`, with the fact in `how` (by claude).
+  - **Pins:** also written for scope elements inside the pinned one, raised by repeating `:root` so no block above beats them (by claude).
+  - **Asking again (R9):** only when an item or finding got worse than in the report the user accepted for the same pack hash. Until they answer, the built-in default is drawn (by claude).
   - **App fonts (13):** a profile's `appFonts` names what the app itself supplies.
 
   — _why:_ the first themes converted from the apps showed these gaps; each has a test that fails without it
