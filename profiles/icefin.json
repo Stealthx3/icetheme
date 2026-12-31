@@ -1908,6 +1908,210 @@
         }
       ],
       "meaning": "Behind the large pictures"
+    },
+    {
+      "path": "app.icefin.baseline.page",
+      "type": "color",
+      "targets": [
+        "--icefin-color-baselinePage",
+        {
+          "name": "--icefin-color-baselinePage-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "fallback": {
+        "role": "color.background"
+      },
+      "meaning": "The page. The theme's own background says the same only in its first mode"
+    },
+    {
+      "path": "app.icefin.baseline.paper",
+      "type": "color",
+      "targets": [
+        "--icefin-color-baselinePaper",
+        {
+          "name": "--icefin-color-baselinePaper-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "fallback": {
+        "derive": "over",
+        "of": "color.surface",
+        "base": "color.background",
+        "amount": 1
+      },
+      "meaning": "Headers, panels and lists"
+    },
+    {
+      "path": "app.icefin.baseline.button",
+      "type": "color",
+      "targets": [
+        "--icefin-color-baselineButton",
+        {
+          "name": "--icefin-color-baselineButton-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "fallback": {
+        "derive": "over",
+        "of": "color.surface.raised",
+        "base": "color.background",
+        "amount": 1
+      }
+    },
+    {
+      "path": "app.icefin.baseline.button-hover",
+      "type": "color",
+      "targets": [
+        "--icefin-color-baselineButtonHover",
+        {
+          "name": "--icefin-color-baselineButtonHover-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "fallback": {
+        "derive": "over",
+        "of": "color.surface.raised",
+        "base": "color.background",
+        "amount": 1
+      }
+    },
+    {
+      "path": "app.icefin.baseline.toast",
+      "type": "color",
+      "targets": [
+        "--icefin-color-baselineToast",
+        {
+          "name": "--icefin-color-baselineToast-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "fallback": {
+        "derive": "over",
+        "of": "color.surface.raised",
+        "base": "color.background",
+        "amount": 1
+      },
+      "meaning": "Hints, messages and the small player's picture"
+    },
+    {
+      "path": "app.icefin.baseline.now-playing-bar",
+      "type": "color",
+      "targets": [
+        "--icefin-color-baselineNowPlayingBar",
+        {
+          "name": "--icefin-color-baselineNowPlayingBar-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "fallback": {
+        "derive": "over",
+        "of": "color.surface",
+        "base": "color.background",
+        "amount": 1
+      }
+    },
+    {
+      "path": "app.icefin.baseline.text",
+      "type": "color",
+      "targets": [
+        "--icefin-color-baselineText",
+        {
+          "name": "--icefin-color-baselineText-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "fallback": {
+        "role": "color.text"
+      }
+    },
+    {
+      "path": "app.icefin.baseline.wash",
+      "type": "color",
+      "targets": [
+        "--icefin-color-baselineWash",
+        {
+          "name": "--icefin-color-baselineWash-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "fallback": {
+        "role": "color.text"
+      },
+      "meaning": "Lines, fields and focused entries; how strong stays in the stylesheet"
+    },
+    {
+      "path": "app.icefin.baseline.shadow",
+      "type": "color",
+      "targets": [
+        "--icefin-color-baselineShadow",
+        {
+          "name": "--icefin-color-baselineShadow-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.baseline.shade",
+      "type": "color",
+      "targets": [
+        "--icefin-color-baselineShade",
+        {
+          "name": "--icefin-color-baselineShade-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "Behind text on pictures, and behind a panel"
+    },
+    {
+      "path": "app.icefin.baseline.poster-empty",
+      "type": "color",
+      "targets": [
+        "--icefin-color-baselinePosterEmpty",
+        {
+          "name": "--icefin-color-baselinePosterEmpty-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "fallback": {
+        "derive": "over",
+        "of": "color.surface.raised",
+        "base": "color.background",
+        "amount": 1
+      },
+      "meaning": "A details page without a picture"
+    },
+    {
+      "path": "app.icefin.baseline.search-icon",
+      "type": "color",
+      "targets": [
+        "--icefin-color-baselineSearchIcon",
+        {
+          "name": "--icefin-color-baselineSearchIcon-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "fallback": {
+        "role": "color.text.muted"
+      }
+    },
+    {
+      "path": "app.icefin.baseline.programme-live",
+      "type": "color",
+      "targets": [
+        "--icefin-color-baselineProgrammeLive",
+        {
+          "name": "--icefin-color-baselineProgrammeLive-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "fallback": {
+        "derive": "over",
+        "of": "color.surface.raised",
+        "base": "color.background",
+        "amount": 1
+      },
+      "meaning": "A programme that is on now"
     }
   ],
   "contexts": {
@@ -1971,7 +2175,7 @@
     },
     {
       "where": "baseline screens",
-      "why": "IceFin's baseline theme is not converted yet: its stylesheet holds its own colours",
+      "why": "Baseline's stylesheet reads the pack's app.icefin.baseline.* colours only once IceFin carries patches/icefin-player",
       "when": {
         "layout": "app.icefin.layout.baseline"
       }
