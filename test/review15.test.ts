@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { verifyCompiled, limitProblems, fitReport, fitGotWorse } from '../src/fit.ts';
 import { MEDIA } from '../src/compile.ts';
-import { ROOT, policy, vocabulary } from '../src/spec.ts';
+import { ROOT, policy, validate, vocabulary } from '../src/spec.ts';
 import { packHash } from '../src/hash.ts';
 import { sample } from './helpers.ts';
 import { validateProfile } from '../src/profile.ts';
@@ -162,19 +162,40 @@ test('6: a colour the app works out can be a target too, and hides nothing the p
   assert.match(validateProfile(p([{ ...container, when: 'always' }])).map((x) => x.message).join(), /must be equal to constant/);
   const text = (doc: any) => fitReport(doc, compose, { profile: p([container, ink]), trust: 'untrusted' }).items.find((i: any) => i.id === 'text');
   const white = { $type: 'color', $value: { colorSpace: 'srgb', components: [1, 1, 1] } };
-  const without = sample(() => {}).compile().compiled;
-  assert.notEqual(without.coverage.roles['color.text.on-accent'], 'set');
-  assert.equal(text(without).status, 'applied');
-  // set only in light mode, or only for one receiver
-  const light = read('spec/samples/full/tokens/light.tokens.json');
+  const ROLE = 'color.text.on-accent', light = read('spec/samples/full/tokens/light.tokens.json');
   light.color.text['on-accent'] = white;
-  const only = byReceiver('compose', 'color.text.on-accent', white);
-  for (const s of [sample(() => {}, { 'tokens/light.tokens.json': JSON.stringify(light) }), only]) {
-    const { compiled } = s.compile(), item = text(compiled);
-    assert.equal(compiled.coverage.roles['color.text.on-accent'], 'set');
-    assert.deepEqual([item.status, item.missing], ['adapted', ['color.text.on-accent']]);
-    assert.match(item.why, /the pack's own color\.text\.on-accent isn't drawn/);
+  const inLight = { 'tokens/light.tokens.json': JSON.stringify(light) };
+  // a licence text makes the sample 0.2, and a 0.2 pack says what it gives each receiver
+  const v2 = (files: any = {}) => sample((m) => { m.licenseFiles = ['assets/license.txt']; }, { 'assets/license.txt': 'words', ...files }).compile().compiled;
+  const lost = (doc: any) => { const r = text(doc); return [r.status, r.missing]; };
+  const none = v2(), some = v2(inLight);
+  assert.deepEqual([none.coverage.roles[ROLE], none.coverage.given.compose.includes(ROLE), lost(none)], ['derived', false, ['applied', undefined]]);
+  // set in light mode alone: `roles` keeps its 0.1 meaning, the default look
+  assert.deepEqual([some.coverage.roles[ROLE], some.coverage.given.compose.includes(ROLE), lost(some)], ['derived', true, ['adapted', [ROLE]]]);
+  assert.match(text(some).why, /the pack's own color\.text\.on-accent isn't drawn/);
+  // set for one receiver alone: only that one loses it, whichever is the pack's default
+  for (const [file, dflt] of [['compose', 'web'], ['web', 'web'], ['web', 'compose'], ['compose', 'compose']] as const) {
+    const { compiled } = byReceiver(file, ROLE, white, dflt).compile();
+    assert.equal(compiled.spec, '0.2.0-draft');
+    assert.equal(compiled.coverage.roles[ROLE], file === dflt ? 'set' : 'derived', `${file} by default ${dflt}`);
+    assert.deepEqual([compiled.coverage.given.compose.includes(ROLE), compiled.coverage.given.web.includes(ROLE)], [file === 'compose', file === 'web']);
+    assert.deepEqual(lost(compiled), file === 'compose' ? ['adapted', [ROLE]] : ['applied', undefined], `${file} by default ${dflt}`);
   }
+  // a pack stamped 0.1 can't carry the list, or 0.1 receivers would refuse it; the report says what it can't know
+  const old = sample(() => {}, inLight).compile().compiled;
+  assert.deepEqual([old.spec, old.coverage.given, text(old).status], ['0.1.0-draft', undefined, 'applied']);
+  assert.match(text(old).how, /doesn't say whether another look or receiver sets it/);
+  assert.deepEqual(validate('frozen/compiled-pack.0.1.schema.json', old), []);
+  assert.equal(refused(none, () => {}), '');
+  assert.match(refused(none, (d) => { delete d.coverage.given; }), /must have required property 'given'/, 'a 0.2 pack without the list');
+  for (const r of ['web', 'qml', 'compose']) assert.match(refused(none, (d) => { delete d.coverage.given[r]; }), new RegExp(`must have required property '${r}'`), r);
+  assert.match(refused(old, (d) => { d.coverage.given = structuredClone(none.coverage.given); }), /^schema/, 'a 0.1 pack with the list, for a 0.2 receiver');
+  assert.notDeepEqual(validate('frozen/compiled-pack.0.1.schema.json', { ...old, coverage: { ...old.coverage, given: none.coverage.given } }), [], 'and for a 0.1 one');
+  // a receiver the pack isn't for has an entry too
+  const webOnly = sample((m) => { m.licenseFiles = ['assets/license.txt']; m.targets = { ...m.targets, receivers: ['web'] }; }, { 'assets/license.txt': 'words' }).compile().compiled;
+  assert.deepEqual(webOnly.coverage.given.compose, webOnly.coverage.given.web);
+  assert.match(refused(none, (d) => { d.coverage.given.gtk = []; }), /^schema/);
+  assert.match(refused(none, (d) => { d.coverage.given.web = ['x"><script>']; }), /^schema/);
 });
 
 test('7: a stored report counts only for its own receiver and app, and only when it is one', () => {

@@ -14,6 +14,7 @@ _Spec 0.1: 17 December 2026, approved by the owner on 18 December. Spec 0.2: fro
   - §5 platform settings.
 - **Receiver declarations:** `systemFonts` and `platformSettings`.
 - **The compiler** writes `0.2.0-draft` and reads packs written for 0.1 or 0.2.
+- **Compiled packs:** `coverage.given`, the shared roles a pack gives each receiver.
 - **Commands:** `icetheme profile-check`; `fit` validates profiles.
 - **Refused in 0.2, though 0.1 took it.** No pack or app profile in this repository is refused as a draft. The same holds for packs 0.1 already compiled:
   - a negative `radius.*` or `size.focus.width`;
