@@ -6,7 +6,7 @@
 import { policy } from '../spec.ts';
 import { cssRules } from './css.ts';
 import { cssText, walkCss } from './css-read.ts';
-import { drawingLimits } from './svg-limits.ts';
+import { drawingLimits, isAnimated } from './svg-limits.ts';
 import { readXml, XmlError, type XmlElement } from './xml.ts';
 
 const SVG_NS = 'http://www.w3.org/2000/svg', XLINK_NS = 'http://www.w3.org/1999/xlink';
@@ -42,11 +42,11 @@ export function isPicture(media: string, b: Uint8Array): boolean {
 
 /** Why a picture may not be used (R7): it doesn't start as its media type does, or it moves by itself, and nobody counts how often that flashes. */
 export function pictureProblem(media: string, b: Uint8Array): string | null {
-  return !isPicture(media, b) ? `not ${media}, as its name says` : isAnimated(media, b) ? 'an animated picture; only a still one is allowed' : null;
+  return !isPicture(media, b) ? `not ${media}, as its name says` : hasFrames(media, b) ? 'an animated picture; only a still one is allowed' : null;
 }
 
 /** Whether a PNG has an `acTL` chunk before its first `IDAT`, or a WebP the animation flag or a chunk of an animation. */
-function isAnimated(media: string, bytes: Uint8Array): boolean {
+function hasFrames(media: string, bytes: Uint8Array): boolean {
   const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength), png = media === 'image/png';
   if (!png && media !== 'image/webp') return false;
   for (let at = png ? 8 : 12; at + 8 <= b.length;) {
@@ -98,6 +98,11 @@ export function svgProblems(src: string): string[] {
   if (drawn > maxDrawn) out.add(drawn === Infinity ? 'a reference that leads back to itself' : `draws more than ${maxDrawn} elements once every reference is followed`);
   if (flash) out.add(flash);
   return [...out];
+}
+
+/** Whether an SVG is animated; one that is no XML is declined for that. */
+export function movesByItself(src: string): boolean {
+  try { return isAnimated(readXml(src, ['style'], policy.svg.maxDepth)); } catch (e) { if (e instanceof XmlError) return false; throw e; }
 }
 
 /** Whether an address points into the drawing itself; spaces and line ends around it don't count. */

@@ -106,6 +106,8 @@ export interface CssRules {
   /** At-rules that may be used, with their `@`. */
   atRules: Set<string>;
   properties: Set<string>;
+  /** Functions that may not be used, in small letters. */
+  functions: Set<string>;
   maxSelector: number;
   /** Functions that take no address, in small letters. In any other a string is one, and no value from elsewhere may stand. */
   plainFunctions: Set<string>;
@@ -154,6 +156,7 @@ export function walkCss(s: string, rules: CssRules): void {
       case 'string': if (inside) rules.address(v, t.at, face); break;
       case 'function':
         if (low === 'expression') add('expression( not allowed', t.at);
+        if (rules.functions.has(low)) add(`${low}() not allowed`, t.at);
         if (low === 'local' && face) add('@font-face src: local() not allowed', t.at);
         if (inside && SUBSTITUTES.test(v)) add(`${low.slice(0, 80)}() inside ${inside.slice(0, 80)}(), which may take an address`, t.at);
         // `type("image/png")` in an image set names no file, and `local()` is refused by its name

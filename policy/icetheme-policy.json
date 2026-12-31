@@ -58,10 +58,13 @@
 
   "css": {
     "strict": {
-      "allowedAtRules": ["@media", "@supports", "@keyframes", "@font-face", "@layer", "@container"],
+      "allowedAtRules": ["@media", "@supports", "@font-face", "@layer", "@container"],
       "forbiddenAtRules": ["@import", "@namespace", "@charset", "@property", "@document"],
       "forbiddenFunctions": ["expression", "javascript:", "vbscript:"],
-      "forbiddenProperties": ["behavior", "-moz-binding", "content-visibility"],
+      "forbiddenProperties": ["behavior", "-moz-binding", "content-visibility", "offset", "offset-distance"],
+      "forbiddenEasings": ["linear"],
+      "animationEnds": ["none", "initial", "unset", "revert"],
+      "maxTurn": 360,
       "plainFunctions": [
         "calc", "min", "max", "clamp", "round", "mod", "rem", "abs", "sign", "sin", "cos", "tan", "asin", "acos", "atan", "atan2", "pow", "sqrt", "hypot", "log", "exp",
         "var", "env", "attr", "counter", "counters", "symbols", "format", "tech", "type",
@@ -83,7 +86,7 @@
       },
       "maxBytes": 262144,
       "reservedHide": "No rule may hide, cover or move the elements receivers mark as reserved commands (`display:none`, `visibility:hidden`, `opacity:0`, zero size, off-screen transforms, `pointer-events:none`); receivers mark them and re-assert their visibility after the pack's CSS",
-      "animation": "What repeats in the pack's sheets may flash at most `motion.maxFlashesPerSecond` times a second taken together, counted as in an SVG; no `linear()` anywhere, no `var()` or `calc()` in `animation` and `transition`, only keyframes of the same sheet, whose names start with `pack-<pack id>__`, and the parts of an animation only together in `animation` (receiver rule R7)"
+      "animation": "No animations: no `@keyframes`, and `animation` and `animation-name` only with one of `animationEnds`; `all` takes these and `revert-layer`. Transitions stay, with no function but `cubic-bezier()` and `steps()`. No easing of `forbiddenEasings` anywhere, custom properties included, and no value whose written angles add up to more than `maxTurn` degrees. An SVG that a sheet names stands still (receiver rule R7)"
     },
     "extended": {
       "inherits": "strict",
@@ -95,6 +98,7 @@
 
   "svg": {
     "note": "An allow-list: the drawing is parsed as XML, and what isn't named here is refused",
+    "allowedAtRules": ["@keyframes"],
     "elements": [
       "svg", "g", "defs", "symbol", "use", "title", "desc", "style",
       "path", "rect", "circle", "ellipse", "line", "polyline", "polygon", "text", "tspan", "textPath",
@@ -114,7 +118,7 @@
     "textOnly": ["title", "desc", "style"],
     "plainText": ["aria-label", "id", "class", "data-name", "lang", "xml:lang"],
     "namespaces": "SVG as the default one, and XLink under the prefix `xlink` for `xlink:href`. `xmlns:svg` may stand there with the SVG namespace, since Inkscape writes it; no other, and no prefix before an element's name",
-    "references": "`href`, `xlink:href` and every address in CSS (as in `css.strict`) only as `#id`; style sheets and attributes follow `css.strict`, except the attributes in `plainText`, but a selector may be longer than `selectors.maxLength`",
+    "references": "`href`, `xlink:href` and every address in CSS (as in `css.strict`) only as `#id`; style sheets and attributes follow `css.strict`, except the attributes in `plainText`. There a selector may be longer than `selectors.maxLength`, and `allowedAtRules` and animations are allowed as well",
     "xml": "Well-formed XML 1.0 in UTF-8, declined where an HTML parser would read it otherwise; no DTD, entity of its own or processing instruction; CDATA only in `<style>`",
     "animation": "SMIL and CSS animation allowed in artwork, but not in previews. An element, those around it and what they draw may together flash at most `motion.maxFlashesPerSecond` times a second, counted as the most the file could do; what can't be worked out is refused (receiver rule R7)",
     "maxDepth": 256,

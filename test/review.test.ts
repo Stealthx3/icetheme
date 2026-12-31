@@ -17,7 +17,7 @@ import { measurePcm, parseWav } from '../src/audio.ts';
 import { growsLinearly, samples, sine, wav, zip } from './helpers.ts';
 
 const BS = String.fromCodePoint(92);
-const css = (src: string) => cssProblems(src, 'extensions/web/pack.css', 'strict', () => false, [], { id: 'glacier', taken: new Set() }).map((p) => p.rule);
+const css = (src: string) => cssProblems(src, 'extensions/web/pack.css', 'strict', () => false, [], () => '').map((p) => p.rule);
 const minimal = path.join(samples, 'minimal');
 const base = () => ({
   'theme.json': fs.readFileSync(path.join(minimal, 'theme.json'), 'utf8'),
@@ -103,7 +103,7 @@ test('8. malformed input gives findings, not exceptions', () => {
 });
 
 test('9. pathological inputs stay fast', () => {
-  const says = (src: string) => cssProblems(src, 'extensions/web/pack.css', 'strict', () => false, [], { id: 'glacier', taken: new Set() }).map((p) => p.message);
+  const says = (src: string) => cssProblems(src, 'extensions/web/pack.css', 'strict', () => false, [], () => '').map((p) => p.message);
   const sheets: [string, (n: number) => string][] = [ // nested as deep as the file is long, or a scan that starts again at every step
     ['open blocks', (n) => '@font-face{'.repeat(n)], ['marks before a stray semicolon', (n) => `${'-->'.repeat(3 * n)}a${';'.repeat(6 * n)}`], ['spaces and comments there', (n) => `${'/**/ '.repeat(2 * n)}a${';'.repeat(6 * n)}`], ['open functions', (n) => 'a{b:image-set('.repeat(n)], ['an open string', (n) => `a{content:"${'x'.repeat(10 * n)}`],
     ['functions with strings', (n) => 'image-set("a"'.repeat(n)], ['url() in url()', (n) => 'url('.repeat(n)], ['one long string in many functions', (n) => `${'url('.repeat(n)}"${'y'.repeat(4 * n)}"`],
@@ -125,7 +125,7 @@ test('the check on growth passes a linear scan and catches a quadratic one, howe
   let sum = 0;
   growsLinearly('linear', 200000, (n) => { for (let i = 0; i < n; i++) sum += i % 7; });
   for (const size of [100, 5000]) assert.throws(() => growsLinearly('quadratic', size, (n) => { for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) sum += j % 7; }), /quadratic: .* ms for \d+, but .* ms for \d+/);
-  assert.throws(() => growsLinearly('unread', 100000, (n) => css('a'.repeat(n)).length && cssProblems('a'.repeat(n), 'a.css', 'strict', () => false, [], { id: 'glacier', taken: new Set() }).map((p) => p.message)), /unread: 400000 is over the limit/);
+  assert.throws(() => growsLinearly('unread', 100000, (n) => css('a'.repeat(n)).length && cssProblems('a'.repeat(n), 'a.css', 'strict', () => false, [], () => '').map((p) => p.message)), /unread: 400000 is over the limit/);
   assert.ok(sum > 0);
 });
 

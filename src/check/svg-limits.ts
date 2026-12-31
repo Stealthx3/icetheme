@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
-// Two limits on what a pack's file may ask of the person and the renderer (policy `motion.maxFlashesPerSecond`,
-// `svg.maxDrawn`): how often the values that one spot of an SVG or a style sheet takes can turn, and how many elements
-// an SVG draws once every reference is followed.
+// Two limits on what an SVG may ask of the person and the renderer (policy `motion.maxFlashesPerSecond`,
+// `svg.maxDrawn`): how often the values that one spot of it takes can turn, and how many elements it draws once every
+// reference is followed.
 // Neither looks at the picture. Both count the most the file could do, and refuse what can't be counted.
 import { cssText, cssTokens, type Token } from './css-read.ts';
 import type { XmlElement } from './xml.ts';
@@ -9,14 +9,20 @@ import type { XmlElement } from './xml.ts';
 /** The block of a style rule. */
 interface Rule { /** Its selector with the spaces; empty where there is none. */ prelude: Token[]; /** The rule that says which elements it means: itself, or for a nested `&:hover` the one around it. */ base: Rule; nested: boolean }
 /** One `name: value` of a style sheet or a `style` attribute. */
-interface Declaration { /** As written, in small letters. */ raw: string; /** Without a vendor's prefix. */ name: string; value: Token[]; /** What it stands under; an element for a `style` attribute. */ under: Rule | XmlElement; /** The name of the keyframes it stands in. */ framed: string | null }
+interface Declaration { /** As written, in small letters. */ raw: string; /** Without a vendor's prefix. */ name: string; value: Token[]; /** What it stands under; an element for a `style` attribute. */ under: Rule | XmlElement; /** The name of the keyframes it stands in. */ framed: string | null; /** Where it starts. */ at: number }
 /** An angle that a keyframe sets: its numbers in degrees, and whether a variable may add to them. */
 interface Angles { list: number[]; open: boolean }
 interface Frames { /** By offset (0..1), what stands there, the same text always as the same number. */ texts: Map<number, string>; /** By property as written, the angles at each offset. */ angles: Map<string, [offset: number, Angles][]> }
-interface Sheet { declarations: Declaration[]; keyframes: Map<string, Frames[]>; texts: Map<string, number> }
-const newSheet = (): Sheet => ({ declarations: [], keyframes: new Map(), texts: new Map() });
+interface Sheet { declarations: Declaration[]; keyframes: Map<string, Frames[]>; texts: Map<string, number>; /** How many angles stand in keyframes, each counted for every offset of its block. */ angles: number }
+const newSheet = (): Sheet => ({ declarations: [], keyframes: new Map(), texts: new Map(), angles: 0 });
+/** What a pack's style sheet declares (`css.ts`). */
+export const declarationsIn = (text: string): Declaration[] => { const sheet = newSheet(); readSheet(text, sheet); return sheet.declarations; };
 const newRule = (prelude: Token[], nested = false, base?: Rule): Rule => { const rule = { prelude, nested } as Rule; rule.base = base ?? rule; return rule; };
-class Unknown extends Error {}
+/** What can't be counted, and is declined. */
+class Unknown extends Error {
+  readonly what: string;
+  constructor(why: string, what = "an animation whose speed can't be worked out") { super(why); this.what = what; }
+}
 
 /** Which value of an attribute counts: the one XML gives (1) or the one HTML gives (2). */
 export type Reading = 1 | 2;
@@ -45,10 +51,14 @@ function readSheet(text: string, sheet: Sheet, element?: XmlElement): void {
       while (piece[c]?.type === 'space') c++;
       if (!is(piece[c], ':')) continue;
       const raw = piece[k].value.toLowerCase(), name = raw.replace(/^-[a-z]+-/, ''), value = solid(piece.slice(c + 1));
-      declarations.push({ raw, name, value, under: element ?? block?.rule ?? bare, framed: block?.at ? block.name : null });
+      declarations.push({ raw, name, value, under: element ?? block?.rule ?? bare, framed: block?.at ? block.name : null, at: piece[k].at });
       if (block?.at && block.frames) {
-        const angles = anglesOf(name, value), all = block.frames.angles, list = all.get(raw) ?? [];
-        if (angles.list.length || angles.open || TURNS.test(name)) { all.set(raw, list); for (const o of block.at) list.push([o, angles]); }
+        const angles = TURNS.test(name) ? anglesOf(name, value) : NONE, all = block.frames.angles, list = all.get(raw) ?? [];
+        if (TURNS.test(name)) {
+          if ((sheet.angles += Math.max(1, angles.list.length) * block.at.length) > MOST_ANGLES) throw new Unknown(`more than ${MOST_ANGLES} angles in keyframes`);
+          all.set(raw, list);
+          for (const o of block.at) list.push([o, angles]);
+        }
       }
       break;
     }
@@ -122,14 +132,17 @@ function namesIn(prelude: Token[]): Set<string> {
 // ---------------------------------------------------------------- flashes
 
 /** The properties that can hold an angle that turns, and a custom one, which may be put into them. */
-const TURNS = /^(?:transform|rotate|filter|backdrop-filter|offset|offset-rotate|offset-path|--.*)$/;
+const TURNS = /^(?:transform|rotate|filter|backdrop-filter|offset-rotate|offset-path|--.*)$/;
 const TURNING = /^(?:rotate(?:x|y|z|3d)?|skew[xy]?|hue-rotate|ray)$/i;
 /** Functions whose angle is a direction or a hue: it stands in no way between two values. */
 const STILL = /^(?:.*-gradient|rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix|sin|cos|tan)$/i;
-const SHAPES = /^(?:path|ray|url|circle|ellipse|inset|polygon|rect|xywh|shape)$/i;
+/** A turn in space, which is edge-on twice: each quarter of it counts. So does `rotate` with an axis. */
+const IN_SPACE = /^rotate(?:x|y|3d)$/i;
+/** More angles than this in the keyframes of one drawing aren't worked out. */
+const MOST_ANGLES = 10000;
 const ANGLE = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(deg|grad|rad|turn)$/i, DEGREES: Record<string, number> = { deg: 1, grad: 0.9, rad: 180 / Math.PI, turn: 360 };
 
-/** The angles in a value, in degrees. @param plain whether a number without a unit is one, as in an SVG's own attributes */
+/** The angles in a value, in degrees, those of a turn in space twice. @param plain whether a number without a unit is one, as in an SVG's own attributes */
 function anglesOf(name: string, value: Token[], plain = false): Angles {
   const list: number[] = [], open: string[] = [], whole = /^(?:rotate|offset-rotate)$/.test(name), hidden = (what: string) => new Unknown(`${what.slice(0, 40)} in ${name.slice(0, 40)}, which hides an angle`);
   let put = false, still = 0; // functions around it whose angles stand still
@@ -138,23 +151,33 @@ function anglesOf(name: string, value: Token[], plain = false): Angles {
     const inside = open.at(-1);
     if (opens(t)) {
       const f = t.value;
-      if (!still && (TURNING.test(inside ?? '') || /^a(?:sin|cos|tan2?)$/i.test(f) || (whole && t.type === 'function') || (name === 'offset' && inside === undefined && !SHAPES.test(f)))) throw hidden(`${f}${t.type === 'function' ? '()' : ''}`);
+      if (!still && (TURNING.test(inside ?? '') || /^a(?:sin|cos|tan2?)$/i.test(f) || (whole && t.type === 'function'))) throw hidden(`${f}${t.type === 'function' ? '()' : ''}`);
       if (inside === undefined && t.type === 'function' && /^(?:var|env|attr|inherit|if|--.*)$/i.test(f)) put = true;
       open.push(f);
       if (STILL.test(f)) still++;
     } else if (t.type === 'number' && !still) {
       const m = ANGLE.exec(t.value);
-      if (m) { if (inside !== undefined && !TURNING.test(inside)) throw hidden(`${inside}()`); list.push(Number(m[1]) * DEGREES[m[2].toLowerCase()]); } else if (t.value.includes('\\')) throw hidden('an escape');
+      if (m) { if (inside !== undefined && !TURNING.test(inside)) throw hidden(`${inside}()`); list.push(degrees(m) * (IN_SPACE.test(inside ?? '') || (name === 'rotate' && value.length > 1) ? 2 : 1)); } else if (t.value.includes('\\')) throw hidden('an escape');
       else if (plain && TURNING.test(inside ?? '') && value[k - 1] && opens(value[k - 1])) list.push(parseFloat(t.value));
     }
   });
   return { list, open: put };
 }
+const NONE: Angles = { list: [], open: false };
+const degrees = (m: RegExpExecArray) => Number(m[1]) * DEGREES[m[2].toLowerCase()];
+/** How far a value of a property could turn something by the angles written in it, in degrees; what stands around them doesn't count. */
+export function writtenTurn(name: string, value: Token[]): number {
+  if (!TURNS.test(name)) return 0;
+  const open: string[] = [];
+  let sum = 0, still = 0;
+  for (const t of value) if (closes(t)) { if (STILL.test(open.pop() ?? '')) still--; } else if (opens(t)) { open.push(t.value); if (STILL.test(t.value)) still++; } else if (t.type === 'number' && !still) { const m = ANGLE.exec(t.value); if (m) sum += Math.abs(degrees(m)); else if (t.value.includes('\\')) sum = Infinity; } // an escape hides the unit
+  return sum;
+}
 const sumOf = (list: number[]) => list.reduce((n, x) => n + Math.abs(x), 0);
 /** How far an angle may go from one value to the next: the difference where both are built alike, else all of both. */
 const apart = (a: number[], b: number[]) => (a.length === b.length ? sumOf(a.map((x, i) => x - b[i])) : sumOf(a) + sumOf(b));
 /** One swing for each half turn begun; more than this many are too many anyway. */
-const halfTurns = (degrees: number) => Math.min(24, Math.ceil(degrees / 180 - 1e-9));
+const halfTurns = (degrees: number) => Math.min(8, Math.ceil(degrees / 180 - 1e-9));
 
 /** One animation: the stretches of a cycle in which something changes, and whether it jumps at the start, at each repeat and at the end. */
 interface Course { swings: [start: number, end: number][]; first: boolean; again: boolean; last: boolean }
@@ -186,44 +209,24 @@ function times({ swings, first, again, last }: Course, period: number, cycles: n
 const PLAIN_TIME = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?(m?s)$/i;
 const ms = (t: Token) => { const m = PLAIN_TIME.exec(t.value); return m ? parseFloat(t.value) * (m[1].length === 2 ? 1 : 1000) : null; };
 
-/** What `animation` may say beside a time, a count and the name of keyframes. */
-const WORDS = /^(?:none|infinite|normal|reverse|alternate|alternate-reverse|forwards|backwards|both|running|paused|linear|ease|ease-in|ease-out|ease-in-out|step-start|step-end|auto|initial|inherit|unset|revert|revert-layer|important)$/i;
-
-/**
- * The parts of an animation that may stand on their own in a pack's style sheet, because none can make a calm animation
- * of the app flash: one stops it, one holds its first and last frame, one says how it mixes with what is below. The
- * others can: a time, a count, a name, a curve that overshoots, a direction (`normal` jumps back where `alternate`
- * turned round), a delay (which parts two that ran together), a timeline (`auto` makes one that follows the scrolling run
- * by the clock), and whatever CSS adds next.
- */
-const HARMLESS_ALONE = /^animation-(?:play-state|fill-mode|composition)$/;
-/** What a keyframe may say about the pack's own animation. */
-const IN_A_KEYFRAME = /^animation-(?:timing-function|composition)$/;
-
-/** What one declaration makes of its elements: the most swings in a second, those of animations that go on and of those that end soon. */
-interface Use { under: Rule | XmlElement; names: string[]; lasting: number; brief: number }
+/** What one declaration makes of its elements: the most swings in a second. */
+interface Use { under: Rule | XmlElement; names: string[]; swings: number }
 
 /**
  * What the animations of the style sheets can do at most, each declaration for itself, since one of them wins.
- * @param alone whether the file is all there is; a pack's style sheet meets the app's own animations too
  * @param base the largest angle that the drawing's own attributes give a property
  */
-function cssUses({ declarations, keyframes }: Sheet, alone: boolean, base = new Map<string, number>()): Use[] {
-  const uses: { under: Rule | XmlElement; items: { name: string; duration: number | null; cycles: number }[] }[] = [], out: Use[] = [];
+function cssUses({ declarations, keyframes }: Sheet, base: Map<string, number>): Use[] {
+  const uses: { under: Rule | XmlElement; items: { name: string; duration: number | null; cycles: number }[] }[] = [];
   const loose = { durations: [] as number[], cycles: [] as number[] }; // from longhands, which may join any animation
-  let overshoots = false, travel = 1, moves = !alone; // how far a curve goes for a way of 1; whether a transition may play
+  let overshoots = false, travel = 1; // how far a curve goes for a way of 1
   const lasts = (times: number[]) => times.filter((t) => t >= 0).slice(0, 1); // a negative time can only be the delay, wherever it stands
-  const angles = new Map<Rule | XmlElement, number>();
-  for (const { name, value, under, framed } of declarations) {
-    if (framed !== null) continue;
-    if (name === 'transition' || name === 'transition-duration') moves = true;
+  if (keyframes.size) for (const { name, value, framed } of declarations) if (framed === null && TURNS.test(name)) {
     const turn = sumOf(anglesOf(name, value).list), as = name.startsWith('--') ? '--' : name;
-    if (turn) { base.set(as, Math.max(base.get(as) ?? 0, turn)); angles.set(under, Math.max(angles.get(under) ?? 0, turn)); }
+    if (turn) base.set(as, Math.max(base.get(as) ?? 0, turn));
   }
-  for (const { name, value, under, framed: frame } of declarations) {
-    const framed = frame !== null;
+  for (const { name, value, under } of declarations) {
     if (!/^(?:animation|transition)(?:-|$)/.test(name)) continue;
-    if (!alone && name.startsWith('animation-') && !(framed ? IN_A_KEYFRAME : HARMLESS_ALONE).test(name)) throw new Unknown(`${name.slice(0, 80)} on its own, which may meet an animation of the app; write it in \`animation\``);
     if (name === 'animation-timeline' && !value.every((t) => t.type === 'ident' && /^auto$/i.test(t.value))) throw new Unknown('animation-timeline, which follows the scrolling');
     const items: { names: string[]; times: number[]; cycles: number }[] = [{ names: [], times: [], cycles: 1 }];
     for (let k = 0; k < value.length; k++) {
@@ -233,15 +236,14 @@ function cssUses({ declarations, keyframes }: Sheet, alone: boolean, base = new 
         while (end < value.length && !is(value[end], ')')) end++;
         const args = value.slice(k + 1, end);
         // every other easing (`linear()`) may swing as often as it likes, and any other function hides a value
-        if (/^cubic-bezier$/i.test(t.value)) { const n = args.filter((x) => x.type === 'number').map((x) => Number(x.value)); if (args.some((x) => x.type === 'function') || n.length !== 4 || n.some(Number.isNaN)) throw new Unknown('a cubic-bezier() without four numbers'); if ([n[1], n[3]].some((y) => y < 0 || y > 1)) { overshoots = true; travel = Math.max(travel, Math.abs(n[1]) + Math.abs(n[3] - n[1]) + Math.abs(1 - n[3])); } } else if (!/^steps$/i.test(t.value) || args.some((x) => x.type === 'function')) throw new Unknown(`${t.value.slice(0, 40)}() in ${name}`);
+        if (/^cubic-bezier$/i.test(t.value)) { const n = args.filter((x) => x.type === 'number').map((x) => Number(x.value)); if (args.some((x) => x.type === 'function') || n.length !== 4 || n.some(Number.isNaN)) throw new Unknown('a cubic-bezier() without four numbers'); if ([n[1], n[3]].some((y) => y < 0 || y > 1)) { if (name.startsWith('transition')) throw new Unknown('a transition with a curve that leaves 0 to 1'); overshoots = true; travel = Math.max(travel, Math.abs(n[1]) + Math.abs(n[3] - n[1]) + Math.abs(1 - n[3])); } } else if (!/^steps$/i.test(t.value) || args.some((x) => x.type === 'function')) throw new Unknown(`${t.value.slice(0, 40)}() in ${name}`);
         k += args.length + 1;
       } else if (is(t, ',')) items.push({ names: [], times: [], cycles: 1 });
       else if (t.type === 'number') {
         const time = ms(t), n = Number(t.value);
         if (time !== null) item.times.push(time); else if (Number.isFinite(n)) item.cycles = n; else throw new Unknown(`${t.value.slice(0, 40)} in ${name}`);
-      } else if (t.type === 'ident' || t.type === 'string') { if (/^infinite$/i.test(t.value)) item.cycles = Infinity; if (keyframes.has(t.value)) item.names.push(t.value); else if (!alone && name === 'animation' && (t.type === 'string' || !WORDS.test(t.value))) throw new Unknown(`the keyframes ${t.value.slice(0, 40)} are not in this sheet`); }
+      } else if (t.type === 'ident' || t.type === 'string') { if (/^infinite$/i.test(t.value)) item.cycles = Infinity; if (keyframes.has(t.value)) item.names.push(t.value); }
     }
-    if (!alone && name === 'animation' && items.some((i) => !i.names.length && (i.times.length || i.cycles !== 1))) throw new Unknown('a time or a count without the name of keyframes');
     if (name === 'animation') { for (const i of items) if (!i.names.length) { addTo(loose.durations, lasts(i.times)); loose.cycles.push(i.cycles); } uses.push({ under, items: items.flatMap((i) => i.names.map((n) => ({ name: n, duration: lasts(i.times)[0] ?? null, cycles: i.cycles }))) }); }
     if (name === 'animation-duration') addTo(loose.durations, items.flatMap((i) => i.times));
     if (name === 'animation-iteration-count') addTo(loose.cycles, items.map((i) => i.cycles));
@@ -263,14 +265,8 @@ function cssUses({ declarations, keyframes }: Sheet, alone: boolean, base = new 
     const course = courseOf(frames, base, travel);
     return (['normal', 'reverse', 'alternate'] as const).map((way) => inOneSecond(sure(times(course, duration, cycles, way))));
   })) * (overshoots ? 3 : 1)); // an overshooting curve turns twice on its way
-  for (const { under, items } of uses) {
-    const use: Use = { under, names: items.map((i) => i.name), lasting: 0, brief: 0 };
-    for (const { name } of items) use[lasting(worst.get(name)!.duration, worst.get(name)!.cycles) ? 'lasting' : 'brief'] += most.get(name)!; // a name that stands there twice counts twice, since each may show in turn
-    out.push(use);
-  }
-  // a transition may go from one value to its opposite
-  if (moves) for (const [under, turn] of angles) out.push({ under, names: [], lasting: 0, brief: halfTurns(2 * turn) });
-  return out;
+  // a name that stands there twice counts twice, since each may show in turn
+  return uses.map(({ under, items }) => ({ under, names: items.map((i) => i.name), swings: items.reduce((sum, i) => sum + most.get(i.name)!, 0) }));
 }
 
 /** An animation that repeats for longer than two seconds meets every other one some time, as one without an end does. */
@@ -359,57 +355,16 @@ function courses(el: XmlElement, a: Record<string, string | undefined>): Course[
   return [course(at)];
 }
 
-/** What the names of `@keyframes` in a pack's own style sheets start with (R7). Not `ice-`, or a sheet could replace what the receiver writes (`cssName()`). */
-export const sheetPrefix = (packId: string) => `pack-${packId.replace(/\./g, '_')}__`;
-
-/** Whose style sheet it is, the names of `@keyframes` in the pack's sheets before it, and the most swings a second of those sheets: what goes on repeating, and what ends soon. */
-export interface PackSheets { id: string; taken: Set<string>; lasting?: number; brief?: number }
-
-/**
- * Says when a pack's style sheet can flash more than `max` times a second, when that can't be worked out, or when its
- * keyframes don't carry the pack's own names, each in one sheet only. A sheet that passes adds its names and swings to `pack`.
- *
- * Nobody sees here which elements stand inside which. So whatever goes on repeating adds up, one rule with the others;
- * of the animations that end soon only those of one element and its pseudo-elements do.
- */
-export function sheetFlashProblem(css: string, max: number, pack: PackSheets): string | null {
-  const sheet = newSheet(), prefix = sheetPrefix(pack.id);
-  let { lasting = 0, brief = 0 } = pack;
-  const problem = judge(() => {
-    if (cssTokens(css).some((t) => t.type === 'function' && /^linear$/i.test(t.value))) throw new Unknown('linear(), which may swing as often as it likes');
-    readSheet(css, sheet);
-    const rules = new Map<Rule | string, { lasting: number; brief: number; element: Rule | string }>(), keys = new Map<Rule, [Rule | string, Rule | string]>();
-    for (const use of cssUses(sheet, false)) {
-      const rule = use.under as Rule;
-      // a rule that stands there twice is one, and so is an element with its pseudo-elements; a nested selector says neither
-      if (!keys.has(rule)) keys.set(rule, [rule.nested ? rule : textOf(rule.prelude), rule.base.nested ? rule.base : textOf(rule.base.prelude, true)]);
-      const [key, element] = keys.get(rule)!, at = rules.get(key) ?? { lasting: 0, brief: 0, element };
-      rules.set(key, { lasting: Math.max(at.lasting, use.lasting), brief: Math.max(at.brief, use.brief), element }); // one declaration wins
-    }
-    const elements = new Map<Rule | string, number>();
-    for (const at of rules.values()) { lasting += at.lasting; elements.set(at.element, (elements.get(at.element) ?? 0) + at.brief); }
-    const own = lasting - (pack.lasting ?? 0) + largest([...elements.values()]);
-    brief = largest([brief, ...elements.values()]);
-    return own && lasting + brief; // a sheet that moves nothing isn't to blame for the others
-  }, max), names = [...sheet.keyframes.keys()];
-  const other = names.find((n) => !n.startsWith(prefix)), again = names.find((n) => pack.taken.has(n));
-  if (other !== undefined) return `@keyframes ${other.slice(0, 80)}: a name of the pack's own starts with \`${prefix}\`, so that it never replaces one of the app's`;
-  if (again !== undefined) return `@keyframes ${again.slice(0, 80)}: another sheet of the pack has that name, and the last one would win`;
-  if (!problem) { for (const n of names) pack.taken.add(n); Object.assign(pack, { lasting, brief }); }
-  return problem;
-}
-
-/** A selector as text; without its pseudo-elements when it stands for the element they belong to. */
-function textOf(prelude: Token[], element = false): string {
-  const text = solid(prelude).map((t) => `${t.type} ${t.value}`).join('\n');
-  return element ? text.replace(/\ndelim :(?:\ndelim :\nident [^\n]*|\nident (?:before|after|first-line|first-letter)(?=\n|$))/gi, '') : text;
+/** Whether an SVG moves by itself: it has an SMIL animation or keyframes. */
+export function isAnimated(all: XmlElement[]): boolean {
+  return all.some((el) => SMIL.test(el.name) || (el.name === 'style' && cssTokens(cssText(el.text)).some((t) => t.type === 'at' && /keyframes$/i.test(t.value))));
 }
 
 function judge(swings: () => number, max: number): string | null {
   try {
     const flashes = Math.floor(swings() / 2); // there and back is one
     return flashes > max ? `an animation that can flash ${flashes >= 12 ? '12 or more' : flashes} times a second, more than ${max}` : null;
-  } catch (e) { if (e instanceof Unknown) return `an animation whose speed can't be worked out: ${e.message}`; throw e; }
+  } catch (e) { if (e instanceof Unknown) return `${e.what}: ${e.message}`; throw e; }
 }
 
 // ---------------------------------------------------------------- what is drawn, and what flashes with it
@@ -495,7 +450,7 @@ function drawing(all: XmlElement[], way: Reading): Node | null {
       else if (n !== 'style' && v.includes('(')) {
         const value = solid(cssTokens(cssText(v))), name = /transform$/i.test(n) ? 'transform' : n;
         refer(to, n, value);
-        if (TURNS.test(name)) base.set(name, Math.max(base.get(name) ?? 0, sumOf(anglesOf(name, value, true).list)));
+        if (sheet.keyframes.size && TURNS.test(name)) base.set(name, Math.max(base.get(name) ?? 0, sumOf(anglesOf(name, value, true).list)));
       }
     }
   }
@@ -503,12 +458,16 @@ function drawing(all: XmlElement[], way: Reading): Node | null {
   const rules = new Map<Rule | XmlElement, Node>(), frames = new Map<string, Node>(), styled = new Map<string, { node: Node; hot: number }>();
   const holder = (under: Rule | XmlElement) => { const key = 'base' in under ? under.base : under, to = rules.get(key) ?? ('base' in key ? node() : nodes.get(key)!); rules.set(key, to); return to; };
   const framesOf = (name: string) => { const to = frames.get(name) ?? node(); frames.set(name, to); return to; };
+  for (const { name, value } of sheet.declarations) if (name === 'd') {
+    const v = value.filter((t, i) => !(is(t, '!') || is(value[i - 1], '!'))), inside = v.slice(1, -1);
+    if (!(v.length === 1 && /^none$/i.test(v[0].value)) && !(v[0]?.type === 'function' && /^path$/i.test(v[0].value) && is(v.at(-1), ')') && inside.every((t) => t.type === 'string' || t.type === 'ident' || is(t, ',')))) throw new Unknown('write it as `path("…")`', "a path in CSS whose points can't be counted");
+  }
   for (const d of sheet.declarations) if (d.name === 'd' || d.value.some((t) => t.type === 'url' || t.type === 'string')) refer(d.framed === null ? holder(d.under) : framesOf(d.framed), d.name, d.value);
   const hot = new Map<Node, number>(), linked = new Map<Node, Set<string>>();
-  for (const use of cssUses(sheet, true, base)) {
+  for (const use of cssUses(sheet, base)) {
     const to = holder(use.under), names = linked.get(to) ?? new Set();
     linked.set(to, names);
-    hot.set(to, Math.max(hot.get(to) ?? 0, use.lasting + use.brief)); // one declaration wins
+    hot.set(to, Math.max(hot.get(to) ?? 0, use.swings)); // one declaration wins
     for (const n of use.names) if (!names.has(n)) { names.add(n); to.styles.push(framesOf(n)); }
   }
   for (const [under, rule] of rules) if ('base' in under) for (const name of namesIn(under.prelude)) {

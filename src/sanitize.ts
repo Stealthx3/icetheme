@@ -15,7 +15,6 @@ import { pictureProblem, svgProblems, utf8Text } from './check/svg.ts';
 export function declinedFiles(doc: any, read: (path: string) => Uint8Array, trust: 'untrusted' | 'trusted' | 'built-in'): { path: string; rule: string; message: string }[] {
   const assets = new Map(assetsOf(doc).map(({ asset }) => [asset.path as string, asset])), out: { path: string; rule: string; message: string }[] = [];
   const fonts = (doc.fonts ?? []).map((f: any) => f.files?.web?.path).filter(Boolean);
-  const names = { id: String(doc.pack.id), taken: new Set<string>() };
   const sheets = new Set<string>((doc.extensions?.web ?? []).map((a: any) => a.path));
   for (const [path, asset] of assets) {
     const media: string = asset.media ?? MEDIA[path.slice(path.lastIndexOf('.') + 1)] ?? '', svg = media === 'image/svg+xml', src = svg || sheets.has(path) ? utf8Text(read(path)) : '';
@@ -23,7 +22,7 @@ export function declinedFiles(doc: any, read: (path: string) => Uint8Array, trus
     if (picture) { out.push({ path, rule: 'schema', message: picture }); continue; }
     if (src === null) out.push({ path, rule: svg ? 'sanitize-svg' : 'sanitize-css', message: 'not UTF-8' });
     else if (svg) { const [message] = svgProblems(src); if (message) out.push({ path, rule: 'sanitize-svg', message }); } else if (sheets.has(path)) {
-      const [problem] = cssProblems(src, path, policy.trustLevels[trust].css, (p) => assets.has(p), fonts, names);
+      const [problem] = cssProblems(src, path, policy.trustLevels[trust].css, (p) => assets.has(p), fonts, (p) => utf8Text(read(p)) ?? '');
       if (problem) out.push({ path, rule: problem.rule, message: problem.message });
     }
   }

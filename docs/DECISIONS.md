@@ -307,7 +307,7 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
   - **Flashing:** count what one animation can do at most, refuse more than three flashes a second, and refuse what can't be worked out. No analysis of the picture. _By claude:_ every property counts, since a colour or a move can flash as well as an opacity; what plays on one element adds up; `<animateMotion>` and `<mpath>` leave the list.
   - **References:** the ruling was that a `<use>` may not lead to another, with a limit on elements. _By claude:_ one number does both, the elements drawn once every reference is followed (`svg.maxDrawn`, 10,000). Masks, patterns, clips and markers multiply in the same way, so a rule for `<use>` alone would have left the gap open.
   - **Extension CSS** gets the same count. Times written as `var()` or `calc()` are declined in animations and transitions only.
-  - **Extension CSS never touches the app's own animations.** Only whole animations with keyframes of the same sheet, and names of keyframes start with the pack's id. _By claude,_ on how:
+  - **Extension CSS never touches the app's own animations.** _(Replaced the same day: it has no animations at all, see the reviews of icetheme#37 below.)_ Only whole animations with keyframes of the same sheet, and names of keyframes start with the pack's id. _By claude,_ on how:
     - The prefix is `pack-<pack id>__`. The id alone wouldn't do: a pack with the id `fade` could take the app's `fade-in`, and an app can't know every id. `ice-` is what the receiver writes for the pack's own animations, and a sheet could have replaced those.
     - Every `animation-…` property can make a calm animation flash, except the play state, the fill mode and the composition. The `transition-…` properties and `all` can't.
     - A name may stand in one sheet of a pack only, or a second sheet could replace calm keyframes that the first one runs fast.
@@ -316,16 +316,16 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
   - **SVG as an image only** (R7) stays.
 
   — _why:_ flashing can cause seizures, so the check errs on the safe side
-- **2026-12-31** · decision · After the review of icetheme#37 (coordinating session; the owner's veto is open):
-  - **Flashes add up** along an element, everything around it and what it draws, CSS and SMIL together. A long finite repeat counts like an endless one. _By claude,_ on how:
-    - In extension CSS nobody sees which element stands inside which. So whatever repeats for longer than two seconds in all adds up, over every rule and every sheet of the pack. That refuses four calm pulses of one second each. No pack ships extension CSS today.
-    - Everything inside one filter or gradient adds up too, since it plays on one spot.
+- **2026-12-31** · decision · After the two reviews of icetheme#37 (coordinating session; the owner's veto is open):
+  - **Extension CSS has no animations in 0.2,** at any trust level: no `@keyframes`, and `animation` only to end one. An SVG that a sheet names must stand still. Three rounds of review each found new ways round the count, because nobody sees in a sheet which element stands inside which. What may end an animation is a list in the policy, so allowing more later is a patch of the policy. This replaces the earlier rules on names, on whole animations and on what adds up in a sheet. No pack ships extension CSS, and a pack's own animations are data. _By claude:_ `animation: inherit` and `all: inherit` are declined too, since they copy an animation.
+  - **Transitions stay.** A value with more than one full turn is declined, and so are `linear()` everywhere and `offset-distance`. _By claude:_ the angles of one value add up, and `offset` is declined with it, since it can hold a distance.
+  - **Flashes in an SVG add up** along an element, everything around it and what it draws, CSS and SMIL together. A long finite repeat counts like an endless one. _By claude:_ everything inside one filter or gradient adds up too, since it plays on one spot.
+  - **Angles** count one swing for each half turn begun, a turn in space for each quarter, and `seed` may not be animated. _By claude:_ an angle in `calc()` or another function can't be worked out, so it is declined in a file with keyframes. A transition in an SVG no longer counts, because nothing in an image starts it again and again.
+  - **At most 10,000 angles in the keyframes of one SVG.** A file of 225 kB had used up the check's memory.
   - **Only still pictures:** an animated PNG or WebP is declined. GIF and AVIF were never among a pack's file types. _By claude:_ an asset without `media` passed unchecked, an SVG with a script included; it is checked now as what its name's ending says. An address in extension CSS names only pictures and fonts, since a browser shows an image under any name.
-  - **`linear()`** is declined anywhere in extension CSS. The app's part in R7 became stricter: nothing in a repeating animation and no easing from a variable, and no lone duration, count or direction. The suite can't test that, and the standard says so.
-  - **Angles** count one swing for each half turn begun, and `seed` may not be animated. _By claude:_ an angle in `calc()` or another function can't be worked out, so it is declined where it turns something.
-  - **References:** `href` of `<pattern>`, what an animation sets, markers at each point, and (1 + markers) × (1 + fills and strokes). Names are read as browsers read them.
+  - **The app's part in R7** became stricter: nothing in a repeating animation and no easing from a variable, and no lone duration, count or direction. The suite can't test that, and the standard says so. It stays although extension CSS has no animations now, and `pack-` stays reserved, so that a later minor can allow them.
+  - **References:** `href` of `<pattern>`, what an animation sets, markers at each point, and (1 + markers) × (1 + fills and strokes). In CSS, `d` is `path()` or `none`. Names are read as browsers read them.
   - **A selector means what its last part names,** so `.a:hover{mask:…}` no longer counts for every element. That had refused harmless drawings.
-  - **`animation-timeline: auto`** no longer stands on its own.
   - **Gaps that stay, by name:** `docs/REFINEMENTS.md`, rows 11, 12 and 15.
 
   — _why:_ after the freeze a receiver may be built on these rules, and loosening one later is easy where tightening isn't

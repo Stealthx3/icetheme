@@ -1,1 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><rect><animate attributeName="opacity" values="1;0;1" dur=".2s" begin="indefinite" repeatCount="indefinite"/></rect></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><style>@keyframes a{to{transform:rotate(1080deg)}}.a{animation:a 1s linear infinite}</style><rect class="a"/></svg>
