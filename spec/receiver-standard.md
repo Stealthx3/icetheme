@@ -263,6 +263,12 @@ Three things a pack changes that aren't values in the app's own interface.
 - The receiver keeps one such element without a `media` attribute and sets aside the app's own ones. Removing the pack puts them back.
 - `documentValues()` in `src/webplan.ts` is the reference.
 
+### Sounds and music on the web
+
+- `sounds` and `music` are optional for the web receiver (`optionalFor` in the registry). It doesn't play them: it hands each verified file to the app's own player through a callback, with its sound event or slot id. The player keeps the app's volume, mute and the browser's autoplay rules.
+- An app turns them on in its profile's `capabilities`, and gets only the sound events and `music.*` slots the profile lists. In every other app they are `declined`.
+- **On every receiver, a declined or missing sound or piece of music keeps the app's own.** It is never replaced with silence. Removing the pack gives the app its own audio back.
+
 ## 8. Relation to other documents
 
 - Fields and formats: [`docs/spec/reference/`](../docs/spec/reference/), one page per spec item.

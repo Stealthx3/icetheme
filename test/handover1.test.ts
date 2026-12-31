@@ -14,7 +14,7 @@ import { compile } from '../src/compile.ts';
 import { fitReport, verifyCompiled } from '../src/fit.ts';
 import { validateProfile, profileCheck, readCatalog } from '../src/profile.ts';
 import { documentValues } from '../src/webplan.ts';
-import { ROOT } from '../src/spec.ts';
+import { ROOT, registry } from '../src/spec.ts';
 
 const read = (rel: string) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
 const profile = read('spec/examples/app-profile.icerom.json');
@@ -188,4 +188,20 @@ test('row 9: only em and %, and only on a dimension', () => {
   assert.notEqual(token('dimension', px, { value: 1.1, unit: 'vw' }), '');
   assert.notEqual(token('dimension', px, { value: '1em;}x{', unit: 'em' }), '');
   assert.match(token('number', 4, { value: 1.1, unit: 'em' }), /goes on a dimension, not a number/);
+});
+
+// ---- row 11: audio on the web ----
+
+test('row 11: an app that turns audio on gets a pack\'s sounds and music on the web; elsewhere the app keeps its own', () => {
+  const doc = sample((m) => { m.slots['music.ambient'] = 'assets/ambient.ogg'; }, { 'assets/ambient.ogg': 'not decoded here' }).compile().compiled;
+  assert.ok('select' in doc.sounds);
+  const audio = (p: any) => Object.fromEntries(fitReport(doc, web, { profile: p, trust: 'untrusted' }).items.filter((i: any) => i.id === 'music.ambient' || i.id === 'select' && i.kind === 'sound').map((i: any) => [i.id, i]));
+  const plays = { ...profile, slots: [...profile.slots, 'music.ambient'], soundEvents: ['select'], capabilities: { ...profile.capabilities, sounds: 1, music: 1 } };
+  assert.deepEqual(validateProfile(plays), []);
+  assert.deepEqual(Object.values<any>(audio(plays)).map((i) => i.status), ['applied', 'applied']);
+  const quiet = audio(profile);
+  assert.equal(quiet['music.ambient'].status, 'declined');
+  assert.match(quiet['music.ambient'].why, /own music/);
+  assert.match(quiet.select.why, /own sound/);
+  for (const id of ['sounds', 'music']) assert.doesNotMatch(registry.families.find((f) => f.id === id)!.fallback, /silence/i);
 });

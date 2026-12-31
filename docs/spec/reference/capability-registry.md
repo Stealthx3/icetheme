@@ -8,7 +8,7 @@ The registry lists **25 capability families**. A pack uses families; a receiver 
 
 ## Entry
 
-`{id, version, minTrust, covers, fallback, expected, optional?}`: `expected` lists the receivers that should support it; `optional` marks families a conforming receiver may leave out.
+`{id, version, minTrust, covers, fallback, expected, optional?, optionalFor?}`: `expected` lists the receivers that should support it; `optional` marks families a conforming receiver may leave out; `optionalFor` (0.2) lists other receivers that may support it too. A receiver declares no family outside those lists.
 
 ## The 25 families
 
@@ -28,8 +28,8 @@ The registry lists **25 capability families**. A pack uses families; a receiver 
 | `component-options` | untrusted | all three | Each option's default |
 | `image-slots` | untrusted | all three | The fallback slot, then the app's art |
 | `backgrounds` | untrusted | all three | `color.background`; never a wallpaper without the user |
-| `sounds` | untrusted | qml, compose | The app's own sound, else silence |
-| `music` | untrusted | qml, compose | Silence |
+| `sounds` | untrusted | qml, compose; web may (0.2) | The app's own sound for the event, where it has one |
+| `music` | untrusted | qml, compose; web may (0.2) | The app's own music, where it has some |
 | `haptics` (optional) | untrusted | compose | None |
 | `ambient-light` (optional) | trusted | — | None |
 | `input-contexts` | untrusted | all three | The `pointer` context |

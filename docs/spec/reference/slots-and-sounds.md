@@ -21,7 +21,7 @@ A **slot** is a named place for an asset. The manifest maps slot ids to files un
 | `cover.unmatched` | image list (≤8) | svg, png, webp | `cover.missing` |
 | `wallpaper` | image | png, webp, jpg | never applied without the user |
 | `font.files` | font list | woff2, ttf, otf | the rest of the `fontFamily` list, then the app's own font (receiver standard R5) |
-| `music.ambient` | audio | ogg, opus, mp3 | silence |
+| `music.ambient` | audio | ogg, opus, mp3 | the app's own music, where it has some |
 | `music.menu` | audio | ogg, opus, mp3 | `music.ambient` |
 
 Apps add their own as `app.<app>.<name>` (`app.icerom.isotype`), declared in their profile. An animated SVG in `background.signin` needs `background.signin.still`.
@@ -43,7 +43,7 @@ The fit report lists each empty slot the profile uses, with what it got. The pac
 
 `sounds` maps an event to an audio file. The 16 shared events: `navigate`, `focus`, `boundary`, `select`, `back`, `open`, `close`, `toggle`, `favorite`, `unfavorite`, `error`, `download.start`, `download.complete`, `download.cancel`, `launch`, `volume.preview`. Apps add `app.<app>.sound.<event>`.
 
-Limits (policy `sound`, EBU R 128): integrated loudness ≤ −16 LUFS, true peak ≤ −1 dBTP, events ≤ 3 s, music ≤ 600 s. Receivers also apply the user's volume.
+Limits (policy `sound`, EBU R 128): integrated loudness ≤ −16 LUFS, true peak ≤ −1 dBTP, events ≤ 3 s, music ≤ 600 s. Receivers also apply the user's volume. A sound or a piece of music the pack leaves out, or a receiver declines, keeps the app's own: a pack never silences an app by saying nothing. On the web the app's own player plays them (0.2, receiver standard §7).
 
 ## Haptics
 

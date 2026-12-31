@@ -31,7 +31,7 @@ export const STATES: State[] = ['draft', 'submitted', 'published', 'built-in'];
 
 export interface Rule { id: string; meaning: string; fix: string; severity: Record<State, 'error' | 'warning'> }
 export interface Role { id: string; group: string; type: string; meaning: string; required?: boolean; fallback?: Record<string, any> }
-export interface Family { id: string; version: number; minTrust: Trust; covers: string; fallback: string; expected: string[]; optional?: boolean }
+export interface Family { id: string; version: number; minTrust: Trust; covers: string; fallback: string; expected: string[]; optional?: boolean; optionalFor?: string[] }
 
 export const policy = readJson('policy/icetheme-policy.json');
 export const roles: { roles: Role[]; derivations: Record<string, string> } = readJson('spec/roles.json');
