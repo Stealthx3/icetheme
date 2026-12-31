@@ -15,17 +15,17 @@ npm run convert -- icerom --repo ../romm-themeable --ref e1ca4a757 --profile pro
 | Aurora | converted (batch 1) | A typical theme: both modes, larger corners, its own art. Taught that the loading logo needs a slot |
 | Phosphor | converted (batch 1) | Its own display font list and CRT glow. Both already fit |
 | Signal | converted (batch 1) | Focus-ring widths by input mode. The converter now writes an `input` modifier when a theme sets them |
-| High Contrast Dark, High Contrast Light | next | Input widths too, and near-identical modes |
-| Cabinet, Handheld, Ember, Neon, Carbon | later | Convert today with nothing new to add |
+| High Contrast Dark, High Contrast Light | converted (batch 2) | One palette in both modes, and every text colour at 7:1. Showed that no theme reaches the sign-in screen's text (row 18) |
+| Cabinet, Handheld, Ember, Neon, Carbon | next | Convert today with nothing new to add |
 
-## Results, batch 1
+## Results
 
-- **Fidelity (by values, not yet on screen):** all 81 targets give each theme's own value in every mode, six for Signal. A few per theme are also read by hand from its `theme.json`. Converting again gives identical files.
+- **Fidelity (by values, not yet on screen):** all 81 targets give each theme's own value in every mode, six for the three accessibility themes. A few per theme are also read by hand from its `theme.json`. Converting again gives identical files.
 - **Waiting for H1**, listed as `pending` in each fixture. Until then IceRom's own shows instead:
   - tab and app icons, 7 files each (row 5);
   - the browser-bar colour (row 6);
-  - Aurora's and Phosphor's avatar gradient (row 7). Signal has none.
-- **The sign-in screen:** only the text fields' background differs from today, in light mode (row 17).
+  - Aurora's and Phosphor's avatar gradient (row 7). The accessibility themes have none.
+- **The sign-in screen:** only the text fields' background differs from today, in light mode (row 17). In the two high-contrast themes nothing differs, because their modes are the same.
 
 ## Contrast
 
@@ -42,3 +42,16 @@ Measured with the surfaces composited over the background, as the checker does f
 | White on the accent (needs 3 here) | 3.64 / 4.86 | 4.17 / 5.44 | 5.18 / 6.69 |
 
 Aurora and Phosphor don't set status colours, so they show IceRom's stock ones and share its shortfall in light mode (row 4). They come right when IceRom's are fixed. **Signal passes everything**, so contrast doesn't hold it back.
+
+### The accessibility themes
+
+Measured on all six grounds a theme draws (page, surface, raised, toast, panel, tooltip), in both modes:
+
+| Lowest value | High Contrast Dark | High Contrast Light | Signal |
+| --- | --- | --- | --- |
+| Any text or status text | 7.17 | 7.04 | 6.70 |
+| Focus ring (needs 3) | 12.64 | 18.80 | 12.11 |
+| Strong border (needs 3) | 18.10 | 18.80 | 6.16 |
+| White on the accent, its hover and pressed states | 4.56 | 9.17 | 5.18 |
+
+**Every pair passes, and nothing was corrected in the packs.** "AAA text contrast", as IceRom describes the two high-contrast themes, is true of every text colour they control. "No motion" means their sign-in art is still; transitions keep IceRom's normal timing. The one place they fall short is IceRom's own: its sign-in and setup screens fix their own text strengths, 4.41:1 for field labels and 2.02:1 for placeholder text (row 18).

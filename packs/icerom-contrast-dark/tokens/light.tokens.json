@@ -1,0 +1,20 @@
+{
+  "app": {
+    "icerom": {
+      "vuetify": {
+        "toplayer": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.8941,
+              0.9137,
+              0.9412
+            ],
+            "hex": "#e4e9f0"
+          }
+        }
+      }
+    }
+  }
+}
