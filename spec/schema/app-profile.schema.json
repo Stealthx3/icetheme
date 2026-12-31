@@ -182,8 +182,9 @@
         { "$ref": "#/$defs/targetName" }, { "$ref": "#/$defs/documentTarget" },
         { "type": "object", "required": ["name"], "properties": {
           "name": { "$ref": "#/$defs/targetName" },
-          "part": { "enum": ["fontFamily", "fontSize", "fontWeight", "lineHeight", "letterSpacing", "color", "offsetX", "offsetY", "blur", "spread", "duration", "delay", "timingFunction"], "description": "One part of a `typography`, `shadow` or `transition` token; the token's type must have it. On a shadow with several layers, the first layer's part; on an empty shadow list, the target is left unset" },
-          "format": { "enum": ["value", "rgb-channels", "rgb-channels-comma"], "default": "value", "description": "How a colour is written: `value` (the receiver's usual form), `rgb-channels` (`R G B`, 0–255) or `rgb-channels-comma` (`R,G,B`). Alpha is dropped. Only for colours" }
+          "part": { "enum": ["fontFamily", "fontSize", "fontWeight", "lineHeight", "letterSpacing", "color", "offsetX", "offsetY", "blur", "spread", "duration", "delay", "timingFunction", "first", "last"], "description": "One part of a `typography`, `shadow`, `transition` or `gradient` token; the token's type must have it (`first` and `last` are a gradient's end colours). On a shadow with several layers, the first layer's part; on an empty shadow list, the target is left unset" },
+          "format": { "enum": ["value", "rgb-channels", "rgb-channels-comma", "linear-gradient"], "default": "value", "description": "How a value is written: `value` (the receiver's usual form); for colours `rgb-channels` (`R G B`, 0–255) or `rgb-channels-comma` (`R,G,B`), which drop alpha; for a gradient on the web `linear-gradient`, at `angle`" },
+          "angle": { "type": "number", "minimum": -360, "maximum": 360, "default": 180, "description": "For `linear-gradient`: the direction in CSS degrees (180 is top to bottom). The app's, since a DTCG gradient has stops and no direction" }
         }, "additionalProperties": false }
       ]
     },

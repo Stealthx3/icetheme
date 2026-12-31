@@ -36,10 +36,11 @@ An **app profile** describes one app as **data only**: which shared roles and ap
 
 ## Targets
 
-A target is a name: a CSS variable, a QML property or a Compose slot. From 0.2 it may also be an object `{name, part?, format?}`:
+A target is a name: a CSS variable, a QML property or a Compose slot. From 0.2 it may also be an object `{name, part?, format?, angle?}`:
 
-- **`part`** takes one part of a composite token: `fontFamily`, `fontSize`, `fontWeight`, `lineHeight` or `letterSpacing` of a `typography` token; `color`, `offsetX`, `offsetY`, `blur` or `spread` of a `shadow`; `duration`, `delay` or `timingFunction` of a `transition`. IceRom's eight font sizes take `fontSize` from the type roles this way.
-- **`format`** says how a colour is written: `value` (the receiver's usual form, the default), `rgb-channels` (`R G B`, 0–255, as IceFin Player's `--icefin-*-channel` variables) or `rgb-channels-comma` (`R,G,B`, as Vuetify's `--v-theme-*` variables). Alpha is dropped. Only colours (and a shadow's `color` part) take a channel format.
+- **`part`** takes one part of a composite token: `fontFamily`, `fontSize`, `fontWeight`, `lineHeight` or `letterSpacing` of a `typography` token; `color`, `offsetX`, `offsetY`, `blur` or `spread` of a `shadow`; `duration`, `delay` or `timingFunction` of a `transition`; `first` or `last`, the end colours of a `gradient`. IceRom's eight font sizes take `fontSize` from the type roles this way.
+- **`format`** says how a colour is written: `value` (the receiver's usual form, the default), `rgb-channels` (`R G B`, 0–255, as IceFin Player's `--icefin-*-channel` variables) or `rgb-channels-comma` (`R,G,B`, as Vuetify's `--v-theme-*` variables). Alpha is dropped. Only colours (a shadow's `color` part and a gradient's end colours included) take a channel format.
+- **A gradient** has colour stops and, in DTCG, no direction: the app gives that. On the web, `{"name": "--r-color-avatar-gradient", "format": "linear-gradient", "angle": 135}` writes `linear-gradient(135deg, …)` with the pack's stops, positions as percentages. `angle` defaults to 180 (top to bottom), and a plain name on a gradient token means the same. A QML or Compose profile takes the parts `first` and `last`, or the stops as they are if the app draws the gradient itself.
 - **A shadow with several layers** gives `part` its first layer. An empty shadow list leaves the target unset.
 
 **The browser bar (0.2).** `meta:theme-color` is the one target that isn't a style: a colour the web receiver puts in the page's `<meta name="theme-color">` and changes with the active variant. Give it as a plain name, on a colour role, an app token or a derivation. IceRom maps it from its own token, with the background as fallback: `{"path": "app.icerom.color.browser-bar", "type": "color", "targets": ["meta:theme-color"], "fallback": {"role": "color.background"}}`. A pin can't name it, since a pin covers an element and the bar belongs to the whole page.

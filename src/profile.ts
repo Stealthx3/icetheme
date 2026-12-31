@@ -4,13 +4,15 @@
 import { validate, roles, registry, vocabulary } from './spec.ts';
 
 export interface ProfileProblem { rule: 'schema' | 'target'; message: string; path?: string }
-export interface Target { name: string; part?: string; format?: string; from: string; path: string; kind: 'role' | 'appToken' | 'derive' | 'alias' }
+export interface Target { name: string; part?: string; format?: string; angle?: number; from: string; path: string; kind: 'role' | 'appToken' | 'derive' | 'alias' }
 
 const COMPOSITE_PARTS: Record<string, string[]> = {
   typography: ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing'],
   shadow: ['color', 'offsetX', 'offsetY', 'blur', 'spread'],
   transition: ['duration', 'delay', 'timingFunction'],
+  gradient: ['first', 'last'],
 };
+const COLOUR_PARTS: Record<string, string[]> = { shadow: ['color'], gradient: ['first', 'last'] };
 const roleType = new Map(roles.roles.map((r) => [r.id, r.type]));
 const ids = (list: { id: string }[]) => new Set(list.map((x) => x.id));
 const SLOTS = ids(vocabulary.slots), SOUNDS = ids(vocabulary.soundEvents), OPTIONS = ids(vocabulary.componentOptions), PRESETS = ids(vocabulary.layoutPresets);
@@ -21,7 +23,7 @@ export const DOCUMENT_TARGETS: any[] = vocabulary.documentTargets ?? [];
 export const isDocumentTarget = (name: string) => name.startsWith('meta:');
 export const PLATFORM_SETTINGS: any[] = vocabulary.platformSettings ?? [];
 
-const asTarget = (t: any): { name: string; part?: string; format?: string } => (typeof t === 'string' ? { name: t } : t);
+const asTarget = (t: any): { name: string; part?: string; format?: string; angle?: number } => (typeof t === 'string' ? { name: t } : t);
 
 /** Every target the profile writes, with the role, app token, derivation or alias it comes from. */
 export function targetsOf(profile: any): Target[] {
@@ -68,8 +70,12 @@ export function validateProfile(profile: any): ProfileProblem[] {
   for (const t of targets) {
     const type = roleType.get(t.from) ?? profile.appTokens?.find((a: any) => a.path === t.from)?.type;
     if (t.part && type && !(COMPOSITE_PARTS[type] ?? []).includes(t.part)) bad(`${t.name}: a ${type} has no part ${t.part}`, t.path);
-    if (t.format && t.format !== 'value' && type && type !== 'color' && !(type === 'shadow' && t.part === 'color')) bad(`${t.name}: format ${t.format} needs a colour`, t.path);
-    if (t.format && t.format !== 'value' && !type) bad(`${t.name}: format ${t.format} on a derived value; a derivation is written as the receiver's usual form`, t.path);
+    if (t.angle !== undefined && t.format !== 'linear-gradient') bad(`${t.name}: angle goes with format linear-gradient`, t.path);
+    if (t.format === 'linear-gradient') { // exchange row 7: the app fixes the direction, the pack gives the stops
+      if (!web) bad(`${t.name}: format linear-gradient is web only; take the parts first and last`, t.path);
+      if (type !== 'gradient' || t.part) bad(`${t.name}: format linear-gradient needs a whole gradient token`, t.path);
+    } else if (t.format && t.format !== 'value' && type && type !== 'color' && !(COLOUR_PARTS[type] ?? []).includes(t.part ?? '')) bad(`${t.name}: format ${t.format} needs a colour`, t.path);
+    if (t.format && !['value', 'linear-gradient'].includes(t.format) && !type) bad(`${t.name}: format ${t.format} on a derived value; a derivation is written as the receiver's usual form`, t.path);
     if (t.part && t.kind === 'derive') bad(`${t.name}: part on a derived value; a derivation gives one whole value`, t.path);
     if (isDocumentTarget(t.name)) {
       const known = DOCUMENT_TARGETS.find((d) => d.id === t.name && d.receivers.includes(profile.receiver));

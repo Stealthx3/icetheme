@@ -115,3 +115,20 @@ test('row 6: a document target is the web\'s, known, a colour, and never reaches
   assert.match(errors({ format: 'icetheme-app-profile', spec: '0.2.0-draft', app: 'icebreaker', version: '0', receiver: qml.id, roles: { 'color.background': ['meta:theme-color'] }, capabilities: { color: 1 } }), /not a document target of the qml receiver/);
   assert.deepEqual(profileCheck(profile, new Set(readCatalog(fs.readFileSync(path.join(ROOT, 'test/fixtures/catalog.icerom.txt'), 'utf8')))), []);
 });
+
+// ---- row 7: gradients ----
+
+test('row 7: the app gives a gradient\'s angle on the web; every receiver may take its end colours', () => {
+  const token = (target: any, extra: any = {}) => ({ path: 'app.icerom.color.avatar', type: 'gradient', targets: [target], ...extra });
+  const webErrors = (target: any, extra?: any) => errors({ ...profile, appTokens: [...profile.appTokens, token(target, extra)] });
+  const name = '--r-color-avatar-gradient';
+  for (const ok of [name, { name, format: 'linear-gradient', angle: 135 }, { name, format: 'linear-gradient' }, { name, part: 'first' }, { name, part: 'last', format: 'rgb-channels' }]) assert.equal(webErrors(ok), '', JSON.stringify(ok));
+  assert.match(webErrors({ name, format: 'linear-gradient', angle: 135 }, { type: 'color' }), /needs a whole gradient token/);
+  assert.match(webErrors({ name, format: 'linear-gradient', part: 'first' }), /needs a whole gradient token/);
+  assert.match(webErrors({ name, angle: 135 }), /angle goes with format linear-gradient/);
+  assert.match(webErrors({ name, format: 'rgb-channels' }), /needs a colour/);
+  assert.notEqual(webErrors({ name, format: 'linear-gradient', angle: '135deg;}x{' }), '');
+  const qml = (target: any) => errors({ format: 'icetheme-app-profile', spec: '0.2.0-draft', app: 'icebreaker', version: '0', receiver: 'qml', roles: {}, appTokens: [{ path: 'app.icebreaker.color.shade', type: 'gradient', targets: [target] }], capabilities: { color: 1 } });
+  assert.equal(qml({ name: 'shade.top', part: 'first' }), '');
+  assert.match(qml({ name: 'shade.all', format: 'linear-gradient', angle: 90 }), /web only; take the parts first and last/);
+});
