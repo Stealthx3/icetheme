@@ -18,7 +18,7 @@ _Spec 0.1 draft · reference · status: started_
 | `navigation.position` | `top`, `side`, `bottom`, `hidden` | `side` | `component-options` |
 | `surface.material` | `solid`, `translucent`, `glass` | `solid` | `component-options` |
 
-Apps add `app.<app>.<name>` options in their profile. A value the app's profile doesn't list is adapted to the nearest it does (for `surface.material`: `glass` → `translucent` → `solid`) or declined, and the fit report says which. `density` replaces shared spacing roles: each app maps the three values onto its own sizes.
+A shared option takes no other value, in a source pack or a compiled one (0.2). Apps add `app.<app>.<name>` options in their profile; such a value is a number, a boolean or a plain name: at most 64 letters, digits, `.`, `_` and `-`. A value the app's profile doesn't list is adapted to the nearest it does (for `surface.material`: `glass` → `translucent` → `solid`) or declined, and the fit report says which. `density` replaces shared spacing roles: each app maps the three values onto its own sizes.
 
 ## Layout presets (depth 1)
 

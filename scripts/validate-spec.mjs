@@ -7,6 +7,7 @@
 //      the rule ids that must fail (none for the good samples).
 // Usage: node scripts/validate-spec.mjs [--verbose]
 
+import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import Ajv2020 from 'ajv/dist/2020.js';
@@ -68,6 +69,19 @@ for (const f of registry.families) for (const lvl of LEVELS) {
   if (allowed !== capsOf(lvl).has(f.id)) fail(`policy/registry disagree: ${f.id} at ${lvl} (minTrust ${f.minTrust})`);
 }
 ok('policy and registry agree on trust');
+{ // the compiled schema repeats the roles' types and the vocabulary's values, so that a receiver's schema check covers them
+  const defs = readJson(path.join(schemaDir, 'compiled-pack.schema.json')).$defs;
+  const same = (what, got, want) => { try { assert.deepStrictEqual(got, want); ok(`compiled-pack.schema.json: ${what} agree`); } catch { fail(`compiled-pack.schema.json: ${what} disagree with the spec's data: ${JSON.stringify(got)} against ${JSON.stringify(want)}`); } };
+  const names = (list) => list.map((x) => x.replace(/\./g, '\\.')).join('|');
+  const byType = {}; for (const r of roles.roles) (byType[r.type] ??= []).push(r.id);
+  same('role types', defs.tokenMap.allOf.find((x) => /its own type/.test(x.$comment)).patternProperties, Object.fromEntries(Object.entries(byType).map(([type, list]) => [`^(${names(list)})$`, { type: 'object', properties: { type: { const: type } } }])));
+  const option = `^(${names(vocab.componentOptions.map((o) => o.id))}|app\\..+)$`;
+  same('option names', [defs.knownOptions.propertyNames.pattern, defs.knownControls.properties.option.pattern], [option, option]);
+  same('option values', defs.knownOptions.properties, Object.fromEntries(vocab.componentOptions.map((o) => [o.id, { enum: o.values }])));
+  same('preference values', defs.knownControls.allOf.map((x) => [x.if.properties.option.const, x.then.properties.values.items.enum]), vocab.componentOptions.map((o) => [o.id, o.values]));
+  same('layout presets', defs.knownLayout.properties.preset.pattern, `^(${names(vocab.layoutPresets.map((p) => p.id))}|app\\..+)$`);
+  same('layout parameters', defs.knownLayout.allOf.map((x) => [x.if.properties.preset.const, x.then.properties.parameters]), vocab.layoutPresets.map((p) => [p.id, { type: 'object', properties: Object.fromEntries(Object.entries(p.parameters).map(([k, { default: _, ...rest }]) => [k, rest])), additionalProperties: false }]));
+}
 const ruleIds = new Set(policy.checker.rules.map((r) => r.id));
 
 const exDir = path.join(ROOT, 'spec/examples');

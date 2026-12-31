@@ -5,6 +5,9 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
 ## [Unreleased]
 
 ### Added
+- Values and names settled before the 0.2 freeze:
+  - **Compiled packs:** an asset's `media` is the one its extension means; a shared role keeps its own type, in the checker too; shared options, layout presets and their parameters take only the vocabulary's values, and an app's own take plain names. `npm run validate` checks that the schema agrees with the roles and the vocabulary.
+  - **App profiles:** a target can say `relative: false`, where the property it feeds takes no `em` or `%`. A `condition` and a scope take classes, ids and attribute tests, and no pseudo-class.
 - Handover H1: what converting IceRom's and IceFin Player's own themes showed the format lacked (exchange log rows 3, 5–9, 11, 13, 15 and 17).
   - **Row 3, `contrast`:** a translucent surface is measured as it is drawn, over everything it may lie on, and the worst result counts. IceRom's default pack loses eight false findings and gains the two real ones that were missed.
   - **Row 5, icons:** slots `brand.icon` and `brand.icon.touch`, one square picture each; the receiver makes the sizes. The checker measures the picture.
