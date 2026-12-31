@@ -45,6 +45,12 @@ export class Page {
 }
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/** The browser behind a DevTools port, as "Chrome/140.0.1.2", and Qt WebEngine's version where it is one. */
+export async function browserVersion(port) {
+  const v = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(), qt = /QtWebEngine\/[\d.]+/.exec(v['User-Agent'] ?? '');
+  return [v.Browser, qt?.[0]].filter(Boolean).join(', ');
+}
+
 /** A Chrome or Chromium of our own in a throwaway profile. */
 export async function launchBrowser() {
   const names = [process.env.CHROME, 'google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'].filter(Boolean);
