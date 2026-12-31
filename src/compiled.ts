@@ -38,7 +38,27 @@ const isIdentity = (k: string, v: any) => (k === 'translateX' || k === 'translat
 export const moves = (animation: any): boolean => (animation?.keyframes ?? []).some((k: any) => TRANSFORMS.some((p) => p in k && !isIdentity(p, k[p])));
 
 /**
- * What the schema can't see (R2, spec 0.2): every name in a compiled pack leads somewhere, so no receiver has to guess.
+ * What a receiver plays for an effect (R5, R6): the effect itself or the first one down its fallbacks that `draws`
+ * accepts, or the animation they end at; null for nothing. An effect whose parameter names a token the pack lacks
+ * plays nothing (R4), and ends the walk. With `reduced`, no effect plays, and the animation's own alternative does.
+ */
+export function standInFor(doc: any, id: string, receiver: string, draws: (use: string) => boolean, reduced = false): { effect: string } | { animation: string } | null {
+  let at = id;
+  for (let e = own<any>(doc.effects, at); e; e = own<any>(doc.effects, at)) {
+    if (lostParameters(doc, e, receiver).length) return null;
+    if (!reduced && draws(e.use)) return { effect: at };
+    at = e.fallback;
+  }
+  const a = own<any>(doc.animations, at), plays = a && reduced ? a.reduced : at;
+  return a && plays !== 'none' ? { animation: plays } : null;
+}
+/** The tokens an effect's parameters name that some variant lacks for this receiver (R4). */
+export const lostParameters = (doc: any, effect: any, receiver: string): string[] => Object.values<any>(effect.parameters ?? {})
+  .filter((x) => typeof x === 'string' && Object.keys(doc.variants).some((v) => !(x in doc.variants[v]) && !(x in (doc.overlays?.[receiver]?.[v] ?? {}))));
+
+/**
+ * What the schema can't see (R2, spec 0.2): the references in a compiled pack that must lead somewhere, so no receiver
+ * has to guess. Any other name the pack lacks is ignored and reported (R3).
  * `doc` already meets the schema.
  */
 export function referenceProblems(doc: any): string[] {
@@ -51,7 +71,7 @@ export function referenceProblems(doc: any): string[] {
     if (count !== variants.length) out.push(`${variants.length} variants for the ${count} combinations of its contexts`);
     else {
       let all: Contexts[] = [{}];
-      for (const [m, d] of mods) all = all.flatMap((c) => d.contexts.map((x) => ({ ...c, [m]: x })));
+      for (const [m, d] of mods.filter(([, x]) => x.contexts.length > 1)) all = all.flatMap((c) => d.contexts.map((x) => ({ ...c, [m]: x })));
       const missing = all.find((c) => variantFor(doc, c) === undefined);
       if (missing) out.push(`no variant for ${Object.entries(missing).map(([m, c]) => `${m}=${c}`).join(',')}`);
       // two keys that name their modifiers in different orders would leave ties open
@@ -66,13 +86,13 @@ export function referenceProblems(doc: any): string[] {
     if (!alternative) out.push(`animation ${id}: its reduced alternative ${a.reduced} is not one of the pack's animations`);
     else if (moves(alternative)) out.push(`animation ${id}: its reduced alternative ${a.reduced} moves (translate, scale or rotate)`);
   }
-  for (const [id, e] of Object.entries<any>(effects)) if (e.fallback !== 'none') {
-    if (!own(effects, e.fallback) && !own(animations, e.fallback)) { out.push(`effect ${id}: its fallback ${e.fallback} is not one of the pack's effects or animations`); continue; }
-    const seen = new Set([id]);
-    for (let next: string | undefined = e.fallback; next && own<any>(effects, next); next = own<any>(effects, next)!.fallback) {
-      if (seen.has(next)) { out.push(`effect ${id}: its fallbacks go round in a circle`); break; }
-      seen.add(next);
-    }
+  const walked = new Map<string, string>(); // each effect with the one its walk began at, so a long chain is walked once
+  for (const [id, e] of Object.entries<any>(effects)) {
+    if (e.fallback !== 'none' && !own(effects, e.fallback) && !own(animations, e.fallback)) out.push(`effect ${id}: its fallback ${e.fallback} is not one of the pack's effects or animations`);
+    if (walked.has(id)) continue;
+    let at = id;
+    while (own<any>(effects, at) && !walked.has(at)) { walked.set(at, id); at = own<any>(effects, at)!.fallback; }
+    if (walked.get(at) === id) out.push(`effect ${at}: its fallbacks go round in a circle`);
   }
   for (const a of doc.actions ?? []) for (const step of a.steps) {
     const ref: string | undefined = step['play-animation']?.animation;

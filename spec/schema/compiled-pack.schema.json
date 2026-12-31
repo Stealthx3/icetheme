@@ -24,12 +24,12 @@
     },
     "hash": { "$ref": "#/$defs/sha256" },
     "modifiers": {
-      "type": "object",
+      "type": "object", "maxProperties": 64,
       "description": "Each modifier the pack uses, its contexts and its default, which is one of them. The order of the members means nothing: the hash doesn't cover it. Spec 0.2: names and contexts are restricted, because receivers write them into selectors",
       "propertyNames": { "$ref": "names.schema.json#/$defs/modifierName" },
       "additionalProperties": {
         "type": "object", "required": ["contexts", "default"],
-        "properties": { "contexts": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "names.schema.json#/$defs/contextName" } }, "default": { "$ref": "names.schema.json#/$defs/contextName" } },
+        "properties": { "contexts": { "type": "array", "minItems": 1, "maxItems": 64, "uniqueItems": true, "items": { "type": "string", "$ref": "names.schema.json#/$defs/contextName" } }, "default": { "$ref": "names.schema.json#/$defs/contextName" } },
         "additionalProperties": false
       }
     },
@@ -49,7 +49,7 @@
       }
     },
     "animations": {
-      "type": "object",
+      "type": "object", "maxProperties": 1024,
       "description": "Every animation, flattened: timing from its transition token, keyframes with references resolved, and its reduced alternative's id or `none`. An id is a token path, since a receiver may write it into CSS (`@keyframes`)",
       "propertyNames": { "$ref": "#/$defs/tokenPath" },
       "additionalProperties": {
@@ -70,7 +70,7 @@
       }
     },
     "effects": {
-      "type": "object",
+      "type": "object", "maxProperties": 1024,
       "propertyNames": { "$ref": "#/$defs/tokenPath" },
       "additionalProperties": {
         "type": "object", "required": ["use", "intensity", "fallback"],
@@ -157,7 +157,7 @@
   "else": { "properties": { "coverage": { "type": "object", "properties": { "given": false } } } },
 
   "$defs": {
-    "roleList": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/tokenPath" } },
+    "roleList": { "type": "array", "maxItems": 1024, "uniqueItems": true, "items": { "type": "string", "$ref": "#/$defs/tokenPath" } },
     "sha256": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
     "asset": {
       "type": "object", "required": ["path", "hash", "bytes"],

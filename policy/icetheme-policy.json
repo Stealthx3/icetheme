@@ -1,6 +1,6 @@
 {
   "$schema": "../spec/schema/policy.schema.json",
-  "policy": "0.1.0-draft",
+  "policy": "0.2.0",
   "spec": "0.2.0",
   "description": "Every security and safety rule IceTheme enforces, in one file so every app applies the same ones. The compiler's checker and every receiver read this file; a receiver may be stricter, never looser.",
 
@@ -145,6 +145,7 @@
       { "id": "archive", "meaning": "The archive is within its limits and its paths are safe", "severity": { "draft": "error", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Shrink, rename or remove the file the report names" },
       { "id": "variants", "meaning": "The pack's contexts make at most 64 variants (one per combination of modifier contexts, `receiver` excluded)", "severity": { "draft": "error", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Drop contexts from the modifiers the report names, or move a modifier into a separate pack" },
       { "id": "integrity", "meaning": "A compiled pack's hash matches its canonical JSON, each asset matches its own hash, and its spec version is one the receiver or compiler supports", "severity": { "draft": "error", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Compile the pack again from its source; never edit a compiled pack by hand" },
+      { "id": "apply", "meaning": "The receiver could put the whole pack into use (receiver rule R9). A refusal under this rule is the receiver's own failure, such as too little memory, and says nothing against the pack", "severity": { "draft": "error", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Try again, and report it to the app if it keeps happening; the pack passed its checks" },
       { "id": "preview-layout", "meaning": "The layout preview is present, safe and readable", "severity": { "draft": "warning", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Run `icetheme preview` to draw one, then check it shows the main screen" },
       { "id": "license-files", "meaning": "A pack or font under a licence that asks for its text or a notice in every copy ships that text (`licenseFiles`, `fonts[].licenseFile`), so compiled packs carry it", "severity": { "draft": "warning", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Add the licence text and any notice as .txt files under assets/ and name them in `licenseFiles` (the pack) or `licenseFile` (a font)" },
       { "id": "font-files", "meaning": "Each font family a pack names first is a generic family (`system-ui`, `sans-serif`, …) or a font the pack ships; a system font named by name may be missing, and receivers that can't load system fonts by name use the app's own font instead", "severity": { "draft": "warning", "submitted": "warning", "published": "warning", "built-in": "warning" }, "fix": "Ship the font under `fonts` in theme.json, or put a generic family first and the named font after it" },

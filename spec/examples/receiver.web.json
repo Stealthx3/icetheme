@@ -4,7 +4,7 @@
   "id": "web",
   "version": "0.0.0-example",
   "spec": ["0.1", "0.2"],
-  "policy": "0.1.0-draft",
+  "policy": "0.2.0",
   "capabilities": {
     "color": 1, "typography": 1, "fonts": 1, "shape": 1, "density": 1, "elevation": 1,
     "motion-basics": 1, "animations": 1, "effects": 1, "focus-effects": 1, "layout-presets": 1,

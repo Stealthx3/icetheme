@@ -228,6 +228,13 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
   - **Names:** one pattern for each kind, and no list of apps in the compiled pack.
   - **Colours:** the components decide; `hex` is never drawn.
   - **Versions:** the stamp is `0.2.0`, and 0.2's schemas get their own `$id`s. A pack that needs nothing from 0.2 keeps `0.1.0-draft`, or 0.1 receivers would refuse it.
+  - **After the review of the pull request** (rulings of the same session):
+    - caps in the 0.2 schema of 64 modifiers, 1024 effects and 1024 animations. Variants stay at the 64 that 0.1 had, and one modifier has at most 64 contexts, since more could never have their variants (both by claude);
+    - `reduced` is followed once; an effect's `fallback` is followed to the first effect the receiver can draw, an animation or `none`, and under reduced motion past every effect, so a moving animation may be a fallback;
+    - the list of references in R2 is complete. A preference that controls something the pack doesn't have is ignored and reported;
+    - an app's id has the shape of a context's name, also inside other names;
+    - a failed apply has its own rule, `apply`: a receiver's own failure must not look like a bad pack;
+    - the policy and the package are version 0.2.0. The compiler's version is part of every compiled pack, so every hash changes once. Trust is bound to the hash, but no receiver exists yet that could have stored one.
   - **`relative: false` on an alias** isn't added: listing the variable as an ordinary target of the role does the same, so it would be a second way to say one thing (by claude).
 
   — _why:_ a Qt or Kotlin receiver could have read each of these differently, and a frozen spec can't settle them later

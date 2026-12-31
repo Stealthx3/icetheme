@@ -25,7 +25,7 @@
       "type": "object", "minProperties": 1,
       "properties": {
         "receivers": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["web", "qml", "compose"] } },
-        "apps": { "type": "array", "uniqueItems": true, "items": { "enum": ["icerom", "icetome", "icefin", "icebreaker", "icetome-reader"] } }
+        "apps": { "type": "array", "uniqueItems": true, "items": { "type": "string", "$ref": "names.schema.json#/$defs/appId" }, "description": "Apps in the vocabulary (`spec/vocabulary.json`, `apps`), which the compiler checks" }
       },
       "additionalProperties": false
     },

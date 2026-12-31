@@ -34,6 +34,7 @@ Every check the compiler runs has an **id, a severity per pack state and a fix h
 | `relative-length` | 0.2, always a warning: a relative length (`em`, `%`) written only in a `qml` or `compose` context. Only the web draws one, so nobody would |
 | `license-files` | 0.2: a pack or font under a licence that wants its text or a notice in every copy ships that text (`licenseFiles`, `fonts[].licenseFile`). Licences that don't are the policy's `licenses.noticeFree`: CC0-1.0, 0BSD, Unlicense | warning | error |
 | `integrity` | A compiled pack's hash, asset hashes and spec version check out (receivers and `icetheme verify`). Receiver standard R2 has the table of which check names which rule | error | error |
+| `apply` | 0.2: the receiver could put the whole pack into use (receivers only, R9). A refusal under it is the receiver's own failure and says nothing against the pack | error | error |
 
 `schema` and `trust` join the plan's first list (decision log, 17 Dec); `variants` and `integrity` joined in Phase 2 (18 Dec); `contrast-app` and `font-files` joined in spec 0.2 (spike gaps G15 and G16, owner, 24 Dec), and `license-files` and `relative-length` in handover H1 (exchange rows 8 and 9). The compiler's checker runs on a pack alone; `contrast-app` needs an app profile, so `icetheme fit` runs it and reports it in the fit report's `findings`. Each rule's fix hint is in the policy file.
 
@@ -67,6 +68,7 @@ Every hostile sample's `expect.json` names the rule ids that must fail; good sam
 | `license-files` | `license-files` |
 | `contrast-app` | none: it needs a profile. `test/profile.test.ts` covers the example profile's fixed pair |
 | `integrity` | `compiled/hash-mismatch`, `compiled/asset-mismatch` |
+| `apply` | none: only a receiver's own harness can make an apply fail |
 
 ## Open
 

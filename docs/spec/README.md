@@ -30,7 +30,11 @@ _Spec 0.1: 17 December 2026, approved by the owner on 18 December. Spec 0.2: fro
   - an `app.*` option, layout parameter or preference value that isn't a plain name of at most 64 characters, a layout parameter whose name isn't one, or a preference that offers a value its shared option doesn't have;
   - an animation whose reduced alternative moves, even in a draft, or exists only in a variant other than the default; the same for an effect's `fallback` and an action's animation that exist only there, or fallbacks that go round in a circle;
   - an app's name with an empty part, such as `app.icerom.sound.a..b`;
-  - in compiled packs not made by our compiler: a combination of contexts without a variant, or a name that leads nowhere;
+  - in compiled packs not made by our compiler: a combination of contexts without a variant, or another of the references in receiver standard R2 that leads nowhere;
+  - more than 64 modifiers, 64 contexts of one modifier, 1024 animations, 1024 effects, or 1024 roles in one list of `coverage.given`;
+  - an app's id that starts or ends with a hyphen, also inside a name such as `app.icerom.sound.open`;
+  - an action's `play-sound` with an event that isn't written like a sound event: `focus.move` or `app.<app>.sound.<event>`;
+  - in an app profile: a sound event, option or layout preset of an app's own that isn't written `app.<app>.sound.<event>`, `app.<app>.<name>` or `app.<app>.layout.<name>`, or a `spec` that isn't a 0.1 or 0.2 version;
   - in the same packs: a file whose `media` doesn't match its extension, or a shared option or layout value outside the vocabulary;
   - once submitted, a pack or font whose licence wants its text in every copy and that doesn't ship it.
 

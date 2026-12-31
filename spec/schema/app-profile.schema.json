@@ -9,7 +9,7 @@
     "$schema": { "type": "string" },
     "$comment": { "type": "string", "description": "A note for people reading the profile; ignored" },
     "format": { "const": "icetheme-app-profile" },
-    "spec": { "type": "string" },
+    "spec": { "type": "string", "pattern": "^0\\.[12]\\.\\d+(-[a-z0-9.]+)?$", "description": "The spec version the profile was written for" },
     "app": { "$ref": "names.schema.json#/$defs/appId" },
     "version": { "type": "string" },
     "receiver": { "enum": ["web", "qml", "compose"] },

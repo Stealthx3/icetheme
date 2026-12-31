@@ -10,7 +10,7 @@ import { aliasTarget, roleById, type Resolution, type Resolved } from './tokens.
 import { asSrgb, type Color } from './color.ts';
 import { familiesUsed, familyVersion, minTrust } from './families.ts';
 import { sha256, packHash } from './hash.ts';
-import { COMPILER, SPEC_VERSION, SPEC_0_1, roles, validate } from './spec.ts';
+import { COMPILER, SPEC_VERSION, SPEC_0_1, roles, compiledSchemaFor, validate } from './spec.ts';
 import { convertFont, type FontFormat } from './fonts.ts';
 import { limitProblems } from './fit.ts';
 import { referenceProblems } from './compiled.ts';
@@ -38,7 +38,8 @@ export const MEDIA: Record<string, string> = {
  * The lowest spec a compiled pack needs, so recompiling a 0.1 pack never locks out 0.1 receivers (ruling of the
  * coordinating session, 31 Dec). Licence files need 0.2, the pack's or a font's, and so do a relative length, in a
  * variant or in a receiver's overlay, and an effect parameter that refers to a token. A font's `license` id is 0.2 too,
- * but it never raises the stamp on its own: it is carried only in a pack that is 0.2 for another reason.
+ * but it never raises the stamp on its own: it is carried only in a pack that is 0.2 for another reason. The compiler
+ * then raises the stamp of a pack that 0.1's own schema refuses, such as one with a digit in a modifier's name.
  */
 export function lowestSpecFor(manifest: any, maps: TokenMap[], effects: Record<string, any> = {}): string {
   return maps.some((map) => Object.values(map).some((t) => t.relative)) || Object.values(effects).some((e) => Object.values(e.parameters ?? {}).some((p) => typeof p === 'string')) || manifest.licenseFiles?.length || (manifest.fonts ?? []).some((f: any) => f.licenseFile !== undefined) ? SPEC_VERSION : SPEC_0_1;
@@ -133,7 +134,7 @@ function compileChecked(source: PackSource, opts: CompileOptions): CompileResult
   for (const [k, v] of Object.entries<any>(m.slots ?? {})) slots[k] = Array.isArray(v) ? v.map((p: string) => asset(p)) : asset(v);
   const sounds: Record<string, Asset> = {};
   for (const [k, v] of Object.entries<any>(m.sounds ?? {})) sounds[k] = asset(v);
-  const needs = lowestSpecFor(m, [...Object.values(variants), ...Object.values(overlays).flatMap((o) => Object.values(o))], effects);
+  const lowest = lowestSpecFor(m, [...Object.values(variants), ...Object.values(overlays).flatMap((o) => Object.values(o))], effects);
   const fonts = (m.fonts ?? []).map((f: any) => {
     const src = source.read(f.src);
     const files: Record<string, Asset> = {};
@@ -143,7 +144,7 @@ function compileChecked(source: PackSource, opts: CompileOptions): CompileResult
       const out = conv.format === path.posix.extname(f.src).slice(1).toLowerCase() ? f.src : `${f.src.replace(/\.[a-z0-9]+$/i, '')}.${conv.format}`;
       files[r] = asset(f.src, out, conv.bytes);
     }
-    return { family: f.family, ...(f.weight !== undefined ? { weight: f.weight } : {}), ...(f.style ? { style: f.style } : {}), ...(f.license && needs !== SPEC_0_1 ? { license: f.license } : {}), ...(f.licenseFile ? { licenseFile: asset(f.licenseFile) } : {}), files };
+    return { family: f.family, ...(f.weight !== undefined ? { weight: f.weight } : {}), ...(f.style ? { style: f.style } : {}), ...(f.license ? { license: f.license } : {}), ...(f.licenseFile ? { licenseFile: asset(f.licenseFile) } : {}), files };
   });
   const extensions: Record<string, Asset[]> = {};
   for (const [k, v] of Object.entries<any>(m.extensions ?? {})) if (Array.isArray(v) && v.length) extensions[k] = v.filter((p: string) => !leavesPack(p)).map((p: string) => asset(p));
@@ -158,15 +159,15 @@ function compileChecked(source: PackSource, opts: CompileOptions): CompileResult
     const own = seen.filter((v) => v.on === r), sets = own.length ? own : seen.filter((v) => !v.on);
     return roles.roles.map((x) => x.id).filter((id) => sets.some((v) => v.resolution.defs.has(id)));
   };
-  const coverage = {
+  const coverage = (needs: string) => ({
     roles: Object.fromEntries(roles.roles.map((r) => [r.id, dflt.resolution.provenance.get(r.id) ?? 'fallback'])),
     // 0.2 only: 0.1's schema takes no other member here, and the field never raises a pack's spec by itself
     ...(needs !== SPEC_0_1 ? { given: Object.fromEntries(RECEIVERS.map((r) => [r, givenFor(r)])) } : {}),
     families: Object.fromEntries([...used.keys()].sort().map((f) => [f, familyVersion(f)])),
     minTrust: minTrust(used.keys()),
-  };
+  });
 
-  const compiled: Record<string, any> = {
+  const document = (needs: string): Record<string, any> => { const d: Record<string, any> = {
     format: 'icetheme-compiled',
     spec: needs,
     compiler: COMPILER,
@@ -184,7 +185,7 @@ function compileChecked(source: PackSource, opts: CompileOptions): CompileResult
     ...(Object.keys(slots).length ? { slots } : {}),
     ...(Object.keys(sounds).length ? { sounds } : {}),
     ...(m.haptics ? { haptics: m.haptics } : {}),
-    ...(fonts.length ? { fonts } : {}),
+    ...(fonts.length ? { fonts: needs === SPEC_0_1 ? fonts.map(({ license, ...f }: any) => f) : fonts } : {}),
     ...(m.licenseFiles?.length ? { licenseFiles: m.licenseFiles.map((p: string) => asset(p)) } : {}),
     ...(m.options ? { options: m.options } : {}),
     ...(m.layout ? { layout: m.layout } : {}),
@@ -192,9 +193,11 @@ function compileChecked(source: PackSource, opts: CompileOptions): CompileResult
     ...(Object.keys(extensions).length ? { extensions } : {}),
     ...(m.preferences ? { preferences: m.preferences } : {}),
     preview,
-    coverage,
-  };
-  compiled.hash = packHash(compiled);
+    coverage: coverage(needs),
+  }; d.hash = packHash(d); return d; };
+  let compiled = document(lowest);
+  // a stamp is a promise that receivers of that minor can load the pack
+  if (lowest === SPEC_0_1 && validate(compiledSchemaFor(['0.1']), compiled).length) compiled = document(SPEC_VERSION);
   // never write a pack that receivers would refuse: a value the token schemas can't see (a type set on a group) shows up here
   // or in the document as a whole (a reduced alternative that only one mode defines)
   const wrong = validate('compiled-pack.schema.json', compiled), invalid = wrong.length ? wrong : referenceProblems(compiled);

@@ -123,6 +123,7 @@ enum class Rule(val id: String) {
     ARCHIVE("archive"),
     VARIANTS("variants"),
     INTEGRITY("integrity"),
+    APPLY("apply"),
     PREVIEW_LAYOUT("preview-layout"),
     LICENSE_FILES("license-files"),
     FONT_FILES("font-files"),

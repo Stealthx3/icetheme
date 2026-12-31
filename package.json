@@ -1,6 +1,6 @@
 {
   "name": "icetheme",
-  "version": "0.1.0-draft",
+  "version": "0.2.0",
   "private": true,
   "description": "IceSuite's theme pack system: spec, compiler, web app and receivers",
   "license": "MIT",

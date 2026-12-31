@@ -10,7 +10,7 @@ import { contrast, composite, type Color } from './color.ts';
 import { PLATFORM_SETTINGS, targetsOf } from './profile.ts';
 import { fontListsIn, faceFor, familySet, isGeneric } from './check/index.ts';
 import { strictJsonBytes } from './json.ts';
-import { modifiersOf, variantFor, referenceProblems } from './compiled.ts';
+import { modifiersOf, variantFor, referenceProblems, standInFor, lostParameters } from './compiled.ts';
 
 export interface Problem { rule: string; message: string }
 type Status = 'applied' | 'adapted' | 'declined';
@@ -54,8 +54,8 @@ export function verifyCompiled(doc: any, assetsDir?: string, specs: string[] = S
   const errors = validate(compiledSchemaFor(specs), doc);
   for (const e of errors.slice(0, 10)) out.push({ rule: 'schema', message: `compiled pack: ${e}` });
   if (errors.length) return out;
-  // the document agrees with itself: every variant is there and every name leads somewhere
-  const dangling = referenceProblems(doc);
+  // the document agrees with itself: every variant is there and R2's references lead somewhere. A rule of 0.2, and only 0.2's schema makes the walk safe
+  const dangling = specs.includes('0.2') ? referenceProblems(doc) : [];
   if (dangling.length) return dangling.slice(0, 10).map((e) => ({ rule: 'schema', message: `compiled pack: ${e}` }));
   if (!specs.includes(minor(doc.spec))) out.push({ rule: 'integrity', message: `spec ${doc.spec} is not supported (supported: ${specs.join(', ')})` });
   if (packHash(doc) !== doc.hash) out.push({ rule: 'integrity', message: 'hash does not match the compiled pack\'s canonical JSON' });
@@ -364,10 +364,11 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
     for (const [k, e] of Object.entries<any>(doc.effects ?? {})) push('effect', k, 'effects', () => {
       const known: string[] = [...(receiver.effects ?? []), ...(profile?.effects ?? [])];
       // a parameter that names a token some variant lacks has no value to give the effect
-      const lost = Object.values<any>(e.parameters ?? {}).filter((x) => typeof x === 'string' && Object.keys(doc.variants).some((v) => !(x in doc.variants[v]) && !(x in (doc.overlays?.[rid]?.[v] ?? {}))));
+      const lost = lostParameters(doc, e, rid);
       if (lost.length) return { kind: 'effect', id: k, status: 'declined', why: `the pack has no ${lost.join(', ')}, which the effect needs`, family: 'effects' };
       if (known.includes(e.use)) return null;
-      return { kind: 'effect', id: k, status: e.fallback === 'none' ? 'declined' : 'adapted', ...(e.fallback !== 'none' ? { how: `fallback ${e.fallback}` } : {}), why: `the ${rid} receiver has no ${e.use} effect`, family: 'effects' } as FitItem;
+      const to = standInFor(doc, k, rid, (use) => known.includes(use));
+      return { kind: 'effect', id: k, status: to ? 'adapted' : 'declined', ...(to ? { how: `fallback ${'effect' in to ? to.effect : to.animation}` } : {}), why: `the ${rid} receiver has no ${e.use} effect`, family: 'effects' } as FitItem;
     });
     // scripted actions (targets: regions and slots the profile declares; reserved commands never)
     for (const a of doc.actions ?? []) push('action', a.id, 'scripted-actions', () => {
@@ -392,7 +393,10 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
     }
     // a preference whose modifier the app picks itself is honoured there, not on a pack page (G4)
     for (const p of doc.preferences ?? []) {
-      const c = profile?.contexts?.[p.controls?.modifier];
+      const c = profile?.contexts?.[p.controls?.modifier], { modifier, option } = p.controls ?? {};
+      // R3: it controls something the pack doesn't have, so there is nothing to choose
+      const gone = modifier && !(modifier in (doc.modifiers ?? {})) ? `modifier ${modifier}` : option && !(option in (doc.options ?? {})) ? `option ${option}` : null;
+      if (gone) { familiesSeen.add('preference-pages'); items.push({ kind: 'preference', id: p.id, status: 'declined', why: `it controls ${gone}, which the pack does not have`, family: 'preference-pages' }); continue; }
       if (c && c.source !== 'preference') {
         familiesSeen.add('preference-pages');
         const ctxItem = items.find((i) => i.kind === 'context' && i.id === p.controls.modifier);

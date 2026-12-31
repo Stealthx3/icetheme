@@ -396,6 +396,7 @@ function checkActions(model: PackModel, add: Add) {
 function checkLayout(model: PackModel, add: Add) {
   const m = model.manifest;
   // the schemas take any app's name, so a new app needs no new spec version; the compiler knows the apps there are
+  for (const app of m.targets?.apps ?? []) if (!vocabulary.apps.includes(app)) add('schema', `targets.apps: ${app} is not one of the vocabulary's apps (${vocabulary.apps.join(', ')})`, 'theme.json#targets');
   for (const app of Object.keys(m.layout?.byApp ?? {})) if (!vocabulary.apps.includes(app)) add('schema', `layout.byApp: ${app} is not one of the vocabulary's apps (${vocabulary.apps.join(', ')})`, `theme.json#layout.byApp.${app}`);
   if (m.options?.['navigation.position'] !== 'hidden') return;
   const covers = (l: any) => l?.preset === 'hero' && l?.parameters?.['hero.height'] === 'full';
