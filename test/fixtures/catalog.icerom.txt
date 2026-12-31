@@ -185,6 +185,12 @@
 --v-theme-background
 --v-theme-surface
 --v-theme-toplayer
+--v-theme-on-background
+--v-theme-on-surface
+--v-theme-on-toplayer
+--v-theme-romm-red
+--v-theme-romm-green
+--v-medium-emphasis-opacity
 --v-theme-success
 --v-theme-warning
 --v-theme-error

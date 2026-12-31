@@ -15,20 +15,6 @@
             "hex": "#0d1117"
           }
         }
-      },
-      "vuetify": {
-        "toplayer": {
-          "$type": "color",
-          "$value": {
-            "colorSpace": "srgb",
-            "components": [
-              0.1098,
-              0.1373,
-              0.1882
-            ],
-            "hex": "#1c2330"
-          }
-        }
       }
     }
   }

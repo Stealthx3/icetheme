@@ -8,8 +8,9 @@ import { ROOT } from '../src/spec.ts';
 import { directorySource } from '../src/source.ts';
 import { compile } from '../src/compile.ts';
 import { profileCheck, readCatalog } from '../src/profile.ts';
-import { parseAs, sameValue } from '../src/convert/css.ts';
-import { resolveTheme, type IceFinTheme } from '../src/convert/icefin.ts';
+import { parseRelative, sameValue } from '../src/convert/css.ts';
+import { parsePart } from '../src/convert/icerom.ts';
+import { resolveTheme, standIn, type IceFinTheme } from '../src/convert/icefin.ts';
 import { addTokens, colourLiterals, expandTokens, normalizeColours, rewriteLiterals } from '../src/convert/icefin-literals.ts';
 import { gitShow, iceFinPatch, iceFinRecipe, iceFinTheme, ICEFIN_CREDIT, patchProblem } from '../src/convert/cli.ts';
 
@@ -36,23 +37,23 @@ test('IceFin\'s profile: every target is a name IceFin has, or one the patch add
 
 test('no visible change, by values: every target gets Plaza\'s own value in light and dark', () => {
   const c = compiled(), variant = { light: c.variants.default, dark: c.variants['scheme=dark'] } as const;
-  const pending = new Map(fixture.pending.map((p: any) => [p.target, p.now]));
-  const fallback = new Map(profile.appTokens.map((a: any) => [a.path, a.fallback]));
   assert.equal(fixture.targets.length, 168);
-  let kept = 0;
   for (const e of fixture.targets) for (const scheme of ['light', 'dark'] as const) {
     const css = e.values[scheme], tok = variant[scheme][e.path];
-    if (css === null) { kept++; assert.equal(tok, undefined, e.path); assert.equal(fallback.get(e.path), undefined, `${e.path}: a fallback would overwrite Plaza's own value`); continue; }
     assert.ok(tok, `${e.path} (${scheme}) is missing`);
-    const want = parseAs(e.type, pending.has(e.target.name) ? String(pending.get(e.target.name)) : css);
+    const rel = e.type === 'dimension' ? parseRelative(css) : null, want = rel ? standIn(css) : parsePart(e.type, e.target, css);
+    assert.deepEqual(tok.relative, rel ?? undefined, `${e.target.name} (${scheme})`);
     assert.ok(want !== null && sameValue(tok.value, want), `${e.target.name} (${scheme}): IceFin draws ${css}, the pack gives ${JSON.stringify(tok.value)}`);
   }
-  assert.equal(kept, 8, 'four OSD values stay IceFin\'s own in both schemes');
 });
 
-test('what is not exact yet is exactly this', () => {
-  assert.deepEqual(fixture.pending.map((p: any) => [p.target, p.now.startsWith('left to') ? 'unchanged' : p.now]), [
-    ['--icefin-shape-cardRadius', '1.1rem'], ['--icefin-osd-panelRadius', 'unchanged'], ['--icefin-osd-buttonRadius', 'unchanged'], ['--icefin-osd-menuRadius', 'unchanged'], ['--icefin-osd-headerBackground', 'unchanged']]);
+test('relative lengths and the header\'s shade are Plaza\'s own, written by hand from its tokens.json', () => {
+  assert.deepEqual(fixture.pending, []);
+  const v = compiled().variants.default;
+  const lengths = ['radius.card', 'app.icefin.osd.panel-radius', 'app.icefin.osd.menu-radius', 'app.icefin.osd.button-radius'].map((p) => [v[p].relative, v[p].value]);
+  assert.deepEqual(lengths, [[1.1, 1.1], [1.6, 1.6], [1.2, 1.2]].map(([em, rem]) => [{ value: em, unit: 'em' }, { value: rem, unit: 'rem' }]).concat([[{ value: 50, unit: '%' }, { value: 9999, unit: 'px' }]]));
+  const stops = (v['app.icefin.osd.header-background'].value as any[]).map((s) => [s.color.hex, s.color.alpha, s.position]);
+  assert.deepEqual([stops.length, stops[0], stops.at(-1)], [7, ['#3a4148', 0.8, 0], ['#000000', 0, 1]]);
 });
 
 // Written by hand from themes/plaza/{tokens.json,theme.json,styles.css} at d7d0fb44, not through the converter.
@@ -92,8 +93,8 @@ test('the pack carries the same colours the patch names', () => {
 });
 
 test('the notice names every asset and the recipe that makes it', () => {
-  const notice = readText('packs/icefin-plaza/notice.txt');
-  const assets = directorySource(pack).files.map((f) => f.rel).filter((f) => f.startsWith('assets/'));
+  const notice = readText('packs/icefin-plaza/assets/notice.txt');
+  const assets = directorySource(pack).files.map((f) => f.rel).filter((f) => f.startsWith('assets/') && !f.endsWith('.txt'));
   assert.equal(assets.length, 19);
   for (const a of assets) assert.match(notice, new RegExp(`${a.replace(/[.]/g, '\\.')}  <-  themes/plaza/.*made by scripts/icefin/`), a);
 });

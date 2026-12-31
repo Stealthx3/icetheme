@@ -6,7 +6,7 @@
 //   icetheme-convert icerom --repo <romm-themeable> --ref <commit> --profile profiles/icerom.json --out <dir>
 //       [--pack <built-in id>]        a built-in pack; without it, IceRom's stock look ("icerom-default")
 //       --license <spdx>               the converted pack's licence (required: an app's themes and art may differ)
-//       [--license-file <repo path>]   the licence text in the app repository, written as license.txt
+//       [--license-file <repo path>]   the licence text in the app repository, written as assets/license.txt
 //       [--expected <file.json>]      also write what IceRom draws for every target, for the fidelity test
 //
 //   icetheme-convert icefin --repo <icefin-player> --ref <commit> --theme plaza --profile profiles/icefin.json --out <dir>
@@ -55,7 +55,11 @@ export function parseVuetifyThemes(src: string): Record<Scheme, Record<string, s
 export function iceRomStock(repo: string, ref: string): IceRomStock {
   const catalog = JSON.parse(gitShow(repo, ref, 'themeable/catalog/tokens.json').toString('utf8')).tokens;
   const vuetify = parseVuetifyThemes(gitShow(repo, ref, 'frontend/src/styles/themes.ts').toString('utf8'));
-  return { ref, catalog, vuetify };
+  // Vuetify picks white or black text for each ground from RomM's own colours: white on the dark ones, black on the light ones
+  for (const g of ['background', 'surface', 'toplayer']) { vuetify.dark[`on-${g}`] = '#ffffff'; vuetify.light[`on-${g}`] = '#000000'; }
+  const themeColor = /<meta name="theme-color" content="(#[0-9a-fA-F]{6})"/.exec(gitShow(repo, ref, 'frontend/index.html').toString('utf8'))?.[1];
+  if (!themeColor) throw new Error('index.html: no theme-color');
+  return { ref, catalog, vuetify, themeColor };
 }
 
 /** RomM's own credit: its licence names no copyright holder beyond the project and its contributors. */
@@ -167,9 +171,23 @@ function writeFiles(dir: string, files: Map<string, string | Buffer>) {
   }
 }
 
+/** Corrections made here ahead of IceRom, so never part of the pinned commit. Today: the high-contrast themes' text on the
+ *  classic screens, which IceRom draws white on white or black on black (exchange row 20). The same values wait as a patch
+ *  for IceRom; once it carries them, convert from that commit and remove these. */
+export const AHEAD: Record<string, { why: string; vuetify: Record<string, string>; mediumEmphasis: Record<Scheme, string> }> = Object.fromEntries(Object.entries<Record<string, string>>({
+  'contrast-dark': { 'on-background': '#ffffff', 'on-surface': '#ffffff', toplayer: '#171717', 'on-toplayer': '#ffffff', 'romm-red': '#ff7a7a' },
+  'contrast-light': { 'on-background': '#000000', 'on-surface': '#000000', toplayer: '#f3f3f3', 'on-toplayer': '#000000', 'romm-red': '#a50e0e', 'romm-green': '#0a5424' },
+}).map(([id, vuetify]) => [id, { why: 'exchange row 20: text on the classic screens', vuetify, mediumEmphasis: { dark: '0.7', light: '0.7' } }]));
+
 /** One of IceRom's built-in packs as a theme, under the id `icerom-<id>`. */
 export function iceRomBuiltIn(repo: string, ref: string, id: string): { theme: IceRomTheme; read: (rel: string) => Buffer } {
   const dir = `themeable/packs/${id}`, theme = JSON.parse(gitShow(repo, ref, `${dir}/theme.json`).toString('utf8'));
+  const ahead = AHEAD[id];
+  if (ahead) {
+    for (const s of ['dark', 'light'] as const) theme.vuetify[s] = { ...theme.vuetify[s], ...ahead.vuetify };
+    theme.mediumEmphasis = ahead.mediumEmphasis;
+    theme.changedHere = `Changed here, ahead of IceRom, so that text on its classic screens can be read: ${Object.keys(ahead.vuetify).join(', ')}\nand the strength of secondary text. Every other value is the theme's own at that commit.`;
+  }
   return { theme: { ...theme, id: `icerom-${id}` }, read: (rel) => gitShow(repo, ref, `${dir}/${rel}`) };
 }
 export const BUILT_IN_CREDIT = "Drawn for IceRom's theme module (romm-themeable), which is part of a fork of RomM and under RomM's licence.\nThese files are unmodified.";
@@ -215,7 +233,7 @@ export function main(argv: string[]): number {
   writeFiles(flags.out, r.files);
   if (flags.pack) writeFiles(flags.out, new Map([['preview/layout.svg', drawPreview(loadModel(directorySource(path.resolve(flags.out))))]]));
   if (flags.expected) {
-    fs.writeFileSync(flags.expected, `${JSON.stringify({ app: 'icerom', repository: 'romm-themeable', ref, theme: theme.id, ...(r.pending.length ? { pending: r.pending } : {}), ...(r.inputs ? { inputs: r.inputs } : {}), targets: r.expected }, null, 2)}\n`);
+    fs.writeFileSync(flags.expected, `${JSON.stringify({ app: 'icerom', repository: 'romm-themeable', ref, theme: theme.id, ...(r.pending.length ? { pending: r.pending } : {}), ...(flags.pack && AHEAD[flags.pack] ? { ahead: AHEAD[flags.pack] } : {}), ...(r.inputs ? { inputs: r.inputs } : {}), pinned: r.pinned, targets: r.expected }, null, 2)}\n`);
   }
   console.log(`converted ${theme.id}: ${r.files.size} files, ${r.expected.length} targets, ${r.problems.length} problem(s)`);
   return r.problems.length ? 1 : 0;
