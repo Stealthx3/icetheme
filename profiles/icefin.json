@@ -1,0 +1,1174 @@
+{
+  "$schema": "../spec/schema/app-profile.schema.json",
+  "$comment": "IceFin Player's real profile (theme thread), for its WebEngine page. Written for icefin-player d7d0fb44, where Tokens.cpp writes every theme token as --icefin-<group>-<name>, and each colour's R G B as …-channel. app.icefin.plaza.* are the colours patches/icefin-player/ names in Plaza's stylesheet; IceFin reads them once it carries that patch. Moves to icesuite-theme-profiles in Phase 6.",
+  "format": "icetheme-app-profile",
+  "spec": "0.2.0-draft",
+  "app": "icefin",
+  "version": "0.1.0",
+  "receiver": "web",
+  "targetPrefix": "--ice-",
+  "readsPrefix": false,
+  "roles": {
+    "color.background": [
+      "--icefin-color-background",
+      {
+        "name": "--icefin-color-background-channel",
+        "format": "rgb-channels"
+      }
+    ],
+    "color.surface": [
+      "--icefin-color-surface",
+      {
+        "name": "--icefin-color-surface-channel",
+        "format": "rgb-channels"
+      }
+    ],
+    "color.surface.raised": [
+      "--icefin-color-surfaceRaised",
+      {
+        "name": "--icefin-color-surfaceRaised-channel",
+        "format": "rgb-channels"
+      }
+    ],
+    "color.text": [
+      "--icefin-color-text",
+      {
+        "name": "--icefin-color-text-channel",
+        "format": "rgb-channels"
+      }
+    ],
+    "color.text.muted": [
+      "--icefin-color-textSecondary",
+      {
+        "name": "--icefin-color-textSecondary-channel",
+        "format": "rgb-channels"
+      }
+    ],
+    "color.text.on-accent": [
+      "--icefin-color-onAccent",
+      {
+        "name": "--icefin-color-onAccent-channel",
+        "format": "rgb-channels"
+      }
+    ],
+    "color.accent": [
+      "--icefin-color-accent",
+      {
+        "name": "--icefin-color-accent-channel",
+        "format": "rgb-channels"
+      }
+    ],
+    "color.accent.hover": [
+      "--icefin-color-accentStrong",
+      {
+        "name": "--icefin-color-accentStrong-channel",
+        "format": "rgb-channels"
+      }
+    ],
+    "color.border": [
+      "--icefin-color-divider",
+      {
+        "name": "--icefin-color-divider-channel",
+        "format": "rgb-channels"
+      }
+    ],
+    "color.focus": [
+      "--icefin-color-focus",
+      {
+        "name": "--icefin-color-focus-channel",
+        "format": "rgb-channels"
+      }
+    ],
+    "color.state.hover": [
+      "--icefin-color-hover",
+      {
+        "name": "--icefin-color-hover-channel",
+        "format": "rgb-channels"
+      }
+    ],
+    "color.status.error": [
+      "--icefin-color-error",
+      {
+        "name": "--icefin-color-error-channel",
+        "format": "rgb-channels"
+      }
+    ],
+    "radius.card": [
+      "--icefin-shape-cardRadius"
+    ]
+  },
+  "appTokens": [
+    {
+      "path": "app.icefin.color.on-focus",
+      "type": "color",
+      "targets": [
+        "--icefin-color-onFocus",
+        {
+          "name": "--icefin-color-onFocus-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "fallback": {
+        "derive": "contrast-pick",
+        "against": "color.focus",
+        "candidates": [
+          {
+            "colorSpace": "srgb",
+            "components": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "hex": "#ffffff"
+          },
+          {
+            "colorSpace": "srgb",
+            "components": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "hex": "#000000"
+          }
+        ]
+      },
+      "meaning": "Text on the focus colour"
+    },
+    {
+      "path": "app.icefin.color.on-error",
+      "type": "color",
+      "targets": [
+        "--icefin-color-onError",
+        {
+          "name": "--icefin-color-onError-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "fallback": {
+        "derive": "contrast-pick",
+        "against": "color.status.error",
+        "candidates": [
+          {
+            "colorSpace": "srgb",
+            "components": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "hex": "#ffffff"
+          },
+          {
+            "colorSpace": "srgb",
+            "components": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "hex": "#000000"
+          }
+        ]
+      }
+    },
+    {
+      "path": "app.icefin.color.input-background",
+      "type": "color",
+      "targets": [
+        "--icefin-color-inputBackground",
+        {
+          "name": "--icefin-color-inputBackground-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "fallback": {
+        "role": "color.surface"
+      }
+    },
+    {
+      "path": "app.icefin.color.bar",
+      "type": "color",
+      "targets": [
+        "--icefin-color-bar",
+        {
+          "name": "--icefin-color-bar-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "fallback": {
+        "derive": "over",
+        "of": "color.surface.raised",
+        "base": "color.background",
+        "amount": 1
+      },
+      "meaning": "A theme's own bar (Plaza's curved bottom bar)"
+    },
+    {
+      "path": "app.icefin.color.tile-empty",
+      "type": "color",
+      "targets": [
+        "--icefin-color-tileEmpty",
+        {
+          "name": "--icefin-color-tileEmpty-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "fallback": {
+        "derive": "over",
+        "of": "color.surface.raised",
+        "base": "color.background",
+        "amount": 1
+      },
+      "meaning": "A tile with no art"
+    },
+    {
+      "path": "app.icefin.osd.panel-background",
+      "type": "color",
+      "targets": [
+        "--icefin-osd-panelBackground"
+      ],
+      "fallback": {
+        "derive": "alpha",
+        "of": "color.surface",
+        "amount": 0.94
+      },
+      "meaning": "The player's overlay panel"
+    },
+    {
+      "path": "app.icefin.osd.button-background",
+      "type": "color",
+      "targets": [
+        "--icefin-osd-buttonBackground"
+      ],
+      "fallback": {
+        "role": "color.surface.raised"
+      }
+    },
+    {
+      "path": "app.icefin.osd.focus-fill",
+      "type": "color",
+      "targets": [
+        "--icefin-osd-focusFill"
+      ],
+      "fallback": {
+        "role": "color.surface"
+      }
+    },
+    {
+      "path": "app.icefin.osd.focus-text",
+      "type": "color",
+      "targets": [
+        "--icefin-osd-focusText"
+      ],
+      "fallback": {
+        "role": "color.text"
+      }
+    },
+    {
+      "path": "app.icefin.osd.focus-ring",
+      "type": "color",
+      "targets": [
+        "--icefin-osd-focusRing"
+      ],
+      "fallback": {
+        "role": "color.focus"
+      }
+    },
+    {
+      "path": "app.icefin.osd.progress",
+      "type": "color",
+      "targets": [
+        "--icefin-osd-progress"
+      ],
+      "fallback": {
+        "role": "color.focus"
+      }
+    },
+    {
+      "path": "app.icefin.osd.text",
+      "type": "color",
+      "targets": [
+        "--icefin-osd-text"
+      ],
+      "fallback": {
+        "role": "color.text"
+      }
+    },
+    {
+      "path": "app.icefin.osd.panel-radius",
+      "type": "dimension",
+      "targets": [
+        "--icefin-osd-panelRadius"
+      ],
+      "meaning": "Left to the theme's own value unless a pack sets it"
+    },
+    {
+      "path": "app.icefin.osd.button-radius",
+      "type": "dimension",
+      "targets": [
+        "--icefin-osd-buttonRadius"
+      ]
+    },
+    {
+      "path": "app.icefin.osd.menu-radius",
+      "type": "dimension",
+      "targets": [
+        "--icefin-osd-menuRadius"
+      ]
+    },
+    {
+      "path": "app.icefin.osd.header-background",
+      "type": "gradient",
+      "targets": [
+        "--icefin-osd-headerBackground"
+      ],
+      "meaning": "The shade behind the player's header"
+    },
+    {
+      "path": "app.icefin.plaza.blackout",
+      "type": "color",
+      "targets": [
+        "--icefin-color-blackout",
+        {
+          "name": "--icefin-color-blackout-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.channel-default",
+      "type": "color",
+      "targets": [
+        "--icefin-color-channelDefault",
+        {
+          "name": "--icefin-color-channelDefault-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.channel-books",
+      "type": "color",
+      "targets": [
+        "--icefin-color-channelBooks",
+        {
+          "name": "--icefin-color-channelBooks-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.channel-books-deep",
+      "type": "color",
+      "targets": [
+        "--icefin-color-channelBooksDeep",
+        {
+          "name": "--icefin-color-channelBooksDeep-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.channel-boxsets",
+      "type": "color",
+      "targets": [
+        "--icefin-color-channelBoxsets",
+        {
+          "name": "--icefin-color-channelBoxsets-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.channel-boxsets-deep",
+      "type": "color",
+      "targets": [
+        "--icefin-color-channelBoxsetsDeep",
+        {
+          "name": "--icefin-color-channelBoxsetsDeep-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.channel-default-deep",
+      "type": "color",
+      "targets": [
+        "--icefin-color-channelDefaultDeep",
+        {
+          "name": "--icefin-color-channelDefaultDeep-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.channel-exit",
+      "type": "color",
+      "targets": [
+        "--icefin-color-channelExit",
+        {
+          "name": "--icefin-color-channelExit-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.channel-exit-deep",
+      "type": "color",
+      "targets": [
+        "--icefin-color-channelExitDeep",
+        {
+          "name": "--icefin-color-channelExitDeep-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.channel-favourite",
+      "type": "color",
+      "targets": [
+        "--icefin-color-channelFavourite",
+        {
+          "name": "--icefin-color-channelFavourite-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.channel-favourite-deep",
+      "type": "color",
+      "targets": [
+        "--icefin-color-channelFavouriteDeep",
+        {
+          "name": "--icefin-color-channelFavouriteDeep-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.channel-folder",
+      "type": "color",
+      "targets": [
+        "--icefin-color-channelFolder",
+        {
+          "name": "--icefin-color-channelFolder-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.channel-folder-deep",
+      "type": "color",
+      "targets": [
+        "--icefin-color-channelFolderDeep",
+        {
+          "name": "--icefin-color-channelFolderDeep-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.channel-homevideos",
+      "type": "color",
+      "targets": [
+        "--icefin-color-channelHomevideos",
+        {
+          "name": "--icefin-color-channelHomevideos-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.channel-homevideos-deep",
+      "type": "color",
+      "targets": [
+        "--icefin-color-channelHomevideosDeep",
+        {
+          "name": "--icefin-color-channelHomevideosDeep-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.channel-livetv",
+      "type": "color",
+      "targets": [
+        "--icefin-color-channelLivetv",
+        {
+          "name": "--icefin-color-channelLivetv-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.channel-livetv-deep",
+      "type": "color",
+      "targets": [
+        "--icefin-color-channelLivetvDeep",
+        {
+          "name": "--icefin-color-channelLivetvDeep-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.channel-movies",
+      "type": "color",
+      "targets": [
+        "--icefin-color-channelMovies",
+        {
+          "name": "--icefin-color-channelMovies-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.channel-movies-deep",
+      "type": "color",
+      "targets": [
+        "--icefin-color-channelMoviesDeep",
+        {
+          "name": "--icefin-color-channelMoviesDeep-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.channel-music",
+      "type": "color",
+      "targets": [
+        "--icefin-color-channelMusic",
+        {
+          "name": "--icefin-color-channelMusic-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.channel-music-deep",
+      "type": "color",
+      "targets": [
+        "--icefin-color-channelMusicDeep",
+        {
+          "name": "--icefin-color-channelMusicDeep-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.channel-nextup",
+      "type": "color",
+      "targets": [
+        "--icefin-color-channelNextup",
+        {
+          "name": "--icefin-color-channelNextup-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.channel-nextup-deep",
+      "type": "color",
+      "targets": [
+        "--icefin-color-channelNextupDeep",
+        {
+          "name": "--icefin-color-channelNextupDeep-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.channel-photos",
+      "type": "color",
+      "targets": [
+        "--icefin-color-channelPhotos",
+        {
+          "name": "--icefin-color-channelPhotos-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.channel-photos-deep",
+      "type": "color",
+      "targets": [
+        "--icefin-color-channelPhotosDeep",
+        {
+          "name": "--icefin-color-channelPhotosDeep-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.channel-playlists",
+      "type": "color",
+      "targets": [
+        "--icefin-color-channelPlaylists",
+        {
+          "name": "--icefin-color-channelPlaylists-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.channel-playlists-deep",
+      "type": "color",
+      "targets": [
+        "--icefin-color-channelPlaylistsDeep",
+        {
+          "name": "--icefin-color-channelPlaylistsDeep-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.channel-search",
+      "type": "color",
+      "targets": [
+        "--icefin-color-channelSearch",
+        {
+          "name": "--icefin-color-channelSearch-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.channel-search-deep",
+      "type": "color",
+      "targets": [
+        "--icefin-color-channelSearchDeep",
+        {
+          "name": "--icefin-color-channelSearchDeep-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.channel-tvshows",
+      "type": "color",
+      "targets": [
+        "--icefin-color-channelTvshows",
+        {
+          "name": "--icefin-color-channelTvshows-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.channel-tvshows-deep",
+      "type": "color",
+      "targets": [
+        "--icefin-color-channelTvshowsDeep",
+        {
+          "name": "--icefin-color-channelTvshowsDeep-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.danger-light",
+      "type": "color",
+      "targets": [
+        "--icefin-color-dangerLight",
+        {
+          "name": "--icefin-color-dangerLight-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.dim",
+      "type": "color",
+      "targets": [
+        "--icefin-color-dim",
+        {
+          "name": "--icefin-color-dim-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.disc-dark",
+      "type": "color",
+      "targets": [
+        "--icefin-color-discDark",
+        {
+          "name": "--icefin-color-discDark-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.disc-label",
+      "type": "color",
+      "targets": [
+        "--icefin-color-discLabel",
+        {
+          "name": "--icefin-color-discLabel-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.disc-label-deep",
+      "type": "color",
+      "targets": [
+        "--icefin-color-discLabelDeep",
+        {
+          "name": "--icefin-color-discLabelDeep-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.disc-light",
+      "type": "color",
+      "targets": [
+        "--icefin-color-discLight",
+        {
+          "name": "--icefin-color-discLight-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.disc-mid",
+      "type": "color",
+      "targets": [
+        "--icefin-color-discMid",
+        {
+          "name": "--icefin-color-discMid-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.disc-shine",
+      "type": "color",
+      "targets": [
+        "--icefin-color-discShine",
+        {
+          "name": "--icefin-color-discShine-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.disc-soft",
+      "type": "color",
+      "targets": [
+        "--icefin-color-discSoft",
+        {
+          "name": "--icefin-color-discSoft-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.favourite-frame",
+      "type": "color",
+      "targets": [
+        "--icefin-color-favouriteFrame",
+        {
+          "name": "--icefin-color-favouriteFrame-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.gloss",
+      "type": "color",
+      "targets": [
+        "--icefin-color-gloss",
+        {
+          "name": "--icefin-color-gloss-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.initials",
+      "type": "color",
+      "targets": [
+        "--icefin-color-initials",
+        {
+          "name": "--icefin-color-initials-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.initials-deep",
+      "type": "color",
+      "targets": [
+        "--icefin-color-initialsDeep",
+        {
+          "name": "--icefin-color-initialsDeep-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.on-art",
+      "type": "color",
+      "targets": [
+        "--icefin-color-onArt",
+        {
+          "name": "--icefin-color-onArt-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.record",
+      "type": "color",
+      "targets": [
+        "--icefin-color-record",
+        {
+          "name": "--icefin-color-record-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.record-dark",
+      "type": "color",
+      "targets": [
+        "--icefin-color-recordDark",
+        {
+          "name": "--icefin-color-recordDark-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.record-edge",
+      "type": "color",
+      "targets": [
+        "--icefin-color-recordEdge",
+        {
+          "name": "--icefin-color-recordEdge-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.record-groove",
+      "type": "color",
+      "targets": [
+        "--icefin-color-recordGroove",
+        {
+          "name": "--icefin-color-recordGroove-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.record-label",
+      "type": "color",
+      "targets": [
+        "--icefin-color-recordLabel",
+        {
+          "name": "--icefin-color-recordLabel-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.record-ring",
+      "type": "color",
+      "targets": [
+        "--icefin-color-recordRing",
+        {
+          "name": "--icefin-color-recordRing-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.record-ring-light",
+      "type": "color",
+      "targets": [
+        "--icefin-color-recordRingLight",
+        {
+          "name": "--icefin-color-recordRingLight-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.recording",
+      "type": "color",
+      "targets": [
+        "--icefin-color-recording",
+        {
+          "name": "--icefin-color-recording-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.server-down",
+      "type": "color",
+      "targets": [
+        "--icefin-color-serverDown",
+        {
+          "name": "--icefin-color-serverDown-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.art-shade",
+      "type": "color",
+      "targets": [
+        "--icefin-color-artShade",
+        {
+          "name": "--icefin-color-artShade-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.shadow",
+      "type": "color",
+      "targets": [
+        "--icefin-color-shadow",
+        {
+          "name": "--icefin-color-shadow-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.sign-in-other",
+      "type": "color",
+      "targets": [
+        "--icefin-color-signInOther",
+        {
+          "name": "--icefin-color-signInOther-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.sign-in-other-deep",
+      "type": "color",
+      "targets": [
+        "--icefin-color-signInOtherDeep",
+        {
+          "name": "--icefin-color-signInOtherDeep-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.stack-card-deep",
+      "type": "color",
+      "targets": [
+        "--icefin-color-stackCardDeep",
+        {
+          "name": "--icefin-color-stackCardDeep-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.success",
+      "type": "color",
+      "targets": [
+        "--icefin-color-success",
+        {
+          "name": "--icefin-color-success-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.plaza.tv-screen",
+      "type": "color",
+      "targets": [
+        "--icefin-color-tvScreen",
+        {
+          "name": "--icefin-color-tvScreen-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    }
+  ],
+  "contexts": {
+    "scheme": {
+      "source": "app",
+      "values": {
+        "light": {
+          "condition": "[data-icefin-scheme=\"light\"]"
+        },
+        "dark": {
+          "condition": "[data-icefin-scheme=\"dark\"]"
+        }
+      }
+    },
+    "preset": {
+      "source": "platform",
+      "platform": "contrast",
+      "values": {
+        "high-contrast": {
+          "media": [
+            "(prefers-contrast: more)",
+            "(forced-colors: active)"
+          ]
+        }
+      }
+    }
+  },
+  "web": {
+    "scopes": [
+      ":root[data-ice-pack]&"
+    ]
+  },
+  "partial": [
+    {
+      "where": "plaza screens",
+      "why": "Plaza's stylesheet reads the pack's app.icefin.plaza.* colours only once IceFin carries patches/icefin-player",
+      "when": {
+        "layout": "app.icefin.layout.plaza"
+      }
+    },
+    {
+      "where": "media-center screens",
+      "why": "IceFin's media-center theme is not converted yet: its stylesheet holds its own colours",
+      "when": {
+        "layout": "app.icefin.layout.media-center"
+      }
+    },
+    {
+      "where": "tide screens",
+      "why": "IceFin's tide theme is not converted yet: its stylesheet holds its own colours",
+      "when": {
+        "layout": "app.icefin.layout.tide"
+      }
+    },
+    {
+      "where": "almanac screens",
+      "why": "IceFin's almanac theme is not converted yet: its stylesheet holds its own colours",
+      "when": {
+        "layout": "app.icefin.layout.almanac"
+      }
+    },
+    {
+      "where": "baseline screens",
+      "why": "IceFin's baseline theme is not converted yet: its stylesheet holds its own colours",
+      "when": {
+        "layout": "app.icefin.layout.baseline"
+      }
+    },
+    {
+      "where": "orbit screens",
+      "why": "IceFin's orbit theme is not converted yet: its stylesheet holds its own colours",
+      "when": {
+        "layout": "app.icefin.layout.orbit"
+      }
+    },
+    {
+      "where": "mosaic screens",
+      "why": "IceFin's mosaic theme is not converted yet: its stylesheet holds its own colours",
+      "when": {
+        "layout": "app.icefin.layout.mosaic"
+      }
+    },
+    {
+      "where": "arcade screens",
+      "why": "IceFin's arcade theme is not converted yet: its stylesheet holds its own colours",
+      "when": {
+        "layout": "app.icefin.layout.arcade"
+      }
+    },
+    {
+      "where": "harbor screens",
+      "why": "IceFin's harbor theme is not converted yet: its stylesheet holds its own colours",
+      "when": {
+        "layout": "app.icefin.layout.harbor"
+      }
+    },
+    {
+      "where": "lumen screens",
+      "why": "IceFin's lumen theme is not converted yet: its stylesheet holds its own colours",
+      "when": {
+        "layout": "app.icefin.layout.lumen"
+      }
+    }
+  ],
+  "slots": [
+    "music.ambient",
+    "app.icefin.music.startup",
+    "app.icefin.music.resume",
+    "app.icefin.music.nextup",
+    "app.icefin.music.movies",
+    "app.icefin.music.tvshows",
+    "app.icefin.music.music",
+    "app.icefin.music.livetv",
+    "app.icefin.music.homevideos",
+    "app.icefin.music.photos",
+    "app.icefin.music.books",
+    "app.icefin.music.boxsets",
+    "app.icefin.music.playlists",
+    "app.icefin.music.folder"
+  ],
+  "soundEvents": [
+    "focus",
+    "select",
+    "back",
+    "navigate",
+    "error"
+  ],
+  "options": {},
+  "layoutPresets": [
+    {
+      "id": "app.icefin.layout.plaza"
+    },
+    {
+      "id": "app.icefin.layout.media-center"
+    },
+    {
+      "id": "app.icefin.layout.tide"
+    },
+    {
+      "id": "app.icefin.layout.almanac"
+    },
+    {
+      "id": "app.icefin.layout.baseline"
+    },
+    {
+      "id": "app.icefin.layout.orbit"
+    },
+    {
+      "id": "app.icefin.layout.mosaic"
+    },
+    {
+      "id": "app.icefin.layout.arcade"
+    },
+    {
+      "id": "app.icefin.layout.harbor"
+    },
+    {
+      "id": "app.icefin.layout.lumen"
+    }
+  ],
+  "screens": [
+    "home",
+    "library",
+    "details",
+    "search",
+    "settings",
+    "signin"
+  ],
+  "regions": [],
+  "states": [],
+  "animationHooks": [],
+  "effects": [],
+  "capabilities": {
+    "color": 1,
+    "shape": 1,
+    "layout-presets": 1,
+    "sounds": 1,
+    "music": 1
+  }
+}
