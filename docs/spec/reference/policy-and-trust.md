@@ -1,6 +1,6 @@
 # Policy and trust
 
-_Spec 0.1 draft · reference · status: started_
+_Spec 0.2 · reference · status: started_
 
 **Defined by:** [`policy/icetheme-policy.json`](../../../policy/icetheme-policy.json), [`spec/schema/policy.schema.json`](../../../spec/schema/policy.schema.json) · **Guide:** [Policy and trust](../guide.md#policy-and-trust) · plan §5
 

@@ -1,6 +1,6 @@
 # Extensions
 
-_Spec 0.1 draft · reference · status: started_
+_Spec 0.2 · reference · status: started_
 
 **Defined by:** `extensions` in [`theme.schema.json`](../../../spec/schema/theme.schema.json); `css`, `trustLevels` in the [policy](../../../policy/icetheme-policy.json) · **Guide:** [Extensions](../guide.md#extensions) · **Layer:** 5 of 5
 

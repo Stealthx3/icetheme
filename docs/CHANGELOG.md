@@ -6,6 +6,10 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
 
 ### Added
 - **Spec 0.2.0 is frozen,** with policy 0.2.0 and the conformance suite 1.0.0. What is frozen, and how a mistake is corrected: `docs/spec/README.md`.
+- **Settled by the last review before the freeze:**
+  - **Rules marked 0.2 hold for every pack** that a receiver of 0.2 loads, also one stamped 0.1 (receiver standard §2). The conformance suite has a case for it.
+  - **Trust withdrawn while a pack is in use** takes effect at once (R9).
+  - **Rule `trust` is a warning for submitted and published packs** and says what is left out for users who don't trust the pack. It was an error, so a pack with effects, scripted actions, shaders or QML extensions couldn't be compiled as untrusted, though receivers only leave those out. It stays an error for built-in packs.
 - **What an SVG and extension CSS may contain** is read the way a browser reads it, and no longer searched for forbidden words (outside review of the last fix):
   - **SVG:** the drawing is parsed as XML, and only the elements, attributes and namespaces the policy lists pass. An address may only be `#id`. The policy's `svg` section holds the lists in place of the forbidden ones. Every SVG of the packs and good samples passes as before.
   - **CSS:** a tokenizer after CSS Syntax Level 3. An address can no longer hide behind a line end, an escape, a comment mark inside `url()`, a custom property or a bracket in a name. `scroll-behavior` and `overscroll-behavior` were refused by mistake and pass now.

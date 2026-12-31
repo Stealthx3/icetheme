@@ -8,7 +8,7 @@ A pack leaves draft when three things are done: the checker accepts it as submit
 
 | Pack | The checker, as submitted | Who acts next | What proves it's done |
 | --- | --- | --- | --- |
-| Glacier | passes, also as published | **Theme thread:** nothing before the freeze | `test/packs.test.ts` checks it as `published`. No app theme to compare it with |
+| Glacier | passes, also as published | **Theme thread:** nothing is in the way any more, since 0.2 is frozen | `test/packs.test.ts` checks it as `published`. No app theme to compare it with |
 | IceRom: Signal | passes | **Theme thread:** the screen comparison | the comparison (below) |
 | IceRom: High Contrast Dark, High Contrast Light | pass | **Owner:** the fix release (A). Then **IceRom:** merge it, and the sign-in text (D). Then **theme thread:** convert again | both packs convert from IceRom's commit with `AHEAD` removed and every value equal; the comparison, on both screen sets |
 | IceRom: default, Aurora, Phosphor, Cabinet, Ember, Neon, Carbon | 4 errors each: the light status colours | **IceRom:** stock status colours (B). Then **theme thread:** convert all seven again | 0 errors as submitted; the comparison |

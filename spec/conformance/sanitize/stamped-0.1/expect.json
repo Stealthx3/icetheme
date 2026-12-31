@@ -1,0 +1,1 @@
+{"since":"0.2","files":{"assets/a1.svg":{"declines":false,"why":"A drawing"},"assets/a2.svg":{"declines":true,"why":"A drawing with a script"},"assets/a3.svg":{"declines":true,"why":"A drawing that flashes"},"assets/a4.png":{"declines":true,"why":"An animated PNG"}},"why":"A pack stamped 0.1.0-draft is held to the rules marked 0.2 too (receiver standard, section 2)"}

@@ -125,8 +125,9 @@ test('a receiver\'s declaration names the suite it passed, and no draft of it', 
 });
 
 test('a pack that nobody trusted goes without its style sheets, everywhere the same, and loses nothing else', () => {
-  const sheet = 'extensions/web/pack.css', built = compile(directorySource(path.join(ROOT, 'spec/samples/full')), { state: 'draft', trust: 'untrusted', audio: false });
-  assert.ok(built.ok);
+  const sheet = 'extensions/web/pack.css', built = compile(directorySource(path.join(ROOT, 'spec/samples/full')), { state: 'published', trust: 'untrusted', audio: false });
+  assert.ok(built.ok, JSON.stringify(built.findings));
+  assert.ok(built.findings.some((f) => f.rule === 'trust' && f.severity === 'warning' && /web-css needs a trusted pack.*left out/.test(f.message)));
   const doc = built.compiled as any;
   assert.match(untrustedView(doc)!, /1 extension file/);
   for (const id of ['web', 'qml']) {
@@ -134,6 +135,8 @@ test('a pack that nobody trusted goes without its style sheets, everywhere the s
     const item = (trust: 'untrusted' | 'trusted') => { const r = fitReport(doc, receiver, { trust }) as any; assert.notEqual(r.outcome, 'refused'); return r.items.find((i: any) => i.id === sheet); };
     assert.deepEqual([item('untrusted').status, item('untrusted').rule, item('trusted').status], ['declined', 'trust', 'applied'], id);
   }
+  // Compose reads no style sheet, trusted or not, and says that instead
+  for (const trust of ['untrusted', 'trusted'] as const) { const i = (fitReport(doc, compose, { trust }) as any).items.find((x: any) => x.id === sheet); assert.deepEqual([i.status, i.rule], ['declined', undefined]); }
   const declined = (trust: 'untrusted' | 'trusted') => declinedFiles(doc, (p) => built.files.get(p)!, trust).map((f) => [f.path, f.rule]);
   assert.deepEqual(declined('untrusted'), [[sheet, 'trust']]);
   assert.deepEqual(declined('trusted'), []);

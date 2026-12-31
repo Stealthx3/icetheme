@@ -1,6 +1,6 @@
 # Tokens and roles
 
-_Spec 0.1 draft · reference · status: started_
+_Spec 0.2 · reference · status: started_
 
 **Defined by:** [`spec/schema/tokens.schema.json`](../../../spec/schema/tokens.schema.json), [`spec/roles.json`](../../../spec/roles.json) · **Guide:** [Tokens and roles](../guide.md#tokens-and-roles) · **Layer:** 2 of 5
 

@@ -5,7 +5,7 @@
   "0.2.0": {
    "date": "2026-12-31",
    "files": {
-    "spec/receiver-standard.md": "ff2845db047622ee5ab5612d3f0a42b17099b0ebb6f2cf63f1f93addc10cd5c3",
+    "spec/receiver-standard.md": "7afadff90a6341ab21da4c47338778bcdc48208fce0a5d69d44877ab378ff48f",
     "spec/registry/capabilities.json": "c38e6ee8d5657a5e748ca6b43981513b6a85080d5586712bc023213b7c2b5e9a",
     "spec/roles.json": "6fa035c001b15d9bb4be446e234303c9d7698dfd07d0f5c5729659efdffbb858",
     "spec/schema/actions.schema.json": "cea8d379440a17306b103ec52f6f3f36c04d7dd3b72d9eea15d3f578065f7b43",
@@ -31,7 +31,7 @@
  "policy": {
   "0.2.0": {
    "date": "2026-12-31",
-   "sha256": "a1686bc121834bf2e5225f8bea4f98411f26deef4890ac3c757eca33ba54e360"
+   "sha256": "b599da5fa2d9857a218296cfaa1e9e86e2d9342fb5e152ec935e347bb5db2fd9"
   }
  }
 }

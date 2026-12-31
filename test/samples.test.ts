@@ -22,6 +22,7 @@ for (const dir of dirs) {
     const findings = check(loadModel(directorySource(dir)), { state: expect.state, trust: expect.trust });
     for (const f of findings) assert.ok(rules.some((r) => r.id === f.rule), `unknown rule ${f.rule}`);
     const errors = [...new Set(findings.filter((f) => f.severity === 'error').map((f) => f.rule))].sort();
+    for (const rule of expect.warns ?? []) assert.ok(findings.some((f) => f.rule === rule && f.severity === 'warning'), `a warning of ${rule}`);
     assert.deepEqual(errors, [...expect.fails].sort(), findings.map((f) => `${f.severity} ${f.rule}: ${f.message} [${f.path}]`).join('\n'));
   });
 }
