@@ -178,7 +178,7 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
 
   — _why:_ the coordinating session's second reading of #7, 31 Dec
 - **2026-12-31** · decision · Fonts, replacing the "ends at the next shipped family" ruling on #7 for the web (exchange row 12); owner's veto open. The web writes the pack's whole list, then the app's own, since a browser picks a font for each character. QML and Compose must pick one family: a registered pack font, an installed one where they can load it, the generic one, then the app's. Only fonts the receiver registered count as the pack's, and names are compared without case — _why:_ IceRom's list starts with a font that has only flags; found by the theme thread, wording approved by the coordinating session
-- **2026-12-31** · decision · Handover H1, spec 0.2 (exchange rows 3, 5–9, 11, 13 and 15), agreed with the theme thread and the coordinating session; owner's veto open:
+- **2026-12-31** · decision · Handover H1, spec 0.2 (exchange rows 3, 5–9, 11, 13, 15 and 17), agreed with the theme thread and the coordinating session; owner's veto open:
   - **Contrast (3):** a translucent surface is composited over everything it may lie on and the worst result counts. A translucent backdrop counts over black and over white, since the app's picture or window is behind it (by claude).
   - **Icons (5):** one square picture per slot, `brand.icon` and `brand.icon.touch`; the receiver makes the sizes, and the app's own icon stays when the pack has none.
   - **Browser bar (6):** `meta:theme-color` is the only target that isn't a style. It is set by script, opaque, and follows the active variant.
@@ -189,6 +189,7 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
   - **App-computed colours (15):** final values first, then the app's own work, in one switch. `appComputed` lists them; a role one stands in for stays `applied`, with the fact in `how` (by claude).
   - **Pins:** also written for scope elements inside the pinned one, raised by repeating `:root` so no block above beats them (by claude).
   - **Names in CSS:** `ice-<pack id>__<id>`, dots as `_`. An effect parameter that refers to a token keeps its path in the compiled pack, so it follows the active variant (by claude).
+  - **Pins and app tokens (17):** the token follows the active contexts, since following the pinned one would give one value in every mode. A pin now leaves out every target the user overrides, with or without `values`: pins are written after the user's overrides and would otherwise beat them, against R4's layer order. `contrast-app` pairs gain `screen` and `target` to say where they are drawn (by claude).
   - **Asking again (R9):** only when an item or finding got worse than in the report the user accepted for the same pack hash. Until they answer, the built-in default is drawn (by claude).
   - **App fonts (13):** a profile's `appFonts` names what the app itself supplies.
 

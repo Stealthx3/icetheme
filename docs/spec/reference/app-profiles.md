@@ -91,7 +91,7 @@ Every block's selectors have at least the specificity of the base block's select
 
 On the web every `app` or `platform` context needs `values`. A pack context with no entry in `values` is never selected, and the fit report says `adapted` and names it. Every scope must tell apart the values of every modifier selected on the page, through `&`, a `{name}` placeholder or `media`, so that no two variants land on one selector. QML and Compose apps give the receiver the active contexts instead, so they need no `values`.
 
-**Precedence**, highest first:
+**Precedence**, highest first, all of it below the user's own overrides (receiver standard R4):
 
 1. **The app's kept values** (`keepAppValues`): the receiver doesn't write those targets while the pack doesn't vary their modifier.
 2. **Pins.**
@@ -100,13 +100,20 @@ On the web every `app` or `platform` context needs `values`. A pack context with
 
 **Pins** are written last, under their selector. A pin fixes only the modifiers it names, and the others follow the active contexts: so high contrast still reaches IceRom's always-dark sign-in screen. A pin sets values on the pinned element itself, and on any scope element inside it (a `.v-theme--light` element on an always-dark sign-in screen). If the app's own stylesheet sets the same variables on that element with higher specificity (a scoped style on its sign-in page, say), the app's value wins there; profile authors check that. **Pins** keep a screen on fixed contexts. On QML and Compose the app applies the pin to its `screen`. On the web a pin needs a `selector`, since a screen id is nothing a page can select. IceRom's sign-in screen is always dark, so its pin is `{"screen": "login", "selector": ".r-v2-auth", "contexts": {"scheme": "dark"}}`. `targets` narrows a pin to some of the targets the profile writes.
 
+**A pin's `values`** (0.2) name an app token for one of its targets: `"values": {"--r-color-bg-elevated": "app.icerom.color.signin-field"}`.
+
+- A pack may set that token per mode, and it follows the app's active contexts, not the pinned ones. Where the pack doesn't set it, the target takes the pinned context's value.
+- The token must be in `appTokens` and have the type the target takes, and the target must be in the pin's `targets`. The token needs no targets of its own, and its `fallback` isn't used here.
+- The fit report has a `region` item naming the token when a pack uses it.
+
 ## Fixed pairs
 
-`{role, against, layer, min?, where, when?}` says a colour role is drawn against `against`, an opaque colour the pack can't change.
+`{role, against, layer, min?, where, when?, screen?, target?}` says a colour role is drawn against `against`, an opaque colour the pack can't change.
 
 - **`against`** is opaque `#rrggbb`. Alpha (`#rrggbbaa`) is refused with a message saying so: give the colour the app's translucent one makes on its usual background.
 - **`layer`** says which is on top. With `role-on-top` (text in a pack colour on an app's own bar), a translucent role is composited over the fixed colour. With `fixed-on-top` (hard-coded white text on a pack's accent), a translucent role is first composited over the variant's `color.background`.
 - **`min`** is 4.5 for text (the default), and 3 for large text, focus indicators and other non-text parts.
+- **`screen`** says the pair is drawn on a pinned screen. The role is then checked with what the pin draws there: the pinned context's value, or the pin's app token when the pack sets it. `target` names which of the role's targets the app draws it with; without it, each is checked.
 - **`when`** is the app state the pair is drawn in. The variants checked are the ones the receiver would show then. A context the pack doesn't define falls back to the pack's default (R4.1), so a dark-only pack is checked against a pair drawn in light mode. A state the app can't be in (a `fixed` modifier at another context) checks nothing.
 
 Rule `contrast-app` checks every pair in every variant the app can show. It is a warning while a pack is being written, and an error once it is submitted, published or built in (as `preview-layout`; owner's veto open).
@@ -125,7 +132,7 @@ Layer 4 of the receiver's layer order (R4), after the variant and overlay, befor
 
 - each role group is `applied`, `adapted` (only some of its roles drawn) or `declined` (none drawn);
 - each pack modifier gets a `context` item;
-- each `partial` entry gets a `region` item;
+- each `partial` entry gets a `region` item, and so does a pin whose app token the pack sets;
 - the fixed pairs give `findings`.
 
 ## Checker rules

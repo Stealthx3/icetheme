@@ -143,6 +143,7 @@
           "screen": { "type": "string", "description": "A screen id from `screens`" },
           "selector": { "$ref": "#/$defs/selector", "description": "Web: the element the pin covers; the receiver writes the pinned variant's values under it. A web pin needs one" },
           "targets": { "type": "array", "items": { "$ref": "#/$defs/targetName" }, "description": "Only these targets are pinned (default: every target); each must be a target the profile writes" },
+          "values": { "type": "object", "minProperties": 1, "propertyNames": { "$ref": "#/$defs/targetName" }, "additionalProperties": { "type": "string", "pattern": "^app\\.[a-z0-9-]+\\.[a-z0-9.-]+$" }, "description": "Target → an app token from `appTokens` that gives its value here, such as `{\"--r-color-bg-elevated\": \"app.icerom.color.signin-field\"}`. The token follows the active contexts, not the pinned ones, so a pack may set it per mode. When the pack doesn't set it, the target takes the pinned context's value, as without `values`. Each target must be in `targets`, and the token of the type the target takes" },
           "contexts": { "$ref": "#/$defs/contextMap", "description": "Modifier → the context used, such as `{\"scheme\": \"dark\"}`. `motion` can only be `reduced`" },
           "why": { "type": "string" }
         },
@@ -166,6 +167,8 @@
           "layer": { "enum": ["role-on-top", "fixed-on-top"], "description": "Which is drawn on top: the role over the fixed colour (text in a pack colour on an app bar), or the fixed colour over the role (hard-coded white text on a pack's accent). A translucent role on top is composited over the fixed colour; a translucent role underneath is first composited over the variant's `color.background`" },
           "min": { "type": "number", "minimum": 1, "maximum": 21, "default": 4.5, "description": "The contrast the pair needs: 4.5 for text; 3 for large text, focus indicators and other non-text parts" },
           "where": { "type": "string", "description": "Where the pair is drawn, in words" },
+          "screen": { "type": "string", "description": "The `screen` of a pin, when the pair is drawn there: the role is then checked with the values the pin gives its targets, `values` included" },
+          "target": { "$ref": "#/$defs/targetName", "description": "With `screen`: the one of the role's targets the app draws the pair with (default: each of them)" },
           "when": { "$ref": "#/$defs/contextMap", "description": "Only when the app is in these contexts, such as `{\"scheme\": \"light\"}`. The variant checked is the one the receiver would pick then (R4.1: a context the pack doesn't define falls back to the pack's default)" }
         },
         "additionalProperties": false

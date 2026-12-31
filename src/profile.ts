@@ -189,6 +189,13 @@ export function validateProfile(profile: any): ProfileProblem[] {
     if (p.screen && !(profile.screens ?? []).includes(p.screen)) bad(`pin names screen ${p.screen}, which is not in screens`, `/pins/${i}/screen`);
     if (p.selector && !web) bad('a pin selector is web only', `/pins/${i}/selector`);
     for (const t of p.targets ?? []) if (!written.has(t)) bad(`pin target ${t} is not a target the profile writes`, `/pins/${i}/targets`);
+    for (const [t, token] of Object.entries<string>(p.values ?? {})) { // exchange row 17
+      const at = `/pins/${i}/values/${t}`, writer = targets.find((x) => x.name === t), declared = profile.appTokens?.find((a: any) => a.path === token);
+      if (!(p.targets ?? []).includes(t)) bad(`pin value for ${t}, which is not in the pin's targets`, at);
+      if (!declared) bad(`pin value ${token} is not in appTokens`, at);
+      const type = writer && (writer.kind === 'derive' ? 'color' : writer.kind === 'alias' ? roleType.get(roles.roles.find((r) => `${prefix}${r.id.replace(/\./g, '-')}` === profile.aliases[t])?.id ?? '') : roleType.get(writer.from) ?? profile.appTokens?.find((a: any) => a.path === writer.from)?.type);
+      if (declared && type && declared.type !== type) bad(`${t} takes a ${type}, not the ${declared.type} ${token}`, at);
+    }
     for (const [m, c] of Object.entries<string>(p.contexts)) {
       contextOk(m, c, `/pins/${i}/contexts/${m}`);
       if (m === 'motion' && c !== 'reduced') bad(`a pin can only fix motion at reduced, not ${c}: every screen follows the user's reduced-motion setting (R6)`, `/pins/${i}/contexts/motion`);
@@ -200,6 +207,9 @@ export function validateProfile(profile: any): ProfileProblem[] {
   }
   (profile.fixedPairs ?? []).forEach((p: any, i: number) => {
     if (roleType.get(p.role) !== 'color') bad(`fixed pair role ${p.role} is not a colour role`, `/fixedPairs/${i}/role`);
+    if (p.screen && !(profile.pins ?? []).some((x: any) => x.screen === p.screen)) bad(`fixed pair names screen ${p.screen}, which no pin covers`, `/fixedPairs/${i}/screen`);
+    if (p.target && !p.screen) bad(`fixed pair target ${p.target} needs a screen`, `/fixedPairs/${i}/target`);
+    if (p.target && !targets.some((t) => t.name === p.target && t.from === p.role)) bad(`fixed pair target ${p.target} is not a target of ${p.role}`, `/fixedPairs/${i}/target`);
     if (p.against.length === 9) bad(`alpha isn't supported in \`against\` (${p.against}): give the opaque colour the app's translucent one makes on its usual background`, `/fixedPairs/${i}/against`);
     for (const [m, c] of Object.entries<string>(p.when ?? {})) contextOk(m, c, `/fixedPairs/${i}/when/${m}`);
   });

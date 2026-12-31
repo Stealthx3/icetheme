@@ -24,6 +24,8 @@ export interface Block {
   scopes: number[];           // for each selector, the index of the scope it came from
   media: string[][];          // nested @media: one group per modifier, any query in a group matches
   targets?: string[];         // a pin's targets, when it names some; the user's overridden targets
+  without?: string[];         // a pin's: the targets the user overrides, which it leaves out (R4.5)
+  values?: Record<string, string>; // a pin's: target → the app token that gives its value here, instead of its usual source (exchange row 17)
 }
 export interface Scope { template: string; for?: string[] }
 type Part = [string, string];
@@ -152,10 +154,25 @@ export function blockPlan(doc: any, profile: any, receiver: ReceiverLike = 'web'
     };
     const pinned = (m: string) => pin.contexts?.[m] !== undefined;
     const fixed = Object.fromEntries(mods.filter(([m]) => pinned(m)).map(([m, def]) => [m, def.contexts.includes(pin.contexts[m]) ? pin.contexts[m] : def.default]));
-    for (const v of [{ parts: [] as Part[] }, ...variants.filter((x) => !x.parts.some(([m]) => pinned(m)))]) {
-      const key = keyOf({ ...base, ...Object.fromEntries(v.parts), ...fixed });
+    const all = [{ parts: [] as Part[] }, ...variants];
+    const keysOf = (v: { parts: Part[] }) => { const ctx = { ...base, ...Object.fromEntries(v.parts) }; return { active: keyOf(ctx), pinnedKey: keyOf({ ...ctx, ...fixed }) }; };
+    const sets = (key: string, token: string) => token in (doc.variants?.[key] ?? {}) || token in (doc.overlays?.web?.[key] ?? {});
+    // targets that take an app token here, when the pack sets it anywhere the app can be: they follow the active contexts
+    const own = Object.entries<string>(pin.values ?? {}).filter(([t, token]) => !userTargets?.includes(t) && all.some((v) => sets(keysOf(v).active, token)));
+    const without = userTargets?.length ? { without: userTargets } : {};
+    const targets: string[] | undefined = pin.targets?.filter((t: string) => !userTargets?.includes(t) && !own.some(([o]) => o === t));
+    if (!targets || targets.length) for (const v of all.filter((x) => !x.parts.some(([m]) => pinned(m)))) {
+      const { pinnedKey: key } = keysOf(v);
       if (!(key in (doc.variants ?? {}))) continue;
-      for (const p of places(v.parts)) blocks.push({ kind: 'pin', key, ...under(p), ...(pin.targets ? { targets: pin.targets } : {}) });
+      for (const p of places(v.parts)) blocks.push({ kind: 'pin', key, ...under(p), ...(targets ? { targets } : without) });
+    }
+    for (const v of own.length ? all : []) {
+      const { active, pinnedKey } = keysOf(v);
+      const has = own.filter(([, token]) => sets(active, token)), not = own.filter(([, token]) => !sets(active, token)).map(([t]) => t);
+      for (const p of places(v.parts)) {
+        if (has.length) blocks.push({ kind: 'pin', key: active, ...under(p), targets: has.map(([t]) => t), values: Object.fromEntries(has) });
+        if (not.length && pinnedKey in (doc.variants ?? {})) blocks.push({ kind: 'pin', key: pinnedKey, ...under(p), targets: not });
+      }
     }
   }
   return blocks;

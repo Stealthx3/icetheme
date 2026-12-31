@@ -196,6 +196,41 @@ test('third reading of #7: a pin reaches the scope elements inside it, even with
   for (const re of [/ main #app \.theme--light$/, / #app main \.theme--light$/, / main\.theme--light$/, / main#app \.theme--light$/]) assert.ok(all.some((s) => re.test(s)), String(re));
 });
 
+test('row 17: a pin\'s app token follows the mode wherever the pack sets it, the pinned value stands in elsewhere, and the user wins', () => {
+  const T = '--r-color-bg-elevated', P = 'app.icerom.color.signin-field';
+  const p = { ...profile, pins: [{ screen: 'login', selector: '.pinned', contexts: { scheme: 'dark' }, targets: [T, '--r-color-bg'], values: { [T]: P }, why: 'test' }] };
+  const setIn = (keys: (k: string) => boolean) => changed(glacier, (d) => { for (const k of Object.keys(d.variants)) if (keys(k)) d.variants[k][P] = d.variants[k]['color.surface.raised']; });
+  const writes = (plan: ReturnType<typeof blockPlan>, t: string) => plan.filter((b) => (!b.targets || b.targets.includes(t)) && !b.without?.includes(t));
+  let states = 0;
+  for (const [name, sets] of Object.entries({ everywhere: () => true, 'in light only': (k: string) => k.includes('scheme=light'), nowhere: () => false })) {
+    const doc = setIn(sets), plan = blockPlan(doc, p, web), own = blockPlan(doc, p, web, [T]);
+    assertSpecificity(plan);
+    for (const sch of ['dark', 'light']) for (const contrast of [false, true]) for (const scope of profile.web.scopes) {
+      const t: string = scope.template ?? scope, media = contrast ? ['(prefers-contrast: more)'] : [];
+      const chain = t.replace('&', profile.contexts.scheme.values[sch].condition).replace('{scheme}', sch).split(' ').map(element);
+      chain[0].attrs = { 'data-ice-pack': 'x', 'data-ice-context-scheme': sch };
+      const key = (s: string) => [s === 'light' ? 'scheme=light' : '', contrast ? 'preset=high-contrast' : ''].filter(Boolean).join(',') || 'default';
+      const rest = t.replace('&', '').replace('{scheme}', sch).split(' ').slice(1).map(element);
+      for (const c of [[...chain, element('.pinned')], ...(rest.length ? [[chain[0], element('.pinned'), ...rest]] : [])]) {
+        const at = `${name}; ${sch}, contrast ${contrast}, ${t}`, token = sets(key(sch));
+        const w = winner(writes(plan, T), c, media);
+        assert.deepEqual([w?.kind, w?.key, w?.values?.[T]], ['pin', token ? key(sch) : key('dark'), token ? P : undefined], at);
+        const other = winner(writes(plan, '--r-color-bg'), c, media);
+        assert.deepEqual([other?.kind, other?.key, other?.values], ['pin', key('dark'), undefined], `${at}: the pin's other target`);
+        // the user's own choice of that target: no pin writes it, there or anywhere
+        const user = winner(writes(own, T), c, media);
+        assert.ok(user === undefined || user.kind === 'user', at);
+        assert.ok(!writes(own, T).some((b) => b.kind === 'pin') && writes(own, '--r-color-bg').some((b) => b.kind === 'pin'));
+        states++;
+      }
+    }
+  }
+  assert.ok(states >= 48, `${states}`);
+  // a pin without a target list leaves the user's targets out by name
+  const all = blockPlan(glacier, { ...profile, pins: [{ selector: '.pinned', contexts: { scheme: 'dark' }, why: 'test' }] }, web, [T]);
+  assert.ok(all.filter((b) => b.kind === 'pin').every((b) => b.without?.includes(T)));
+});
+
 test('a receiver that reads no platform setting writes no platform-selected variant', () => {
   assert.ok(!blockPlan(glacier, profile, { ...web, platformSettings: {} }).some((b) => b.key.includes('preset=high-contrast') && b.kind === 'variant'));
 });

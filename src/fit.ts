@@ -7,7 +7,7 @@ import path from 'node:path';
 import { packHash, sha256 } from './hash.ts';
 import { validate, compiledSchemaFor, SPEC_VERSION, SPEC_MINORS, roles, registry, vocabulary, trustAtLeast, capabilitiesOf, policy, ruleById, type Trust, type State } from './spec.ts';
 import { contrast, composite, type Color } from './color.ts';
-import { PLATFORM_SETTINGS } from './profile.ts';
+import { PLATFORM_SETTINGS, targetsOf } from './profile.ts';
 import { fontListsIn, faceFor, familySet, isGeneric } from './check/index.ts';
 import { strictJsonBytes } from './json.ts';
 
@@ -157,6 +157,33 @@ export function variantsWhen(doc: any, profile: any, receiver: ReceiverLike, whe
   return [...new Set(combos.map((ctx) => keyOf(doc, ctx)))].filter((k) => k in (doc.variants ?? {}));
 }
 
+/**
+ * What a fixed pair's role is drawn with while the app shows variant `key`: the role itself, or, on a pinned screen, for
+ * each of the role's targets: the pin's app token when the pack sets it (exchange row 17), the pinned context's value,
+ * or the active one for a target the pin leaves alone.
+ */
+function drawnAs(doc: any, profile: any, receiver: string, pair: any, key: string): { key: string; tokens: Record<string, any>; path: string }[] {
+  const at = (k: string, path: string) => ({ key: k, tokens: { ...doc.variants[k], ...(doc.overlays?.[receiver]?.[k] ?? {}) }, path });
+  const pins = pair.screen ? (profile.pins ?? []).filter((p: any) => p.screen === pair.screen) : [];
+  if (!pins.length) return [at(key, pair.role)];
+  const active = Object.fromEntries(key === 'default' ? [] : key.split(',').map((p) => p.split('=')));
+  const names: string[] = pair.target ? [pair.target] : targetsOf(profile).filter((t) => t.from === pair.role).map((t) => t.name);
+  const out = new Map<string, ReturnType<typeof at>>();
+  for (const name of names.length ? names : [null]) {
+    let drawn = at(key, pair.role);
+    for (const pin of pins) { // written in order, so the last pin that names the target wins
+      if (pin.targets && !(name !== null && pin.targets.includes(name))) continue;
+      const token = name === null ? undefined : pin.values?.[name];
+      const fixed = Object.fromEntries(Object.entries<string>(pin.contexts).filter(([m]) => doc.modifiers?.[m]).map(([m, c]) => [m, doc.modifiers[m].contexts.includes(c) ? c : doc.modifiers[m].default]));
+      const pinnedKey = keyOf(doc, { ...active, ...fixed });
+      if (token && token in at(key, token).tokens) drawn = at(key, token);
+      else if (pinnedKey in doc.variants) drawn = at(pinnedKey, pair.role);
+    }
+    out.set(`${drawn.key} ${drawn.path}`, drawn);
+  }
+  return [...out.values()];
+}
+
 /** Rule `contrast-app`: each fixed pair the profile declares, in every variant the app can show then (G15). */
 export function fixedPairFindings(doc: any, receiverLike: ReceiverLike, profile: any, state: State = 'draft'): FitFinding[] {
   const receiver = decl(receiverLike).id;
@@ -165,9 +192,8 @@ export function fixedPairFindings(doc: any, receiverLike: ReceiverLike, profile:
   const hex = (h: string): Color => ({ colorSpace: 'srgb', components: [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as [number, number, number] });
   (profile?.fixedPairs ?? []).forEach((pair: any, i: number) => {
     const min = pair.min ?? 4.5, fixed = hex(pair.against);
-    for (const key of variantsWhen(doc, profile, receiverLike, pair.when)) {
-      const tokens = { ...doc.variants[key], ...(doc.overlays?.[receiver]?.[key] ?? {}) };
-      const tok = tokens[pair.role];
+    for (const { key, tokens, path } of variantsWhen(doc, profile, receiverLike, pair.when).flatMap((k) => drawnAs(doc, profile, receiver, pair, k))) {
+      const tok = tokens[path];
       if (tok?.type !== 'color') continue;
       const role = tok.value as Color;
       let ratio: number;
@@ -179,12 +205,12 @@ export function fixedPairFindings(doc: any, receiverLike: ReceiverLike, profile:
       }
       if (ratio + 1e-9 < min) out.push({
         rule: 'contrast-app', severity: rule.severity[state],
-        message: `${profile.app}: ${pair.layer === 'role-on-top' ? `${pair.role} on ${pair.against.toLowerCase()}` : `${pair.against.toLowerCase()} on ${pair.role}`} (${pair.where}) is ${ratio.toFixed(2)}:1 in variant ${key}; it needs ${min}:1`,
+        message: `${profile.app}: ${pair.layer === 'role-on-top' ? `${pair.role} on ${pair.against.toLowerCase()}` : `${pair.against.toLowerCase()} on ${pair.role}`} (${pair.where}${path === pair.role ? '' : `, drawn there from ${path}`}) is ${ratio.toFixed(2)}:1 in variant ${key}; it needs ${min}:1`,
         path: `profile/fixedPairs/${i}`, fix: rule.fix,
       });
     }
   });
-  return out;
+  return out.filter((f, i) => out.findIndex((x) => x.message === f.message && x.path === f.path) === i); // on a pinned screen several variants draw the same
 }
 
 export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<string, any> {
@@ -341,6 +367,11 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
       if (!reads[rid]?.includes(k)) { items.push({ kind: 'extension', id: a.path, status: 'declined', why: `the ${rid} receiver does not read ${k} extensions`, ...(extFamily[k] ? { family: extFamily[k] } : {}) }); continue; }
       if (extFamily[k]) push('extension', a.path, extFamily[k]);
       else items.push({ kind: 'extension', id: a.path, status: 'applied' });
+    }
+    // a pin that draws a target from an app token the pack sets (exchange row 17)
+    for (const pin of profile?.pins ?? []) {
+      const used = Object.entries<string>(pin.values ?? {}).filter(([, token]) => Object.keys(doc.variants ?? {}).some((k) => token in doc.variants[k] || token in (doc.overlays?.[rid]?.[k] ?? {})));
+      if (used.length) items.push({ kind: 'region', id: pin.screen ?? pin.selector, status: 'applied', how: used.map(([t, token]) => `${t} from ${token}`).join(', ') });
     }
     // a preference whose modifier the app picks itself is honoured there, not on a pack page (G4)
     for (const p of doc.preferences ?? []) {

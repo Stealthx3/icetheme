@@ -16,6 +16,7 @@ import { fitReport, fitGotWorse, verifyCompiled } from '../src/fit.ts';
 import { validateProfile, profileCheck, readCatalog } from '../src/profile.ts';
 import { cssName, documentValues } from '../src/webplan.ts';
 import { ROOT, registry } from '../src/spec.ts';
+import { packHash } from '../src/hash.ts';
 
 const read = (rel: string) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
 const profile = read('spec/examples/app-profile.icerom.json');
@@ -270,7 +271,7 @@ test('icetheme fit applies the compiled pack\'s size limit before reading it', (
 
 test('motion can be fixed or pinned only at reduced (R6)', () => {
   const fixed = (value: string) => errors({ ...profile, contexts: { ...profile.contexts, motion: { source: 'fixed', value } } });
-  const pinned = (value: string) => errors({ ...profile, pins: [{ selector: '.x', contexts: { motion: value }, why: 'test' }] });
+  const pinned = (value: string) => errors({ ...profile, pins: [{ screen: 'login', selector: '.x', contexts: { motion: value }, why: 'test' }] });
   assert.equal(fixed('reduced') + pinned('reduced'), '');
   for (const v of ['full', 'low']) { assert.match(fixed(v), /only be fixed at reduced/); assert.match(pinned(v), /only fix motion at reduced/); }
 });
@@ -361,4 +362,39 @@ test('triggers, animation hooks, effect parameters and the pack id hold no free 
     assert.ok(verifyCompiled(d).some((p) => p.rule === 'schema'), String(fn));
   }
   assert.notEqual(errors({ ...profile, animationHooks: [evil] }), '');
+});
+
+// ---- row 17: a pin takes an app token's value ----
+
+test('row 17: a pin\'s token is declared, of the target\'s type, for a target the pin lists', () => {
+  const T = '--r-color-bg-elevated', P = 'app.icerom.color.signin-field', pin = profile.pins[0];
+  assert.equal(errors(profile), '');
+  assert.equal(pin.values[T], P);
+  const values = (v: any, more: any = {}) => errors({ ...profile, pins: [{ ...pin, values: v, ...more }] });
+  assert.match(values({ [T]: 'app.icerom.color.nope' }), /not in appTokens/);
+  assert.match(values({ [T]: 'app.icerom.font.mono' }), /takes a color, not the fontFamily/);
+  assert.match(values({ '--r-color-fg': P }), /not in the pin's targets/);
+  assert.match(values({ [T]: P }, { targets: undefined }).replace(/^$/, 'none'), /not in the pin's targets/);
+  assert.match(errors({ ...profile, fixedPairs: [{ ...profile.fixedPairs[0], screen: 'home' }] }), /no pin covers/);
+  const pair = (more: any) => errors({ ...profile, fixedPairs: [{ ...profile.fixedPairs[0], ...more }] });
+  assert.match(pair({ target: '--r-color-fg' }), /not a target of color\.surface\.raised/);
+  assert.match(pair({ screen: undefined }), /needs a screen/);
+});
+
+test('row 17: the fit report says when a pack uses it, and the fixed pairs are checked with what is drawn there', () => {
+  const T = '--r-color-bg-elevated', P = 'app.icerom.color.signin-field';
+  const glacier = compile(directorySource(path.join(ROOT, 'packs/glacier')), { state: 'draft', trust: 'untrusted', audio: false }).compiled as any;
+  const white = { type: 'color', value: rgba(255, 255, 255) };
+  const report = (fn: (d: any) => void, p: any = profile) => { const d = structuredClone(glacier); fn(d); d.hash = packHash(d); return fitReport(d, web, { profile: p, trust: 'untrusted' }); };
+  const field = (r: any) => (r.findings ?? []).filter((f: any) => /fields/.test(f.message)).map((f: any) => f.message);
+  const region = (r: any) => r.items.find((i: any) => i.kind === 'region' && i.id === 'login');
+  // Glacier's light raised surface is white, but the pin keeps the fields dark
+  const plain = report(() => {});
+  assert.deepEqual([field(plain), region(plain)], [[], undefined]);
+  // without the pair's screen the same colours fail, so the pin is what counts
+  assert.ok(field(report(() => {}, { ...profile, fixedPairs: profile.fixedPairs.map(({ screen, target, ...x }: any) => x) })).length > 0);
+  // a pack that sets the token white in light mode only
+  const used = report((d) => { for (const k of Object.keys(d.variants)) d.variants[k][P] = k.includes('scheme=light') ? white : d.variants.default['color.surface.raised']; });
+  assert.deepEqual([region(used).status, region(used).how], ['applied', `${T} from ${P}`]);
+  assert.ok(field(used).length > 0 && field(used).every((m: string) => /drawn there from app\.icerom\.color\.signin-field\) is 1\.00:1 in variant scheme=light/.test(m)), field(used).join('\n'));
 });
