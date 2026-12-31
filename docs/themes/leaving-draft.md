@@ -6,15 +6,17 @@ A pack leaves draft when three things are done: the checker accepts it as submit
 
 **Contrast fixes happen in the app, not in the pack.** The packs reproduce what each app draws today, so the app's colours change first and the pack is converted again from that commit.
 
-| Pack | The checker, as submitted | Fix in the app first | On screen |
+| Pack | The checker, as submitted | Who acts next | What proves it's done |
 | --- | --- | --- | --- |
-| Glacier | passes, also as published | nothing | no app theme to compare with |
-| IceRom: Signal | passes | nothing | to do |
-| IceRom: High Contrast Dark, High Contrast Light | pass | classic screens (A), then convert again; sign-in text (D) | to do, both screen sets |
-| IceRom: default, Aurora, Phosphor, Cabinet, Ember, Neon, Carbon | 4 errors each: the light status colours | stock status colours (B) | to do |
-| IceRom: Handheld | the same 4 errors, lower values | its own light colours (C) | to do |
-| IceFin: Plaza | 5 contrast and 16 loudness errors | colours (E), music (F) | to do |
-| IceBreaker: default | 4 contrast errors | colours (G) | to do, desktop and Android |
+| Glacier | passes, also as published | **Theme thread:** nothing before the freeze | `test/packs.test.ts` checks it as `published`. No app theme to compare it with |
+| IceRom: Signal | passes | **Theme thread:** the screen comparison | the comparison (below) |
+| IceRom: High Contrast Dark, High Contrast Light | pass | **Owner:** the fix release (A). Then **IceRom:** merge it, and the sign-in text (D). Then **theme thread:** convert again | both packs convert from IceRom's commit with `AHEAD` removed and every value equal; the comparison, on both screen sets |
+| IceRom: default, Aurora, Phosphor, Cabinet, Ember, Neon, Carbon | 4 errors each: the light status colours | **IceRom:** stock status colours (B). Then **theme thread:** convert all seven again | 0 errors as submitted; the comparison |
+| IceRom: Handheld | the same 4 errors, lower values | **IceRom:** Handheld's own light colours (C). Then **theme thread:** convert again | 0 errors as submitted, muted text at 4.5:1 and the focus ring at 3:1 on every ground; the comparison |
+| IceFin: Plaza | 5 contrast and 16 loudness errors | **IceFin:** colours (E) and music (F). Then **theme thread:** convert again | 0 errors as submitted, audio included; the comparison |
+| IceBreaker: default | 4 contrast errors | **IceBreaker:** colours (G), after its v3.5.0 merge. Then **theme thread:** convert again | 0 errors as submitted; the comparison on desktop and Android |
+
+The owner also sees the new colours of B, C, E and G before they ship (last section). After every new conversion, `npm test` compares the pack with the app's values at the new commit.
 
 **Signal is closest:** it needs only the screen comparison.
 
@@ -80,9 +82,9 @@ White is hard-coded in many places, so it goes with the G14 work after the v3.5.
 
 Every pack was compared by values, against the app's source. No one has yet seen one drawn. That needs, in this order:
 
-1. The web receiver for IceRom and Plaza, the Compose receiver for IceBreaker, and a test build of each app that uses it.
-2. A lab guest per app, and a slot from the coordinating session.
-3. Each app's main screens side by side, app theme against pack, in both modes. For IceRom also sign-in in light mode and the classic screens; for IceBreaker a picked accent, and Android, where the computed colours may round differently.
+1. **Receiver thread and the apps:** the web receiver for IceRom and Plaza, the Compose receiver for IceBreaker, and a test build of each app that uses it.
+2. **Coordinating session:** a slot for one lab guest per app.
+3. **Theme thread:** each app's main screens side by side, app theme against pack, in both modes. It's done when the pictures match, or each difference is a row in `docs/exchange/LOG.md`. For IceRom also sign-in in light mode and the classic screens; for IceBreaker a picked accent, and Android, where the computed colours may round differently.
 
 Signal and Plaza are good first ones: Signal needs nothing else, and Plaza uses the most of the format.
 
