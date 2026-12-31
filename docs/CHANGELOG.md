@@ -11,6 +11,19 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
   - **Rule `contrast-app`.**
   - **Commands:** `icetheme fit` validates the profile and takes `--state`; new `icetheme profile-check`.
   - **Example profile:** rewritten for IceRom 5.4.1 and checked against its names.
+  - **Review of #3 (coordinator's rulings, owner's veto open):**
+    - the web receiver always writes an unconditional default block, and contexts override it;
+    - precedence is kept values, then pins, then contexts, then the default block, with one entry per target;
+    - every string that reaches CSS is restricted, in profiles and in compiled packs' modifiers;
+    - scopes must tell contexts apart;
+    - fixed pairs gain `layer`, and `when` resolves as the receiver would;
+    - `partial` gains `when`;
+    - `part` on a shadow list takes the first layer;
+    - platform settings come from the vocabulary's new `platformSettings`.
+  - **Changed for 0.1 profiles.** They still validate, except one that writes a target twice (a role and an alias for the same name). But they behave differently:
+    - an empty target list now means "not drawn";
+    - reports gain `context` and `region` items;
+    - names and ids a profile can't resolve, and `fit` with an invalid profile, a profile for another receiver or malformed JSON, exit with status 2.
 - The Phase 3 spike (`spike/`), the Phase 0 baselines and the gap list; GitHub CI.
 - The `icetheme` compiler (Phase 2): pack folders and `.icetheme` archives, DTCG token resolution with the shared roles' fallbacks and derivations, resolver variants and per-receiver overlays, compiled packs hashed over RFC 8785 canonical JSON, the policy checker with rule ids (new: `variants`, `integrity`), EBU R 128 loudness, WOFF2 font conversion, fit reports, `verify`, the layout preview generator, Kotlin and C++ types (`generated/`), and `npm test` / `npm run exit-test`.
 - The Glacier pack (`packs/glacier/`), eight more hostile samples, two compiled-pack fixtures, and sounds and a CC0 test font in the full sample.

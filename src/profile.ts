@@ -4,7 +4,7 @@
 import { validate, roles, registry, vocabulary } from './spec.ts';
 
 export interface ProfileProblem { rule: 'schema' | 'target'; message: string; path?: string }
-export interface Target { name: string; part?: string; format?: string; from: string; path: string }
+export interface Target { name: string; part?: string; format?: string; from: string; path: string; kind: 'role' | 'appToken' | 'derive' | 'alias' }
 
 const COMPOSITE_PARTS: Record<string, string[]> = {
   typography: ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing'],
@@ -16,61 +16,139 @@ const ids = (list: { id: string }[]) => new Set(list.map((x) => x.id));
 const SLOTS = ids(vocabulary.slots), SOUNDS = ids(vocabulary.soundEvents), OPTIONS = ids(vocabulary.componentOptions), PRESETS = ids(vocabulary.layoutPresets);
 const MODIFIERS = new Set(Object.keys(vocabulary.modifiers));
 const FAMILIES = new Set(registry.families.map((f) => f.id));
+export const PLATFORM_SETTINGS: any[] = vocabulary.platformSettings ?? [];
 
 const asTarget = (t: any): { name: string; part?: string; format?: string } => (typeof t === 'string' ? { name: t } : t);
 
-/** Every target the profile writes, with the role, app token or derivation it comes from. */
+/** Every target the profile writes, with the role, app token, derivation or alias it comes from. */
 export function targetsOf(profile: any): Target[] {
   const out: Target[] = [];
-  for (const [role, list] of Object.entries<any[]>(profile.roles ?? {})) list.forEach((t, i) => out.push({ ...asTarget(t), from: role, path: `/roles/${role}/${i}` }));
-  (profile.appTokens ?? []).forEach((a: any, j: number) => (a.targets ?? []).forEach((t: any, i: number) => out.push({ ...asTarget(t), from: a.path, path: `/appTokens/${j}/targets/${i}` })));
-  (profile.derive ?? []).forEach((d: any, j: number) => out.push({ ...asTarget(d.target), from: `derive ${j}`, path: `/derive/${j}/target` }));
+  for (const [role, list] of Object.entries<any[]>(profile.roles ?? {})) list.forEach((t, i) => out.push({ ...asTarget(t), from: role, path: `/roles/${role}/${i}`, kind: 'role' }));
+  (profile.appTokens ?? []).forEach((a: any, j: number) => (a.targets ?? []).forEach((t: any, i: number) => out.push({ ...asTarget(t), from: a.path, path: `/appTokens/${j}/targets/${i}`, kind: 'appToken' })));
+  (profile.derive ?? []).forEach((d: any, j: number) => out.push({ ...asTarget(d.target), from: `derive ${j}`, path: `/derive/${j}/target`, kind: 'derive' }));
+  for (const alias of Object.keys(profile.aliases ?? {})) out.push({ name: alias, from: `alias of ${profile.aliases[alias]}`, path: `/aliases/${alias}`, kind: 'alias' });
   return out;
 }
 
-/** The schema, then what the schema can't say: every id the profile names exists in the spec. Empty when valid. */
+/** The contexts a profile may name for a modifier: the vocabulary's, or any for an open or app modifier. */
+function knownContexts(m: string): Set<string> | null {
+  const v = vocabulary.modifiers[m];
+  return v && !v.open ? new Set<string>(v.contexts) : null;
+}
+
+/** The role ids a fallback or derivation names. */
+const rolesIn = (f: any): string[] => (f ? ['role', 'of', 'toward', 'base', 'against'].map((k) => f[k]).filter((x) => typeof x === 'string') : []);
+
+/** The schema, then what the schema can't say: every id and name the profile uses exists. Empty when valid. */
 export function validateProfile(profile: any): ProfileProblem[] {
+  if (profile === null || typeof profile !== 'object' || Array.isArray(profile)) return [{ rule: 'schema', message: 'an app profile is a JSON object' }];
   const errors = validate('app-profile.schema.json', profile);
   if (errors.length) return errors.slice(0, 20).map((message) => ({ rule: 'schema', message }));
   const out: ProfileProblem[] = [];
   const bad = (message: string, path?: string) => out.push({ rule: 'schema', message, ...(path ? { path } : {}) });
   const app: string = profile.app;
+  const web = profile.receiver === 'web';
   const own = (id: string) => id.startsWith(`app.${app}.`);
+  const modifierOk = (m: string) => MODIFIERS.has(m) || own(m);
+  /** A modifier name and, when the vocabulary closes its list, the context. */
+  const contextOk = (m: string, c: string, path: string) => {
+    if (!modifierOk(m)) { bad(`unknown modifier ${m}`, path); return; }
+    const known = knownContexts(m);
+    if (known && !known.has(c)) bad(`unknown context ${c} for ${m} (${[...known].join(', ')})`, path);
+  };
   if (!vocabulary.apps.includes(app)) bad(`unknown app ${app} (vocabulary: ${vocabulary.apps.join(', ')})`, '/app');
   for (const role of Object.keys(profile.roles)) if (!roleType.has(role)) bad(`unknown role ${role}`, `/roles/${role}`);
-  for (const t of targetsOf(profile)) {
+
+  // targets: parts fit their token types; channel formats need colours; one entry per name (ruling 6)
+  const targets = targetsOf(profile);
+  const writers = new Map<string, string>();
+  for (const t of targets) {
     const type = roleType.get(t.from) ?? profile.appTokens?.find((a: any) => a.path === t.from)?.type;
     if (t.part && type && !(COMPOSITE_PARTS[type] ?? []).includes(t.part)) bad(`${t.name}: a ${type} has no part ${t.part}`, t.path);
     if (t.format && t.format !== 'value' && type && type !== 'color' && !(type === 'shadow' && t.part === 'color')) bad(`${t.name}: format ${t.format} needs a colour`, t.path);
+    if (t.format && t.format !== 'value' && !type) bad(`${t.name}: format ${t.format} on a derived value; a derivation is written as the receiver's usual form`, t.path);
+    if (web && !t.name.startsWith('--')) bad(`${t.name}: a web target is a CSS custom property (--name)`, t.path);
+    if (writers.has(t.name)) bad(`${t.name} is written by both ${writers.get(t.name)} and ${t.path}; one entry per target`, t.path);
+    else writers.set(t.name, t.path);
   }
-  for (const a of profile.appTokens ?? []) if (!own(a.path)) bad(`app token ${a.path} is outside app.${app}.`, '/appTokens');
+  const prefix = profile.targetPrefix ?? '--ice-';
+  for (const [alias, to] of Object.entries<string>(profile.aliases ?? {})) {
+    const role = to.startsWith(prefix) ? to.slice(prefix.length) : null;
+    if (!web) bad('`aliases` are web only', `/aliases/${alias}`);
+    else if (!role || !roles.roles.some((r) => r.id.replace(/\./g, '-') === role)) bad(`alias ${alias} points at ${to}, which is not a role's ${prefix} name`, `/aliases/${alias}`);
+  }
+
+  // ids: app tokens, fallbacks, derivations, slots, sounds, options, presets, families
+  (profile.appTokens ?? []).forEach((a: any, j: number) => {
+    if (!own(a.path)) bad(`app token ${a.path} is outside app.${app}.`, `/appTokens/${j}/path`);
+    for (const r of rolesIn(a.fallback)) if (!roleType.has(r)) bad(`unknown role ${r} in ${a.path}'s fallback`, `/appTokens/${j}/fallback`);
+  });
+  (profile.derive ?? []).forEach((d: any, j: number) => { for (const r of rolesIn(d.from)) if (!roleType.has(r)) bad(`unknown role ${r} in derive ${j}`, `/derive/${j}/from`); });
   for (const s of profile.slots ?? []) if (!SLOTS.has(s) && !own(s)) bad(`unknown slot ${s}`, '/slots');
   for (const s of profile.soundEvents ?? []) if (!SOUNDS.has(s) && !own(s)) bad(`unknown sound event ${s}`, '/soundEvents');
   for (const o of Object.keys(profile.options ?? {})) if (!OPTIONS.has(o) && !own(o)) bad(`unknown option ${o}`, `/options/${o}`);
   for (const p of profile.layoutPresets ?? []) if (!PRESETS.has(p.id) && !own(p.id)) bad(`unknown layout preset ${p.id}`, '/layoutPresets');
   for (const f of Object.keys(profile.capabilities)) if (!FAMILIES.has(f)) bad(`unknown capability family ${f}`, `/capabilities/${f}`);
-  const modifierOk = (m: string) => MODIFIERS.has(m) || own(m);
-  for (const m of [...Object.keys(profile.contexts ?? {}), ...Object.keys(profile.keepAppValues ?? {})]) if (!modifierOk(m)) bad(`unknown modifier ${m}`, `/contexts/${m}`);
+
+  // contexts (G4, G5)
   for (const [m, c] of Object.entries<any>(profile.contexts ?? {})) {
-    if (c.values && profile.receiver !== 'web') bad(`contexts.${m}.values are web only`, `/contexts/${m}/values`);
-    if (c.values && !['app', 'platform'].includes(c.source)) bad(`contexts.${m}.values need source app or platform`, `/contexts/${m}/values`);
-    for (const [v, cond] of Object.entries<any>(c.values ?? {})) if (!cond.condition && !cond.media) bad(`contexts.${m}.values.${v} needs a condition or a media query`, `/contexts/${m}/values/${v}`);
+    const at = `/contexts/${m}`;
+    if (!modifierOk(m)) bad(`unknown modifier ${m}`, at);
+    if (c.source === 'fixed') contextOk(m, c.value, `${at}/value`);
+    if (c.source === 'platform') {
+      const setting = PLATFORM_SETTINGS.find((s) => s.id === c.platform);
+      if (!setting) bad(`unknown platform setting ${c.platform} (known: ${PLATFORM_SETTINGS.map((s) => s.id).join(', ')})`, `${at}/platform`);
+      else if (setting.modifier !== m) bad(`platform setting ${c.platform} selects ${setting.modifier}, not ${m}`, `${at}/platform`);
+    }
+    if (c.values && !web) bad(`contexts.${m}.values are web only`, `${at}/values`);
+    if (c.values && !['app', 'platform'].includes(c.source)) bad(`contexts.${m}.values need source app or platform`, `${at}/values`);
+    if (web && ['app', 'platform'].includes(c.source) && !c.values) bad(`contexts.${m}: a web profile gives each context a condition or media query in values, or nothing can select it`, at);
+    const seen = new Map<string, string>();
+    for (const [v, cond] of Object.entries<any>(c.values ?? {})) {
+      contextOk(m, v, `${at}/values/${v}`);
+      if (!cond.condition && !cond.media) bad(`contexts.${m}.values.${v} needs a condition or a media query`, `${at}/values/${v}`);
+      const key = `${cond.condition ?? ''}|${cond.media ?? ''}`;
+      if (seen.has(key)) bad(`contexts.${m}.values.${v} is selected exactly like ${seen.get(key)}`, `${at}/values/${v}`);
+      seen.set(key, v);
+    }
   }
-  if (profile.web && profile.receiver !== 'web') bad('`web` is for web profiles only', '/web');
-  if (profile.readsPrefix && profile.receiver !== 'web') bad('`readsPrefix` is for web profiles only', '/readsPrefix');
+
+  // web scopes: each tells apart the values of every modifier the profile selects on the page (ruling 7)
+  if (profile.web && !web) bad('`web` is for web profiles only', '/web');
+  if (profile.readsPrefix && !web) bad('`readsPrefix` is for web profiles only', '/readsPrefix');
   for (const s of profile.web?.scopes ?? []) {
-    if (!s.includes('&') && !/\{[a-z.0-9-]+\}/.test(s)) bad(`web scope ${s} has neither & nor a {modifier} placeholder, so every variant would land on it`, '/web/scopes');
-    for (const m of s.match(/\{([a-z.0-9-]+)\}/g) ?? []) if (!modifierOk(m.slice(1, -1))) bad(`web scope ${s} names unknown modifier ${m}`, '/web/scopes');
+    const names = (s.match(/\{([a-z.0-9-]+)\}/g) ?? []).map((x: string) => x.slice(1, -1));
+    if (!s.includes('&') && !names.length) bad(`web scope ${s} has neither & nor a {modifier} placeholder, so every variant would land on it`, '/web/scopes');
+    for (const m of names) if (!modifierOk(m)) bad(`web scope ${s} names unknown modifier {${m}}`, '/web/scopes');
+    for (const [m, c] of Object.entries<any>(profile.contexts ?? {})) {
+      if (!c.values) continue;
+      const byMedia = Object.values<any>(c.values).every((x) => x.media);
+      const byCondition = s.includes('&') && Object.values<any>(c.values).every((x) => x.condition || x.media);
+      if (!byMedia && !byCondition && !names.includes(m)) bad(`web scope ${s} can't tell ${m}'s contexts apart: two variants would land on one selector`, '/web/scopes');
+    }
   }
+
+  // pins, kept values, fixed pairs, partial regions
+  const written = new Set(targets.map((t) => t.name));
   (profile.pins ?? []).forEach((p: any, i: number) => {
     if (!p.screen && !p.selector) bad('a pin needs a screen or a selector', `/pins/${i}`);
+    if (web && !p.selector) bad('a web pin needs a selector: a screen id alone is nothing the page can select', `/pins/${i}`);
     if (p.screen && !(profile.screens ?? []).includes(p.screen)) bad(`pin names screen ${p.screen}, which is not in screens`, `/pins/${i}/screen`);
-    if (p.selector && profile.receiver !== 'web') bad('a pin selector is web only', `/pins/${i}/selector`);
-    for (const m of Object.keys(p.contexts)) if (!modifierOk(m)) bad(`unknown modifier ${m}`, `/pins/${i}/contexts`);
+    if (p.selector && !web) bad('a pin selector is web only', `/pins/${i}/selector`);
+    for (const t of p.targets ?? []) if (!written.has(t)) bad(`pin target ${t} is not a target the profile writes`, `/pins/${i}/targets`);
+    for (const [m, c] of Object.entries<string>(p.contexts)) contextOk(m, c, `/pins/${i}/contexts/${m}`);
   });
+  for (const [m, list] of Object.entries<string[]>(profile.keepAppValues ?? {})) {
+    if (!modifierOk(m)) bad(`unknown modifier ${m}`, `/keepAppValues/${m}`);
+    for (const t of list) if (!written.has(t)) bad(`kept value ${t} is not a target the profile writes`, `/keepAppValues/${m}`);
+  }
   (profile.fixedPairs ?? []).forEach((p: any, i: number) => {
     if (roleType.get(p.role) !== 'color') bad(`fixed pair role ${p.role} is not a colour role`, `/fixedPairs/${i}/role`);
-    for (const m of Object.keys(p.when ?? {})) if (!modifierOk(m)) bad(`unknown modifier ${m}`, `/fixedPairs/${i}/when`);
+    for (const [m, c] of Object.entries<string>(p.when ?? {})) contextOk(m, c, `/fixedPairs/${i}/when/${m}`);
+  });
+  (profile.partial ?? []).forEach((p: any, i: number) => {
+    if (p.when?.layout && !PRESETS.has(p.when.layout) && !own(p.when.layout)) bad(`partial: unknown layout preset ${p.when.layout}`, `/partial/${i}/when/layout`);
+    for (const o of Object.keys(p.when?.option ?? {})) if (!OPTIONS.has(o) && !own(o)) bad(`partial: unknown option ${o}`, `/partial/${i}/when/option`);
   });
   return out;
 }
@@ -90,15 +168,10 @@ export function readCatalog(text: string): Set<string> {
   return names;
 }
 
-/** `icetheme profile-check`: the profile is valid and every target it writes is a name the app has. */
+/** `icetheme profile-check`: the profile is valid and every target it writes, aliases included, is a name the app has. */
 export function profileCheck(profile: any, catalog: Set<string>): ProfileProblem[] {
   const out = validateProfile(profile);
   if (out.some((p) => p.rule === 'schema' && !p.path)) return out; // the schema failed; targets can't be read
-  const seen = new Set<string>();
-  for (const t of targetsOf(profile)) {
-    if (seen.has(t.path)) continue;
-    seen.add(t.path);
-    if (!catalog.has(t.name)) out.push({ rule: 'target', message: `${t.name} (from ${t.from}) is not in the app's catalog`, path: t.path });
-  }
+  for (const t of targetsOf(profile)) if (!catalog.has(t.name)) out.push({ rule: 'target', message: `${t.name} (from ${t.from}) is not in the app's catalog`, path: t.path });
   return out;
 }

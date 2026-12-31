@@ -232,10 +232,10 @@ Eight phases, each closed by a gate. **The phase gates are the owner's.** Dates 
 
 **Since the Phase 3 gate (owner, 24 December).** Dates are forecasts, not promises: work starts when what it depends on is ready (the suite's rules of 24 December). Phase 4 started on 31 December, and 1.0 is forecast around **13 January 2027**. No test is cut to meet that date. From Phase 4 two threads share this repository, which is an exception to one session per repository:
 
-- the **receiver thread** (`feat/receivers`) owns spec 0.2, the compiler, the checker, the receivers and the conformance suite;
-- the **theme thread** (`feat/themes`, its own worktree) owns the converters, `packs/` and the app profiles.
+- the **receiver thread** owns spec 0.2, the compiler, the checker, the receivers and the conformance suite;
+- the **theme thread**, in its own worktree, owns the converters, `packs/` and the app profiles.
 
-They work as a loop (below). The dates in the table are the original forecast, kept for the record.
+Each thread works on a fresh branch from `main` per pull request, and the coordinating session squash-merges them (the coordinating session's adjustment, 31 Dec). They work as a loop (below). The dates in the table are the original forecast, kept for the record.
 
 **The slip.** Phase 0 was due in week 3 (7–13 December) and starts on 17 December, in week 4, because this plan wasn't on disk. Weeks 4–9 below absorb that week: Phase 1 is shortened by drafting the spec against the role list as soon as it is approved, and the receivers' parallel-worktree proposal (master plan Chapter 6, not yet approved) would give the week back. If it isn't approved, 1.0 is at risk of moving to about 29 January; this is flagged in the sitting queue with Phase 0's gate. **Phase 1 starts the day after the owner's role-list gate, whenever that lands;** its planned week (21–27 December) falls over Christmas, and every later date moves with the gate.
 

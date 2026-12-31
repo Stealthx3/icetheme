@@ -99,5 +99,25 @@
     { "id": "wait", "parameters": { "duration": "duration value" } }
   ],
 
-  "actionTriggers": ["screen.open", "screen.close", "focus.change", "select", "idle", "state.change"]
+  "actionTriggers": ["screen.open", "screen.close", "focus.change", "select", "idle", "state.change"],
+
+  "platformSettings": [
+    {
+      "id": "contrast", "modifier": "preset", "meaning": "The system's increased- or high-contrast setting; selects a pack's `high-contrast` preset (spike gap G5)", "checked": "2026-12-31",
+      "receivers": {
+        "web": { "reads": "yes", "how": "`@media (prefers-contrast: more)`, and `@media (forced-colors: active)` for forced colours", "source": "https://www.w3.org/TR/mediaqueries-5/#prefers-contrast" },
+        "qml": { "reads": "conditional", "when": "Qt 6.10 or later: `QStyleHints::accessibilityHints()->contrastPreference()`; on Linux Qt reads the desktop portal's `org.freedesktop.appearance` `contrast` key, where the desktop implements it. Qt 6.8 (Debian 13) has no such API", "source": "https://doc.qt.io/qt-6/qaccessibilityhints.html" },
+        "compose": { "reads": "conditional", "when": "Android API 34 or later: `UiModeManager.getContrast()`. Not documented for the JVM desktop, Linux included", "source": "https://developer.android.com/reference/android/app/UiModeManager#getContrast()" }
+      },
+      "notDocumented": ["Qt WebEngine pages (whether `prefers-contrast` follows the system on Linux)", "Steam Deck Game Mode (gamescope)"]
+    },
+    {
+      "id": "reduced-motion", "modifier": "motion", "meaning": "The system's reduce-motion setting; selects `motion: reduced` (receiver rule R6)", "checked": "2026-12-31",
+      "receivers": {
+        "web": { "reads": "yes", "how": "`@media (prefers-reduced-motion: reduce)`", "source": "https://www.w3.org/TR/mediaqueries-5/#prefers-reduced-motion" },
+        "qml": { "reads": "unchecked", "when": "Not yet checked against Qt's documentation; until it is, the app's own switch stands in (R6 requires one)" },
+        "compose": { "reads": "unchecked", "when": "Not yet checked against the Android and JVM documentation; until it is, the app's own switch stands in (R6 requires one)" }
+      }
+    }
+  ]
 }

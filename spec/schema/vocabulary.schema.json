@@ -3,7 +3,7 @@
   "$id": "https://icetheme.invalid/schema/0.1/vocabulary.schema.json",
   "title": "IceTheme vocabulary (spec/vocabulary.json)",
   "type": "object",
-  "required": ["spec", "apps", "receivers", "modifiers", "slots", "soundEvents", "componentOptions", "layoutPresets", "commands", "actionSteps", "actionTriggers"],
+  "required": ["spec", "apps", "receivers", "modifiers", "slots", "soundEvents", "componentOptions", "layoutPresets", "commands", "actionSteps", "actionTriggers", "platformSettings"],
   "properties": {
     "$schema": { "type": "string" }, "spec": { "type": "string" }, "description": { "type": "string" },
     "apps": { "type": "array", "items": { "type": "string" } },
@@ -15,7 +15,33 @@
     "layoutPresets": { "type": "array", "items": { "type": "object", "required": ["id", "meaning", "parameters"], "properties": { "id": { "type": "string" }, "meaning": { "type": "string" }, "parameters": { "type": "object" } }, "additionalProperties": false } },
     "commands": { "type": "array", "items": { "type": "object", "required": ["id", "reserved"], "properties": { "id": { "type": "string" }, "reserved": { "type": "boolean" }, "meaning": { "type": "string" }, "parameters": { "type": "array", "items": { "type": "string" } } }, "additionalProperties": false } },
     "actionSteps": { "type": "array", "items": { "type": "object", "required": ["id", "parameters"], "properties": { "id": { "type": "string" }, "parameters": { "type": "object" } }, "additionalProperties": false } },
-    "actionTriggers": { "type": "array", "items": { "type": "string" } }
+    "actionTriggers": { "type": "array", "items": { "type": "string" } },
+    "platformSettings": {
+      "type": "array",
+      "description": "Spec 0.2: the system settings an app profile may name as a `platform` context source, with what each receiver can read, recorded from each platform's own documentation (receiver standard §5). One source for profile validation, fit reports and the receiver standard's table",
+      "items": {
+        "type": "object", "required": ["id", "modifier", "meaning", "checked", "receivers"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+          "modifier": { "type": "string" },
+          "meaning": { "type": "string" },
+          "checked": { "type": "string", "format": "date" },
+          "receivers": {
+            "type": "object", "required": ["web", "qml", "compose"],
+            "additionalProperties": {
+              "type": "object", "required": ["reads"],
+              "properties": {
+                "reads": { "enum": ["yes", "conditional", "no", "unchecked"], "description": "`yes`: documented and readable; `conditional`: only where `when` says; `no`: documented as not readable; `unchecked`: not yet checked, so treated as not readable" },
+                "how": { "type": "string" }, "when": { "type": "string" }, "source": { "type": "string", "format": "uri" }
+              },
+              "additionalProperties": false
+            }
+          },
+          "notDocumented": { "type": "array", "items": { "type": "string" } }
+        },
+        "additionalProperties": false
+      }
+    }
   },
   "additionalProperties": false
 }

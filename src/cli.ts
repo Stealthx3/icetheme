@@ -105,21 +105,27 @@ export function main(argv: string[]): number {
       case 'fit': {
         need(1);
         if (typeof flags.receiver !== 'string') throw new Error('fit needs --receiver <declaration.json>');
-        const read = (f: string) => JSON.parse(fs.readFileSync(f, 'utf8'));
         const compiledFile = args[0];
-        const profile = typeof flags.profile === 'string' ? read(flags.profile) : undefined;
-        if (profile) {
+        let docIn: any, receiver: any, profile: any;
+        try {
+          const read = (f: string) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { throw new Error(`${f}: ${(e as Error).message}`); } };
+          docIn = read(compiledFile); receiver = read(flags.receiver);
+          if (typeof flags.profile === 'string') profile = read(flags.profile);
+        } catch (e) { console.error(`icetheme: ${(e as Error).message}`); return 2; }
+        if (typeof flags.profile === 'string') {
           const bad = validateProfile(profile);
-          if (bad.length) { for (const b of bad) console.error(`error   schema         ${flags.profile}${b.path ? ` ${b.path}` : ''}: ${b.message}`); console.error('icetheme: the app profile is not valid; no fit report written'); return 2; }
+          if (!bad.length && profile.receiver !== receiver?.id) bad.push({ rule: 'schema', message: `the profile is for the ${profile.receiver} receiver, not ${receiver?.id}` });
+          if (bad.length) { for (const b of bad) console.error(`error   schema         ${flags.profile}${b.path ? ` ${b.path}` : ''}: ${b.message}`); console.error('icetheme: the app profile is not valid here; no fit report written'); return 2; }
         }
-        const fit = fitReport(read(compiledFile), read(flags.receiver), { profile, trust, state, assetsDir: path.dirname(compiledFile) });
+        const fit = fitReport(docIn, receiver, { profile, trust, state, assetsDir: path.dirname(compiledFile) });
         if (typeof flags.out === 'string') writeJson(flags.out, fit); else process.stdout.write(`${JSON.stringify(fit, null, 2)}\n`);
         for (const f of (fit.findings ?? []) as CheckFinding[]) console.error(`${f.severity.padEnd(7)} ${f.rule.padEnd(14)} ${f.message}`);
         return fit.outcome === 'refused' || (fit.findings ?? []).some((f: CheckFinding) => f.severity === 'error') ? 1 : 0;
       }
       case 'profile-check': {
         need(1);
-        const profile = JSON.parse(fs.readFileSync(args[0], 'utf8'));
+        let profile: any;
+        try { profile = JSON.parse(fs.readFileSync(args[0], 'utf8')); } catch (e) { console.error(`icetheme: ${args[0]}: ${(e as Error).message}`); return 2; }
         const catalog = typeof flags.catalog === 'string' ? readCatalog(fs.readFileSync(flags.catalog, 'utf8')) : null;
         const problems = catalog ? profileCheck(profile, catalog) : validateProfile(profile);
         for (const p of problems) console.log(`error   ${p.rule.padEnd(14)} ${p.path ? `${p.path}: ` : ''}${p.message}`);
