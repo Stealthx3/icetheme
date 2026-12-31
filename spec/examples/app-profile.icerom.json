@@ -68,6 +68,7 @@
   "fixedPairs": [
     { "role": "color.accent", "against": "#ffffff", "layer": "fixed-on-top", "min": 3, "where": "white label text on solid primary buttons (hard-coded)" }
   ],
+  "appFonts": ["Twemoji Country Flags"],
   "slots": ["brand.logo", "brand.mark", "background.signin", "background.signin.still", "cover.missing", "cover.unmatched", "font.files"],
   "neutralArt": ["background.signin", "background.signin.still", "cover.missing", "cover.unmatched"],
   "soundEvents": [],

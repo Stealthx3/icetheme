@@ -55,6 +55,7 @@
       }
     },
     "slots": { "type": "array", "items": { "type": "string", "pattern": "^([a-z]+(\\.[a-z]+)*|app\\.[a-z0-9-]+\\.[a-z0-9.-]+)$" } },
+    "appFonts": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1, "maxLength": 64 }, "description": "Spec 0.2: font families the app itself always supplies, such as IceRom's `Twemoji Country Flags`. A pack that names one isn't missing it, so fit reports don't count it as replaced" },
     "neutralArt": { "type": "array", "items": { "type": "string", "pattern": "^([a-z]+(\\.[a-z]+)*|app\\.[a-z0-9-]+\\.[a-z0-9.-]+)$" }, "description": "Spec 0.2: slots for which the app can draw neutral art in the pack's colours (backgrounds, sign-in art) when a pack leaves them empty, instead of its own brand art. The app's logo (`brand.logo`, `brand.mark`) always stays unless the pack supplies one" },
     "soundEvents": { "type": "array", "items": { "type": "string" } },
     "options": {

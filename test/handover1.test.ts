@@ -205,3 +205,29 @@ test('row 11: an app that turns audio on gets a pack\'s sounds and music on the 
   assert.match(quiet.select.why, /own sound/);
   for (const id of ['sounds', 'music']) assert.doesNotMatch(registry.families.find((f) => f.id === id)!.fallback, /silence/i);
 });
+
+// ---- fonts (rows 12 and 13) and what the second reading of #7 left ----
+
+test('row 13: a font the app itself supplies is not missing from a pack', () => {
+  const compose = read('spec/examples/receiver.compose.json');
+  const p = (appFonts?: string[]) => ({ format: 'icetheme-app-profile', spec: '0.2.0-draft', app: 'icebreaker', version: '0', receiver: 'compose', roles: { 'type.body': ['t'], 'font.body': ['f'] }, capabilities: { typography: 1 }, ...(appFonts ? { appFonts } : {}) });
+  assert.equal(errors(p(['Inter'])), '');
+  const how = (profileUsed: any) => fitReport(sample(() => {}).compile().compiled, compose, { profile: profileUsed, trust: 'untrusted' }).items.find((i: any) => i.id === 'type').how;
+  assert.match(how(p()), /for Inter/);
+  assert.doesNotMatch(how(p(['Inter'])) ?? '', /for Inter/);
+});
+
+test('an empty wallpaper slot replaces nothing, so it is not adapted', () => {
+  const p = { ...profile, slots: [...profile.slots, 'wallpaper'] };
+  assert.equal(fitReport(sample(() => {}).compile().compiled, web, { profile: p, trust: 'untrusted' }).items.find((i: any) => i.id === 'wallpaper').status, 'applied');
+});
+
+test('font-files sees a font named only in a receiver context', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ice-rfont-'));
+  fs.cpSync(path.join(ROOT, 'packs/glacier'), dir, { recursive: true });
+  const f = path.join(dir, 'tokens/receiver.compose.tokens.json'), t = JSON.parse(fs.readFileSync(f, 'utf8'));
+  t.font = { $type: 'fontFamily', body: { $value: ['Only On Compose', 'sans-serif'] } };
+  fs.writeFileSync(f, JSON.stringify(t));
+  const found = check(loadModel(directorySource(dir)), { state: 'draft', trust: 'untrusted', audio: false }).filter((x) => x.rule === 'font-files').map((x) => x.message);
+  assert.ok(found.some((m) => /\(compose receiver\) names "Only On Compose" first/.test(m)), found.join('\n'));
+});

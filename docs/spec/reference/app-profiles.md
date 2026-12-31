@@ -32,6 +32,7 @@ An **app profile** describes one app as **data only**: which shared roles and ap
 | `keepAppValues` | 0.2: modifier → targets the app varies by that modifier itself. The receiver writes them only when the pack varies the modifier too |
 | `fixedPairs` | 0.2: roles drawn against one of the app's own fixed colours, which rule `contrast-app` checks |
 | `partial` | 0.2: parts of the app a pack reaches only partly, reported as `adapted: partial`. With `when` (`{layout}` or `{option: {id: value}}`), only when the pack picks that layout preset or option value, such as an IceFin Player theme not yet converted. Without `when`, always |
+| `appFonts` | 0.2: font families the app itself always supplies, such as IceRom's `Twemoji Country Flags`. Fit reports don't count them as missing |
 | `neutralArt` | 0.2: slots for which the app can draw neutral art in the pack's colours when a pack leaves them empty. Not the `brand.*` slots: the app's logo and icon always stay unless the pack supplies one |
 
 ## Targets

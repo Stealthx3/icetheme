@@ -238,11 +238,11 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
         whys.push(`${app} takes one part of ${r.id}, a list of ${v.length} shadow layers`);
       }
       if (g === 'type' && receiver.systemFonts === false) { // G16: a named system font this receiver can't load
-        const shipped = familySet((doc.fonts ?? []).filter((f: any) => f.files?.[rid])); // only what this receiver can register
+        const shipped = familySet([...(doc.fonts ?? []).filter((f: any) => f.files?.[rid]), ...(profile?.appFonts ?? []).map((family: string) => ({ family }))]); // what this receiver can register, and what the app supplies
         const lists = Object.keys(doc.variants ?? {}).flatMap((k) => fontListsIn(Object.entries<any>({ ...doc.variants[k], ...(doc.overlays?.[rid]?.[k] ?? {}) })));
         const swaps = new Map<string, string>();
         for (const [, list] of lists) if (!shipped.has(list[0].toLowerCase()) && !isGeneric(list[0])) swaps.set(list[0], faceFor(list, shipped) ?? `${app}'s own font`);
-        if (swaps.size) { hows.push([...swaps].map(([f, to]) => `${to} for ${f}`).join(', ')); whys.push(`the ${rid} receiver can't load system fonts by name, and the pack doesn't ship ${[...swaps.keys()].join(', ')}`); }
+        if (swaps.size) { hows.push([...swaps].map(([f, to]) => `${to} for ${f}`).join(', ')); whys.push(`the ${rid} receiver can't load system fonts by name, and neither the pack nor ${app} ships ${[...swaps.keys()].join(', ')}`); }
       }
       return hows.length ? { kind: 'role-group', id: g, status: 'adapted', how: hows.join('; '), why: whys.join('; '), family: GROUP_FAMILY[g] } : null;
     });
@@ -282,6 +282,7 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
       if (fb) items.push({ kind: 'slot', id: k, status: 'applied', how: `the pack's ${fb}`, family: fam });
       else if (k === 'brand.logo' || k === 'brand.mark') items.push({ kind: 'slot', id: k, status: 'applied', how: `${app}'s own logo`, family: fam });
       else if (k === 'brand.icon' || k === 'brand.icon.touch') items.push({ kind: 'slot', id: k, status: 'applied', how: `${app}'s own icon`, family: fam });
+      else if (k === 'wallpaper') items.push({ kind: 'slot', id: k, status: 'applied', how: 'no wallpaper to offer', family: fam }); // only ever offered, so nothing is replaced
       else if (k === 'background.app') items.push({ kind: 'slot', id: k, status: 'applied', how: (profile.neutralArt ?? []).includes(k) ? "color.background, then neutral art in the pack's colours" : 'color.background', family: fam });
       else if ((profile.neutralArt ?? []).includes(k)) items.push({ kind: 'slot', id: k, status: 'applied', how: "neutral art in the pack's colours", family: fam });
       else items.push({ kind: 'slot', id: k, status: 'adapted', how: `${app}'s own art`, why: `the pack has no ${k}, and ${app} has no neutral art for it`, family: fam });

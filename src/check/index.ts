@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { PackModel, Finding } from '../model.ts';
-import { leavesPack, manifestPaths } from '../model.ts';
+import { leavesPack, manifestPaths, resolutionFor } from '../model.ts';
 import { aliasesIn, aliasTarget, roleById, type Resolved } from '../tokens.ts';
 import { contrast, composite, srgbColor, type Color } from '../color.ts';
 import { fromWoff2, readSfnt } from '../fonts.ts';
@@ -450,13 +450,17 @@ function checkLicenseFiles(model: PackModel, add: Add) {
 function checkFontFiles(model: PackModel, add: Add) {
   const shipped = familySet(model.manifest?.fonts);
   const seen = new Set<string>();
-  for (const v of model.variants) { // every variant, and every typography token's family as well as fontFamily tokens
+  // every variant, then every receiver's own version of it; and every typography token's family as well as fontFamily tokens
+  const receivers: string[] = model.plan.receiver ? model.manifest?.targets?.receivers ?? ['web', 'qml', 'compose'] : [];
+  const all = [...model.variants.map((v) => ({ key: v.key, resolution: v.resolution, on: '' })),
+    ...receivers.flatMap((r) => model.variants.map((v) => ({ key: v.key, resolution: resolutionFor(model, model.plan.order({ ...v.ctx, receiver: r })), on: r })))];
+  for (const v of all) {
     for (const [p, list] of fontListsIn([...v.resolution.defs.keys()].map((k) => [k, v.resolution.get(k)] as [string, any]))) {
       const first = list[0];
       if (isGeneric(first) || shipped.has(first.toLowerCase()) || seen.has(first)) continue;
       seen.add(first);
       const face = faceFor(list, shipped);
-      add('font-files', `${p}${v.key === 'default' ? '' : ` (variant ${v.key})`} names "${first}" first, but the pack doesn't ship it; where it isn't installed, or on a receiver that can't load system fonts by name, ${face ? `"${face}"` : "the app's own font"} is used`, 'tokens');
+      add('font-files', `${p}${v.key === 'default' ? '' : ` (variant ${v.key})`}${v.on ? ` (${v.on} receiver)` : ''} names "${first}" first, but the pack doesn't ship it; where it isn't installed, or on a receiver that can't load system fonts by name, ${face ? `"${face}"` : "the app's own font"} is used`, 'tokens');
     }
   }
 }

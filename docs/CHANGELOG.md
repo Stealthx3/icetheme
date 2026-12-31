@@ -5,7 +5,7 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
 ## [Unreleased]
 
 ### Added
-- Handover H1: what converting IceRom's and IceFin Player's own themes showed the format lacked (exchange log rows 3 and 5–9, 11).
+- Handover H1: what converting IceRom's and IceFin Player's own themes showed the format lacked (exchange log rows 3, 5–9 and 11–13).
   - **Row 3, `contrast`:** a translucent surface is measured as it is drawn, over everything it may lie on, and the worst result counts. IceRom's default pack loses eight false findings and gains the two real ones that were missed.
   - **Row 5, icons:** slots `brand.icon` and `brand.icon.touch`, one square picture each; the receiver makes the sizes. The checker measures the picture.
   - **Row 6, the browser bar:** the web target `meta:theme-color`, one opaque colour that follows the active variant (`documentValues` in `src/webplan.ts`).
@@ -13,6 +13,8 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
   - **Row 8, licences:** manifest `licenseFiles`, copied and hashed into the compiled pack; rule `license-files` warns in a draft, and is an error once submitted, when a licence wants its text in every copy and the pack names none. It covers fonts' `licenseFile` too. Glacier and IceRom's default pack stay drafts until they name theirs.
   - **Row 9, relative lengths:** `org.icesuite.relative` on a dimension token gives its length in `em` or `%`. The web draws it; other receivers draw the token's own value and report `adapted`.
   - **Row 11, audio:** `sounds` and `music` are optional for the web receiver, which hands the files to the app's own player; the registry says so with `optionalFor`. A declined or missing sound or music keeps the app's own on every receiver, where music fell back to silence.
+  - **Row 13, fonts:** profiles gain `appFonts`, the fonts the app itself supplies.
+  - **Left from the second reading of #7:** an empty `wallpaper` slot no longer counts as adapted, and `font-files` sees fonts named only in a `receiver` context.
 - Spec 0.2, part 1: app profiles and fit reports (spike gaps G1, G3, G4, G5, G6, G7, G8, G15).
   - **App profiles:** target objects with `part` and a colour `format`; `readsPrefix`; `contexts` with web `values` and `web.scopes`; `pins`; `keepAppValues`; `fixedPairs`; `partial`.
   - **Fit reports:** per-role coverage, `context` and `region` items, and `findings`.
