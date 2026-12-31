@@ -30,9 +30,10 @@ A receiver **conforms** to spec 0.2 (or 0.1) when it publishes a declaration (§
 - canonical JSON (RFC 8785), and with it a pack's hash;
 - R2: which compiled packs are accepted and which are refused;
 - which app profiles are refused;
+- how a variant is found, and that a colour's components are drawn (R4);
 - on the web, the lengths written for a pack and a profile (R4).
 
-It has no cases yet for the order of blocks and overrides (R4), fallbacks and font lists (R5), reduced motion (R6), sanitizing on load (R7), reserved commands (R8) or keeping the last good pack (R9). **The suite has its own version**, apart from the spec's. A case that tests a rule already in the spec may be added under the same spec version; a new rule may not. A receiver says which version of the suite it passed.
+It has no cases yet for the order of blocks and overrides (R4), fallbacks and font lists (R5), reduced motion (R6), what plays in place of an effect (R4, R5, R6: a missing token, low-power mode, too little trust), sanitizing on load (R7), reserved commands (R8) or keeping the last good pack (R9). For reduced motion and effects, the harness protocol has no operation yet. **The suite has its own version**, apart from the spec's. A case that tests a rule already in the spec may be added under the same spec version; a new rule may not. A receiver says which version of the suite it passed (`version` in `spec/conformance/suite.json`).
 
 An app that bundles a conforming receiver conforms when its app profile validates against `app-profile.schema.json` and names only roles, slots, sound events, options, presets and families that exist in the spec.
 
@@ -111,7 +112,7 @@ Before using any part of a compiled pack, a receiver **MUST**, in this order:
 | An asset: missing, a symbolic link, another size or SHA-256 than its entry says, one over `maxAssetBytes`, or together over `maxAssets` or `maxTotalAssetBytes` | `integrity` |
 | Nothing in the pack: the receiver couldn't put it into use (R9), for example for want of memory | `apply` |
 
-A refusal is reported as a fit report with `outcome: refused` and at least one entry in `refusals`. A changed pack has a new hash and is a new pack: trust never carries over.
+A refusal is reported as a fit report with `outcome: refused` and at least one entry in `refusals`. A changed pack has a new hash and is a new pack: trust never carries over. **0.2:** the hash covers `compiler.version` too, so a pack compiled anew by another version of the compiler is a new pack even when nothing else changed, and whoever trusted it is asked again. A receiver **MUST NOT** treat the two as the same.
 
 **0.2: the host may verify.** Steps 1 to 3 **MAY** be carried out by the receiver's host process, against the receiver's own `spec` list. This applies when the receiver runs where the checks can't be made, as with a page on a plain-http origin, where browsers give no Web Crypto. Hosts that can do this include IceRom's start-up compiler and IceFin Player's native side.
 
@@ -209,6 +210,9 @@ The plan's wording "base, receiver overlay, active contexts" is the same order: 
 
 **0.2: colours.** A colour's `components`, in its `colorSpace` and with its `alpha`, decide what is drawn. A component of `none` counts as 0, and a missing `alpha` as 1. `hex` is there for people who read the file: a receiver **MUST NOT** draw it, since it may be missing, rounded, or for a wide-gamut colour only near, and the checker measures contrast on the components.
 
+- **A colour outside sRGB:** a receiver that draws in sRGB converts the components to gamma-encoded sRGB and then **MUST** limit each channel to 0–1 on its own, with no other mapping. The compiler does the same in the `qml` and `compose` overlays. A receiver whose screen shows more than sRGB **MAY** draw the wider colour, and the web receiver may leave the mapping to the browser.
+- **Rounding:** a receiver that needs whole numbers multiplies a channel by 255 and rounds to the nearest. A difference of one step in a channel is allowed, since conversions differ by a hair. `toSrgb()` in `src/color.ts` is the reference for both.
+
 **0.2: gradients.** A gradient token has no direction; the app gives it. Where neither the profile's `angle` nor the app's own drawing gives one, every receiver (web, QML and Compose) draws it from top to bottom, the first stop at the top. That is CSS's own default (180 degrees).
 
 **0.2: relative lengths.** A `dimension` with `relative` is written on the web as that length (`1.1em`, `50%`), and its `value` is ignored. The number is written as RFC 8785 writes it, with the unit right after it: `0.5em`, never `.5em` or `0.50em`. Every other receiver uses `value` and reports the length as `adapted`.
@@ -216,6 +220,7 @@ The plan's wording "base, receiver overlay, active contexts" is the same order: 
 - `%` is allowed only on `radius.*` and `app.*` tokens, and a radius or `size.focus.width` can't be negative, plain or relative; a compiled pack that breaks this is refused (R2). CSS drops a whole declaration for one value it can't take, so `outline: 50% solid` would remove the focus ring.
 - A target marked `relative: false` in the app profile feeds a property that takes no such length, or a value the app reads in script. There the web receiver **MUST** write `value`, also when a pin gives that target its value, and the fit report says `adapted`. Everywhere else it writes the relative length. The receiver can't know what a variable feeds, so this is the profile author's to say.
 - A role's `--ice-` name always carries the pack's length as given, and so does an alias, which is a second name for it. A property that takes no such length reads an ordinary target marked `relative: false` instead.
+- `lengthValues()` in `src/webplan.ts` is the web reference, and `spec/conformance/lengths/` holds the cases.
 
 ### R5. Registry fallbacks
 

@@ -1,0 +1,1 @@
+{"refuses":["schema"],"why":"A variant key whose modifiers are in another order than in the longest key (hash recomputed)","since":"0.2"}

@@ -13,13 +13,19 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
   - **Variants** are found by their set of contexts, whatever the order. The order that decides ties comes from the longest variant key, which the hash covers, and no longer from the member order of `modifiers`, which it doesn't.
   - **Names that lead nowhere** refuse a compiled pack (R2): a missing or moving `reduced`, a missing or circular `fallback`, an action's missing animation, a `default` outside its `contexts`, a combination without a variant, an overlay for no variant. The compiler no longer writes such a pack either.
   - **One pattern for each kind of name** (`spec/schema/names.schema.json`), with digits. `layout.byApp` takes any app's id in the schemas; the compiler checks it against the vocabulary.
-  - **Colours:** the components decide, and `hex` is never drawn.
+  - **Colours:** the components decide, and `hex` is never drawn. A receiver that draws in sRGB limits each channel to 0–1 after converting, as the compiler does for QML and Compose; one step of 255 may differ.
   - **Versions:** packs that need 0.2 are stamped `0.2.0`, and 0.2's schemas have addresses of their own. Packs stamped `0.1.0-draft` or `0.2.0-draft` still load.
   - **Caps** keep a small hostile pack from holding a receiver up: 64 modifiers with 64 contexts each, 1024 animations and 1024 effects.
   - **Fallback chains:** `reduced` is followed once. An effect's `fallback` leads to the first effect the receiver can draw, an animation or `none`, and under reduced motion past every effect (`standInFor()`). An effect the pack isn't trusted for gives way to its `fallback` too, and one that lacks a token ends the walk with nothing. No animation or effect may be called `none`.
   - **Stamp:** a pack that 0.1's own schema refuses is stamped 0.2, even when it uses nothing else from 0.2.
   - **A failed apply** has its own rule, `apply`. The policy is version 0.2.0, and so is the compiler.
   - **The receiver standard** lists what the conformance suite covers, which rule each refusal names, how depth counts and how numbers are written.
+- The conformance suite's core (G10, G17), with a version of its own (`spec/conformance/suite.json`).
+  - **Canonical-JSON vectors** (`spec/conformance/jcs-vectors.json`).
+  - **Load and profile cases** that receivers must accept or refuse (`load/`, `profile/`): malformed documents and CSS text, names that lead nowhere, asset paths, sizes, limits and hashes. Each refused pack is wrong in one way only.
+  - **Length and colour cases** (`lengths/`, `colors/`): relative lengths on the web, variants found by their set of contexts, and components drawn instead of `hex`.
+  - **The harness protocol** (JSON lines: `hello`, `canonicalize`, `load`, `profile`, `lengths`, `colors`), the runner `npm run conformance` and the reference harness; CI runs them on Node 22 and 24. A crash or a hang fails its case and the run goes on, a harness never sees which case it has, and only the runner skips a case, with its reason.
+  - A line of the protocol ends at a line feed only: Node 24's `readline` also ends one at U+2028 and U+2029.
 - Handover H1: what converting IceRom's and IceFin Player's own themes showed the format lacked (exchange log rows 3, 5–9, 11, 13, 15 and 17).
   - **Row 3, `contrast`:** a translucent surface is measured as it is drawn, over everything it may lie on, and the worst result counts. IceRom's default pack loses eight false findings and gains the two real ones that were missed.
   - **Row 5, icons:** slots `brand.icon` and `brand.icon.touch`, one square picture each; the receiver makes the sizes. The checker measures the picture.

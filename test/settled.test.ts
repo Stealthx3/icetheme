@@ -297,3 +297,12 @@ test('33 objects or arrays may be open at once, and a 34th refuses the document'
   const nested = (n: number) => strictJson('['.repeat(n) + '1' + ']'.repeat(n)).ok;
   assert.deepEqual([nested(33), nested(34)], [true, false]);
 });
+
+test('a colour outside sRGB is limited channel by channel for QML and Compose, and stays as given for the web', () => {
+  const wide = { colorSpace: 'display-p3', components: [0.2, 0.9, 0.3] };
+  const { compiled: d } = sample(() => {}, {}, (t) => { t.color.accent.$root.$value = wide; }, 'spec/samples/minimal').compile() as any;
+  // converted, red is below 0; a mapping that keeps the hue would move the other two channels as well
+  for (const r of ['qml', 'compose']) assert.equal(d.overlays[r].default['color.accent'].value.hex, '#00ea24', r);
+  assert.deepEqual(d.variants.default['color.accent'].value, wide);
+  assert.equal(d.overlays.web?.default?.['color.accent'], undefined);
+});

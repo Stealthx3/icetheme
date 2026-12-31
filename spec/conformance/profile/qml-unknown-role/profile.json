@@ -1,0 +1,26 @@
+{
+ "format": "icetheme-app-profile",
+ "spec": "0.2.0",
+ "app": "icefin",
+ "version": "0",
+ "receiver": "qml",
+ "capabilities": {
+  "color": 1
+ },
+ "roles": {
+  "color.background": [
+   "cs.background"
+  ],
+  "color.text": [
+   "cs.text"
+  ],
+  "color.nope": [
+   "cs.nope"
+  ]
+ },
+ "contexts": {
+  "scheme": {
+   "source": "app"
+  }
+ }
+}

@@ -1,0 +1,70 @@
+{
+ "format": "icetheme-app-profile",
+ "spec": "0.2.0",
+ "app": "icerom",
+ "version": "0",
+ "receiver": "web",
+ "capabilities": {
+  "color": 1,
+  "shape": 1
+ },
+ "roles": {
+  "color.text": [
+   "--text"
+  ]
+ },
+ "appTokens": [
+  {
+   "path": "app.icerom.radius.round",
+   "type": "dimension",
+   "targets": [
+    "--round",
+    {
+     "name": "--round-script",
+     "relative": false
+    },
+    "--box",
+    {
+     "name": "--box-script",
+     "relative": false
+    }
+   ]
+  },
+  {
+   "path": "app.icerom.radius.field",
+   "type": "dimension"
+  }
+ ],
+ "contexts": {
+  "scheme": {
+   "source": "app",
+   "values": {
+    "dark": {
+     "condition": ".dark"
+    },
+    "light": {
+     "condition": ".light"
+    }
+   }
+  }
+ },
+ "pins": [
+  {
+   "selector": ".signin",
+   "contexts": {
+    "scheme": "dark"
+   },
+   "targets": [
+    "--round",
+    "--round-script",
+    "--box",
+    "--box-script"
+   ],
+   "values": {
+    "--box": "app.icerom.radius.field",
+    "--box-script": "app.icerom.radius.field"
+   },
+   "why": "a sign-in screen that is always dark, whose fields follow the mode"
+  }
+ ]
+}

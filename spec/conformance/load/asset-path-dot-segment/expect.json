@@ -1,0 +1,1 @@
+{"refuses":["schema"],"why":"An asset path with a dot segment (hash recomputed)","since":"0.2"}

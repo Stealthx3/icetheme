@@ -1,0 +1,5 @@
+/* Untrusted-safe extension CSS: only the pack's own variables and assets. */
+.ice-card { border-radius: var(--ice-radius-card); box-shadow: var(--ice-shadow-low); }
+.ice-card:focus-visible { outline: var(--ice-size-focus-width) solid var(--ice-color-focus); }
+@media (prefers-reduced-motion: reduce) { .ice-card { transition: none; } }
+.ice-brand { background-image: url("../../assets/brand/logo.svg"); }

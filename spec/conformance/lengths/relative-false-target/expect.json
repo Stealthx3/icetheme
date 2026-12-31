@@ -1,0 +1,1 @@
+{"receiver":"web","since":"0.2","checks":[{"contexts":{},"lengths":{"--card":"50%","--card-script":"9999px","--track":"1.1em","--track-script":"18px"}}],"why":"`relative: false` belongs to one target: it takes the token's plain value, and the same token's other targets take the relative length"}

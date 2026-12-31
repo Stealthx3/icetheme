@@ -1,0 +1,1 @@
+{"refuses":["schema"],"why":"A variant key that is neither `default` nor `modifier=context` (hash recomputed)"}
