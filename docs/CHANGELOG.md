@@ -61,6 +61,9 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
   - **CI** runs main's copy of the check beside the change's own, compares a push with what main was before it, and no longer stops an older run on main.
   - **The harness protocol** has a file of its own, `spec/harness-protocol.md`. It and the runner are held under the suite's version (`rules` in `suite.json`).
   - **The apps** moved from the vocabulary to `spec/apps.json`, which isn't frozen, so an app joins without a new version.
+  - **A receiver's declaration names the suite it passed** (`suite`).
+  - **One file or one check of a case** can be withdrawn alone.
+  - **After a second review:** a draft of the suite or the policy no longer switches the check off, a record holds only finished versions, a mistake that is put back makes main green again, and CI runs the check before anything of the change has run.
   - **The next minor** has to start with an exact copy of all of 0.2 (`--keep 0.2`). 0.2 can still be patched there until 0.3.0 is recorded.
   - **Recording a version** is refused while the standard or the suite is a draft, and lists the files that changed.
   - **What the suite covers** and what each platform documents moved from the standard to the reference pages, since both change.

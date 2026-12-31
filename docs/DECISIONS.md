@@ -336,7 +336,15 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
   - **The standard's text decides over the reference code.** Only where it can't be meant as it stands does the text change, in a patch with a line for receivers.
   - **Text that must change soon left the standard:** what the suite covers, and what browsers, Qt and Android document. _By claude:_ the vocabulary's `platformSettings` stays frozen, because a declaration is checked against it, and is corrected in a patch.
   - **0.3 starts with an exact copy** of 0.2, compared with the newest recorded 0.2. **0.2 can be patched until 0.3.0 is recorded,** since packs and apps live on 0.2 while 0.3 is written, and a hole in its policy must be closable. _By claude:_ the copy (`spec/frozen/0.2/`) holds all of 0.2 with its policy, not only the schemas. A patch is made and recorded there, and recording 0.3.0 closes it for the policy too.
-  - **A reader sees 0.2.1** in the third line of the standard, and nothing can be recorded that this line doesn't name.
+  - **A reader sees 0.2.1** in the third line of the standard, and nothing can be recorded that this line doesn't name. The check compares the two itself, so a record written by hand is held to it too.
   - **More kinds of mistakes** have their correction written down: a policy limit too tight, an outside standard that changes, provisional parts, the runner or the protocol, new apps. `docs/spec/README.md` has the table.
+  - **What the second review found** (four ways past the check, and a main that stayed red), ruled by the coordinating session:
+    - A draft of the suite or of the policy never switches off the comparison with what was recorded, and comes only with the next minor. Every name in the record is a finished version, and each minor gets one new version at a time, the newest.
+    - **The check runs right after `setup-node`,** before `npm ci` and the tests, since those belong to the change. A test holds that order.
+    - **An earlier state of main counts only if it was right.** Putting a mistake back makes main green again. _By claude:_ every state is judged by the same function as the files at hand, and so is each commit of a push. That is why a version recorded in one commit and changed in the next is red in that push already.
+    - **The old cases stay on disk as they are, during a draft too.** The runner and the protocol may change in one; the finished suite version records them.
+    - **The receiver's declaration names the suite it passed** (`suite`, optional), because the standard asks for it and a new member after the freeze would be 0.3. _By claude:_ it takes no draft version.
+    - _By claude:_ **one file or one check of a case can be withdrawn,** since a case holds up to dozens of files and one wrong one took the others with it. That changes the runner, which is free only before the freeze.
+    - **Known and left:** a change to `.gitattributes` needs the reviewer's eye, like the workflow file. The reference code can't judge 0.2 packs by the copy of 0.2 yet; it has to before 0.3 starts (refinement 17).
 
   — _why:_ a check that a second commit or a changed script gets round holds nothing, and a promise that can't be kept is found out by the first correction

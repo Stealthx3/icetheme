@@ -114,3 +114,11 @@ test('version step: a receiver that declares only 0.1 refuses a 0.2 pack on purp
   assert.notEqual(fitReport(compiled(path.join(samples, 'minimal')), only01, { trust: 'untrusted' }).outcome, 'refused');
   assert.notEqual(fitReport(read('spec/examples/compiled.minimal.json'), web, { trust: 'untrusted' }).outcome, 'refused');
 });
+
+test('a receiver\'s declaration names the suite it passed, and no draft of it', () => {
+  const declaration = JSON.parse(fs.readFileSync(path.join(ROOT, 'spec/examples/receiver.web.json'), 'utf8'));
+  const errors = (suite: unknown) => validate('receiver.schema.json', { ...declaration, suite });
+  assert.deepEqual(validate('receiver.schema.json', declaration), [], 'it may be left out');
+  for (const v of ['1.0.0', '1.12.3']) assert.deepEqual(errors(v), [], v);
+  for (const v of ['1.0.0-draft', '1.0', '01.0.0', 1, '']) assert.notDeepEqual(errors(v), [], String(v));
+});

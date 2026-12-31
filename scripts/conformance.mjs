@@ -169,6 +169,7 @@ for (const f of files.filter((x) => x.endsWith('/expect.json'))) {
   const at = path.posix.dirname(f), kind = f.startsWith('samples/') ? 'load' : f.split('/')[1], id = `spec/${at}`;
   if (!wanted(id)) continue;
   const expect = JSON.parse(read(f)), reason = Object.hasOwn(withdrawn, at) ? `withdrawn: ${withdrawn[at]}` : skipReason(expect);
+  const partly = (part) => (Object.hasOwn(withdrawn, `${at}#${part}`) ? `withdrawn: ${withdrawn[`${at}#${part}`]}` : null); // one file or one check of the case
   const inCopy = (put) => async () => {
     let dir;
     try { dir = neutral(path.join(SPEC, at), expect); } catch (e) { return `the runner couldn't write this case's files here, so it wasn't asked (${e.message}); some need file names that Windows forbids`; }
@@ -178,19 +179,19 @@ for (const f of files.filter((x) => x.endsWith('/expect.json'))) {
   else if (kind === 'profile') consider(kind, id, null, inCopy(async ({ profile }) => verdict(await ask({ op: 'profile', profile }), expect)));
   else if (kind === 'sanitize') { // asked once; each file is a result of its own, so one gap doesn't hide another
     let answer;
-    const each = (id, judge) => consider(kind, id, null, async () => {
+    const each = (part, judge) => consider(kind, `${id}#${part}`, partly(part), async () => {
       const r = await (answer ??= inCopy(({ compiled }) => ask({ op: 'sanitize', compiled, trust: 'untrusted' }))());
       if (typeof r === 'string') return r; // the files weren't written
       const listed = r.error === undefined && Array.isArray(r.declined) && r.declined.every((x) => typeof x === 'string') ? r.declined : null;
       return judge(listed, r.error ?? show(r));
     });
-    for (const [file, { declines, why }] of Object.entries(expect.files)) each(`${id}#${file}`, (listed, said) => (listed && listed.includes(file) === declines ? null : `expected it ${declines ? 'declined' : 'used'} (${why}); got ${listed ? 'the opposite' : said}`));
-    each(`${id}#others`, (listed, said) => { const others = listed?.filter((f) => !Object.hasOwn(expect.files, f)); return others?.length === 0 ? null : `expected no other file declined; got ${others?.join(', ') ?? said}`; });
+    for (const [file, { declines, why }] of Object.entries(expect.files)) each(file, (listed, said) => (listed && listed.includes(file) === declines ? null : `expected it ${declines ? 'declined' : 'used'} (${why}); got ${listed ? 'the opposite' : said}`));
+    each('others', (listed, said) => { const others = listed?.filter((f) => !Object.hasOwn(expect.files, f)); return others?.length === 0 ? null : `expected no other file declined; got ${others?.join(', ') ?? said}`; });
   } else for (const [i, c] of expect.checks.entries()) {
     const want = c[kind];
     // the receiver whose values are meant: the harness's own, and for the reference one the case is for
     const receiver = c.receiver ?? (hello.receiver === 'reference' ? [expect.receiver ?? 'web'].flat()[0] : hello.receiver);
-    consider(kind, `${id}#${i + 1}`, skipReason(c), inCopy(async ({ compiled, profile }) => {
+    consider(kind, `${id}#${i + 1}`, partly(i + 1) ?? skipReason(c), inCopy(async ({ compiled, profile }) => {
       const r = await ask(kind === 'lengths' ? { op: 'lengths', receiver, compiled, profile, contexts: c.contexts, ...(c.pin !== undefined ? { pin: c.pin } : {}) } : { op: 'colors', receiver, compiled, contexts: c.contexts, tokens: Object.keys(want) });
       return r.error === undefined && isMap(r[kind]) && same[kind](r[kind], want) ? null : `expected ${flat(want)}; got ${r.error ?? show(r)}`;
     }));

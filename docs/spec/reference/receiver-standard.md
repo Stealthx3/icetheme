@@ -8,7 +8,7 @@ The normative text is `spec/receiver-standard.md`; this page is its index.
 
 ## The declaration (§3)
 
-Each receiver build ships `{format: "icetheme-receiver", id, version, spec, policy, capabilities, effects?, systemFonts?, platformSettings?, stricter?}`. `systemFonts` and `platformSettings` are new in 0.2. Rules D1–D5: declare every non-optional family expected of the receiver; never above the registry's version; copy the capabilities into every fit report; behave as declared; let app profiles narrow, never widen.
+Each receiver build ships `{format: "icetheme-receiver", id, version, spec, policy, suite?, capabilities, effects?, systemFonts?, platformSettings?, stricter?}`. `suite`, `systemFonts` and `platformSettings` are new in 0.2; `suite` names the version of the conformance suite the build passed. Rules D1–D5: declare every non-optional family expected of the receiver; never above the registry's version; copy the capabilities into every fit report; behave as declared; let app profiles narrow, never widen.
 
 ## The nine rules (§4)
 

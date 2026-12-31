@@ -27,7 +27,7 @@ A receiver **conforms** to spec 0.2 (or 0.1) when it publishes a declaration (§
 
 **0.2: a pass shows only what the suite tests.** The rules bind a receiver whether a case exists or not. What the suite covers, and what has no cases yet, is listed with [the suite](../docs/spec/reference/conformance.md#what-the-suite-covers) and not here, because it grows.
 
-**The suite has its own version**, apart from the spec's (`version` in `spec/conformance/suite.json`). It holds the cases, the [harness protocol](harness-protocol.md) and what counts as a pass. A case that tests a rule already in the spec may be added under the same spec version; a new rule may not. A receiver says which version of the suite it passed.
+**The suite has its own version**, apart from the spec's (`version` in `spec/conformance/suite.json`). It holds the cases, the [harness protocol](harness-protocol.md) and what counts as a pass. A case that tests a rule already in the spec may be added under the same spec version; a new rule may not. A receiver says in its declaration which version of the suite it passed (`suite`, §3).
 
 **0.2: this text decides over the reference code.** Some rules name a function in the compiler as the reference, to show one way to do it. Where the code does something else, the code is wrong and gets a fix. Where the text can't be meant as it stands, the text is corrected in a patch of this standard, which says what a receiver has to change ([versions and corrections](../docs/spec/README.md#versions-and-corrections)).
 
@@ -52,6 +52,7 @@ Every receiver build ships a **receiver declaration** that validates against [`s
 | `version` | The receiver library's semantic version. |
 | `spec` | The spec minor versions whose compiled packs it loads, such as `["0.1"]`. |
 | `policy` | The policy version it enforces. |
+| `suite` | **0.2.** The version of the conformance suite of which this build passed every case that applies to it, such as `1.0.0` (§2). Never a draft. Left out, the build claims no pass, and so doesn't conform yet. |
 | `capabilities` | Each capability family it supports, with the family version, such as `{"color": 1, "animations": 1}`. A family left out is unsupported. |
 | `effects` | Engine effect names it provides itself; an app profile may add `app.<app>.` effects. |
 | `systemFonts` | **0.2.** Whether it can load an installed font by family name. Default `true`; the Compose receiver says `false`. |

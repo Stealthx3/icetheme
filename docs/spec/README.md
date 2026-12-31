@@ -12,7 +12,7 @@ _Spec 0.1: 17 December 2026, approved by the owner on 18 December. Spec 0.2: fro
   - R4's "theme default" for user preferences;
   - R5's neutral art, with the logo kept;
   - §5 platform settings.
-- **Receiver declarations:** `systemFonts` and `platformSettings`.
+- **Receiver declarations:** `suite`, `systemFonts` and `platformSettings`.
 - **The compiler** stamps `0.2.0` on a pack that needs 0.2, and reads packs written for 0.1 or 0.2.
 - **Compiled packs:** `coverage.given`, the shared roles a pack gives each receiver; variants found by their set of contexts, whatever the order.
 - **Names:** one pattern for each kind, in `spec/schema/names.schema.json`, with digits allowed.
@@ -72,15 +72,20 @@ These may change at any time: the list of apps (`spec/apps.json`), the examples,
 
 - a frozen file that changed, went or joined, unless a new version is recorded;
 - a changed or removed record of a version, compared with what main recorded first, so neither rewriting the list with the file nor a second commit helps;
-- a policy that changed under the same version;
-- a suite whose cases, protocol or runner changed under the same version, whose version went back, or that withdraws a name no case has;
+- a record that names no finished version, or that the third line of the standard doesn't name; and two new versions of one minor at once, or one that isn't the newest;
+- a policy that changed under the same version, or a draft of the policy or of the suite while the files are 0.2's;
+- a suite whose cases, protocol or runner changed under the same version, whose version went back, or that withdraws a name no case has. The cases that main recorded are compared on disk always, beside a draft of 0.3 too;
 - work on the next minor without an exact copy of all of 0.2, its policy included, in `spec/frozen/0.2/`;
 - a new 0.2.x after 0.3.0 is recorded.
+
+A state of main that broke one of these rules counts for nothing, and the check says so. Putting the mistake back is enough to make main green again. A push of several commits is judged commit by commit, so what the next push would show as red is red at once.
 
 **What it can't do:**
 
 - **Tell a harmless patch from a breaking one.** It prints the files a new version changes, and a person reads them.
 - **Hold its own workflow file.** Main's copy of the check runs beside the change's own, so weakening the check doesn't help. A change to `.github/workflows/test.yml` itself needs the reviewer's eye.
+- **Hold what git does to a file on its way to disk.** A change to `.gitattributes`, such as `working-tree-encoding`, needs the reviewer's eye in the same way.
+- **Hold the past against a stricter check.** Earlier states are judged by the rules of the check that runs. A new rule that an earlier state breaks would take its records out of the comparison, so whoever adds one reads the check's output for `counts for nothing`.
 - **Keep anyone from merging while it fails.** That takes branch protection on GitHub, which is the owner's to set.
 
 **How a mistake is corrected:**
@@ -89,19 +94,21 @@ These may change at any time: the list of apps (`spec/apps.json`), the examples,
 | --- | --- |
 | Words or a schema that are unclear or wrong, with one sensible reading | **A patch, 0.2.1.** Every pack, profile and receiver that was right under 0.2.0 stays right, and every pack draws the same. |
 | The standard's text and the reference code disagree | **The text wins,** and the code gets a fix. Only where the text can't be meant as it stands does the text change, in a patch that says what a receiver has to change. |
-| Something is missing or should work differently: a new name, member, value or rule, or anything a 0.2 receiver would refuse or draw otherwise | **The next minor, 0.3.** Its first change copies 0.2 whole (`node scripts/freeze.mjs --keep 0.2`), so 0.2 packs still load by 0.2's rules. |
+| Something is missing or should work differently: a new name, member, value or rule, or anything a 0.2 receiver would refuse or draw otherwise | **The next minor, 0.3.** Its first change copies 0.2 whole (`node scripts/freeze.mjs --keep 0.2`), so that 0.2 packs can still be judged by 0.2's rules. **The reference code doesn't do that yet:** once 0.3 changes the files, it judges 0.2 packs by them. It learns to read the copy before 0.3 starts ([refinement 17](../REFINEMENTS.md)). |
 | A new app | **No new version.** It joins `spec/apps.json`. What an app may do stays the spec's. |
 | A provisional part (effects, scripted actions: receiver standard §2) turns out wrong when the first app uses it | **The next minor,** without counting as a break and without keeping the old behaviour. The family's version in the registry goes up. Never in a patch. |
-| A limit in the policy is too loose | **A patch of the policy.** A receiver may be stricter at any time, never looser. |
-| A limit in the policy is too tight, or the policy holds a plain mistake | **A patch of the policy** as well. A receiver on the older policy goes on declining what the new one takes, and its declaration says which policy it enforces. A limit that a schema holds too is the spec's: the next minor. |
+| A limit in the policy is too loose | **A patch of the policy.** A receiver may be stricter at any time, never looser. If the standard or a case of the suite holds the number too (at most 10,000 drawn elements, three flashes a second), the same change also needs a patch of the spec and a new version of the suite that withdraws the case. |
+| A limit in the policy is too tight, or the policy holds a plain mistake | **A patch of the policy** as well. A receiver on the older policy goes on declining what the new one takes, and its declaration says which policy it enforces. A limit that a schema holds too is the spec's: the next minor. If the standard or a case of the suite holds the number too (at most 10,000 drawn elements, three flashes a second), the same change also needs a patch of the spec and a new version of the suite that withdraws the case. |
 | A platform changes, or its documentation says more (`platformSettings` in the vocabulary) | **A patch of the spec.** No pack or profile changes its meaning. |
 | An outside standard changes (CSS Color, WCAG, the token format) | **Nothing.** 0.2 goes on meaning the dated version it names or, where it gives no date, the one in force on the day it was frozen. A newer one comes with the next minor. |
 | A hole in security that only a stricter schema or rule closes | **A patch of the spec as an exception,** with the owner's yes and a list of what is refused from then on. |
-| A case of the suite is wrong | **A new version of the suite, 1.1.0.** The case stays in place, `withdrawn` in `suite.json` names it with the reason, and nobody is asked it any more. A corrected case gets a new name. |
-| The runner or the harness protocol is wrong | **A new version of the suite, 1.0.1.** The protocol's text decides over the runner. Where an answer that was right would now fail, or a harness has to change, the protocol's own number goes up too. |
+| A case of the suite is wrong | **A new version of the suite, 1.1.0.** The case stays in place, `withdrawn` in `suite.json` names it with the reason, and nobody is asked it any more. A corrected case gets a new name. One file or one check of a case can be withdrawn alone, as `<case>#<file>` or `<case>#<number>`. **How:** write `withdrawn` by hand, add the corrected case to `scripts/make-conformance.mjs` and run that script, which raises the version for a case that joins. If none joins, it doesn't: then raise `version` by hand. |
+| The runner or the harness protocol is wrong | **A new version of the suite, 1.0.1.** The protocol's text decides over the runner. Where an answer that was right would now fail, or a harness has to change, the protocol's own number goes up too. **How:** make the change and run `node scripts/make-conformance.mjs`, which writes the new hash and 1.0.1. |
 | The compiler is wrong, and the spec isn't | A new version of the compiler. The spec stays. |
 
-**To record a version:** put it in the third line of the standard, then run `node scripts/freeze.mjs --record spec=0.2.1`, or `policy=0.2.1`. It refuses while the standard or the suite is still a draft.
+**To record a version:** put it in the third line of the standard, then run `node scripts/freeze.mjs --record spec=0.2.1`, or `policy=0.2.1`. It refuses while the standard or the suite is still a draft. A record that isn't committed yet can be undone with `git checkout spec/frozen.json`, to record the same version again after another change.
+
+**If the copy of 0.2 was made early** and 0.2's own files are patched after that, the copy has to follow in the same change: delete `spec/frozen/0.2/` and run `node scripts/freeze.mjs --keep 0.2` again. CI is red until then.
 
 **While 0.3 is being written,** packs and apps still live on 0.2, so 0.2 can still be patched, its policy too:
 
@@ -109,7 +116,7 @@ These may change at any time: the list of apps (`spec/apps.json`), the examples,
 2. Record it with the same command. It takes the files from the copy.
 3. Make the same change in the 0.3 draft, if it needs it. CI asks for that only while the draft still has 0.2's policy.
 
-The conformance suite has no copy, since its cases only ever grow. Recording 0.3.0 closes 0.2: from then on nothing of it can be recorded.
+The conformance suite has no copy, since its list of cases only ever grows, and the files of the old cases stay as they are, during the draft too. The runner and the protocol may change in a draft: the finished suite version records them, and the old cases must still give the same results with them. Recording 0.3.0 closes 0.2: from then on nothing of it can be recorded.
 
 ## Spec items
 

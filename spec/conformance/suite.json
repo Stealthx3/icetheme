@@ -5,8 +5,8 @@
  "protocol": 1,
  "note": "The version is the suite's own. `files` holds the SHA-256 of every file, by its path in spec/; once the version is no draft, none of them changes, and cases that are added raise it. A case found wrong is named in `withdrawn` with the reason, and nobody is asked it any more. `rules` holds the same for the protocol and the runner, by their path in the repository: a change to them raises the version too.",
  "rules": {
-  "spec/harness-protocol.md": "7f16e2049bfe4a74bce4010548dc58e1fdb456cf25cb635d194cb303dc363e66",
-  "scripts/conformance.mjs": "6e403afcbd624576387fcda7b94050fc91eeb153fd93c48b257bb95113906368",
+  "spec/harness-protocol.md": "8783abad295329df90f5da84dca2107e051dad3e4eadab853459adc19d5ea9d1",
+  "scripts/conformance.mjs": "41ebd2b543c92a606342bd0dc7e81404773ba3446304c568cd6821f5148495c6",
   "scripts/lines.mjs": "bf51ba05e41f0534a82b253ff3061bd61b59f46625adc60f8e3871fcb9495b22"
  },
  "files": {

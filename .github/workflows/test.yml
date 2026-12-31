@@ -35,14 +35,11 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           cache: npm
-      - run: npm ci
-      - name: Compiler and spec tests
-        run: npm test
-      - name: Spec checks
-        run: npm run validate
       # A pull request is checked out merged into main, so its first parent is main. A push may bring several commits, so
       # it is compared with what main was before. That state's own copy of the check runs first: a change that weakens
       # the check is still held to the old one. (A change to this file isn't; whoever reviews it has to see to that.)
+      # It comes before anything the change controls has run, `npm ci` and the tests included, since that could put the
+      # files back for as long as the check looks.
       - name: Frozen spec, policy and suite
         env:
           BASE: ${{ github.event_name == 'push' && github.event.before || 'HEAD^1' }}
@@ -50,6 +47,11 @@ jobs:
           git show "$BASE:scripts/freeze.mjs" > "$RUNNER_TEMP/freeze.mjs"
           node "$RUNNER_TEMP/freeze.mjs" --root "$PWD" --base "$BASE"
           node scripts/freeze.mjs --base "$BASE"
+      - run: npm ci
+      - name: Compiler and spec tests
+        run: npm test
+      - name: Spec checks
+        run: npm run validate
       - name: Conformance core (reference harness)
         run: node scripts/conformance.mjs
       - name: Spike receiver checks

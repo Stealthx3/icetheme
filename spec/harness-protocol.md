@@ -56,7 +56,7 @@ A `load` reads the file's bytes itself, the way the receiver would (assets sit b
 - `receiver` in `expect.json`: the case, or one of its checks, is for another receiver, or for those in a list. The reference harness answers for all of them;
 - `since`: the case tests a rule of 0.2, and the harness declares only 0.1;
 - `link`: the harness says `files: false`;
-- `withdrawn` in `suite.json`: the case was found wrong, so nobody is asked it.
+- `withdrawn` in `suite.json`: the case, or one file or check of it (`<case>#<file>`, `<case>#<number>`), was found wrong, so nobody is asked it.
 
 A harness can't skip: an answer without the result fails.
 

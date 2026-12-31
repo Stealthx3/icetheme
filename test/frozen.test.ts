@@ -203,6 +203,113 @@ test('a commit on main that broke the rule doesn\'t become the rule', () => {
   assert.equal(after(() => { git('checkout', '-q', '-b', 'side'); rewrite(); commit('tried'); git('checkout', '-q', FIRST, '--', '.'); commit('dropped'); git('checkout', '-q', '--detach', FIRST); git('merge', '-q', '--no-ff', '-m', 'merged', 'side'); git('branch', '-q', '-D', 'side'); }, '--base', 'HEAD').status, 0);
 });
 
+// ---------- the ways past the check that its outside review found (31 Dec) ----------
+const CASE = 'conformance/load/ok-minimal', FIRST_CASE = `spec/${CASE}/expect.json`;
+const suiteDraft = (v = '1.1.0-draft') => edit(SUITE, (d) => { d.version = v; });
+/** Joins a version to the record without --record: the last one's, with these files as they are now. */
+const byHand = (v: string, ...files: string[]) => edit(RECORD, (d) => { d.spec[v] = { date: '', files: { ...d.spec[V].files, ...Object.fromEntries(files.map((f) => [f, hash(f)])) } }; });
+const V2 = up(PATCH, 2), P2 = up(P_PATCH, 2);
+/** Each breaks a rule, and `said` is what the check answers. */
+const WAYS: [name: string, change: () => void, said: RegExp][] = [
+  ['a draft of the suite, and a case changed on disk', () => { suiteDraft(); fs.appendFileSync(at(FIRST_CASE), '\n'); }, /ok-minimal\/expect\.json isn't the file/],
+  ['a draft of the suite, and the runner changed', () => { suiteDraft(); fs.appendFileSync(at('scripts/conformance.mjs'), '\n'); }, /1\.1\.0-draft beside spec/],
+  ['a draft of the suite, and the protocol changed', () => { suiteDraft(); fs.appendFileSync(at('spec/harness-protocol.md'), '\n'); }, /1\.1\.0-draft beside spec/],
+  ['a draft of the suite, and its cases deleted', () => { suiteDraft(); fs.rmSync(at('spec/conformance/sanitize'), { recursive: true }); }, /sanitize\/[^ ]* isn't the file/],
+  ['a draft of the policy with another limit', () => edit(POLICY, (d) => { d.policy = `${P_PATCH}-draft`; d.svg.maxDrawn = 1e9; }), /a draft, or another minor, comes only with the next minor/],
+  ['a policy of another minor, recorded by hand', () => { edit(POLICY, (d) => { d.policy = '0.9.0'; d.svg.maxDrawn = 1e9; }); edit(RECORD, (d) => { d.policy['0.9.0'] = { date: '', sha256: hash(POLICY) }; }); }, /policy 0\.9\.0 beside spec/],
+  ['a name in the record that is no version', () => { fs.appendFileSync(at(ROLES), '\n'); byHand('x', ROLES); }, /spec x is no record of a finished version/],
+  ['a draft in the record', () => { fs.appendFileSync(at(ROLES), '\n'); byHand(`${PATCH}-rc`, ROLES); }, /-rc is no record of a finished version/],
+  ['a policy draft in the record', () => edit(RECORD, (d) => { d.policy[`${P_PATCH}-rc`] = { date: '', sha256: hash(POLICY) }; }), /-rc is no record of a finished version/],
+  ['a version by hand that the third line doesn\'t name', () => { fs.appendFileSync(at(ROLES), '\n'); byHand(PATCH, ROLES); }, new RegExp(`says it is spec ${re(V)}, not ${re(PATCH)}`)],
+  ['two versions at once, the older one empty', () => { name(V2); byHand(V2, STANDARD); edit(RECORD, (d) => { d.spec[PATCH] = { date: '', files: {} }; }); }, /one new version at a time/],
+  ['two versions of the policy at once', () => { edit(POLICY, (d) => { d.policy = P2; }); edit(RECORD, (d) => { for (const v of [P_PATCH, P2]) d.policy[v] = { date: '', sha256: hash(POLICY) }; }); }, /one new version at a time/],
+  ['an older version by hand, after a newer one', () => { name(V2); ok(record(`spec=${V2}`)); commit('newer'); edit(RECORD, (d) => { d.spec[PATCH] = { date: '', files: {} }; }); }, /one new version at a time/],
+  ['a symbolic link to a file that anyone may change', () => { fs.renameSync(at(ROLES), at('spec/examples/roles.json')); fs.symlinkSync('examples/roles.json', at(ROLES)); }, /roles\.json is gone/],
+  // wrong commits that git holds as such, not as versions
+  ['a frozen file changed', () => fs.appendFileSync(at(ROLES), '\n'), /roles\.json changed after/],
+  ['a file and its record changed together', () => rewrite(), /record of spec .* changed or is gone/],
+  ['a record that is no JSON', () => fs.appendFileSync(at(RECORD), '<<<<<<< HEAD\n'), /frozen\.json is no JSON/],
+  ['the record gone', () => fs.rmSync(at(RECORD)), /spec\/frozen\.json is gone/],
+  ['the record emptied', () => fs.writeFileSync(at(RECORD), '{}'), /frozen\.json has no spec/],
+  ['roles.json under another name', () => fs.renameSync(at(ROLES), at('spec/r2.json')), /spec\/roles\.json is gone/],
+  ['a wrong record of the next patch', () => edit(RECORD, (d) => { d.spec[PATCH] = { date: '', files: {} }; }), new RegExp(`is new, and spec ${re(PATCH)} is frozen without it`)],
+  ['a record of a version far away', () => edit(RECORD, (d) => { d.spec['9.9.9'] = { date: '', files: {} }; }), /went back from 9\.9\.9/],
+  ['a case that joins a finished version', () => { const f = 'conformance/load/zz/expect.json'; fs.mkdirSync(path.dirname(at(`spec/${f}`))); fs.writeFileSync(at(`spec/${f}`), '{}'); edit(SUITE, (d) => { d.files[f] = hash(`spec/${f}`); }); }, /version is still 1\.0\.0/],
+  ['a case withdrawn under a finished version', () => edit(SUITE, (d) => { d.withdrawn = { [CASE]: 'oops' }; }), /version is still 1\.0\.0/],
+];
+
+test('no way past the check that its review found is open, and each says a sentence', () => {
+  for (const [what, change, said] of WAYS) {
+    const r = after(() => { change(); commit('bad'); }, '--base', 'HEAD^1');
+    assert.equal(r.status, 1, `${what}: ${r.said}`);
+    assert.match(r.said, said, what);
+    assert.doesNotMatch(r.said, /^\s+at /m, `${what}: no stack trace`);
+  }
+});
+
+test('whatever got into main, putting it back makes main green again, and it stays so', () => {
+  const back = () => { git('rm', '-r', '-q', '--cached', '.'); git('checkout', '-q', FIRST, '--', '.'); git('clean', '-qfd'); return commit('back'); };
+  for (const [what, change] of WAYS) {
+    // a newer version that was right isn't put back, so there the state before the mistake is
+    if (what.startsWith('an older version')) continue;
+    const r = after(() => { change(); commit('bad'); back(); }, '--base', 'HEAD^1');
+    assert.equal(r.status, 0, `${what}: ${r.said}`);
+    const later = after(() => { change(); commit('bad'); back(); fs.writeFileSync(at('note.txt'), ''); commit('later'); }, '--base', 'HEAD^1');
+    assert.equal(later.status, 0, `${what}, the push after: ${later.said}`);
+  }
+  // and the version a wrong commit took is free for the right one
+  ok(after(() => { edit(RECORD, (d) => { d.spec[PATCH] = { date: '', files: {} }; }); commit('bad'); back(); name(PATCH); ok(record(`spec=${PATCH}`)); commit('right'); }, '--base', 'HEAD^1'));
+});
+
+test('a push is red for all that the next one would find', () => {
+  const twice = () => { name(PATCH); ok(record(`spec=${PATCH}`)); commit('one'); fs.appendFileSync(at(ROLES), '\n'); edit(RECORD, (d) => { d.spec[PATCH].files[ROLES] = hash(ROLES); }); commit('two'); };
+  const said = new RegExp(`record of spec ${re(PATCH)} changed or is gone`);
+  assert.match(after(twice, '--base', FIRST).said, said);
+  assert.match(after(() => { twice(); fs.writeFileSync(at('note.txt'), ''); commit('later'); }, '--base', 'HEAD^1').said, said);
+  // one commit after another, each with a version of its own, is what two pushes would be
+  ok(after(() => { for (const v of [PATCH, V2]) { name(v); ok(record(`spec=${v}`)); commit(v); } }, '--base', FIRST));
+  // a mistake that the same push puts back never was in main's tip
+  ok(after(() => { rewrite(); commit('bad'); git('checkout', '-q', FIRST, '--', '.'); commit('back'); }, '--base', FIRST));
+});
+
+test('beside a draft of the next minor, the suite\'s old cases stay on disk as they were', () => {
+  const start = () => { keep(); next(); suiteDraft('2.0.0-draft'); };
+  // the runner and the protocol may change: the finished suite records them
+  ok(after(() => { start(); fs.appendFileSync(at('scripts/conformance.mjs'), '\n'); fs.appendFileSync(at('spec/harness-protocol.md'), '\n'); }));
+  assert.match(after(() => { start(); fs.appendFileSync(at(FIRST_CASE), '\n'); }).said, /ok-minimal\/expect\.json isn't the file/);
+  assert.match(after(() => { start(); fs.rmSync(at(FIRST_CASE)); }).said, /ok-minimal\/expect\.json isn't the file/);
+  assert.match(after(() => { start(); commit('0.3 starts'); fs.appendFileSync(at(FIRST_CASE), '\n'); commit('bad'); }, '--base', 'HEAD^1').said, /ok-minimal\/expect\.json isn't the file/);
+});
+
+test('a copy that was made early follows a patch of the files themselves, and the message says how', () => {
+  const patched = () => { keep(); commit('kept early'); name(PATCH); ok(record(`spec=${PATCH}`)); };
+  assert.match(after(patched).said, new RegExp(`delete the folder and run node scripts/freeze\\.mjs --keep ${re(MINOR)} again`));
+  const again = undone(patched, () => run('--root', REPO, '--keep', MINOR));
+  assert.deepEqual([again.status, /is there already\. If the files here were patched since, delete the folder/.test(again.said)], [2, true], again.said);
+  ok(after(() => { patched(); fs.rmSync(at(COPY), { recursive: true }); keep(); }));
+});
+
+test('a record that isn\'t committed yet can be undone, and the message says how', () => {
+  const r = undone(() => { name(PATCH); ok(record(`spec=${PATCH}`)); fs.appendFileSync(at('spec/vocabulary.json'), '\n'); }, () => { const no = record(`spec=${PATCH}`); git('checkout', RECORD); ok(record(`spec=${PATCH}`)); return no; });
+  assert.deepEqual([r.status, r.said.includes(`git checkout ${RECORD}`)], [2, true], r.said);
+});
+
+test('one file or check of a case can be withdrawn', () => {
+  const file = fs.readdirSync(at('spec/conformance/sanitize'))[0]!, id = `conformance/sanitize/${file}`, one = Object.keys(JSON.parse(fs.readFileSync(at(`spec/${id}/expect.json`), 'utf8')).files)[0]!;
+  const withdraw = (what: string) => after(() => edit(SUITE, (d) => { d.version = '1.1.0'; d.withdrawn = { [what]: 'wrong' }; }));
+  ok(withdraw(`${id}#${one}`));
+  assert.match(withdraw(`${id}#assets/none.svg`).said, /there is no such case/);
+});
+
+test('CI runs the check before anything the change controls', () => {
+  const steps = fs.readFileSync(path.join(ROOT, '.github/workflows/test.yml'), 'utf8').split(/^    steps:\n/m)[1]!.split(/^      - /m).slice(1);
+  const first = steps.findIndex((s) => /^(run|name):|^ {8}run:/m.test(s));
+  assert.match(steps[first]!, /^name: Frozen spec, policy and suite\n/);
+  assert.deepEqual(steps.slice(0, first).map((s) => /^uses: (actions\/[a-z-]+)@[0-9a-f]{40} /.exec(s)?.[1]), ['actions/checkout', 'actions/setup-node']);
+  // so it needs nothing that is installed, and nothing lets it be skipped or fail quietly
+  assert.doesNotMatch(steps[first]!, /^ {8}(if|continue-on-error|shell|working-directory):/m);
+});
+
 test('CI\'s step holds a push of several commits, and a change that weakens the check itself', () => {
   const step = /- name: Frozen spec, policy and suite\n[^]*?run: \|\n((?: {10}.*\n)+)/.exec(fs.readFileSync(path.join(ROOT, '.github/workflows/test.yml'), 'utf8'))![1]!;
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'ice-freeze-ci-'));
@@ -240,12 +347,12 @@ test('nobody is asked a withdrawn case, and the runner says why', () => {
   fs.cpSync(path.join(ROOT, 'spec'), path.join(copy, 'spec'), { recursive: true });
   fs.cpSync(path.join(ROOT, 'scripts'), path.join(copy, 'scripts'), { recursive: true });
   const file = path.join(copy, 'spec/conformance/suite.json'), suite = JSON.parse(fs.readFileSync(file, 'utf8'));
-  suite.withdrawn = { ...suite.withdrawn, 'conformance/load/ok-minimal': 'its hash was wrong', 'jcs/rfc-example': 'a typing mistake' };
+  suite.withdrawn = { ...suite.withdrawn, 'conformance/load/ok-minimal': 'its hash was wrong', 'jcs/rfc-example': 'a typing mistake', 'conformance/sanitize/css-addresses#extensions/web/a1.css': 'one file of a case', 'conformance/colors/overlay#1': 'one check of a case' };
   fs.writeFileSync(file, JSON.stringify(suite));
   const ask = (runner: string) => JSON.parse(spawnSync(process.execPath, [runner, '--json', '--harness', `"${process.execPath}" "${path.join(ROOT, 'scripts/harness-reference.mjs')}"`], { encoding: 'utf8', maxBuffer: 1 << 26 }).stdout);
   const all = ask(RUNNER), less = ask(path.join(copy, 'scripts/conformance.mjs'));
-  assert.equal(less.total, all.total - 2);
+  assert.equal(less.total, all.total - 4);
   assert.equal(less.passed, less.total);
-  assert.deepEqual(less.skipped.map((s: any) => s.reason).filter((r: string) => !all.skipped.some((s: any) => s.reason === r)).sort(), ['withdrawn: a typing mistake', 'withdrawn: its hash was wrong']);
+  assert.deepEqual(less.skipped.map((s: any) => s.reason).filter((r: string) => !all.skipped.some((s: any) => s.reason === r)).sort(), ['withdrawn: a typing mistake', 'withdrawn: its hash was wrong', 'withdrawn: one check of a case', 'withdrawn: one file of a case']);
   fs.rmSync(copy, { recursive: true, force: true });
 });

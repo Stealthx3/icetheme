@@ -72,7 +72,7 @@ The suite has a version of its own (`version` in `suite.json`), apart from the s
 - **No file in the suite changes** (`files` in `suite.json`). CI compares each with its SHA-256, and the list with what main had before, so changing a case together with its line fails too.
 - **What decides who passes is held with it** (`rules`): the harness protocol, the runner and how it reads lines. A change to them, even a repair, is a new version, 1.0.1, because "passed 1.0.0" has to mean one thing. The runner refuses to run a suite that was made with another copy of these.
 - **The generator only adds** what the suite doesn't hold yet, raises the version (1.0.0 to 1.1.0) and puts new vectors into a file of their own (`jcs-vectors-1.1.0.json`). After a change to the protocol or the runner alone, it writes 1.0.1.
-- **A case found wrong stays in place.** `withdrawn` in `suite.json` maps it to the reason (`conformance/load/<case>`, or `jcs/<id>` for a vector), and the corrected case gets a new name ([versions and corrections](../README.md#versions-and-corrections)). CI refuses a name that no case or vector has.
+- **A case found wrong stays in place.** `withdrawn` in `suite.json` maps it to the reason (`conformance/load/<case>`; `<case>#<file>` or `<case>#<number>` for one file or one check of it; or `jcs/<id>` for a vector), and the corrected case gets a new name ([versions and corrections](../README.md#versions-and-corrections)). CI refuses a name that no case or vector has.
 - **A case that tests a rule already in the spec** may be added, with a new suite version, under the same spec version (receiver standard §2).
 
 ## `expect.json` of a sample pack
