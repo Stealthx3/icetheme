@@ -4,7 +4,7 @@
   "format": "icetheme-app-profile",
   "spec": "0.2.0-draft",
   "app": "icerom",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "receiver": "web",
   "targetPrefix": "--ice-",
   "readsPrefix": false,
@@ -801,13 +801,10 @@
         "scheme": "dark"
       },
       "targets": [
-        "--r-color-bg",
-        "--r-color-surface",
-        "--r-color-bg-elevated",
-        "--r-color-panel",
-        "--r-color-auth-glass"
+        "--r-color-canvas-bg-deep",
+        "--r-color-bg-elevated"
       ],
-      "why": "IceRom's sign-in screen is always dark and keeps its light text in both modes"
+      "why": "IceRom's sign-in screen fixes its text, lines and surfaces to light-on-dark in both modes, so the card and the text fields behind that text stay dark too. Everything else there follows the mode, as today. The card's colour is one value in IceRom's own themes, so only the text fields change, in light mode (exchange row 17)"
     }
   ],
   "keepAppValues": {
@@ -831,7 +828,8 @@
     "background.signin.still",
     "cover.missing",
     "cover.unmatched",
-    "font.files"
+    "font.files",
+    "app.icerom.loading-logo"
   ],
   "soundEvents": [],
   "options": {},

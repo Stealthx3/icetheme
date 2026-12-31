@@ -82,6 +82,7 @@ npm run convert -- icebreaker --repo ../icebreaker-client --ref 6756ee9 --profil
 
 ## Not yet proven
 
+- **Android.** The computed colours are the desktop's (`PlatformColor.desktop.kt`). On Android, IceBreaker uses the platform's own HSV functions, which may round a step differently, so containers there are to be compared when the Compose receiver runs on Android.
 - **The screen comparison in a guest**, and **the start time** within IceBreaker's baseline (1,639 ms to the window, warm). Both wait for the Compose receiver.
 - **IceBreaker itself has no hook for a pack yet.** The spike's was a scratch patch; the real one is IceBreaker's work after its v3.5.0 merge.
 

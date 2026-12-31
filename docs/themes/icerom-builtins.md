@@ -1,0 +1,44 @@
+# IceRom's built-in themes
+
+_Theme thread · one PR per two or three themes · each stays a draft until H1's additions are in and its contrast is settled_
+
+**Source, pinned.** `romm-themeable` at `e1ca4a757`, `themeable/packs/<id>/`, read only with `git show`. Each becomes `packs/icerom-<id>` through the same converter and profile as [IceRom's default pack](icerom-default.md):
+
+```bash
+npm run convert -- icerom --repo ../romm-themeable --ref e1ca4a757 --profile profiles/icerom.json --pack aurora --out packs/icerom-aurora --license AGPL-3.0-only --license-file LICENSE --expected test/fixtures/icerom-aurora-e1ca4a757.json
+```
+
+**Licence.** AGPL-3.0-only, as romm-themeable. The art (logo, wordmark, loading logo, sign-in backgrounds, six covers) is original: the commits that added it say it was drawn for the project. Each pack has the licence text and a notice naming every file's source.
+
+| Theme | Status | Why it was chosen, what it taught |
+| --- | --- | --- |
+| Aurora | converted (batch 1) | A typical theme: both modes, larger corners, its own art. Taught that the loading logo needs a slot |
+| Phosphor | converted (batch 1) | Its own display font list and CRT glow. Both already fit |
+| Signal | converted (batch 1) | Focus-ring widths by input mode. The converter now writes an `input` modifier when a theme sets them |
+| High Contrast Dark, High Contrast Light | next | Input widths too, and near-identical modes |
+| Cabinet, Handheld, Ember, Neon, Carbon | later | Convert today with nothing new to add |
+
+## Results, batch 1
+
+- **Fidelity (by values, not yet on screen):** all 81 targets give each theme's own value in every mode, six for Signal. A few per theme are also read by hand from its `theme.json`. Converting again gives identical files.
+- **Waiting for H1**, listed as `pending` in each fixture. Until then IceRom's own shows instead:
+  - tab and app icons, 7 files each (row 5);
+  - the browser-bar colour (row 6);
+  - Aurora's and Phosphor's avatar gradient (row 7). Signal has none.
+- **The sign-in screen:** only the text fields' background differs from today, in light mode (row 17).
+
+## Contrast
+
+Measured with the surfaces composited over the background, as the checker does from H1 on:
+
+| Pair, on surface | Aurora dark / light | Phosphor dark / light | Signal dark / light |
+| --- | --- | --- | --- |
+| Text | 15.89 / 15.01 | 16.69 / 13.47 | 14.30 / 16.90 |
+| Focus (needs 3) | 4.46 / 3.25 | 4.48 / 3.24 | 12.11 / 18.80 |
+| Success | 10.07 / **2.76** | 10.41 / **2.70** | 6.94 / 6.70 |
+| Warning | 10.51 / **2.46** | 10.86 / **2.40** | 12.11 / 6.93 |
+| Error | 5.44 / **4.04** | 5.63 / **3.95** | 7.11 / 6.88 |
+| Info | 9.73 / **4.32** | 10.05 / **4.23** | 7.43 / 7.07 |
+| White on the accent (needs 3 here) | 3.64 / 4.86 | 4.17 / 5.44 | 5.18 / 6.69 |
+
+Aurora and Phosphor don't set status colours, so they show IceRom's stock ones and share its shortfall in light mode (row 4). They come right when IceRom's are fixed. **Signal passes everything**, so contrast doesn't hold it back.
