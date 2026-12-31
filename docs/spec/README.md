@@ -55,6 +55,8 @@ Three things are frozen, each with a version of its own. `spec/frozen.json` hold
 | **The policy** | `policy/icetheme-policy.json` |
 | **The conformance suite** | The cases (`spec/conformance/`, `spec/samples/compiled/`), and what decides who passes: `spec/harness-protocol.md`, `scripts/conformance.mjs`, `scripts/lines.mjs` |
 
+`spec/frozen/` holds no spec of its own: it keeps the older minors whole, once a newer one is being written.
+
 These may change at any time: the list of apps (`spec/apps.json`), the examples, the sample packs that are sources, the compiler, these pages and the guide, and the tests.
 
 **Where to see the version:**
@@ -69,7 +71,8 @@ These may change at any time: the list of apps (`spec/apps.json`), the examples,
 - a changed or removed record of a version, compared with what main recorded first, so neither rewriting the list with the file nor a second commit helps;
 - a policy that changed under the same version;
 - a suite whose cases, protocol or runner changed under the same version, whose version went back, or that withdraws a name no case has;
-- work on the next minor without an exact copy of all of this one's schemas in `spec/schema/frozen/0.2/`.
+- work on the next minor without an exact copy of all of 0.2, its policy included, in `spec/frozen/0.2/`;
+- a new 0.2.x after 0.3.0 is recorded.
 
 **What it can't do:**
 
@@ -83,7 +86,7 @@ These may change at any time: the list of apps (`spec/apps.json`), the examples,
 | --- | --- |
 | Words or a schema that are unclear or wrong, with one sensible reading | **A patch, 0.2.1.** Every pack, profile and receiver that was right under 0.2.0 stays right, and every pack draws the same. |
 | The standard's text and the reference code disagree | **The text wins,** and the code gets a fix. Only where the text can't be meant as it stands does the text change, in a patch that says what a receiver has to change. |
-| Something is missing or should work differently: a new name, member, value or rule, or anything a 0.2 receiver would refuse or draw otherwise | **The next minor, 0.3.** Its first change copies 0.2's schemas into `spec/schema/frozen/0.2/`, under the same file names, so 0.2 packs still load by 0.2's rules. From then on 0.2 gets no more patches. |
+| Something is missing or should work differently: a new name, member, value or rule, or anything a 0.2 receiver would refuse or draw otherwise | **The next minor, 0.3.** Its first change copies 0.2 whole (`node scripts/freeze.mjs --keep 0.2`), so 0.2 packs still load by 0.2's rules. |
 | A new app | **No new version.** It joins `spec/apps.json`. What an app may do stays the spec's. |
 | A provisional part (effects, scripted actions: receiver standard §2) turns out wrong when the first app uses it | **The next minor,** without counting as a break and without keeping the old behaviour. The family's version in the registry goes up. Never in a patch. |
 | A limit in the policy is too loose | **A patch of the policy.** A receiver may be stricter at any time, never looser. |
@@ -96,6 +99,14 @@ These may change at any time: the list of apps (`spec/apps.json`), the examples,
 | The compiler is wrong, and the spec isn't | A new version of the compiler. The spec stays. |
 
 **To record a version:** put it in the third line of the standard, then run `node scripts/freeze.mjs --record spec=0.2.1`, or `policy=0.2.1`. It refuses while the standard or the suite is still a draft.
+
+**While 0.3 is being written,** packs and apps still live on 0.2, so 0.2 can still be patched, its policy too:
+
+1. Make the change in the copy, `spec/frozen/0.2/spec/…` or `spec/frozen/0.2/policy/…`, and put the version there.
+2. Record it with the same command. It takes the files from the copy.
+3. Make the same change in the 0.3 draft, if it needs it. CI asks for that only while the draft still has 0.2's policy.
+
+The conformance suite has no copy, since its cases only ever grow. Recording 0.3.0 closes 0.2: from then on nothing of it can be recorded.
 
 ## Spec items
 

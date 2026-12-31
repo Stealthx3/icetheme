@@ -32,6 +32,7 @@ const hash = (f: string) => sha256(fs.readFileSync(at(f))).slice(7);
 const name = (v: string) => fs.writeFileSync(at(STANDARD), fs.readFileSync(at(STANDARD), 'utf8').replace(/^_Spec [^,]*,/m, `_Spec ${v},`));
 const record = (what: string) => run('--root', REPO, '--record', what);
 for (const d of ['policy', 'spec', 'scripts']) fs.cpSync(path.join(ROOT, d), at(d), { recursive: true });
+fs.rmSync(at('spec/frozen'), { recursive: true, force: true }); // copies of older minors, once there are any
 edit(RECORD, (d) => { d.spec = {}; d.policy = {}; });
 edit(ROLES, (d) => { d.spec = V; });
 edit(POLICY, (d) => { d.policy = P; });
@@ -130,20 +131,62 @@ test('a correction is a new version: a patch of the spec, a patch of the policy,
   const limit = () => edit(POLICY, (d) => { d.policy = P_PATCH; });
   assert.match(after(limit).said, new RegExp(`policy ${re(P_PATCH)} is not recorded`));
   assert.equal(after(() => { limit(); assert.equal(record(`policy=${P_PATCH}`).status, 0); }).status, 0);
+  assert.match(after(() => { limit(); ok(record(`policy=${P_PATCH}`)); commit('patched'); edit(POLICY, (d) => { d.policy = P; }); }).said, new RegExp(`policy went back from ${re(P_PATCH)} to ${re(P)}`), 'an older version, recorded or not');
   assert.match(after(() => edit(ROLES, (d) => { d.spec = OLDER; })).said, new RegExp(`spec went back from ${re(V)} to ${re(OLDER)}`));
 });
 
-test('the next minor starts with an exact copy of all of this one\'s schemas', () => {
-  const folder = `spec/schema/frozen/${MINOR}`, schemas = fs.readdirSync(path.join(ROOT, 'spec/schema')).filter((f) => f.endsWith('.json'));
-  const next = () => { edit(ROLES, (d) => { d.spec = `${NEXT}-draft`; }); fs.appendFileSync(at('spec/schema/theme.schema.json'), '\n'); };
-  const copies = () => { fs.mkdirSync(at(folder)); for (const f of schemas) fs.copyFileSync(path.join(ROOT, 'spec/schema', f), at(`${folder}/${f}`)); };
-  assert.match(after(next).said, new RegExp(`spec ${re(NEXT)}-draft has started without a copy of ${re(V)}'s schemas in ${re(folder)}`));
-  assert.equal(after(() => { next(); copies(); }).status, 0);
-  // the schemas refer to each other, so one that is missing or not the same counts, whichever it is
-  assert.match(after(() => { next(); copies(); fs.rmSync(at(`${folder}/names.schema.json`)); }).said, /names\.schema\.json is missing/);
-  assert.match(after(() => { next(); copies(); fs.appendFileSync(at(`${folder}/tokens.schema.json`), '\n'); }).said, /tokens\.schema\.json isn't spec .*byte for byte/);
-  assert.match(after(() => { next(); copies(); fs.writeFileSync(at(`${folder}/more.schema.json`), '{}'); }).said, /more\.schema\.json is not one of/);
-  assert.equal(after(() => { next(); copies(); fs.appendFileSync(at('spec/schema/frozen/compiled-pack.0.1.schema.json'), '\n'); }).status, 1, '0.1\'s copy is held all the same');
+// ---------- the next minor, and the one before it beside its draft ----------
+const COPY = `spec/frozen/${MINOR}`, NEXT_MINOR = NEXT.split('.').slice(0, 2).join('.');
+const ok = (r: { status: number | null; said: string }) => assert.equal(r.status, 0, r.said);
+const keep = () => ok(run('--root', REPO, '--keep', MINOR));
+/** Work on the next minor: other schemas, and by and by another standard and another policy. */
+const next = () => { edit(ROLES, (d) => { d.spec = `${NEXT}-draft`; }); fs.appendFileSync(at('spec/schema/theme.schema.json'), '\n'); name(`${NEXT}-draft`); edit(POLICY, (d) => { d.policy = `${NEXT}-draft`; }); };
+/** A patch of the older minor, made in its copy. */
+const patch = (v = PATCH) => { fs.writeFileSync(at(`${COPY}/${STANDARD}`), fs.readFileSync(at(`${COPY}/${STANDARD}`), 'utf8').replace(/^_Spec [^,]*,/m, `_Spec ${v},`)); return record(`spec=${v}`); };
+const patchPolicy = (v = P_PATCH) => { edit(`${COPY}/${POLICY}`, (d) => { d.policy = v; }); return record(`policy=${v}`); };
+/** The next minor frozen, with a suite of its own. */
+const finish = () => { edit(ROLES, (d) => { d.spec = NEXT; }); name(NEXT); edit(POLICY, (d) => { d.policy = NEXT; }); for (const what of [`spec=${NEXT}`, `policy=${NEXT}`]) ok(record(what)); };
+
+test('the next minor starts with an exact copy of all of this one, its policy included', () => {
+  assert.match(after(next).said, new RegExp(`spec ${re(NEXT)}-draft has started without a copy of ${re(V)} in ${re(COPY)}/: node scripts/freeze\\.mjs --keep ${re(MINOR)}, before anything changes`));
+  ok(after(() => { keep(); next(); }));
+  ok(after(keep));
+  const wrong = (change: () => void) => after(() => { keep(); next(); change(); }).said;
+  assert.match(wrong(() => fs.rmSync(at(`${COPY}/spec/schema/names.schema.json`))), /names\.schema\.json is missing/);
+  for (const f of [STANDARD, 'spec/schema/tokens.schema.json', 'spec/schema/frozen/tokens.0.1.schema.json', POLICY]) assert.match(wrong(() => fs.appendFileSync(at(`${COPY}/${f}`), '\n')), new RegExp(`${re(f)} isn't .*byte for byte`), f);
+  assert.match(wrong(() => fs.writeFileSync(at(`${COPY}/spec/schema/more.schema.json`), '{}')), /more\.schema\.json is not one of/);
+  assert.match(wrong(() => fs.appendFileSync(at('spec/schema/frozen/compiled-pack.0.1.schema.json'), '\n')), /0\.1\.schema\.json changed/, "0.1's copy is held all the same");
+  // a copy of files that are no longer the frozen ones would be worth nothing
+  const late = undone(next, () => run('--root', REPO, '--keep', MINOR));
+  assert.deepEqual([late.status, late.said.includes(`isn't spec ${V}'s any more`)], [2, true], late.said);
+  assert.equal(fs.existsSync(at(COPY)), false);
+});
+
+test('while the next minor is a draft, this one can still be patched, in its copy', () => {
+  const start = () => { keep(); next(); edit(SUITE, (d) => { d.version = '2.0.0-draft'; }); };
+  let said = '';
+  const r = after(() => { start(); commit('0.3 starts'); const p = patch(); ok(p); said = p.said; ok(patchPolicy()); });
+  ok(r);
+  for (const s of [said, r.said]) assert.match(s, new RegExp(`spec ${re(PATCH)} against ${re(V)}: 1 files[^]*changed ${re(STANDARD)}`));
+  assert.match(after(() => { start(); fs.appendFileSync(at(`${COPY}/${STANDARD}`), '\n'); edit(`${COPY}/${POLICY}`, (d) => { d.policy = P_PATCH; }); }).said, /receiver-standard\.md isn't spec[^]*policy\.json isn't policy/, 'not without recording it');
+  // where the draft still has this minor's policy, a patch reaches it too
+  assert.match(after(() => { start(); edit(POLICY, (d) => { d.policy = P; }); ok(patchPolicy()); }).said, new RegExp(`policy went back from ${re(P_PATCH)} to ${re(P)}`));
+  ok(after(() => { start(); ok(patchPolicy()); fs.copyFileSync(at(`${COPY}/${POLICY}`), at(POLICY)); }));
+  // a draft that already froze its policy doesn't close it either
+  ok(after(() => { start(); edit(POLICY, (d) => { d.policy = NEXT; }); ok(record(`policy=${NEXT}`)); ok(patchPolicy()); }));
+});
+
+test('recording the next minor closes this one', () => {
+  const closed = new RegExp(`${re(MINOR)} is closed since spec ${re(NEXT)}`);
+  ok(after(() => { keep(); next(); ok(patch()); finish(); }));
+  undone(() => { keep(); next(); finish(); }, () => { for (const r of [patch(), patchPolicy()]) { assert.equal(r.status, 2); assert.match(r.said, closed); } });
+  // nor by hand
+  for (const [what, v, f] of [['spec', PATCH, STANDARD], ['policy', P_PATCH, POLICY]] as const) assert.match(after(() => {
+    keep(); next(); finish(); commit(NEXT_MINOR);
+    if (what === 'spec') patch(v); else patchPolicy(v);
+    edit(RECORD, (d) => { d[what][v] = what === 'spec' ? { ...d.spec[V], files: { ...d.spec[V].files, [f]: hash(`${COPY}/${f}`) } } : { date: '', sha256: hash(`${COPY}/${f}`) }; });
+  }).said, closed, what);
+  ok(after(() => { keep(); next(); finish(); commit(NEXT_MINOR); }));
 });
 
 /** A schema and its record changed together, in one or two commits. */
@@ -182,7 +225,7 @@ test('a history that is cut short stops the check', () => {
 });
 
 test('an argument that is wrong stops the check, so it never passes by accident', () => {
-  for (const args of [['--base'], ['--base', 'no-such-ref'], ['--bse', 'HEAD'], ['--record', `spec=${PATCH}-draft`], ['--record', 'suite=1.0.0'], ['--record', `spec=${NEXT}`]]) assert.equal(run('--root', REPO, ...args).status, 2, args.join(' '));
+  for (const args of [['--base'], ['--base', 'no-such-ref'], ['--bse', 'HEAD'], ['--record', `spec=${PATCH}-draft`], ['--record', 'suite=1.0.0'], ['--record', `spec=${NEXT}`], ['--record', `policy=${NEXT}`], ['--keep', '0.0'], ['--keep', V]]) assert.equal(run('--root', REPO, ...args).status, 2, args.join(' '));
 });
 
 test('a pack stamped with a patch version loads, since only the minor counts', () => {

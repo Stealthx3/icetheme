@@ -61,7 +61,7 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
   - **CI** runs main's copy of the check beside the change's own, compares a push with what main was before it, and no longer stops an older run on main.
   - **The harness protocol** has a file of its own, `spec/harness-protocol.md`. It and the runner are held under the suite's version (`rules` in `suite.json`).
   - **The apps** moved from the vocabulary to `spec/apps.json`, which isn't frozen, so an app joins without a new version.
-  - **The next minor** has to start with an exact copy of all of 0.2's schemas.
+  - **The next minor** has to start with an exact copy of all of 0.2 (`--keep 0.2`). 0.2 can still be patched there until 0.3.0 is recorded.
   - **Recording a version** is refused while the standard or the suite is a draft, and lists the files that changed.
   - **What the suite covers** and what each platform documents moved from the standard to the reference pages, since both change.
   `docs/spec/README.md` says how a mistake is corrected, and the suite can withdraw a case.
