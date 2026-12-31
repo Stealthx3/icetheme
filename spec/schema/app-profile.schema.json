@@ -136,12 +136,12 @@
     },
     "pins": {
       "type": "array",
-      "description": "Spec 0.2. Parts of the app that always use one context, whatever the active one, such as a sign-in screen that is always dark",
+      "description": "Spec 0.2. Parts of the app that always use one context, whatever the active one, such as a sign-in screen that is always dark. The user's own choices still show there. A later pin wins over an earlier one, so list a pin inside another after it",
       "items": {
         "type": "object", "required": ["contexts", "why"],
         "properties": {
           "screen": { "type": "string", "description": "A screen id from `screens`" },
-          "selector": { "$ref": "#/$defs/selector", "description": "Web: the element the pin covers; the receiver writes the pinned variant's values under it. A web pin needs one" },
+          "selector": { "$ref": "#/$defs/selector", "description": "Web: the element the pin covers, one selector and no list; the receiver writes the pinned variant's values under it. A web pin needs one" },
           "targets": { "type": "array", "items": { "$ref": "#/$defs/targetName" }, "description": "Only these targets are pinned (default: every target); each must be a target the profile writes" },
           "values": { "type": "object", "minProperties": 1, "propertyNames": { "$ref": "#/$defs/targetName" }, "additionalProperties": { "type": "string", "pattern": "^app\\.[a-z0-9-]+\\.[a-z0-9.-]+$" }, "description": "Target → an app token from `appTokens` that gives its value here, such as `{\"--r-color-bg-elevated\": \"app.icerom.color.signin-field\"}`. The token follows the active contexts, not the pinned ones, so a pack may set it per mode. When the pack doesn't set it, the target takes the pinned context's value, as without `values`. Each target must be in `targets`, and the token of the type the target takes" },
           "contexts": { "$ref": "#/$defs/contextMap", "description": "Modifier → the context used, such as `{\"scheme\": \"dark\"}`. `motion` can only be `reduced`" },

@@ -8,6 +8,9 @@ import { verifyCompiled } from '../src/fit.ts';
 import { ROOT } from '../src/spec.ts';
 import { packHash } from '../src/hash.ts';
 import { sample } from './helpers.ts';
+import { validateProfile } from '../src/profile.ts';
+import { pinCases, planOf } from './pin-cases.ts';
+import { element, drawn } from './css-match.ts';
 
 const read = (rel: string) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
 const errorsOf = (s: ReturnType<typeof sample>) => s.check().filter((f) => f.severity === 'error').map((f) => f.message).join('\n');
@@ -34,6 +37,25 @@ test('1: a relative length only in a receiver\'s overlay, or an effect parameter
   const effect = (parameters: any) => sample(() => {}, {}, (t) => { t.fx = { glow: { $type: 'number', $value: 1, $extensions: { 'org.icesuite.effect': { use: 'glass', fallback: 'none', parameters } } } }; }).compile().compiled.spec;
   assert.equal(effect({ blur: 24, on: true }), '0.1.0-draft');
   assert.equal(effect({ edge: '{color.accent}' }), '0.2.0-draft');
+});
+
+test('2: a pin wins on a scope\'s element however the two selectors interleave, on the root, and over an earlier pin', () => {
+  assert.ok(pinCases.length >= 17);
+  for (const c of pinCases) assert.equal(drawn(planOf(c), c.page.map(element))?.key, c.draws, c.name);
+  // one selector, not a list, and one that means the same alone and inside :is()
+  const example = read('spec/examples/app-profile.icerom.json');
+  const problems = (selector: string) => validateProfile({ ...example, pins: [{ ...example.pins[0], selector }] }).map((p) => p.message).join('\n');
+  assert.equal(problems('main > .r-v2-auth'), '');
+  assert.match(problems('.a, .b'), /must match pattern/);
+  for (const bad of ['> .a', '.a >', '.a > + .b']) assert.match(problems(bad), /nothing on one side/, bad);
+});
+
+test('3: the user\'s choice wins inside a pin, and the pin keeps everything else', () => {
+  for (const c of pinCases) {
+    const plan = planOf(c, ['--accent']), on = (t: string) => drawn(plan.filter((b) => !b.targets || b.targets.includes(t)), c.page.map(element));
+    assert.equal(on('--accent')?.kind, 'user', c.name);
+    assert.equal(on('--other')?.key, c.draws, c.name);
+  }
 });
 
 test('4: a percentage only where CSS takes one, and no negative radius or focus width', () => {

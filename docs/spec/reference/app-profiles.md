@@ -85,7 +85,7 @@ A modifier left out is picked on a pack preferences page when the app has one. O
 3. **The user's overrides**, under the selectors and media of every block before them, so no context block is more specific.
 4. **The pins.**
 
-**Write order and specificity.** The base block comes first. The variant blocks follow, from fewer contexts that differ from the base to more, with ties in the pack's modifier order (`scheme=light`, then `preset=high-contrast`, then `scheme=light,preset=high-contrast`). Then come the user's overrides, then the pins.
+**Write order and specificity.** The base block comes first. The variant blocks follow, from fewer contexts that differ from the base to more, with ties in the pack's modifier order (`scheme=light`, then `preset=high-contrast`, then `scheme=light,preset=high-contrast`). Then come the pins, in the profile's order, and last the user's overrides, under the pins' selectors too.
 
 Every block's selectors have at least the specificity of the base block's selector from the same scope, because conditions only add to a template. So when two blocks match with equal specificity, the one written later wins. `blockPlan()` in `src/webplan.ts` computes the plan, and `test/webplan.test.ts` checks which block wins in every scope, for fixed, pinned and selected contexts.
 
@@ -98,7 +98,7 @@ On the web every `app` or `platform` context needs `values`. A pack context with
 3. **The active contexts' blocks.**
 4. **The base block.**
 
-**Pins** are written last, under their selector. A pin fixes only the modifiers it names, and the others follow the active contexts: so high contrast still reaches IceRom's always-dark sign-in screen. A pin sets values on the pinned element itself, and on any scope element inside it (a `.v-theme--light` element on an always-dark sign-in screen). If the app's own stylesheet sets the same variables on that element with higher specificity (a scoped style on its sign-in page, say), the app's value wins there; profile authors check that. **Pins** keep a screen on fixed contexts. On QML and Compose the app applies the pin to its `screen`. On the web a pin needs a `selector`, since a screen id is nothing a page can select. IceRom's sign-in screen is always dark, so its pin is `{"screen": "login", "selector": ".r-v2-auth", "contexts": {"scheme": "dark"}}`. `targets` narrows a pin to some of the targets the profile writes.
+**Pins** are written after every variant, under their selector; only the user's own choices come later, and win on a pinned screen too. Where two pins cover one element the later one wins, so **list a pin inside another after it**. A pin fixes only the modifiers it names, and the others follow the active contexts: so high contrast still reaches IceRom's always-dark sign-in screen. A pin sets values on the pinned element itself, and on any scope element that is inside it or is it (a `.v-theme--light` element on an always-dark sign-in screen, or the root element itself). If the app's own stylesheet sets the same variables on that element with higher specificity (a scoped style on its sign-in page, say), the app's value wins there; profile authors check that. **Pins** keep a screen on fixed contexts. On QML and Compose the app applies the pin to its `screen`. On the web a pin needs a `selector`, since a screen id is nothing a page can select. IceRom's sign-in screen is always dark, so its pin is `{"screen": "login", "selector": ".r-v2-auth", "contexts": {"scheme": "dark"}}`. `targets` narrows a pin to some of the targets the profile writes.
 
 **A pin's `values`** (0.2) name an app token for one of its targets: `"values": {"--r-color-bg-elevated": "app.icerom.color.signin-field"}`.
 
@@ -153,7 +153,6 @@ The example validates and passes `profile-check`; `test/profile.test.ts` covers 
 ## Open
 
 - Real profiles come with the theme thread's conversions, and move to `icesuite-theme-profiles` in Phase 6.
-- How the web receiver combines `pins` with `scopes` is fixed with the web receiver (Phase 4), and tested in the conformance suite.
 
 ---
 

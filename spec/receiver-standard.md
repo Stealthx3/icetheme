@@ -108,7 +108,7 @@ A receiver **MUST** build the values it applies in this order, each layer overri
 1. **Base:** the variant whose key matches the active contexts (`scheme`, `preset`, `input`, `time`, `motion` and any `app.<app>.` modifier the pack uses), or `default` when the pack uses none. A context the pack does not define falls back to the modifier's `default` in `modifiers`.
 2. **Receiver overlay:** `overlays.<receiver id>.<variant key>`, if present.
 3. **Active run-time contexts** the variant can't express: reduced and low motion (R6) and the input mode's focus behaviour.
-4. **App profile:** role targets, app-token fallbacks and `derive` entries, applied to the values above. **0.2, in this order of precedence, highest first:**
+4. **App profile:** role targets, app-token fallbacks and `derive` entries, applied to the values above. **0.2, in this order of precedence, highest first** (the user's overrides, layer 5, win over all four):
    1. targets the app keeps (`keepAppValues`) while the pack doesn't vary their modifier;
    2. pins;
    3. the active contexts;
@@ -120,10 +120,13 @@ A receiver **MUST** build the values it applies in this order, each layer overri
 
    1. **The base block**, unconditional: the pack's `default` variant with every `fixed` context applied. A `{name}` placeholder is the page's own state, whether or not the pack has that modifier. In every block it expands to the app's fixed context, or else to every value the profile lists, except that a block for one context of `name` takes only that one. A pack therefore never disappears under a context it doesn't define, and an app fixed at light is drawn light.
    2. **One block per variant the app can select.** Variants with fewer contexts that differ from the base come first; ties go in the pack's modifier order. **Every scope gets every one of these blocks**, because every scope has the base block's values to override.
-   3. **The user's overrides** (layer 5), under the selectors and media of every block before them. Written under the base block's selectors alone they would lose to a more specific context block.
-   4. **The pins**, under their selectors. A pin fixes only the modifiers it names, and the others follow the active contexts, so high contrast still reaches a pinned sign-in screen. Where a scope's template names an element below the root (`:root .v-theme--{scheme}`), the pin is written for that element **inside** the pinned one too, and for one that **is** the pinned one. Otherwise a `.v-theme--light` element on a pinned dark screen would take its values straight from the blocks above. Those selectors **MUST** be at least as specific as every block above from the same scope; repeating `:root` raises them without changing what they match.
-      - **The user still wins.** Pins come after the user's overrides, so a pin **MUST** leave out every target the user overrides (layer 5).
+   3. **The pins**, in the profile's order. A pin fixes only the modifiers it names, and the others follow the active contexts, so high contrast still reaches a pinned sign-in screen. For each selector `S` a scope gives a block, and a pin's selector `P`, the pinned block goes under two selectors:
+      - `S P`, for the pinned element itself, whose content inherits from it;
+      - `S:is(P, P *)`, for the scope's own element when it is inside the pinned one or **is** it, the root element included. Otherwise a `.v-theme--light` element on a pinned dark screen would take its values straight from the blocks above.
+
+      The second **MUST** be at least as specific as every block above, earlier pins included; repeating `:root` raises it without changing what it matches. From the second pin on, so must the first. **A later pin therefore wins** where two cover one element, so a pin inside another is listed after it.
       - **A pin's `values`** give a target from an app token instead. That token follows the **active** contexts, not the pinned ones, so a pack may set it per mode: IceRom's own sign-in fields follow light mode, while another pack keeps them dark there. In a context where the pack doesn't set the token, the target takes the pinned context's value, as it would without `values`; the token's own `fallback` plays no part. The value is written with the target's own `part` and `format`. QML and Compose receivers follow the same rule on the pinned `screen`.
+   4. **The user's overrides** (layer 5), last, under the selectors and media of every block before them, the pins' included. Written under the base block's selectors alone they would lose to a more specific context block. **A pin fixes contexts, not the user's choices**, so the user's accent shows on a pinned screen too. QML and Compose receivers apply the same order: the pinned context's value, then the user's.
 
    How each context is selected on the page:
 
@@ -135,7 +138,7 @@ A receiver **MUST** build the values it applies in this order, each layer overri
 
    **Specificity.** Every block's selectors **MUST** have at least the specificity of the base block's selector from the same scope. Conditions only add to a template, so of two blocks matching with equal specificity, the later one wins. Each modifier's `media` wraps the block in its own nested `@media`, and a list of queries means any of them.
 
-   `src/webplan.ts` (`blockPlan`) is the reference plan, tested in `test/webplan.test.ts`.
+   `src/webplan.ts` (`blockPlan`) is the reference plan, tested in `test/webplan.test.ts` and, for pins, in a real browser (`npm run browser-test`).
 
    **Refuse, don't escape.** A string from a profile or compiled pack that breaks the schema's patterns refuses the whole pack. A receiver **MUST NOT** try to escape or repair it. Notes for implementers:
 

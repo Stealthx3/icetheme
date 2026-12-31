@@ -5,8 +5,9 @@
 //
 // Order: the base block (the pack's default, with every `fixed` context applied); then one block per variant
 // the app can select, from fewer contexts that differ from the base to more, ties in the pack's modifier
-// order; then the user's overrides, under every selector so far; then pins, which fix only the modifiers they name. Every block's selectors
-// have at least the specificity of the base block's selector from the same scope, so the later block wins.
+// order; then pins, which fix only the modifiers they name, later pins over earlier ones; then the user's overrides,
+// under every selector so far. Every block's selectors have at least the specificity of the base block's selector from
+// the same scope, so the later block wins.
 //
 // A context is selected on the page by the profile's `condition` or `media` for it, or by the attribute
 // `data-ice-context-<modifier>="<context>"` the receiver itself sets on the root: where the profile gives
@@ -24,7 +25,6 @@ export interface Block {
   scopes: number[];           // for each selector, the index of the scope it came from
   media: string[][];          // nested @media: one group per modifier, any query in a group matches
   targets?: string[];         // a pin's targets, when it names some; the user's overridden targets
-  without?: string[];         // a pin's: the targets the user overrides, which it leaves out (R4.5)
   values?: Record<string, string>; // a pin's: target → the app token that gives its value here, instead of its usual source (exchange row 17)
 }
 export interface Scope { template: string; for?: string[] }
@@ -48,36 +48,6 @@ function expand(template: string, conditions: string, attributes: string, bound:
   return out;
 }
 
-/** A selector's compounds, each with the combinator before it (' ', '>', '+' or '~'; '' for the first). */
-function compounds(selector: string): { by: string; text: string }[] {
-  const out: { by: string; text: string }[] = [];
-  let by = '', text = '', depth = false, quoted = false;
-  for (const ch of selector.trim()) {
-    if (ch === '"') quoted = !quoted;
-    else if (!quoted && (ch === '[' || ch === ']')) depth = ch === '[';
-    if (quoted || depth || !/[\s>+~]/.test(ch)) { text += ch; continue; }
-    if (text) { out.push({ by, text }); text = ''; by = ' '; }
-    if (/[>+~]/.test(ch)) by = ch;
-  }
-  if (text) out.push({ by, text });
-  return out;
-}
-
-/** The selectors for a scope's elements inside a pinned element, and for one that is itself the pinned element. */
-function nested(scope: string, pin: string): string[] {
-  const parts = compounds(scope), pins = compounds(pin), named = (s: string) => /^[A-Za-z*]/.test(s);
-  const write = (list: { by: string; text: string }[]) => list.map((c) => (c.by === '' ? '' : c.by === ' ' ? ' ' : ` ${c.by} `) + c.text).join('');
-  const out: string[] = [];
-  for (let k = 1; k < parts.length; k++) {
-    const { by, text } = parts[k], before = write(parts.slice(0, k)), after = write(parts.slice(k + 1));
-    if (by === ' ') out.push(`${before} ${pin} ${text}${after}`);
-    if (by !== ' ' && pins.length > 1) continue; // the pin's own ancestors would have to fit between the two
-    const both = !named(text) ? `${pin}${text}` : pins.length === 1 && !named(pin) ? `${text}${pin}` : null;
-    if (both) out.push(`${before}${by === ' ' ? ' ' : ` ${by} `}${both}${after}`);
-  }
-  return out;
-}
-
 /** The selector, made at least as specific as `floor` by conditions the root element always meets. */
 function raise(selector: string, floor: [number, number, number]): string {
   let s = selector;
@@ -85,6 +55,9 @@ function raise(selector: string, floor: [number, number, number]): string {
   while (!atLeast(specificity(s), floor)) s = s.replace(/^:root/, ':root:root');
   return s;
 }
+
+/** The highest specificity among the blocks' selectors. */
+const strongest = (blocks: Block[]) => blocks.flatMap((b) => b.selectors.map(specificity)).reduce((a, b) => (atLeast(a, b) ? a : b));
 
 type Placed = Pick<Block, 'selectors' | 'scopes' | 'media'>;
 
@@ -131,40 +104,32 @@ export function blockPlan(doc: any, profile: any, receiver: ReceiverLike = 'web'
     .filter((v) => keyOf(v.ctx) in (doc.variants ?? {}))
     .sort((a, b) => a.parts.length - b.parts.length || cmp(a.parts.map(([m]) => order.get(m)!), b.parts.map(([m]) => order.get(m)!)));
   for (const v of variants) for (const p of places(v.parts)) blocks.push({ kind: 'variant', key: keyOf(v.ctx), ...p });
-  // 3. the user's overrides, over every variant (R4.5): under the selectors of every block so far, so none is more specific
-  if (userTargets?.length) {
-    const groups = new Map<string, Placed>();
-    for (const b of blocks) {
-      const id = JSON.stringify(b.media);
-      const g = groups.get(id) ?? groups.set(id, { selectors: [], scopes: [], media: b.media }).get(id)!;
-      b.selectors.forEach((x, i) => { if (!g.selectors.includes(x)) { g.selectors.push(x); g.scopes.push(b.scopes[i]); } });
-    }
-    for (const g of groups.values()) blocks.push({ kind: 'user', key: '', ...g, targets: userTargets });
-  }
-  // 4. pins: fix only the modifiers they name; the others follow the active contexts (high contrast still reaches a pinned screen).
+  // 3. pins: fix only the modifiers they name; the others follow the active contexts (high contrast still reaches a pinned screen).
   // The page around a pinned element still shows the app's own state, so placeholders of pinned modifiers stay unbound.
-  // A scope's own element inside the pinned one (a Vuetify theme element on the sign-in screen), or on it, gets its values
-  // straight from the blocks above, not from the pinned element. So the pin is written there too, at least as specific as any of them.
-  const strongest = scopes.map((_, i) => blocks.flatMap((b) => b.selectors.filter((_, j) => b.scopes[j] === i)).map(specificity).reduce((a, b) => (atLeast(a, b) ? a : b)));
+  // A scope's own element that is inside the pinned one (a Vuetify theme element on the sign-in screen), or is it, gets its
+  // values straight from the blocks above, not from the pinned element. `<scope>:is(<pin>, <pin> *)` is exactly those,
+  // however the two selectors interleave, and is made at least as specific as anything above it. The pinned element itself,
+  // when no scope names it, meets only other pins, so its selector is raised from the second pin on: a later pin wins.
   for (const pin of profile?.pins ?? []) {
     if (!pin.selector) continue;
-    const under = (p: Placed): Placed => {
-      const out: [string, number][] = p.selectors.flatMap((r, j) => [[`${r} ${pin.selector}`, p.scopes[j]], ...nested(r, pin.selector).map((s) => [raise(s, strongest[p.scopes[j]]), p.scopes[j]])] as [string, number][]);
-      return { ...p, selectors: out.map(([s]) => s), scopes: out.map(([, i]) => i) };
-    };
+    const floor = strongest(blocks), again = blocks.some((b) => b.kind === 'pin');
+    const under = (p: Placed): Placed => ({
+      ...p,
+      selectors: p.selectors.flatMap((r) => [again ? raise(`${r} ${pin.selector}`, floor) : `${r} ${pin.selector}`, raise(`${r}:is(${pin.selector}, ${pin.selector} *)`, floor)]),
+      scopes: p.scopes.flatMap((i) => [i, i]),
+    });
     const pinned = (m: string) => pin.contexts?.[m] !== undefined;
     const fixed = Object.fromEntries(mods.filter(([m]) => pinned(m)).map(([m, def]) => [m, def.contexts.includes(pin.contexts[m]) ? pin.contexts[m] : def.default]));
     const all = [{ parts: [] as Part[] }, ...variants];
     const keysOf = (v: { parts: Part[] }) => { const ctx = { ...base, ...Object.fromEntries(v.parts) }; return { active: keyOf(ctx), pinnedKey: keyOf({ ...ctx, ...fixed }) }; };
     const sets = (key: string, token: string) => token in (doc.variants?.[key] ?? {}) || token in (doc.overlays?.web?.[key] ?? {});
     // targets that take an app token here, when the pack sets it anywhere the app can be: they follow the active contexts
-    const own = Object.entries<string>(pin.values ?? {}).filter(([t, token]) => !userTargets?.includes(t) && all.some((v) => sets(keysOf(v).active, token)));
-    const without = userTargets?.length ? { without: userTargets } : {};
-    const targets: string[] | undefined = pin.targets?.filter((t: string) => !userTargets?.includes(t) && !own.some(([o]) => o === t));
+    const own = Object.entries<string>(pin.values ?? {}).filter(([, token]) => all.some((v) => sets(keysOf(v).active, token)));
+    const targets: string[] | undefined = pin.targets?.filter((t: string) => !own.some(([o]) => o === t));
     if (!targets || targets.length) for (const v of all.filter((x) => !x.parts.some(([m]) => pinned(m)))) {
       const { pinnedKey: key } = keysOf(v);
       if (!(key in (doc.variants ?? {}))) continue;
-      for (const p of places(v.parts)) blocks.push({ kind: 'pin', key, ...under(p), ...(targets ? { targets } : without) });
+      for (const p of places(v.parts)) blocks.push({ kind: 'pin', key, ...under(p), ...(targets ? { targets } : {}) });
     }
     for (const v of own.length ? all : []) {
       const { active, pinnedKey } = keysOf(v);
@@ -174,6 +139,17 @@ export function blockPlan(doc: any, profile: any, receiver: ReceiverLike = 'web'
         if (not.length && pinnedKey in (doc.variants ?? {})) blocks.push({ kind: 'pin', key: pinnedKey, ...under(p), targets: not });
       }
     }
+  }
+  // 4. the user's overrides, over everything (R4.5): a pin fixes contexts, not the user's choices. They go under the
+  // selectors and media of every block above, the pins' included, so none is more specific
+  if (userTargets?.length) {
+    const groups = new Map<string, Placed>();
+    for (const b of blocks) {
+      const id = JSON.stringify(b.media);
+      const g = groups.get(id) ?? groups.set(id, { selectors: [], scopes: [], media: b.media }).get(id)!;
+      b.selectors.forEach((x, i) => { if (!g.selectors.includes(x)) { g.selectors.push(x); g.scopes.push(b.scopes[i]); } });
+    }
+    for (const g of groups.values()) blocks.push({ kind: 'user', key: '', ...g, targets: userTargets });
   }
   return blocks;
 }
@@ -238,9 +214,16 @@ function cmp(a: number[], b: number[]): number {
   return a.length - b.length;
 }
 
-/** CSS specificity (ids, classes/attributes/pseudo-classes, types) of a selector from the profile patterns. */
+/** CSS specificity (ids, classes/attributes/pseudo-classes, types) of a selector from the profile patterns, `:is()` included: it counts as its strongest argument. */
 export function specificity(selector: string): [number, number, number] {
   const s = selector.replace(/"[^"]*"/g, '""');
+  const at = s.indexOf(':is(');
+  if (at >= 0) {
+    let end = at + 4;
+    for (let depth = 1; depth && end < s.length; end++) depth += s[end] === '(' ? 1 : s[end] === ')' ? -1 : 0;
+    const best = s.slice(at + 4, end - 1).split(',').map(specificity).reduce((a, b) => (atLeast(a, b) ? a : b));
+    return specificity(s.slice(0, at) + s.slice(end)).map((n, i) => n + best[i]) as [number, number, number];
+  }
   const ids = (s.match(/#[A-Za-z_-][A-Za-z0-9_-]*/g) ?? []).length;
   const classes = (s.match(/\.[A-Za-z_-][A-Za-z0-9_-]*|\[[^\]]*\]|:(?!:|not\()[a-z-]+/g) ?? []).length;
   const types = (s.replace(/[.#:][A-Za-z_-][A-Za-z0-9_-]*|\[[^\]]*\]/g, ' ').match(/(^|[\s>+~])[A-Za-z][A-Za-z0-9-]*/g) ?? []).length;
