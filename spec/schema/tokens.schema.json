@@ -47,7 +47,10 @@
         { "if": { "required": ["$type"], "properties": { "$type": { "const": "fontWeight" } } }, "then": { "properties": { "$value": { "$ref": "#/$defs/fontWeightOrRef" } } } },
         { "if": { "required": ["$type"], "properties": { "$type": { "const": "shadow" } } }, "then": { "properties": { "$value": { "$ref": "#/$defs/shadowValue" } } } },
         { "if": { "required": ["$type"], "properties": { "$type": { "const": "transition" } } }, "then": { "properties": { "$value": { "$ref": "#/$defs/transitionValue" } } } },
-        { "if": { "required": ["$type"], "properties": { "$type": { "const": "typography" } } }, "then": { "properties": { "$value": { "$ref": "#/$defs/typographyValue" } } } }
+        { "if": { "required": ["$type"], "properties": { "$type": { "const": "typography" } } }, "then": { "properties": { "$value": { "$ref": "#/$defs/typographyValue" } } } },
+        { "if": { "required": ["$type"], "properties": { "$type": { "const": "strokeStyle" } } }, "then": { "properties": { "$value": { "$ref": "#/$defs/strokeStyleValue" } } } },
+        { "if": { "required": ["$type"], "properties": { "$type": { "const": "border" } } }, "then": { "properties": { "$value": { "$ref": "#/$defs/borderValue" } } } },
+        { "if": { "required": ["$type"], "properties": { "$type": { "const": "gradient" } } }, "then": { "properties": { "$value": { "$ref": "#/$defs/gradientValue" } } } }
       ]
     },
 
@@ -116,6 +119,19 @@
         "timingFunction": { "anyOf": [ { "$ref": "#/$defs/cubicBezier" }, { "$ref": "#/$defs/alias" } ] }
       },
       "additionalProperties": false }, { "$ref": "#/$defs/alias" } ] },
+
+    "strokeStyleName": { "enum": ["solid", "dashed", "dotted", "double", "groove", "ridge", "outset", "inset"] },
+    "strokeStyleValue": { "anyOf": [ { "$ref": "#/$defs/strokeStyleName" }, {
+      "type": "object", "required": ["dashArray", "lineCap"],
+      "properties": { "dashArray": { "type": "array", "minItems": 1, "maxItems": 16, "items": { "$ref": "#/$defs/dimensionOrRef" } }, "lineCap": { "enum": ["round", "butt", "square"] } },
+      "additionalProperties": false }, { "$ref": "#/$defs/alias" } ] },
+    "borderValue": { "anyOf": [ {
+      "type": "object", "required": ["color", "width", "style"],
+      "properties": { "color": { "$ref": "#/$defs/colorOrRef" }, "width": { "$ref": "#/$defs/dimensionOrRef" }, "style": { "$ref": "#/$defs/strokeStyleValue" } },
+      "additionalProperties": false }, { "$ref": "#/$defs/alias" } ] },
+    "gradientValue": { "anyOf": [ {
+      "type": "array", "minItems": 2, "maxItems": 32,
+      "items": { "anyOf": [ { "type": "object", "required": ["color", "position"], "properties": { "color": { "$ref": "#/$defs/colorOrRef" }, "position": { "anyOf": [ { "type": "number" }, { "$ref": "#/$defs/alias" } ] } }, "additionalProperties": false }, { "$ref": "#/$defs/alias" } ] } }, { "$ref": "#/$defs/alias" } ] },
 
     "typographyValue": { "anyOf": [ {
       "type": "object", "required": ["fontFamily", "fontSize", "fontWeight", "letterSpacing", "lineHeight"],

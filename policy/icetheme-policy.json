@@ -26,6 +26,7 @@
     "meaning": "Limits every receiver applies when it loads a compiled pack (spec 0.2), before reading further",
     "maxCompiledBytes": 4194304,
     "maxAssetBytes": 16777216,
+    "maxTotalAssetBytes": 134217728,
     "maxImagePixels": 16777216,
     "maxImageSide": 8192
   },

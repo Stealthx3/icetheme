@@ -135,6 +135,7 @@ export function validateProfile(profile: any): ProfileProblem[] {
     const at = `/web/scopes/${i}`;
     const t: string = typeof scope === 'string' ? scope : scope.template;
     const follows: string[] | null = typeof scope === 'string' ? null : scope.for;
+    if (!/^:root(?![\w-])/.test(t)) bad(`web scope ${t} must start with :root: the receiver marks the active contexts on the root element`, at);
     if (!balanced(t)) bad(`web scope ${t} has unbalanced brackets or quotes`, at);
     const names = (t.match(/\{([a-z.0-9-]+)\}/g) ?? []).map((x: string) => x.slice(1, -1));
     if (!t.includes('&') && !names.length) bad(`web scope ${t} has neither & nor a {modifier} placeholder, so every variant would land on it`, at);

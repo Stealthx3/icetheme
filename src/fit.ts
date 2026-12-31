@@ -42,11 +42,22 @@ export function verifyCompiled(doc: any, assetsDir?: string, specs: string[] = S
   if (errors.length) return out;
   if (!specs.includes(minor(doc.spec))) out.push({ rule: 'integrity', message: `spec ${doc.spec} is not supported (supported: ${specs.join(', ')})` });
   if (packHash(doc) !== doc.hash) out.push({ rule: 'integrity', message: 'hash does not match the compiled pack\'s canonical JSON' });
-  if (assetsDir) for (const { where, asset } of assetsOf(doc)) {
+  const assets = assetsOf(doc);
+  // the whole pack's size, from the document alone, before any file is opened
+  const total = assets.reduce((n, { asset }) => n + asset.bytes, 0);
+  if (total > policy.receiver.maxTotalAssetBytes) return [...out, { rule: 'integrity', message: `the assets add up to ${total} bytes, over the ${policy.receiver.maxTotalAssetBytes}-byte limit` }];
+  if (assetsDir) for (const { where, asset } of assets) {
     const rel = String(asset.path);
     if (rel.split('/').includes('..') || path.isAbsolute(rel)) { out.push({ rule: 'integrity', message: `${where}: ${rel} leaves the pack` }); continue; }
-    const f = path.join(assetsDir, ...rel.split('/'));
-    const st = fs.existsSync(f) ? fs.lstatSync(f) : null;
+    // every component under the pack's folder is looked at without following it: a linked folder leaves the pack as surely as a linked file
+    let f = assetsDir, st: fs.Stats | undefined, linked = false;
+    for (const part of rel.split('/')) {
+      f = path.join(f, part);
+      st = fs.lstatSync(f, { throwIfNoEntry: false });
+      if (st?.isSymbolicLink()) linked = true;
+      if (linked || !st) break;
+    }
+    if (linked) { out.push({ rule: 'integrity', message: `${where}: ${rel} goes through a symbolic link` }); continue; }
     if (!st || !st.isFile()) { out.push({ rule: 'integrity', message: `${where}: ${rel} is missing` }); continue; }
     // the size first, so an oversized or wrong file is refused before it is read
     if (st.size > policy.receiver.maxAssetBytes) { out.push({ rule: 'integrity', message: `${where}: ${rel} is ${st.size} bytes, over the ${policy.receiver.maxAssetBytes}-byte limit` }); continue; }
@@ -103,6 +114,8 @@ export function selectableContexts(doc: any, profile: any, receiverLike: Receive
       const selects: string[] | null = c.source === 'platform' ? PLATFORM_SETTINGS.find((x) => x.id === c.platform)?.selects ?? [] : null;
       sel = (c.values ? all.filter((x) => x in c.values) : receiver === 'web' ? [] : all).filter((x) => !selects || selects.includes(x));
     }
+    // R6: the app's own switch selects reduced motion whatever the profile's source for `motion` can't show
+    if (m === 'motion' && profile && c?.source !== 'fixed' && all.includes('reduced')) sel = [...new Set([...sel, 'reduced'])];
     // A fixed context is the only one the app ever shows; otherwise the default block (R4.1) is always there too.
     out[m] = c?.source === 'fixed' ? sel : [...new Set([def.default, ...sel])];
   }

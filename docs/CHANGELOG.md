@@ -57,6 +57,15 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
     - fonts gain `licenseFile`, carried as `fonts[].license` and `fonts[].licenseFile` (exchange row 2);
     - compiled packs are stamped with the lowest minor they need, with 0.1's schema kept frozen;
     - the receiver standard adds host-verified bytes only, refuse-don't-escape, live setting changes, every asset hashed, the last good pack kept across restarts, plain text from packs, namespaced pack fonts and the G12 marker.
+  - **The second reading of #7:**
+    - the user's overrides are written under every context block's selectors, so light mode or a preset no longer beats them;
+    - every scope gets every variant: placeholders follow the page (the app's fixed value, or every listed one), and the receiver's attribute, now `data-ice-context-<modifier>`, reaches scopes that can't carry a condition; web scopes must start with `:root`;
+    - the app's own reduced-motion switch counts where the context is chosen by `media`;
+    - compiled font styles and weights, animation directions, fills and keyframes, and border, gradient and strokeStyle values have schemas, and the compiler refuses to write a pack receivers would refuse;
+    - the unchanged full sample is stamped 0.1 again: a font's `license` is carried only in a pack that needs 0.2 for another reason;
+    - a stored pack is checked again at every start (R9), never on its stored report's trust;
+    - asset paths in the manifest and compiled packs are lowercase with no trailing dots or Windows device names, symbolic links are refused on every component, and the policy gains `receiver.maxTotalAssetBytes` (128 MiB);
+    - `icetheme fit` and `profile-check` read strict JSON; the frozen 0.1 schemas refer only to frozen copies.
   - **After #3's second review:** R4 gives the full web write order and specificity rule; §5 corrects the Qt accessor and adds reduced motion.
   - **Adapted to the rulings on #3:** declarations claim only platform settings the vocabulary backs; R4 states the precedence and the web default block; §5 cites a source page per claim; a 0.1-only receiver refuses a 0.2 pack on purpose.
 - The Phase 3 spike (`spike/`), the Phase 0 baselines and the gap list; GitHub CI.

@@ -63,23 +63,106 @@ test('review of #7: reduced motion is written (R6), through the condition the re
   const blocks = blockPlan(moving, profile, web);
   const reduced = blocks.find((b) => b.key === 'motion=reduced')!;
   assert.ok(reduced, 'motion=reduced has a block');
-  assert.ok(reduced.selectors.includes(':root[data-ice-pack].r-v2[data-ice-motion="reduced"]'));
-  assert.ok(!reduced.selectors.some((s) => s.includes('v-theme')), 'the Vuetify scope follows scheme and preset only');
+  assert.ok(reduced.selectors.includes(':root[data-ice-context-motion="reduced"][data-ice-pack].r-v2'));
+  assert.ok(reduced.selectors.includes(':root[data-ice-context-motion="reduced"][data-ice-pack] .v-theme--dark'), 'the Vuetify scope gets it too: otherwise its base block keeps full motion there');
   assertSpecificity(blocks);
 });
 
 test('review of #7: a preset chosen on a pack preferences page is written, through the receiver\'s condition', () => {
   const pages = { ...profile, contexts: { scheme: profile.contexts.scheme, preset: { source: 'preference' } }, capabilities: { ...profile.capabilities, 'preference-pages': 1 } };
   const hc = blockPlan(glacier, pages, web).find((b) => b.key === 'preset=high-contrast')!;
-  assert.ok(hc.selectors.includes(':root[data-ice-pack].r-v2[data-ice-preset="high-contrast"]'));
+  assert.ok(hc.selectors.includes(':root[data-ice-context-preset="high-contrast"][data-ice-pack].r-v2'));
   assert.deepEqual(hc.media, []);
 });
 
 test('review of #7: the user\'s overrides come after every variant and before the pins', () => {
   const blocks = blockPlan(glacier, profile, web, ['--r-color-brand-primary']);
   const k = blocks.map((b) => b.kind);
-  assert.ok(k.indexOf('user') > k.lastIndexOf('variant') && k.indexOf('user') < k.indexOf('pin'));
+  assert.ok(k.indexOf('user') > k.lastIndexOf('variant') && k.lastIndexOf('user') < k.indexOf('pin'));
   assert.deepEqual(blocks[k.indexOf('user')].targets, ['--r-color-brand-primary']);
+});
+
+// ---- which block wins, in every scope and every state of the page (second reading of #7) ----
+
+interface El { root: boolean; classes: string[]; attrs: Record<string, string> }
+/** One compound of a selector or scope template, as an element that just matches it. */
+function element(compound: string): El {
+  const attrs = Object.fromEntries([...compound.matchAll(/\[([\w-]+)(?:="([^"]*)")?\]/g)].map((m) => [m[1], m[2] ?? '']));
+  return { root: compound.startsWith(':root'), classes: [...compound.replace(/\[[^\]]*\]/g, '').matchAll(/\.([\w-]+)/g)].map((m) => m[1]), attrs };
+}
+const matchesOne = (el: El, compound: string) => {
+  const want = element(compound), attr = [...compound.matchAll(/\[([\w-]+)(="[^"]*")?\]/g)];
+  return (!want.root || el.root) && want.classes.every((c) => el.classes.includes(c)) && attr.every((m) => m[1] in el.attrs && (!m[2] || el.attrs[m[1]] === want.attrs[m[1]]));
+};
+/** Whether a selector (compounds joined by descendant combinators) matches the last element of a chain. */
+function matches(chain: El[], selector: string): boolean {
+  const parts = selector.split(/ +/);
+  if (!matchesOne(chain.at(-1)!, parts.pop()!)) return false;
+  let i = chain.length - 2;
+  while (parts.length) { const p = parts.pop()!; while (i >= 0 && !matchesOne(chain[i], p)) i--; if (i-- < 0) return false; }
+  return true;
+}
+/** The block that wins on the last element of a chain: highest specificity, then written last. */
+function winner(blocks: ReturnType<typeof blockPlan>, chain: El[], media: string[]) {
+  let best: { block: (typeof blocks)[number]; spec: [number, number, number] } | undefined;
+  for (const block of blocks) {
+    if (!block.media.every((group) => group.some((q) => media.includes(q)))) continue;
+    for (const s of block.selectors) if (matches(chain, s) && (!best || atLeast(specificity(s), best.spec))) best = { block, spec: specificity(s) };
+  }
+  return best?.block;
+}
+
+test('second reading of #7: in every scope and every page state, fixed, pinned or selected, the right variant wins, and the user\'s overrides over all of them', () => {
+  const REDUCED = '(prefers-reduced-motion: reduce)', CONTRAST = '(prefers-contrast: more)';
+  const withModifier = (pack: any, m: string, contexts: string[]) => changed(pack, (d) => {
+    d.modifiers[m] = { contexts, default: contexts[0] };
+    for (const k of Object.keys(d.variants)) for (const c of contexts.slice(1)) d.variants[k === 'default' ? `${m}=${c}` : `${k},${m}=${c}`] = d.variants[k];
+  });
+  const paged = (d: any) => changed(d, (x) => { x.preferences = [{ controls: { modifier: 'preset' } }]; });
+  const packs: Record<string, any> = {
+    minimal, glacier: paged(glacier), moving: withModifier(paged(glacier), 'motion', ['full', 'reduced']),
+    'high contrast only': changed(paged(minimal), (d) => { d.modifiers = { preset: { contexts: ['standard', 'high-contrast'], default: 'standard' } }; d.variants['preset=high-contrast'] = d.variants.default; }),
+  };
+  // the page's schemes include one no pack has, which must get the pack's default
+  const scheme = { source: 'app', values: { ...profile.contexts.scheme.values, dim: { condition: '.r-v2-dim' } } };
+  const byPage = { source: 'preference' }, bySystem = profile.contexts.preset;
+  const contexts: Record<string, any> = {};
+  for (const [s, sc] of Object.entries<any>({ selected: scheme, 'fixed dark': { source: 'fixed', value: 'dark' }, 'fixed light': { source: 'fixed', value: 'light' } })) {
+    for (const [p, pc] of Object.entries<any>({ 'by the system': bySystem, 'by a page': byPage, 'fixed high contrast': { source: 'fixed', value: 'high-contrast' } })) {
+      contexts[`scheme ${s}, preset ${p}`] = { scheme: sc, preset: pc };
+      contexts[`scheme ${s}, preset ${p}, motion by media`] = { scheme: sc, preset: pc, motion: { source: 'platform', platform: 'reduced-motion', values: { reduced: { media: REDUCED } } } };
+    }
+  }
+  const pinsOf: Record<string, any> = { dark: { scheme: 'dark' }, light: { scheme: 'light' }, 'high contrast': { preset: 'high-contrast' } };
+  let states = 0;
+  for (const [packName, doc] of Object.entries(packs)) for (const [ctxName, ctx] of Object.entries(contexts)) for (const [pinName, pinned] of Object.entries(pinsOf)) {
+    const p = { ...profile, contexts: ctx, pins: [{ selector: '.pinned', contexts: pinned, why: 'test' }], capabilities: { ...profile.capabilities, 'preference-pages': 1 } };
+    const plan = blockPlan(doc, p, web), own = blockPlan(doc, p, web, ['--x']);
+    const keyOf = (active: Record<string, string>) => Object.entries<any>(doc.modifiers).map(([m, d]) => [m, d.contexts.includes(active[m]) ? active[m] : d.default, d.default]).filter(([, c, d]) => c !== d).map(([m, c]) => `${m}=${c}`).join(',') || 'default';
+    const schemes = ctx.scheme.source === 'fixed' ? [ctx.scheme.value] : Object.keys(ctx.scheme.values);
+    const presets = ctx.preset.source === 'fixed' ? [ctx.preset.value] : ['standard', 'high-contrast'];
+    for (const sch of schemes) for (const preset of presets) for (const motion of ['full', 'by the system', 'by the app']) {
+      // the page: the app's own classes, the media the browser reports and the attributes the receiver sets
+      const media = [...(preset !== 'standard' && ctx.preset === bySystem ? [CONTRAST] : []), ...(motion === 'by the system' && ctx.motion ? [REDUCED] : [])];
+      const active = { scheme: sch, preset, motion: motion === 'full' ? 'full' : 'reduced' };
+      const attrs: Record<string, string> = { 'data-ice-pack': 'x', 'data-ice-context-scheme': sch };
+      if (ctx.preset !== bySystem) attrs['data-ice-context-preset'] = preset;
+      if (motion === 'by the app' || (motion !== 'full' && !ctx.motion)) attrs['data-ice-context-motion'] = 'reduced';
+      for (const [i, scope] of profile.web.scopes.entries()) {
+        const t: string = scope.template ?? scope;
+        const chain = t.replace('&', ctx.scheme.values?.[sch]?.condition ?? '').replace('{scheme}', sch).split(' ').map(element);
+        chain[0].attrs = attrs;
+        const at = `${packName}; ${ctxName}; scheme ${sch}, preset ${preset}, motion ${motion}; scope ${i}`;
+        assert.equal(winner(plan, chain, media)?.key, keyOf(active), at);
+        assert.equal(winner(own, chain, media)?.kind, 'user', `${at}: the user's override`);
+        const inner = winner(plan, [...chain, element('.pinned')], media);
+        assert.equal(inner?.kind, 'pin', at);
+        assert.equal(inner?.key, keyOf({ ...active, ...pinned }), `${at}; pinned ${pinName}`);
+        states++;
+      }
+    }
+  }
+  assert.ok(states > 3000, `${states} states walked`);
 });
 
 test('a receiver that reads no platform setting writes no platform-selected variant', () => {

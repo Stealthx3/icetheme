@@ -74,7 +74,9 @@ Before using any part of a compiled pack, a receiver **MUST**, in this order:
    - The receiver may use schema validation or its own checks. Either way it refuses whatever the schema refuses; the conformance suite's malformed packs test this.
    - The spec keeps one compiled-pack schema per minor (`spec/schema/frozen/` holds 0.1's).
 2. recompute the hash (SHA-256 over the RFC 8785 canonical JSON with `hash` removed) and compare it with `hash`. Then, for **every** asset the pack names, sounds and fonts included, **0.2:**
-   - the path must be relative, inside the pack and read only from the pack's own files, never fetched by URL;
+   - the path must follow the manifest's rule (lowercase, relative, inside the pack, no segment that starts or ends with `.`, no Windows device name) and be read only from the pack's own files, never fetched from anywhere else;
+   - no component of the path, folders included, may be a symbolic link;
+   - all the assets' `bytes` together must be within `receiver.maxTotalAssetBytes`, added up before any file is read;
    - the file's size must equal the asset's `bytes` and be within `receiver.maxAssetBytes`;
    - its SHA-256 must equal the asset's `hash`.
 
@@ -85,8 +87,8 @@ A refusal is reported as a fit report with `outcome: refused` and at least one e
 
 **0.2: the host may verify.** Steps 1 to 3 **MAY** be carried out by the receiver's host process, against the receiver's own `spec` list. This applies when the receiver runs where the checks can't be made, as with a page on a plain-http origin, where browsers give no Web Crypto. Hosts that can do this include IceRom's start-up compiler and IceFin Player's native side.
 
-- **A page refuses by default.** It **MUST** accept a pack only as the document and asset bytes its host verified, handed over through a channel the pack can't write to, and **MUST NOT** fetch any of them again by URL.
-- A web receiver with no such host **MUST** carry its own SHA-256 rather than skip step 2.
+- **A page that doesn't check the bytes itself refuses by default.** It **MUST** accept a pack only as the document and asset bytes its host verified, handed over through a channel the pack can't write to, and **MUST NOT** fetch any of them again by URL.
+- **A page with no such host checks the bytes itself.** It fetches the document and each asset once, makes steps 1 to 3 on those bytes and uses those same bytes, never a second fetch. It **MUST** carry its own SHA-256 where the browser gives none, rather than skip step 2.
 
 **0.2: a compiled pack is stamped with the lowest minor it needs.** Recompiling a 0.1 pack keeps 0.1 receivers able to load it. A receiver that declares only an older minor refuses a newer pack under step 1, on purpose.
 
@@ -116,22 +118,29 @@ A receiver **MUST** build the values it applies in this order, each layer overri
 
    **A web receiver MUST write its blocks in this order:**
 
-   1. **The base block**, unconditional: the pack's `default` variant with every `fixed` context applied. In it each `{name}` placeholder expands to the fixed context, or else to every value the profile lists for that modifier. A pack therefore never disappears under a context it doesn't define, and an app fixed at light is drawn light.
-   2. **One block per variant the app can select.** Variants with fewer contexts that differ from the base come first; ties go in the pack's modifier order. A scope given as `{template, for}` gets only variants that vary its `for` modifiers.
-   3. **The user's overrides** (layer 5).
+   1. **The base block**, unconditional: the pack's `default` variant with every `fixed` context applied. A `{name}` placeholder is the page's own state, whether or not the pack has that modifier. In every block it expands to the app's fixed context, or else to every value the profile lists, except that a block for one context of `name` takes only that one. A pack therefore never disappears under a context it doesn't define, and an app fixed at light is drawn light.
+   2. **One block per variant the app can select.** Variants with fewer contexts that differ from the base come first; ties go in the pack's modifier order. **Every scope gets every one of these blocks**, because every scope has the base block's values to override.
+   3. **The user's overrides** (layer 5), under the selectors and media of every block before them. Written under the base block's selectors alone they would lose to a more specific context block.
    4. **The pins**, under their selectors. A pin fixes only the modifiers it names, and the others follow the active contexts, so high contrast still reaches a pinned sign-in screen.
 
    How each context is selected on the page:
 
    - A context the profile gives a `condition` or `media` uses them.
-   - Every other context the app can select uses the attribute `data-ice-<modifier>="<context>"` (dots as dashes), which the receiver **MUST** set on the root element itself. This covers a preset chosen on a pack preferences page, reduced motion (R6), and a platform setting the receiver reads in script.
+   - Everything else uses the attribute `data-ice-context-<modifier>="<context>"` (dots as dashes) on the root element. This covers a context with neither: a preset chosen on a pack preferences page, reduced motion (R6), or a platform setting the receiver reads in script. It also covers a context with a `condition` in a scope that can't carry it: one with no `&`, or one whose `for` leaves the modifier out.
+   - The receiver **MUST** therefore keep that attribute set on the root element, to the active context, for every modifier of the pack the app can select, however the context was chosen. A web scope's template starts with `:root`, so the attribute always has a place.
+   - Where the profile chooses reduced motion by `media`, the block is written twice: once under the media and once under the attribute, for the app's own switch (R6).
    - A context the app can't select is never written.
 
    **Specificity.** Every block's selectors **MUST** have at least the specificity of the base block's selector from the same scope. Conditions only add to a template, so of two blocks matching with equal specificity, the later one wins. Each modifier's `media` wraps the block in its own nested `@media`, and a list of queries means any of them.
 
    `src/webplan.ts` (`blockPlan`) is the reference plan, tested in `test/webplan.test.ts`.
 
-   **Refuse, don't escape.** A string from a profile or compiled pack that breaks the schema's patterns refuses the whole pack. A receiver **MUST NOT** try to escape or repair it. If an app styles a pinned element itself with higher specificity, its own value wins there.
+   **Refuse, don't escape.** A string from a profile or compiled pack that breaks the schema's patterns refuses the whole pack. A receiver **MUST NOT** try to escape or repair it. Two notes for implementers:
+
+   - **Font family names are the one free text that reaches CSS.** A receiver **MUST** write each as a serialised CSS string (CSSOM's "serialize a string": quoted, with `"`, `\` and control characters escaped) or set it through the CSSOM or `FontFace`, never by joining strings. Generic families stay keywords.
+   - **`$` isn't always the end of the string.** The schema's patterns are ECMAScript, where `$` matches only at the very end. In other engines (QML's C++ side with `QRegularExpression`, Kotlin's `Regex`) `$` also matches before a final newline, so `name\n` would pass. QML and Compose receivers match the whole string (`QRegularExpression::anchoredPattern` or `\z`; `matchEntire`).
+
+   If an app styles a pinned element itself with higher specificity, its own value wins there.
 5. **User overrides:** the user's own choices (a custom accent, an option value picked on a preference page, density). They win over the pack, never over the policy. A preference page that picks a modifier context (`preset`, `scheme`, `time`) changes the active contexts, so it selects the layer-1 variant instead.
 
 **0.2: "theme default".** An app preference that a pack can also set (an accent, a corner radius, a font) **MUST** have a "theme default" state, and that state **MUST** be its default.
@@ -158,6 +167,7 @@ The plan's wording "base, receiver overlay, active contexts" is the same order: 
 ### R6. Reduced motion
 
 - A receiver **MUST** follow the platform's reduced-motion setting where the vocabulary records it can read it, and **MUST** let the user turn reduced motion on within the app.
+- **0.2: the app's own switch always counts.** Turning reduced motion on in the app **MUST** reduce motion even where the profile chooses the context by `media` and the system asks for full motion. Either one is enough.
 - **0.2, live changes:** a change to the contrast or reduced-motion setting while the app runs **MUST** be followed at once, with no new fit report.
 - **0.2:** a receiver **MUST** read only the settings in the vocabulary's `platformSettings` that it declares. A source not in the vocabulary (the desktop portal for Qt 6.8, say) may be added there with its documentation; until then the app's own switch stands in.
 - Under reduced motion it **MUST** pick the `motion=reduced` variant when the pack has one, play each animation's `reduced` alternative instead of the animation (or nothing for `none`), and use each engine effect's `fallback`.
@@ -184,7 +194,8 @@ The plan's wording "base, receiver overlay, active contexts" is the same order: 
 - A receiver **MUST** apply a pack atomically: the app draws either the whole new pack or the previous one, never a mixture.
 - On any failure before the switch (refusal, a missing or corrupt asset, an out-of-memory decode) it **MUST** keep the last good pack, or its built-in default when there is none.
 - It **MUST** tell the user in plain words which pack was refused and why.
-- **0.2:** it **MUST** keep the last good compiled pack and its fit report across restarts, so it falls back to that pack at the next start too.
+- **0.2:** it **MUST** keep the last good compiled pack across restarts, so it falls back to that pack at the next start too.
+- **0.2: a stored pack is checked again at every start.** Before drawing it, the receiver **MUST** run R2 and R7 on the stored copy as if it were new, against its current `spec` list, policy and trust bindings, and write a new fit report. A pack refused then is dropped for the **built-in default**, and the user is told. The stored report is a record only: a receiver **MUST NOT** take the trust level, or any other result, from it.
 
 ## 5. Platform settings (0.2)
 

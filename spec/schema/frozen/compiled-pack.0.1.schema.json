@@ -55,7 +55,7 @@
         "properties": {
           "duration": { "type": "number", "description": "Milliseconds" },
           "delay": { "type": "number", "description": "Milliseconds" },
-          "timingFunction": { "$ref": "../tokens.schema.json#/$defs/cubicBezier" },
+          "timingFunction": { "$ref": "tokens.0.1.schema.json#/$defs/cubicBezier" },
           "keyframes": { "type": "array" },
           "iterations": { "anyOf": [ { "type": "integer" }, { "const": "infinite" } ] },
           "direction": { "type": "string" },
@@ -120,7 +120,7 @@
     "checks": {
       "type": "array",
       "description": "Reserved. The compiler does not write it: warnings depend on the pack state, the trust level and the tools installed, and would change the hash; `icetheme check` and the web app show them",
-      "items": { "$ref": "../fit-report.schema.json#/$defs/finding" }
+      "items": { "$ref": "fit-report.0.1.schema.json#/$defs/finding" }
     }
   },
   "additionalProperties": false,
@@ -141,7 +141,7 @@
     "resolved": {
       "type": "object", "required": ["type", "value"],
       "properties": {
-        "type": { "$ref": "../tokens.schema.json#/$defs/typeName" },
+        "type": { "$ref": "tokens.0.1.schema.json#/$defs/typeName" },
         "value": true
       },
       "additionalProperties": false

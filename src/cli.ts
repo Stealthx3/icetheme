@@ -11,6 +11,7 @@ import { fitReport, verifyCompiledBytes } from './fit.ts';
 import { validateProfile, profileCheck, readCatalog } from './profile.ts';
 import { drawPreview } from './preview.ts';
 import { generateTypes } from './typegen.ts';
+import { strictJsonBytes } from './json.ts';
 import { COMPILER, STATES, TRUST_LEVELS, type State, type Trust } from './spec.ts';
 
 const USAGE = `icetheme ${COMPILER.version} — IceTheme compiler
@@ -108,7 +109,7 @@ export function main(argv: string[]): number {
         const compiledFile = args[0];
         let docIn: any, receiver: any, profile: any;
         try {
-          const read = (f: string) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { throw new Error(`${f}: ${(e as Error).message}`); } };
+          const read = (f: string) => { const r = strictJsonBytes(fs.readFileSync(f)); if (!r.ok) throw new Error(`${f}: ${r.problem}`); return r.value as any; };
           docIn = read(compiledFile); receiver = read(flags.receiver);
           if (typeof flags.profile === 'string') profile = read(flags.profile);
         } catch (e) { console.error(`icetheme: ${(e as Error).message}`); return 2; }
@@ -125,7 +126,7 @@ export function main(argv: string[]): number {
       case 'profile-check': {
         need(1);
         let profile: any;
-        try { profile = JSON.parse(fs.readFileSync(args[0], 'utf8')); } catch (e) { console.error(`icetheme: ${args[0]}: ${(e as Error).message}`); return 2; }
+        try { const r = strictJsonBytes(fs.readFileSync(args[0])); if (!r.ok) throw new Error(r.problem); profile = r.value; } catch (e) { console.error(`icetheme: ${args[0]}: ${(e as Error).message}`); return 2; }
         const catalog = typeof flags.catalog === 'string' ? readCatalog(fs.readFileSync(flags.catalog, 'utf8')) : null;
         const problems = catalog ? profileCheck(profile, catalog) : validateProfile(profile);
         for (const p of problems) console.log(`error   ${p.rule.padEnd(14)} ${p.path ? `${p.path}: ` : ''}${p.message}`);

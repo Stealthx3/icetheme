@@ -167,3 +167,13 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
   - **Fonts:** `fonts[].licenseFile` (exchange row 2, proposed by the theme thread) is carried as compiled `fonts[].licenseFile`, beside the licence id as `fonts[].license`.
 
   — _why:_ the coordinating session's review of #7, 31 Dec
+- **2026-12-31** · decision · Second reading of #7; owner's veto open:
+  - **Every scope gets every variant.** `for` now says only which modifiers' page conditions work at a scope; the rest arrive through the receiver's attribute, renamed `data-ice-context-<modifier>` because a modifier named `pack` or `command` collided. Web scopes start with `:root`, so the attribute has a place.
+  - **The user's overrides** repeat every earlier block's selectors and media, rather than relying on a specificity trick.
+  - **Reduced motion:** the app's own switch counts beside the system's, wherever the context comes from.
+  - **R9:** a stored pack is checked again at every start, with current trust; one that fails gives way to the built-in default.
+  - **Stamps:** `fonts[].license` alone never raises a pack to 0.2.
+  - **Limit:** all assets of a compiled pack together are at most 128 MiB (by claude: room for the 60 MiB an archive may unpack to, plus its fonts converted for three receivers).
+  - **Tighter for source packs too:** the manifest's path rule refuses trailing dots and Windows device names, and `border`, `gradient` and `strokeStyle` tokens need the DTCG shape.
+
+  — _why:_ the coordinating session's second reading of #7, 31 Dec

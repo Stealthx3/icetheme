@@ -126,7 +126,7 @@
   "additionalProperties": false,
 
   "$defs": {
-    "path": { "type": "string", "pattern": "^(?!/)(?!.*(^|/)\\.)(?!.*//)[a-z0-9][a-z0-9._/-]*$", "maxLength": 200 },
+    "path": { "type": "string", "pattern": "^(?!(.*/)?(con|prn|aux|nul|com[0-9]|lpt[0-9])(\\.|/|$))(?!(.*/)?\\.)(?!.*\\.(/|$))(?!.*//)(?!.*/$)[a-z0-9][a-z0-9._/-]*$", "maxLength": 200 },
     "tokenPath": { "allOf": [ { "$ref": "#/$defs/path" }, { "type": "string", "pattern": "\\.tokens(\\.json)?$" } ] },
     "assetPath": { "allOf": [ { "$ref": "#/$defs/path" }, { "type": "string", "pattern": "^assets/" } ] },
     "packRef": {

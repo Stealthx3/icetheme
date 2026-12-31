@@ -57,10 +57,10 @@
           "duration": { "type": "number", "description": "Milliseconds" },
           "delay": { "type": "number", "description": "Milliseconds" },
           "timingFunction": { "$ref": "tokens.schema.json#/$defs/cubicBezier" },
-          "keyframes": { "type": "array" },
-          "iterations": { "anyOf": [ { "type": "integer" }, { "const": "infinite" } ] },
-          "direction": { "type": "string" },
-          "fill": { "type": "string" },
+          "keyframes": { "type": "array", "minItems": 2, "maxItems": 32, "items": { "$ref": "#/$defs/rKeyframe" } },
+          "iterations": { "anyOf": [ { "type": "integer", "minimum": 1, "maximum": 100 }, { "const": "infinite" } ] },
+          "direction": { "enum": ["normal", "reverse", "alternate", "alternate-reverse"] },
+          "fill": { "enum": ["none", "forwards", "backwards", "both"] },
           "cost": { "enum": ["light", "heavy"] },
           "reduced": { "type": "string" },
           "trigger": { "type": "string" }
@@ -84,7 +84,9 @@
       "items": {
         "type": "object", "required": ["family", "files"],
         "properties": {
-          "family": { "type": "string" }, "weight": { "type": ["integer", "string"] }, "style": { "type": "string" },
+          "family": { "type": "string", "minLength": 1, "maxLength": 64, "description": "Free text: a receiver writes it only as a serialised CSS string (receiver standard R4)" },
+          "weight": { "anyOf": [ { "type": "integer", "minimum": 1, "maximum": 1000 }, { "type": "string", "pattern": "^\\d{1,4} \\d{1,4}$" } ] },
+          "style": { "enum": ["normal", "italic"] },
           "license": { "type": "string", "description": "Spec 0.2: the font's licence id, as the manifest gives it" },
           "licenseFile": { "$ref": "#/$defs/asset", "description": "Spec 0.2: the font's licence text (plain text); receivers show it with the pack's details" },
           "files": { "type": "object", "propertyNames": { "enum": ["web", "qml", "compose"] }, "additionalProperties": { "$ref": "#/$defs/asset" }, "description": "The font converted for each receiver" }
@@ -132,8 +134,8 @@
     "sha256": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
     "asset": {
       "type": "object", "required": ["path", "hash", "bytes"],
-      "description": "A file of the compiled pack, read only from beside `compiled.json`. Spec 0.2: the path is relative with no scheme, no leading slash and no segment starting with `.` (so no `..`), and `bytes` must equal the file's size before its hash is checked",
-      "properties": { "path": { "type": "string", "maxLength": 200, "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$" }, "hash": { "$ref": "#/$defs/sha256" }, "bytes": { "type": "integer", "minimum": 0 }, "media": { "type": "string" } },
+      "description": "A file of the compiled pack, read only from beside `compiled.json`. Spec 0.2: the path follows the manifest's rule (lowercase, relative, no scheme, no segment that starts or ends with `.`, no Windows device name), and `bytes` must equal the file's size before its hash is checked",
+      "properties": { "path": { "type": "string", "maxLength": 200, "pattern": "^(?!(.*/)?(con|prn|aux|nul|com[0-9]|lpt[0-9])(\\.|/|$))(?!(.*/)?\\.)(?!.*\\.(/|$))(?!.*//)(?!.*/$)[a-z0-9][a-z0-9._/-]*$" }, "hash": { "$ref": "#/$defs/sha256" }, "bytes": { "type": "integer", "minimum": 0 }, "media": { "type": "string" } },
       "additionalProperties": false
     },
     "tokenMap": {
@@ -159,7 +161,10 @@
         { "if": { "properties": { "type": { "const": "fontWeight" } } }, "then": { "properties": { "value": { "$ref": "#/$defs/rFontWeight" } } } },
         { "if": { "properties": { "type": { "const": "shadow" } } }, "then": { "properties": { "value": { "anyOf": [{ "$ref": "#/$defs/rShadowLayer" }, { "type": "array", "items": { "$ref": "#/$defs/rShadowLayer" } }] } } } },
         { "if": { "properties": { "type": { "const": "transition" } } }, "then": { "properties": { "value": { "$ref": "#/$defs/rTransition" } } } },
-        { "if": { "properties": { "type": { "const": "typography" } } }, "then": { "properties": { "value": { "$ref": "#/$defs/rTypography" } } } }
+        { "if": { "properties": { "type": { "const": "typography" } } }, "then": { "properties": { "value": { "$ref": "#/$defs/rTypography" } } } },
+        { "if": { "properties": { "type": { "const": "strokeStyle" } } }, "then": { "properties": { "value": { "$ref": "#/$defs/rStrokeStyle" } } } },
+        { "if": { "properties": { "type": { "const": "border" } } }, "then": { "properties": { "value": { "$ref": "#/$defs/rBorder" } } } },
+        { "if": { "properties": { "type": { "const": "gradient" } } }, "then": { "properties": { "value": { "$ref": "#/$defs/rGradient" } } } }
       ],
       "additionalProperties": false
     },
@@ -169,6 +174,28 @@
     "rShadowLayer": {
       "type": "object", "required": ["color", "offsetX", "offsetY", "blur", "spread"],
       "properties": { "color": { "$ref": "tokens.schema.json#/$defs/color" }, "offsetX": { "$ref": "#/$defs/rDimension" }, "offsetY": { "$ref": "#/$defs/rDimension" }, "blur": { "$ref": "#/$defs/rDimension" }, "spread": { "$ref": "#/$defs/rDimension" }, "inset": { "type": "boolean" } },
+      "additionalProperties": false
+    },
+    "rStrokeStyle": { "anyOf": [
+      { "$ref": "tokens.schema.json#/$defs/strokeStyleName" },
+      { "type": "object", "required": ["dashArray", "lineCap"], "properties": { "dashArray": { "type": "array", "minItems": 1, "maxItems": 16, "items": { "$ref": "#/$defs/rDimension" } }, "lineCap": { "enum": ["round", "butt", "square"] } }, "additionalProperties": false } ] },
+    "rBorder": {
+      "type": "object", "required": ["color", "width", "style"],
+      "properties": { "color": { "$ref": "tokens.schema.json#/$defs/color" }, "width": { "$ref": "#/$defs/rDimension" }, "style": { "$ref": "#/$defs/rStrokeStyle" } },
+      "additionalProperties": false
+    },
+    "rGradient": {
+      "type": "array", "minItems": 2, "maxItems": 32,
+      "items": { "type": "object", "required": ["color", "position"], "properties": { "color": { "$ref": "tokens.schema.json#/$defs/color" }, "position": { "type": "number" } }, "additionalProperties": false }
+    },
+    "rKeyframe": {
+      "type": "object", "required": ["offset"], "description": "A keyframe as `tokens.schema.json` defines it, with no references left",
+      "properties": {
+        "offset": { "type": "number", "minimum": 0, "maximum": 1 }, "easing": { "$ref": "tokens.schema.json#/$defs/cubicBezier" }, "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "translateX": { "$ref": "#/$defs/rDimension" }, "translateY": { "$ref": "#/$defs/rDimension" }, "blur": { "$ref": "#/$defs/rDimension" },
+        "scale": { "type": "number", "minimum": 0, "maximum": 4 }, "rotate": { "type": "number", "minimum": -360, "maximum": 360 }, "brightness": { "type": "number", "minimum": 0, "maximum": 4 }, "saturate": { "type": "number", "minimum": 0, "maximum": 4 },
+        "color": { "$ref": "tokens.schema.json#/$defs/color" }, "backgroundColor": { "$ref": "tokens.schema.json#/$defs/color" }, "borderColor": { "$ref": "tokens.schema.json#/$defs/color" }, "outlineColor": { "$ref": "tokens.schema.json#/$defs/color" }
+      },
       "additionalProperties": false
     },
     "rTransition": {
