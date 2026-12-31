@@ -16,7 +16,7 @@ Every check the compiler runs has an **id, a severity per pack state and a fix h
 | --- | --- | --- | --- |
 | `schema` | Every file matches its schema | error | error |
 | `refs` | References resolve, no cycles, shared roles never reference app namespaces | error | error |
-| `contrast` | `color.text` ≥ 4.5:1 on `color.background` and `color.surface`; `color.focus` ≥ 3:1 on both; status colours ≥ 4.5:1 on `color.surface` and `color.text.on-accent` ≥ 4.5:1 on `color.accent` when the pack sets them; in every variant | warning | error |
+| `contrast` | `color.text` ≥ 4.5:1 on `color.background` and `color.surface`; `color.focus` ≥ 3:1 on both; status colours ≥ 4.5:1 on `color.surface` and `color.text.on-accent` ≥ 4.5:1 on `color.accent` when the pack sets them; in every variant. 0.2: a translucent surface is composited over everything it may lie on (a card on the backdrop, a raised surface on either, an accent fill on any of them) and the worst result counts; a translucent backdrop counts over black and over white | warning | error |
 | `contrast-app` | 0.2: each fixed pair an app profile declares (a role drawn against one of the app's own colours) meets its contrast in every variant the app can show in the pair's `when` state, composited in the pair's `layer` order; run by `icetheme fit` with the profile | warning | error |
 | `flash` | No animation flashes more than 3 times a second (WCAG 2.3.1) | error | error |
 | `loudness` | Sounds and music within the limits: integrated loudness ≤ −16 LUFS, true peak ≤ −1 dBTP, events ≤ 3 s, music ≤ 600 s (EBU R 128; unmeasurable audio is a finding) | warning | error |

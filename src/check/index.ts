@@ -7,7 +7,7 @@ import path from 'node:path';
 import type { PackModel, Finding } from '../model.ts';
 import { leavesPack, manifestPaths } from '../model.ts';
 import { aliasesIn, aliasTarget, roleById, type Resolved } from '../tokens.ts';
-import { contrast, srgbColor, type Color } from '../color.ts';
+import { contrast, composite, srgbColor, type Color } from '../color.ts';
 import { fromWoff2, readSfnt } from '../fonts.ts';
 import { policy, roles, vocabulary, ruleById, capabilitiesOf, type State, type Trust } from '../spec.ts';
 import { familiesUsed } from '../families.ts';
@@ -193,6 +193,26 @@ function checkVocabulary(model: PackModel, add: Add) {
 }
 
 // ---------------------------------------------------------------- contrast
+/** What a surface role may lie on: a raised surface on a card or straight on the backdrop, an accent fill on any of them. */
+const UNDER: Record<string, string[]> = {
+  'color.surface': ['color.background'],
+  'color.surface.raised': ['color.background', 'color.surface'],
+  'color.accent': ['color.background', 'color.surface', 'color.surface.raised'],
+};
+
+/**
+ * The opaque colours a surface role really shows as (exchange row 3): a translucent one is composited over everything
+ * it may lie on. A translucent backdrop has the app's image or window behind it, so it counts over black and over white.
+ */
+export function groundsOf(id: string, col: (id: string) => Color | null): Color[] {
+  const c = col(id);
+  if (!c) return [];
+  if ((c.alpha ?? 1) >= 1) return [c];
+  const under = (UNDER[id] ?? []).flatMap((u) => groundsOf(u, col));
+  const below = under.length ? under : [srgbColor([0, 0, 0]), srgbColor([1, 1, 1])];
+  return below.map((b) => srgbColor(composite(c, b)));
+}
+
 function checkContrast(model: PackModel, add: Add) {
   for (const v of model.variants) {
     const r = v.resolution;
@@ -209,9 +229,9 @@ function checkContrast(model: PackModel, add: Add) {
     ];
     for (const [fg, bg, min, applies] of pairs) {
       if (!applies) continue;
-      const a = col(fg), b = col(bg);
-      if (!a || !b) continue;
-      const ratio = contrast(a, b);
+      const a = col(fg), grounds = groundsOf(bg, col);
+      if (!a || !grounds.length) continue;
+      const ratio = Math.min(...grounds.map((b) => contrast(a, b)));
       if (ratio + 1e-9 < min) add('contrast', `${fg} on ${bg} is ${ratio.toFixed(2)}:1, needs ${min}:1${v.key === 'default' ? '' : ` (variant ${v.key})`}`, 'tokens');
     }
   }
