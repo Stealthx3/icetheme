@@ -6,7 +6,9 @@
 //        node scripts/freeze.mjs --record spec=0.2.0 | policy=0.2.1 [--date 2027-01-31]
 //
 // Without --record it checks every frozen file against spec/frozen.json. That alone would pass a change that also
-// changes the record, so --base compares the record and the suite with an earlier commit's: CI gives the one before.
+// changes the record, so --base reads the record and the suite as every commit up to that one had them, and what was
+// recorded first counts. CI gives the commit before, and runs that commit's copy of this script beside the one here:
+// so it may import nothing but Node's own modules.
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -20,13 +22,19 @@ for (let args = process.argv.slice(2); args.length; args = args.slice(2)) {
   if (!args[1] || args[1].startsWith('--')) stop(`${args[0]} takes a value`);
   options[name] = args[1];
 }
-const RECORD = 'spec/frozen.json', SUITE = 'spec/conformance/suite.json', POLICY = 'policy/icetheme-policy.json', OLD = 'spec/schema/frozen/';
+const RECORD = 'spec/frozen.json', SUITE = 'spec/conformance/suite.json', POLICY = 'policy/icetheme-policy.json', STANDARD = 'spec/receiver-standard.md';
+const LIVING = 'spec/schema/', OLD = 'spec/schema/frozen/';
+/** What decides whether a receiver passes: held under the suite's version. */
+const RULES = ['spec/harness-protocol.md', 'scripts/conformance.mjs', 'scripts/lines.mjs'];
+/** What in spec/ is not the spec's: the record, the list of apps, the examples, and what the suite's version holds. */
+const FREE = [RECORD, 'spec/apps.json', 'spec/examples/', 'spec/samples/', 'spec/conformance/', ...RULES];
 const at = (f) => path.join(options.root, f);
 const json = (f) => JSON.parse(fs.readFileSync(at(f), 'utf8'));
-const sha = (f) => createHash('sha256').update(fs.readFileSync(at(f))).digest('hex');
-const schemas = (dir) => fs.readdirSync(at(dir)).filter((f) => f.endsWith('.json')).map((f) => `${dir}${f}`);
+const sha = (f) => (fs.existsSync(at(f)) ? createHash('sha256').update(fs.readFileSync(at(f))).digest('hex') : null);
 /** Everything a receiver or a pack is held to, except the policy, which has a version of its own. */
-const frozenFiles = () => [...schemas('spec/schema/'), ...schemas(OLD), 'spec/roles.json', 'spec/vocabulary.json', 'spec/registry/capabilities.json', 'spec/receiver-standard.md'].sort();
+const frozenFiles = () => fs.readdirSync(at('spec'), { recursive: true, withFileTypes: true }).filter((e) => !e.isDirectory())
+  .map((e) => path.relative(options.root, path.join(e.parentPath, e.name)).split(path.sep).join('/'))
+  .filter((f) => !FREE.some((x) => (x.endsWith('/') ? f.startsWith(x) : f === x))).sort();
 
 const parse = (v) => /^(\d+)\.(\d+)\.(\d+)(-.+)?$/.exec(v)?.slice(1);
 /** Below 0 when `a` comes before `b`; a draft comes before its version. */
@@ -37,56 +45,98 @@ function compare(a, b) {
   return (x[3] ? 0 : 1) - (y[3] ? 0 : 1);
 }
 const minor = (v) => v.split('.').slice(0, 2).join('.');
-const newest = (o) => Object.keys(o).sort(compare).at(-1);
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const newest = (versions) => versions.sort(compare).at(-1);
+const sorted = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v);
+const same = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
 
-const record = json(RECORD), working = json('spec/roles.json').spec;
+const record = json(RECORD), working = json('spec/roles.json').spec, suite = json(SUITE);
+/** The files that differ between a recorded version of the spec and the one before it, for the person who judges the change. */
+function changes(version) {
+  const before = newest(Object.keys(record.spec).filter((v) => compare(v, version) < 0)), now = record.spec[version].files, was = before ? record.spec[before].files : null;
+  if (!was) return;
+  const lines = [...new Set([...Object.keys(was), ...Object.keys(now)])].sort().filter((f) => was[f] !== now[f]).map((f) => `  ${!was[f] ? 'new    ' : !now[f] ? 'gone   ' : 'changed'} ${f}`);
+  console.log(`spec ${version} against ${before}: ${lines.length} files. No check can tell a harmless change from a breaking one, so read them:\n${lines.join('\n')}`);
+}
 
 if (options.record) {
   const [what, version] = options.record.split('='), date = options.date ?? new Date().toISOString().slice(0, 10);
   if (!['spec', 'policy'].includes(what) || !parse(version ?? '') || version.includes('-')) stop('--record takes spec=<version> or policy=<version>, and no draft');
-  if (Object.keys(record[what]).some((v) => !(compare(version, v) > 0))) stop(`${what} ${version} does not come after ${newest(record[what])}; a recorded version never changes`);
-  if (what === 'spec' && minor(version) !== minor(working)) stop(`the files here are spec ${working}`);
+  if (Object.keys(record[what]).some((v) => !(compare(version, v) > 0))) stop(`${what} ${version} does not come after ${newest(Object.keys(record[what]))}; a recorded version never changes`);
+  if (what === 'spec') {
+    if (minor(version) !== minor(working)) stop(`the files here are spec ${working}`);
+    // the one place in the frozen files where a reader sees the whole version
+    const says = /^_Spec ([^,]*),/m.exec(fs.readFileSync(at(STANDARD), 'utf8'))?.[1];
+    if (says !== version) stop(`${STANDARD} says it is spec ${says ?? '(nothing)'}, not ${version}: its third line names the version`);
+    if (suite.version.includes('-')) stop(`the conformance suite is still ${suite.version}`);
+  }
   if (what === 'policy' && json(POLICY).policy !== version) stop(`the policy here is ${json(POLICY).policy}`);
   record[what][version] = what === 'spec' ? { date, files: Object.fromEntries(frozenFiles().map((f) => [f, sha(f)])) } : { date, sha256: sha(POLICY) };
   fs.writeFileSync(at(RECORD), `${JSON.stringify(record, null, 1)}\n`);
+  if (what === 'spec') changes(version);
   console.log(`${what} ${version} recorded`);
   process.exit(0);
 }
 
 const problems = [];
-// the spec: the files are the newest version's. Once work on the next minor starts, only the frozen copies are held
-const last = newest(record.spec);
+// ---------- the spec ----------
+// The files are the newest version's. Once work on the next minor starts, the older versions' copies are held instead.
+const last = newest(Object.keys(record.spec));
 if (last) {
-  const now = minor(working) === minor(last), files = record.spec[last].files, held = (f) => now || f.startsWith(OLD);
-  for (const f of Object.keys(files).filter(held)) {
-    if (!fs.existsSync(at(f))) problems.push(`${f} is gone, but spec ${last} is frozen with it`);
+  const now = minor(working) === minor(last), files = record.spec[last].files;
+  if (compare(`${minor(working)}.0`, `${minor(last)}.0`) < 0) problems.push(`the spec went back from ${last} to ${working}`);
+  for (const f of Object.keys(files).filter((f) => now || f.startsWith(OLD))) {
+    if (!sha(f)) problems.push(`${f} is gone, but spec ${last} is frozen with it`);
     else if (sha(f) !== files[f]) problems.push(`${f} changed after spec ${last} was frozen: a correction needs a new version`);
   }
   if (now) for (const f of frozenFiles()) if (!Object.hasOwn(files, f)) problems.push(`${f} is new, and spec ${last} is frozen without it: it belongs to the next minor`);
-  for (const m of new Set(Object.keys(record.spec).map(minor))) if (m !== minor(working) && !fs.existsSync(at(`${OLD}compiled-pack.${m}.schema.json`))) problems.push(`spec ${working} has started without a frozen copy of ${m}'s compiled-pack schema`);
+  for (const m of new Set(Object.keys(record.spec).map(minor))) if (m !== minor(working)) {
+    // the schemas refer to each other by name, so a copy is all of them, under their own names
+    const of = newest(Object.keys(record.spec).filter((v) => minor(v) === m)), folder = `${OLD}${m}/`;
+    const want = Object.fromEntries(Object.entries(record.spec[of].files).filter(([f]) => f.startsWith(LIVING) && !f.startsWith(OLD)).map(([f, hash]) => [folder + f.slice(LIVING.length), hash]));
+    if (!fs.existsSync(at(folder))) { problems.push(`spec ${working} has started without a copy of ${of}'s schemas in ${folder}`); continue; }
+    for (const [f, hash] of Object.entries(want)) if (sha(f) !== hash) problems.push(`${f} ${sha(f) ? "isn't" : 'is missing: it must be'} spec ${of}'s, byte for byte`);
+    for (const f of frozenFiles()) if (f.startsWith(folder) && !want[f]) problems.push(`${f} is not one of spec ${of}'s schemas`);
+  }
 }
-const policy = json(POLICY).policy, held = record.policy[policy], lastPolicy = newest(record.policy);
-if (held && held.sha256 !== sha(POLICY)) problems.push(`${POLICY} changed, but still calls itself ${policy}: a stricter limit is a new patch version`);
+// ---------- the policy ----------
+const policy = json(POLICY).policy, held = record.policy[policy], lastPolicy = newest(Object.keys(record.policy));
+if (held && held.sha256 !== sha(POLICY)) problems.push(`${POLICY} changed, but still calls itself ${policy}: a changed limit is a new patch version`);
 if (!held && lastPolicy && !(compare(policy, lastPolicy) > 0)) problems.push(`the policy went back from ${lastPolicy} to ${policy}`);
 if (!held && lastPolicy && !policy.includes('-')) problems.push(`policy ${policy} is not recorded: node scripts/freeze.mjs --record policy=${policy}`);
+// ---------- the suite ----------
+const vectors = new Set(Object.keys(suite.files).filter((f) => /^conformance\/jcs-[^/]*\.json$/.test(f) && sha(`spec/${f}`)).flatMap((f) => json(`spec/${f}`).vectors.map((v) => `jcs/${v.id}`)));
+for (const id of Object.keys(suite.withdrawn ?? {})) if (!vectors.has(id) && !suite.files[`${id}/expect.json`]) problems.push(`${SUITE}: ${id} is withdrawn, but there is no such case or vector`);
+if (!suite.version.includes('-')) {
+  for (const [f, hash] of Object.entries(suite.files)) if (sha(`spec/${f}`) !== hash) problems.push(`spec/${f} isn't the file ${SUITE} lists`);
+  for (const f of RULES) if (!sha(f) || suite.rules?.[f] !== sha(f)) problems.push(`${f} decides who passes the suite, and it isn't the file ${SUITE} lists: a change needs a new version of the suite`);
+}
 
 if (options.base) {
   const git = (...args) => execFileSync('git', ['-C', options.root, ...args], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] });
   try { git('rev-parse', '--verify', '--quiet', `${options.base}^{commit}`); } catch { stop(`there is no commit ${options.base}`); }
-  const before = (f) => (git('ls-tree', '--name-only', options.base, '--', f).trim() ? JSON.parse(git('show', `${options.base}:${f}`)) : null);
-  const old = before(RECORD);
-  for (const what of ['spec', 'policy']) for (const [v, was] of Object.entries(old?.[what] ?? {})) if (!same(record[what][v], was)) problems.push(`${RECORD}: the record of ${what} ${v} changed or is gone`);
-  // the suite: no file changes, and whatever joins or leaves it raises its version
-  const was = before(SUITE), is = json(SUITE);
-  if (was && !was.version.includes('-')) {
-    for (const [f, hash] of Object.entries(was.files)) if (is.files[f] !== hash) problems.push(`${SUITE}: ${f} ${is.files[f] ? 'changed' : 'is gone'}; withdraw the case and add a corrected one`);
-    for (const [id, why] of Object.entries(was.withdrawn ?? {})) if (is.withdrawn?.[id] !== why) problems.push(`${SUITE}: ${id} is no longer withdrawn as it was`);
-    const order = compare(is.version, was.version), changed = !same(is.files, was.files) || !same(is.withdrawn ?? {}, was.withdrawn ?? {});
-    if (!(order >= 0)) problems.push(`${SUITE}: the version went back from ${was.version} to ${is.version}`);
-    else if (changed && order === 0) problems.push(`${SUITE}: cases were added or withdrawn, but the version is still ${was.version}`);
+  // a commit that broke the rule doesn't become the rule, so every earlier state counts, the first one most
+  if (git('rev-parse', '--is-shallow-repository').trim() !== 'false') stop('the history here is cut short; fetch all of it');
+  const commits = git('log', '--first-parent', '--reverse', '--format=%H', options.base, '--', RECORD, SUITE).split('\n').filter(Boolean);
+  const then = (commit, f) => (git('ls-tree', '--name-only', commit, '--', f).trim() ? JSON.parse(git('show', `${commit}:${f}`)) : null);
+  const recorded = { spec: {}, policy: {} }, suites = {}, files = {}, withdrawn = {};
+  const whole = (s) => ({ files: s.files, withdrawn: s.withdrawn ?? {}, rules: s.rules ?? {}, spec: s.spec, protocol: s.protocol });
+  for (const c of commits) {
+    const r = then(c, RECORD), s = then(c, SUITE);
+    for (const what of ['spec', 'policy']) for (const [v, was] of Object.entries(r?.[what] ?? {})) recorded[what][v] ??= was;
+    if (!s || s.version.includes('-')) continue;
+    suites[s.version] ??= whole(s);
+    for (const [f, hash] of Object.entries(s.files)) files[f] ??= hash;
+    for (const [id, why] of Object.entries(s.withdrawn ?? {})) withdrawn[id] ??= why;
   }
+  for (const what of ['spec', 'policy']) for (const [v, was] of Object.entries(recorded[what])) if (!same(record[what][v], was)) problems.push(`${RECORD}: the record of ${what} ${v} changed or is gone`);
+  // the suite: no file changes, and whatever else changes raises its version
+  for (const [f, hash] of Object.entries(files)) if (suite.files[f] !== hash) problems.push(`${SUITE}: ${f} ${suite.files[f] ? 'changed' : 'is gone'}; withdraw the case and add a corrected one`);
+  for (const [id, why] of Object.entries(withdrawn)) if (suite.withdrawn?.[id] !== why) problems.push(`${SUITE}: ${id} is no longer withdrawn as it was`);
+  const lastSuite = newest(Object.keys(suites));
+  if (lastSuite && !(compare(suite.version, lastSuite) >= 0)) problems.push(`${SUITE}: the version went back from ${lastSuite} to ${suite.version}`);
+  else if (suites[suite.version] && !same(whole(suite), suites[suite.version])) problems.push(`${SUITE}: cases, the protocol or the rules for passing changed, but the version is still ${suite.version}`);
+  for (const v of Object.keys(record.spec)) if (!recorded.spec[v]) changes(v);
 }
 for (const p of problems) console.error(`FAIL ${p}`);
-if (!problems.length) console.log(last || lastPolicy ? `frozen: spec ${last ?? 'none'}, policy ${lastPolicy ?? 'none'}, suite ${json(SUITE).version}; nothing changed` : 'nothing is frozen yet beside spec 0.1');
+if (!problems.length) console.log(last || lastPolicy ? `frozen: spec ${last ?? 'none'}, policy ${lastPolicy ?? 'none'}, suite ${suite.version}; no frozen version changed` : 'nothing is frozen yet beside spec 0.1');
 process.exit(problems.length ? 1 : 0);

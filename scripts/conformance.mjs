@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: MIT
-// Runs the conformance suite's core against a receiver's harness (docs/spec/reference/conformance.md): the
+// Runs the conformance suite's core against a receiver's harness (spec/harness-protocol.md): the
 // canonical-JSON vectors, the load, profile, length and colour cases in spec/conformance/, and the compiled fixtures in
 // spec/samples/compiled/. The harness is any command that speaks the harness protocol on stdin and stdout.
 // Only the runner skips a case, never the harness, and it always prints why. A harness that crashes, hangs or answers
@@ -150,6 +150,7 @@ function vectorVerdict(r, v) {
 const read = (f) => { try { return fs.readFileSync(path.join(SPEC, f)); } catch { return null; } };
 const suite = JSON.parse(read('conformance/suite.json') ?? stop('there is no spec/conformance/suite.json'));
 for (const [f, hash] of Object.entries(suite.files)) { const data = read(f); if (!data || sha(data) !== hash) stop(`spec/${f} ${data ? "isn't the file" : 'is missing, though'} suite.json lists`); }
+if (!suite.version.includes('-')) for (const [f, hash] of Object.entries(suite.rules)) { const data = read(`../${f}`); if (!data || sha(data) !== hash) stop(`${f} isn't the one suite ${suite.version} was made with, so a pass here would show nothing about it`); }
 const files = Object.keys(suite.files), withdrawn = suite.withdrawn ?? {}; // a case found wrong stays in place, and nobody is asked it any more
 
 const first = await start(), hello = first.hello;

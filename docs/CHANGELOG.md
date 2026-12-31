@@ -57,7 +57,14 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
   - **The runner** asks in another order each time (`--seed` repeats one), checks every file against `suite.json` first, takes `files: false` from the web receiver only, and says which receiver a question is about.
   - **The generator** raises a frozen suite's version when it adds something, puts new vectors into a file of their own, and empties no folder that isn't a suite.
   - **Strict JSON** refuses a number too large for a double, which no canonical hash can hold.
-- **Freezing** (`scripts/freeze.mjs`, `spec/frozen.json`): the SHA-256 of every file of a frozen spec and policy. CI compares them, the record itself and the suite's list with the commit before. `docs/spec/README.md` says how a mistake is corrected, and the suite can withdraw a case.
+- **Freezing** (`scripts/freeze.mjs`, `spec/frozen.json`): the SHA-256 of every file of a frozen spec and policy. CI compares them, the record itself and the suite's list with what main recorded first.
+  - **CI** runs main's copy of the check beside the change's own, compares a push with what main was before it, and no longer stops an older run on main.
+  - **The harness protocol** has a file of its own, `spec/harness-protocol.md`. It and the runner are held under the suite's version (`rules` in `suite.json`).
+  - **The apps** moved from the vocabulary to `spec/apps.json`, which isn't frozen, so an app joins without a new version.
+  - **The next minor** has to start with an exact copy of all of 0.2's schemas.
+  - **Recording a version** is refused while the standard or the suite is a draft, and lists the files that changed.
+  - **What the suite covers** and what each platform documents moved from the standard to the reference pages, since both change.
+  `docs/spec/README.md` says how a mistake is corrected, and the suite can withdraw a case.
 - The conformance suite's core (G10, G17), with a version of its own (`spec/conformance/suite.json`).
   - **Canonical-JSON vectors** (`spec/conformance/jcs-vectors.json`).
   - **Load and profile cases** that receivers must accept or refuse (`load/`, `profile/`): malformed documents and CSS text, names that lead nowhere, asset paths, sizes, limits and hashes. Each refused pack is wrong in one way only.

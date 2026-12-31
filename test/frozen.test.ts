@@ -6,83 +6,183 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { ROOT, SPEC_VERSION, compiledSchemaFor, validate } from '../src/spec.ts';
+import { ROOT, SPEC_VERSION, apps, compiledSchemaFor, validate, vocabulary } from '../src/spec.ts';
 import { sha256 } from '../src/hash.ts';
 
 const SCRIPT = path.join(ROOT, 'scripts/freeze.mjs'), RUNNER = path.join(ROOT, 'scripts/conformance.mjs');
 const run = (...args: string[]) => { const r = spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8' }); return { status: r.status, said: r.stdout + r.stderr }; };
+const RECORD = 'spec/frozen.json', SUITE = 'spec/conformance/suite.json', POLICY = 'policy/icetheme-policy.json', STANDARD = 'spec/receiver-standard.md', ROLES = 'spec/roles.json';
 
-/** A repository whose only commit has spec 0.2.0, the policy and suite 1.0.0 frozen. */
+// the versions are the files' own, so a correction or the next minor doesn't break these tests
+const read = (f: string) => JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8'));
+const settled = (v: string) => v.replace(/-.*/, ''), up = (v: string, at: number) => v.split('.').map((n, i) => (i < at ? n : i === at ? Number(n) + 1 : 0)).join('.');
+const V = settled(read(ROLES).spec), PATCH = up(V, 2), NEXT = up(V, 1), MINOR = V.split('.').slice(0, 2).join('.'), OLDER = '0.0.9';
+const P = settled(read(POLICY).policy), P_PATCH = up(P, 2);
+const re = (s: string) => s.replace(/[.\\/()]/g, '\\$&');
+
+/** A repository whose only commit has this spec, the policy and suite 1.0.0 frozen. */
 const REPO = fs.mkdtempSync(path.join(os.tmpdir(), 'ice-freeze-'));
 test.after(() => fs.rmSync(REPO, { recursive: true, force: true }));
-const git = (...args: string[]) => { const r = spawnSync('git', ['-C', REPO, '-c', 'user.name=test', '-c', 'user.email=test', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); };
+const git = (...args: string[]) => { const r = spawnSync('git', ['-C', REPO, '-c', 'user.name=test', '-c', 'user.email=test', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
+const commit = (message: string) => { git('add', '-A'); git('commit', '-q', '-m', message); return git('rev-parse', 'HEAD'); };
 const at = (f: string) => path.join(REPO, f);
 const edit = (f: string, change: (d: any) => void) => { const d = JSON.parse(fs.readFileSync(at(f), 'utf8')); change(d); fs.writeFileSync(at(f), JSON.stringify(d)); };
-const RECORD = 'spec/frozen.json', SUITE = 'spec/conformance/suite.json', POLICY = 'policy/icetheme-policy.json';
-fs.cpSync(path.join(ROOT, 'policy'), at('policy'), { recursive: true });
-fs.cpSync(path.join(ROOT, 'spec'), at('spec'), { recursive: true });
+const hash = (f: string) => sha256(fs.readFileSync(at(f))).slice(7);
+/** The version the standard's third line names. */
+const name = (v: string) => fs.writeFileSync(at(STANDARD), fs.readFileSync(at(STANDARD), 'utf8').replace(/^_Spec [^,]*,/m, `_Spec ${v},`));
+const record = (what: string) => run('--root', REPO, '--record', what);
+for (const d of ['policy', 'spec', 'scripts']) fs.cpSync(path.join(ROOT, d), at(d), { recursive: true });
 edit(RECORD, (d) => { d.spec = {}; d.policy = {}; });
-edit(SUITE, (d) => { d.version = '1.0.0'; });
-for (const what of ['spec=0.2.0', 'policy=0.2.0']) assert.equal(run('--root', REPO, '--record', what).status, 0);
-git('init', '-q'); git('add', '-A'); git('commit', '-q', '-m', 'frozen');
+edit(ROLES, (d) => { d.spec = V; });
+edit(POLICY, (d) => { d.policy = P; });
+name(`${V}-draft`);
+const early = [record(`spec=${V}`)];
+name(V);
+edit(SUITE, (d) => { d.version = '1.0.0-draft'; });
+early.push(record(`spec=${V}`));
+edit(SUITE, (d) => { d.version = '1.0.0'; delete d.withdrawn; });
+for (const what of [`spec=${V}`, `policy=${P}`]) { const r = record(what); assert.equal(r.status, 0, r.said); }
+git('init', '-q');
+const FIRST = commit('frozen');
 
-/** What the check says after a change, which is undone again. */
-function after(change: () => void, ...args: string[]) {
-  change();
-  try { return run('--root', REPO, ...(args.length ? args : ['--base', 'HEAD'])); } finally { git('checkout', '-q', '--', '.'); git('clean', '-qfd'); }
+/** What `then` gives after a change, which is undone again with everything it committed. */
+function undone<T>(change: () => void, then: () => T): T {
+  try { change(); return then(); } finally { git('reset', '-q', '--hard', FIRST); git('clean', '-qfd'); }
 }
+/** What the check says after a change. */
+const after = (change: () => void, ...args: string[]) => undone(change, () => run('--root', REPO, ...(args.length ? args : ['--base', 'HEAD'])));
 
 test('this repository\'s frozen files are as they were recorded', () => {
   const r = run();
   assert.equal(r.status, 0, r.said);
 });
 
+test('nothing is recorded while the standard or the suite is a draft', () => {
+  assert.deepEqual(early.map((r) => r.status), [2, 2]);
+  assert.match(early[0]!.said, new RegExp(`says it is spec ${re(V)}-draft, not ${re(V)}`));
+  assert.match(early[1]!.said, /suite is still 1\.0\.0-draft/);
+});
+
 test('a frozen file can\'t change, go or be joined by another, and the message says what to do', () => {
   assert.equal(after(() => {}).status, 0);
-  for (const f of ['spec/schema/names.schema.json', 'spec/schema/frozen/tokens.0.1.schema.json', 'spec/receiver-standard.md', 'spec/vocabulary.json']) {
+  for (const f of ['spec/schema/names.schema.json', 'spec/schema/frozen/tokens.0.1.schema.json', STANDARD, 'spec/vocabulary.json']) {
     const r = after(() => fs.appendFileSync(at(f), '\n'), '--root', REPO);
     assert.equal(r.status, 1, f);
-    assert.match(r.said, new RegExp(`${f.replaceAll('.', '\\.')} changed after spec 0\\.2\\.0 was frozen: a correction needs a new version`));
+    assert.match(r.said, new RegExp(`${re(f)} changed after spec ${re(V)} was frozen: a correction needs a new version`));
   }
-  assert.match(after(() => fs.rmSync(at('spec/roles.json').replace('roles.json', 'schema/actions.schema.json'))).said, /actions\.schema\.json is gone/);
-  assert.match(after(() => fs.writeFileSync(at('spec/schema/more.schema.json'), '{}')).said, /more\.schema\.json is new.*next minor/);
-  assert.match(after(() => fs.appendFileSync(at(POLICY), '\n')).said, /policy.*still calls itself 0\.2\.0/);
+  assert.match(after(() => fs.rmSync(at('spec/schema/actions.schema.json'))).said, /actions\.schema\.json is gone/);
+  for (const f of ['spec/schema/more.schema.json', 'spec/schema/deeper/more.json', 'spec/more.json', 'spec/registry/more.md']) {
+    assert.match(after(() => { fs.mkdirSync(path.dirname(at(f)), { recursive: true }); fs.writeFileSync(at(f), '{}'); }).said, new RegExp(`${re(f)} is new.*next minor`), f);
+  }
+  assert.match(after(() => fs.appendFileSync(at(POLICY), '\n')).said, new RegExp(`policy.*still calls itself ${re(P)}`));
+});
+
+test('an app joins the list without a new version, and the checker reads that list', () => {
+  assert.equal(after(() => edit('spec/apps.json', (d) => { d.apps.push('icebox'); })).status, 0);
+  assert.equal(vocabulary.apps, undefined);
+  assert.ok(apps.includes('icerom'));
 });
 
 test('rewriting the record or the suite\'s list with the change doesn\'t help: the commit before is compared', () => {
   const names = 'spec/schema/names.schema.json';
-  const both = () => { fs.appendFileSync(at(names), '\n'); edit(RECORD, (d) => { d.spec['0.2.0'].files[names] = sha256(fs.readFileSync(at(names))).slice(7); }); };
+  const both = () => { fs.appendFileSync(at(names), '\n'); edit(RECORD, (d) => { d.spec[V].files[names] = hash(names); }); };
   assert.equal(after(both, '--root', REPO).status, 0, 'the files alone agree');
-  assert.match(after(both).said, /record of spec 0\.2\.0 changed or is gone/);
-  assert.match(after(() => edit(RECORD, (d) => { d.spec = {}; d.policy = {}; })).said, /spec 0\.2\.0 changed or is gone[^]*policy 0\.2\.0 changed or is gone/);
+  assert.match(after(both).said, new RegExp(`record of spec ${re(V)} changed or is gone`));
+  assert.match(after(() => edit(RECORD, (d) => { d.spec = {}; d.policy = {}; })).said, new RegExp(`spec ${re(V)} changed or is gone[^]*policy ${re(P)} changed or is gone`));
   const said = (change: (d: any) => void) => after(() => edit(SUITE, change));
   const a = 'conformance/load/ok-minimal/compiled.json', id = 'conformance/load/ok-minimal';
-  assert.match(said((d) => { d.files[a] = '0'; d.version = '1.1.0'; }).said, /ok-minimal\/compiled\.json changed; withdraw the case/);
+  assert.match(after(() => { fs.appendFileSync(at(`spec/${a}`), '\n'); edit(SUITE, (d) => { d.files[a] = hash(`spec/${a}`); d.version = '1.1.0'; }); }).said, /ok-minimal\/compiled\.json changed; withdraw the case/);
+  assert.match(after(() => fs.appendFileSync(at(`spec/${a}`), '\n')).said, /ok-minimal\/compiled\.json isn't the file/);
   assert.match(said((d) => { delete d.files[a]; d.version = '2.0.0'; }).said, /ok-minimal\/compiled\.json is gone/);
-  assert.match(said((d) => { d.files['conformance/load/x/expect.json'] = '0'; }).said, /version is still 1\.0\.0/);
-  assert.equal(said((d) => { d.files['conformance/load/x/expect.json'] = '0'; d.version = '1.1.0'; }).status, 0);
+  const join = (d: any) => { const f = 'conformance/load/x/expect.json'; fs.mkdirSync(path.dirname(at(`spec/${f}`))); fs.writeFileSync(at(`spec/${f}`), '{}'); d.files[f] = hash(`spec/${f}`); };
+  assert.match(said(join).said, /version is still 1\.0\.0/);
+  assert.equal(said((d) => { join(d); d.version = '1.1.0'; }).status, 0);
   assert.match(said((d) => { d.withdrawn = { [id]: 'wrong' }; }).said, /version is still 1\.0\.0/);
-  assert.equal(said((d) => { d.withdrawn = { [id]: 'wrong' }; d.version = '1.1.0'; }).status, 0);
+  for (const [k, v] of [['protocol', 2], ['spec', '0.9']] as const) assert.match(said((d) => { d[k] = v; }).said, /version is still 1\.0\.0/, k);
+  assert.equal(said((d) => { d.withdrawn = { [id]: 'wrong', 'jcs/rfc-example': 'wrong' }; d.version = '1.1.0'; }).status, 0);
   for (const v of ['0.9.0', '1.0.0-draft']) assert.match(said((d) => { d.version = v; }).said, /version went back from 1\.0\.0/, v);
 });
 
-test('a correction is a new version: a patch of the spec, a patch of the policy, or the next minor with 0.2\'s schema kept', () => {
-  const patched = () => { fs.appendFileSync(at('spec/receiver-standard.md'), '\nClearer.\n'); assert.equal(run('--root', REPO, '--record', 'spec=0.2.1').status, 0); };
-  assert.equal(after(patched).status, 0);
-  const again = run('--root', REPO, '--record', 'spec=0.2.0');
-  assert.deepEqual([again.status, /does not come after 0\.2\.0/.test(again.said)], [2, true]);
-  const stricter = () => edit(POLICY, (d) => { d.policy = '0.2.1'; });
-  assert.match(after(stricter).said, /policy 0\.2\.1 is not recorded/);
-  assert.equal(after(() => { stricter(); assert.equal(run('--root', REPO, '--record', 'policy=0.2.1').status, 0); }).status, 0);
-  // the next minor: the living schemas are free again, once the old one's copy is there
-  const next = () => { edit('spec/roles.json', (d) => { d.spec = '0.3.0-draft'; }); fs.appendFileSync(at('spec/schema/theme.schema.json'), '\n'); };
-  assert.match(after(next).said, /spec 0\.3\.0-draft has started without a frozen copy of 0\.2's compiled-pack schema/);
-  assert.equal(after(() => { next(); fs.copyFileSync(at('spec/schema/compiled-pack.schema.json'), at('spec/schema/frozen/compiled-pack.0.2.schema.json')); }).status, 0);
-  assert.equal(after(() => { next(); fs.appendFileSync(at('spec/schema/frozen/compiled-pack.0.1.schema.json'), '\n'); }).status, 1, '0.1\'s copy is held all the same');
+test('a withdrawn name that no case or vector has is refused', () => {
+  for (const id of ['conformance/load/ok-minimum', 'jcs/rfc-exampel', 'ok-minimal']) assert.match(after(() => edit(SUITE, (d) => { d.withdrawn = { [id]: 'wrong' }; d.version = '1.1.0'; })).said, new RegExp(`${re(id)} is withdrawn, but there is no such case`), id);
+});
+
+test('the protocol and the runner are held under the suite\'s version', () => {
+  for (const f of ['spec/harness-protocol.md', 'scripts/conformance.mjs', 'scripts/lines.mjs']) {
+    const change = () => fs.appendFileSync(at(f), '\n'), listed = (d: any) => { d.rules[f] = hash(f); };
+    assert.match(after(change).said, new RegExp(`${re(f)} decides who passes`), f);
+    assert.match(after(() => { change(); edit(SUITE, listed); }).said, /rules for passing changed, but the version is still 1\.0\.0/, f);
+    assert.equal(after(() => { change(); edit(SUITE, (d) => { listed(d); d.version = '1.0.1'; }); }).status, 0, f);
+    assert.match(after(() => edit(SUITE, (d) => { delete d.rules[f]; d.version = '1.0.1'; })).said, new RegExp(`${re(f)} decides who passes`), `${f} left out of the list`);
+  }
+});
+
+test('a correction is a new version: a patch of the spec, a patch of the policy, or the next minor', () => {
+  let said = '';
+  const patched = () => { name(PATCH); const r = record(`spec=${PATCH}`); assert.equal(r.status, 0, r.said); said = r.said; };
+  const r = after(patched);
+  assert.equal(r.status, 0, r.said);
+  // no check can judge a patch, so a person sees what it touches, when it is recorded and in CI
+  for (const s of [said, r.said]) assert.match(s, new RegExp(`spec ${re(PATCH)} against ${re(V)}: 1 files[^]*changed ${re(STANDARD)}`));
+  assert.match(undone(() => fs.appendFileSync(at('spec/vocabulary.json'), '\n'), () => record(`spec=${PATCH}`)).said, new RegExp(`says it is spec ${re(V)}, not ${re(PATCH)}`), 'a reader sees the version in the standard');
+  const again = record(`spec=${V}`);
+  assert.deepEqual([again.status, again.said.includes(`does not come after ${V}`)], [2, true]);
+  const limit = () => edit(POLICY, (d) => { d.policy = P_PATCH; });
+  assert.match(after(limit).said, new RegExp(`policy ${re(P_PATCH)} is not recorded`));
+  assert.equal(after(() => { limit(); assert.equal(record(`policy=${P_PATCH}`).status, 0); }).status, 0);
+  assert.match(after(() => edit(ROLES, (d) => { d.spec = OLDER; })).said, new RegExp(`spec went back from ${re(V)} to ${re(OLDER)}`));
+});
+
+test('the next minor starts with an exact copy of all of this one\'s schemas', () => {
+  const folder = `spec/schema/frozen/${MINOR}`, schemas = fs.readdirSync(path.join(ROOT, 'spec/schema')).filter((f) => f.endsWith('.json'));
+  const next = () => { edit(ROLES, (d) => { d.spec = `${NEXT}-draft`; }); fs.appendFileSync(at('spec/schema/theme.schema.json'), '\n'); };
+  const copies = () => { fs.mkdirSync(at(folder)); for (const f of schemas) fs.copyFileSync(path.join(ROOT, 'spec/schema', f), at(`${folder}/${f}`)); };
+  assert.match(after(next).said, new RegExp(`spec ${re(NEXT)}-draft has started without a copy of ${re(V)}'s schemas in ${re(folder)}`));
+  assert.equal(after(() => { next(); copies(); }).status, 0);
+  // the schemas refer to each other, so one that is missing or not the same counts, whichever it is
+  assert.match(after(() => { next(); copies(); fs.rmSync(at(`${folder}/names.schema.json`)); }).said, /names\.schema\.json is missing/);
+  assert.match(after(() => { next(); copies(); fs.appendFileSync(at(`${folder}/tokens.schema.json`), '\n'); }).said, /tokens\.schema\.json isn't spec .*byte for byte/);
+  assert.match(after(() => { next(); copies(); fs.writeFileSync(at(`${folder}/more.schema.json`), '{}'); }).said, /more\.schema\.json is not one of/);
+  assert.equal(after(() => { next(); copies(); fs.appendFileSync(at('spec/schema/frozen/compiled-pack.0.1.schema.json'), '\n'); }).status, 1, '0.1\'s copy is held all the same');
+});
+
+/** A schema and its record changed together, in one or two commits. */
+const names = 'spec/schema/names.schema.json';
+const rewrite = () => { fs.appendFileSync(at(names), '\n'); edit(RECORD, (d) => { d.spec[V].files[names] = hash(names); }); };
+
+test('a commit on main that broke the rule doesn\'t become the rule', () => {
+  // the run that failed is over, and the next change is compared with a main that is already wrong
+  const r = after(() => { rewrite(); commit('bad'); fs.writeFileSync(at('note.txt'), ''); commit('next'); }, '--base', 'HEAD^1');
+  assert.match(r.said, new RegExp(`record of spec ${re(V)} changed or is gone`));
+  // putting it back is enough
+  assert.equal(after(() => { rewrite(); commit('bad'); git('checkout', '-q', FIRST, '--', '.'); commit('back'); }, '--base', 'HEAD^1').status, 0);
+  // and a change that was never on main counts for nothing
+  assert.equal(after(() => { git('checkout', '-q', '-b', 'side'); rewrite(); commit('tried'); git('checkout', '-q', FIRST, '--', '.'); commit('dropped'); git('checkout', '-q', '--detach', FIRST); git('merge', '-q', '--no-ff', '-m', 'merged', 'side'); git('branch', '-q', '-D', 'side'); }, '--base', 'HEAD').status, 0);
+});
+
+test('CI\'s step holds a push of several commits, and a change that weakens the check itself', () => {
+  const step = /- name: Frozen spec, policy and suite\n[^]*?run: \|\n((?: {10}.*\n)+)/.exec(fs.readFileSync(path.join(ROOT, '.github/workflows/test.yml'), 'utf8'))![1]!;
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'ice-freeze-ci-'));
+  const ci = (change: () => void, base: string) => undone(change, () => { const r = spawnSync('bash', ['-e', '-c', step], { cwd: REPO, encoding: 'utf8', env: { ...process.env, BASE: base, RUNNER_TEMP: temp } }); return { status: r.status, said: r.stdout + r.stderr }; });
+  const fine = ci(() => { fs.writeFileSync(at('note.txt'), ''); commit('one'); }, FIRST);
+  assert.equal(fine.status, 0, fine.said);
+  assert.match(ci(() => { rewrite(); commit('one'); fs.writeFileSync(at('note.txt'), ''); commit('two'); }, FIRST).said, /changed or is gone/);
+  assert.match(ci(() => { rewrite(); fs.writeFileSync(at('scripts/freeze.mjs'), ''); commit('one'); }, FIRST).said, /changed or is gone/);
+  assert.notEqual(ci(() => {}, '0'.repeat(40)).status, 0, 'a base that is not there stops it');
+  fs.rmSync(temp, { recursive: true });
+  // that copy runs outside the repository, so it can't bring a file of its own
+  assert.doesNotMatch(fs.readFileSync(SCRIPT, 'utf8'), /^import .* from '(?!node:)/m);
+});
+
+test('a history that is cut short stops the check', () => {
+  const copy = fs.mkdtempSync(path.join(os.tmpdir(), 'ice-freeze-shallow-'));
+  const r = undone(() => { fs.writeFileSync(at('note.txt'), ''); commit('two'); }, () => { spawnSync('git', ['clone', '-q', '--depth', '1', `file://${REPO}`, copy]); return run('--root', copy, '--base', 'HEAD'); });
+  assert.deepEqual([r.status, /cut short/.test(r.said)], [2, true], r.said);
+  fs.rmSync(copy, { recursive: true, force: true });
 });
 
 test('an argument that is wrong stops the check, so it never passes by accident', () => {
-  for (const args of [['--base'], ['--base', 'no-such-ref'], ['--bse', 'HEAD'], ['--record', 'spec=0.2.1-draft'], ['--record', 'suite=1.0.0'], ['--record', 'spec=0.3.0']]) assert.equal(run('--root', REPO, ...args).status, 2, args.join(' '));
+  for (const args of [['--base'], ['--base', 'no-such-ref'], ['--bse', 'HEAD'], ['--record', `spec=${PATCH}-draft`], ['--record', 'suite=1.0.0'], ['--record', `spec=${NEXT}`]]) assert.equal(run('--root', REPO, ...args).status, 2, args.join(' '));
 });
 
 test('a pack stamped with a patch version loads, since only the minor counts', () => {
@@ -97,12 +197,12 @@ test('nobody is asked a withdrawn case, and the runner says why', () => {
   fs.cpSync(path.join(ROOT, 'spec'), path.join(copy, 'spec'), { recursive: true });
   fs.cpSync(path.join(ROOT, 'scripts'), path.join(copy, 'scripts'), { recursive: true });
   const file = path.join(copy, 'spec/conformance/suite.json'), suite = JSON.parse(fs.readFileSync(file, 'utf8'));
-  suite.withdrawn = { 'conformance/load/ok-minimal': 'its hash was wrong', 'jcs/rfc-example': 'a typing mistake' };
+  suite.withdrawn = { ...suite.withdrawn, 'conformance/load/ok-minimal': 'its hash was wrong', 'jcs/rfc-example': 'a typing mistake' };
   fs.writeFileSync(file, JSON.stringify(suite));
   const ask = (runner: string) => JSON.parse(spawnSync(process.execPath, [runner, '--json', '--harness', `"${process.execPath}" "${path.join(ROOT, 'scripts/harness-reference.mjs')}"`], { encoding: 'utf8', maxBuffer: 1 << 26 }).stdout);
   const all = ask(RUNNER), less = ask(path.join(copy, 'scripts/conformance.mjs'));
   assert.equal(less.total, all.total - 2);
   assert.equal(less.passed, less.total);
-  assert.deepEqual(less.skipped.map((s: any) => s.reason).sort(), ['withdrawn: a typing mistake', 'withdrawn: its hash was wrong']);
+  assert.deepEqual(less.skipped.map((s: any) => s.reason).filter((r: string) => !all.skipped.some((s: any) => s.reason === r)).sort(), ['withdrawn: a typing mistake', 'withdrawn: its hash was wrong']);
   fs.rmSync(copy, { recursive: true, force: true });
 });

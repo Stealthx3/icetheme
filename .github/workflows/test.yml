@@ -11,8 +11,10 @@ on:
 permissions:
   contents: read
 
+# a newer commit stops the run of an older one, except on main: there every push has a group of its own, since each run
+# compares the frozen files with the state before that push
 concurrency:
-  group: test-${{ github.ref }}
+  group: test-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -28,7 +30,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 2 # the commit before, which the frozen files are compared with
+          fetch-depth: 0 # every commit, since the frozen files are compared with what was recorded first
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node }}
@@ -38,9 +40,16 @@ jobs:
         run: npm test
       - name: Spec checks
         run: npm run validate
-      # a pull request is checked out merged into main, so the commit before is main; on main it is the last merge
+      # A pull request is checked out merged into main, so its first parent is main. A push may bring several commits, so
+      # it is compared with what main was before. That state's own copy of the check runs first: a change that weakens
+      # the check is still held to the old one. (A change to this file isn't; whoever reviews it has to see to that.)
       - name: Frozen spec, policy and suite
-        run: node scripts/freeze.mjs --base HEAD^1
+        env:
+          BASE: ${{ github.event_name == 'push' && github.event.before || 'HEAD^1' }}
+        run: |
+          git show "$BASE:scripts/freeze.mjs" > "$RUNNER_TEMP/freeze.mjs"
+          node "$RUNNER_TEMP/freeze.mjs" --root "$PWD" --base "$BASE"
+          node scripts/freeze.mjs --base "$BASE"
       - name: Conformance core (reference harness)
         run: node scripts/conformance.mjs
       - name: Spike receiver checks

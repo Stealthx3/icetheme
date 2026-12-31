@@ -3,10 +3,9 @@
   "$id": "https://icetheme.invalid/schema/0.2/vocabulary.schema.json",
   "title": "IceTheme vocabulary (spec/vocabulary.json)",
   "type": "object",
-  "required": ["spec", "apps", "receivers", "modifiers", "slots", "soundEvents", "componentOptions", "layoutPresets", "commands", "actionSteps", "actionTriggers", "documentTargets", "platformSettings"],
+  "required": ["spec", "receivers", "modifiers", "slots", "soundEvents", "componentOptions", "layoutPresets", "commands", "actionSteps", "actionTriggers", "documentTargets", "platformSettings"],
   "properties": {
     "$schema": { "type": "string" }, "spec": { "type": "string" }, "description": { "type": "string" },
-    "apps": { "type": "array", "items": { "type": "string" } },
     "receivers": { "type": "array", "items": { "enum": ["web", "qml", "compose"] } },
     "modifiers": { "type": "object", "additionalProperties": { "type": "object", "required": ["contexts", "default", "meaning"], "properties": { "contexts": { "type": "array", "items": { "type": "string" } }, "default": { "type": "string" }, "open": { "type": "boolean" }, "meaning": { "type": "string" } }, "additionalProperties": false } },
     "slots": { "type": "array", "items": { "type": "object", "required": ["id", "kind", "formats", "meaning"], "properties": { "id": { "type": "string" }, "kind": { "enum": ["image", "image-list", "audio", "font-list"] }, "max": { "type": "integer" }, "formats": { "type": "array", "items": { "type": "string" } }, "square": { "type": "boolean", "description": "The picture must be as wide as it is high" }, "minSide": { "type": "integer", "minimum": 1, "description": "The smallest side of a PNG, in pixels; an SVG has no minimum" }, "meaning": { "type": "string" }, "fallback": { "type": "string" } }, "additionalProperties": false } },
@@ -23,7 +22,7 @@
     },
     "platformSettings": {
       "type": "array",
-      "description": "Spec 0.2: the system settings an app profile may name as a `platform` context source, with what each receiver can read, recorded from each platform's own documentation (receiver standard §5). One source for profile validation, fit reports and the receiver standard's table",
+      "description": "Spec 0.2: the system settings an app profile may name as a `platform` context source, with what each receiver can read, recorded from each platform's own documentation (receiver standard §5). One source for profile validation, fit reports and the table on the receiver standard's reference page",
       "items": {
         "type": "object", "required": ["id", "modifier", "selects", "meaning", "checked", "receivers"],
         "properties": {

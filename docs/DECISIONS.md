@@ -329,3 +329,14 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
   - **Gaps that stay, by name:** `docs/REFINEMENTS.md`, rows 11, 12 and 15.
 
   — _why:_ after the freeze a receiver may be built on these rules, and loosening one later is easy where tightening isn't
+- **2026-12-31** · decision · How the freeze holds, after its outside review (coordinating session; the owner's veto is open):
+  - **What CI compares with:** on a push, what main was before it. Main's own copy of the check runs too, and no run on main is stopped by a newer one. _By claude:_ also every earlier state of main, and what was recorded first counts, so a bad commit that got in stays refused until it is put back. That needs no tags.
+  - **The list of apps isn't frozen** (`spec/apps.json`), since a new app was promised to be no spec change. What an app may do is.
+  - **The harness protocol and the runner** are held under the suite's version, because they decide what "passed 1.0.0" means. _By claude:_ by their hash, so even a harmless repair of the runner makes 1.0.1. The protocol became a file of its own, `spec/harness-protocol.md`.
+  - **The standard's text decides over the reference code.** Only where it can't be meant as it stands does the text change, in a patch with a line for receivers.
+  - **Text that must change soon left the standard:** what the suite covers, and what browsers, Qt and Android document. _By claude:_ the vocabulary's `platformSettings` stays frozen, because a declaration is checked against it, and is corrected in a patch.
+  - **0.3 starts with an exact copy** of every 0.2 schema under the same names (`spec/schema/frozen/0.2/`), compared with the newest recorded 0.2. _By claude:_ from then on 0.2 gets no more patches.
+  - **A reader sees 0.2.1** in the third line of the standard, and nothing can be recorded that this line doesn't name.
+  - **More kinds of mistakes** have their correction written down: a policy limit too tight, an outside standard that changes, provisional parts, the runner or the protocol, new apps. `docs/spec/README.md` has the table.
+
+  — _why:_ a check that a second commit or a changed script gets round holds nothing, and a promise that can't be kept is found out by the first correction

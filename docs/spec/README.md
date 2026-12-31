@@ -47,37 +47,55 @@ The spec is the pack format, the compiled-pack and fit-report formats, the polic
 
 ## Versions and corrections
 
-Three things are frozen, each with a version of its own. `spec/frozen.json` holds the SHA-256 of every file of the spec and the policy, `spec/conformance/suite.json` of every case.
+Three things are frozen, each with a version of its own. `spec/frozen.json` holds the SHA-256 of every file of the spec and the policy, `spec/conformance/suite.json` those of the suite.
 
 | Frozen | Files |
 | --- | --- |
-| **The spec** | `spec/schema/` (with the older versions in `spec/schema/frozen/`), `spec/roles.json`, `spec/vocabulary.json`, `spec/registry/capabilities.json`, `spec/receiver-standard.md` |
+| **The spec** | Everything in `spec/` that the lines below don't name: the schemas (with the older versions in `spec/schema/frozen/`), `roles.json`, `vocabulary.json`, `registry/capabilities.json` and `receiver-standard.md` |
 | **The policy** | `policy/icetheme-policy.json` |
-| **The conformance suite** | `spec/conformance/`, `spec/samples/compiled/` |
+| **The conformance suite** | The cases (`spec/conformance/`, `spec/samples/compiled/`), and what decides who passes: `spec/harness-protocol.md`, `scripts/conformance.mjs`, `scripts/lines.mjs` |
 
-These may change at any time: the compiler, these pages and the guide, the examples, the sample packs that are sources, and the tests.
+These may change at any time: the list of apps (`spec/apps.json`), the examples, the sample packs that are sources, the compiler, these pages and the guide, and the tests.
+
+**Where to see the version:**
+
+- the spec's in the third line of the [receiver standard](../../spec/receiver-standard.md), as `0.2.1`, and with its date in `spec/frozen.json`;
+- the policy's in its `policy` member, the suite's in `version` of `suite.json`;
+- compiled packs always say `0.2.0`, since a patch changes nothing a pack needs, and receivers compare only the minor.
 
 **What CI refuses** (`node scripts/freeze.mjs --base <commit before>`):
 
 - a frozen file that changed, went or joined, unless a new version is recorded;
-- a changed or removed record of a version, so rewriting the list together with the file doesn't help;
-- a suite whose cases were added or withdrawn under the same version, or whose version went back;
+- a changed or removed record of a version, compared with what main recorded first, so neither rewriting the list with the file nor a second commit helps;
 - a policy that changed under the same version;
-- work on the next minor without a frozen copy of this one's compiled-pack schema.
+- a suite whose cases, protocol or runner changed under the same version, whose version went back, or that withdraws a name no case has;
+- work on the next minor without an exact copy of all of this one's schemas in `spec/schema/frozen/0.2/`.
+
+**What it can't do:**
+
+- **Tell a harmless patch from a breaking one.** It prints the files a new version changes, and a person reads them.
+- **Hold its own workflow file.** Main's copy of the check runs beside the change's own, so weakening the check doesn't help. A change to `.github/workflows/test.yml` itself needs the reviewer's eye.
+- **Keep anyone from merging while it fails.** That takes branch protection on GitHub, which is the owner's to set.
 
 **How a mistake is corrected:**
 
 | The mistake | The correction |
 | --- | --- |
-| Words or a schema that are unclear, or that contradict what the reference code and the suite do | **A patch, 0.2.1.** Every pack, profile and receiver that was right under 0.2.0 stays right, and every pack draws the same. |
-| Something is missing or should work differently: a new name, member, value or rule, or anything a 0.2 receiver would refuse or draw otherwise | **The next minor, 0.3.** Its first change copies 0.2's schemas into `spec/schema/frozen/`, so 0.2 packs still load by 0.2's rules. |
-| A provisional part (effects, scripted actions: receiver standard §2) turns out wrong when the first app uses it | **The next minor,** without counting as a break. The family's version in the registry goes up. |
+| Words or a schema that are unclear or wrong, with one sensible reading | **A patch, 0.2.1.** Every pack, profile and receiver that was right under 0.2.0 stays right, and every pack draws the same. |
+| The standard's text and the reference code disagree | **The text wins,** and the code gets a fix. Only where the text can't be meant as it stands does the text change, in a patch that says what a receiver has to change. |
+| Something is missing or should work differently: a new name, member, value or rule, or anything a 0.2 receiver would refuse or draw otherwise | **The next minor, 0.3.** Its first change copies 0.2's schemas into `spec/schema/frozen/0.2/`, under the same file names, so 0.2 packs still load by 0.2's rules. From then on 0.2 gets no more patches. |
+| A new app | **No new version.** It joins `spec/apps.json`. What an app may do stays the spec's. |
+| A provisional part (effects, scripted actions: receiver standard §2) turns out wrong when the first app uses it | **The next minor,** without counting as a break and without keeping the old behaviour. The family's version in the registry goes up. Never in a patch. |
 | A limit in the policy is too loose | **A patch of the policy.** A receiver may be stricter at any time, never looser. |
+| A limit in the policy is too tight, or the policy holds a plain mistake | **A patch of the policy** as well. A receiver on the older policy goes on declining what the new one takes, and its declaration says which policy it enforces. A limit that a schema holds too is the spec's: the next minor. |
+| A platform changes, or its documentation says more (`platformSettings` in the vocabulary) | **A patch of the spec.** No pack or profile changes its meaning. |
+| An outside standard changes (CSS Color, WCAG, the token format) | **Nothing.** 0.2 goes on meaning the dated version it names or, where it gives no date, the one in force on the day it was frozen. A newer one comes with the next minor. |
 | A hole in security that only a stricter schema or rule closes | **A patch of the spec as an exception,** with the owner's yes and a list of what is refused from then on. |
 | A case of the suite is wrong | **A new version of the suite, 1.1.0.** The case stays in place, `withdrawn` in `suite.json` names it with the reason, and nobody is asked it any more. A corrected case gets a new name. |
+| The runner or the harness protocol is wrong | **A new version of the suite, 1.0.1.** The protocol's text decides over the runner. Where an answer that was right would now fail, or a harness has to change, the protocol's own number goes up too. |
 | The compiler is wrong, and the spec isn't | A new version of the compiler. The spec stays. |
 
-A patch changes nothing a pack needs, so packs keep the stamp `0.2.0`, and receivers compare only the minor. To record a version: `node scripts/freeze.mjs --record spec=0.2.1`, or `policy=0.2.1`.
+**To record a version:** put it in the third line of the standard, then run `node scripts/freeze.mjs --record spec=0.2.1`, or `policy=0.2.1`. It refuses while the standard or the suite is still a draft.
 
 ## Spec items
 
