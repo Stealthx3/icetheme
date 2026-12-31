@@ -16,7 +16,10 @@ npm run convert -- icerom --repo ../romm-themeable --ref e1ca4a757 --profile pro
 | Phosphor | converted (batch 1) | Its own display font list and CRT glow. Both already fit |
 | Signal | converted (batch 1) | Focus-ring widths by input mode. The converter now writes an `input` modifier when a theme sets them |
 | High Contrast Dark, High Contrast Light | converted (batch 2) | One palette in both modes, and every text colour at 7:1. Showed that no theme reaches the sign-in screen's text (row 18) |
-| Cabinet, Handheld, Ember, Neon, Carbon | next | Convert today with nothing new to add |
+| Cabinet | converted (batch 3) | Its display font is Impact, which it names but doesn't ship; IceRom has the same behaviour today, so nothing changes |
+| Handheld | converted (batch 3) | A coloured light page, where stock status colours fail badly (row 19) |
+| Ember | converted (batch 3) | Leaves much of its light mode to IceRom's stock values, which the converter fills in |
+| Neon, Carbon | next | Convert today with nothing new to add |
 
 ## Results
 
@@ -42,6 +45,17 @@ Measured with the surfaces composited over the background, as the checker does f
 | White on the accent (needs 3 here) | 3.64 / 4.86 | 4.17 / 5.44 | 5.18 / 6.69 |
 
 Aurora and Phosphor don't set status colours, so they show IceRom's stock ones and share its shortfall in light mode (row 4). They come right when IceRom's are fixed. **Signal passes everything**, so contrast doesn't hold it back.
+
+| Lowest on any ground, dark / light | Cabinet | Handheld | Ember |
+| --- | --- | --- | --- |
+| Text | 17.15 / 14.44 | 12.34 / 7.14 | 16.93 / 16.12 |
+| Muted text | 6.75 / 6.64 | 5.32 / **4.09** | 5.94 / 7.52 |
+| Faint text | **4.29** / **4.01** | **3.61** / **2.89** | **4.42** / **4.38** |
+| Focus (needs 3) | 4.47 / 3.26 | 4.29 / **2.98** | 4.42 / 3.27 |
+| Status colours, lowest | 5.63 / **2.49** | 4.92 / **1.59** | 5.25 / **2.52** |
+| White on the accent (needs 3 here) | 5.20 / 5.88 | 5.12 / 7.20 | 3.49 / 5.04 |
+
+None of the three sets status colours or a focus colour, so they show IceRom's stock ones. Muted and faint text are Cabinet's and Handheld's own, and IceRom's stock ones in Ember. **Handheld's light mode is the weakest of the ten** (row 19).
 
 ### The accessibility themes
 
