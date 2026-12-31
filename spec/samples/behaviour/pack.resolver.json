@@ -1,0 +1,10 @@
+{
+  "version": "2025.10",
+  "name": "Behaviour example",
+  "sets": { "base": { "sources": [ { "$ref": "tokens/base.tokens.json" }, { "$ref": "tokens/motion.tokens.json" } ] } },
+  "modifiers": {
+    "scheme": { "contexts": { "dark": [ { "$ref": "tokens/dark.tokens.json" } ], "light": [ { "$ref": "tokens/light.tokens.json" } ] }, "default": "dark" },
+    "app.icerom.shelf": { "contexts": { "covers": [ { "$ref": "tokens/shelf-covers.tokens.json" } ], "list": [ { "$ref": "tokens/shelf-list.tokens.json" } ] }, "default": "covers" }
+  },
+  "resolutionOrder": [ { "$ref": "#/sets/base" }, { "$ref": "#/modifiers/scheme" }, { "$ref": "#/modifiers/app.icerom.shelf" } ]
+}

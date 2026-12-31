@@ -1,0 +1,14 @@
+{
+  "actions": [
+    {
+      "id": "welcome",
+      "on": { "trigger": "screen.open", "screen": "home" },
+      "steps": [
+        { "play-sound": { "event": "open" } },
+        { "play-music": { "slot": "music.menu" } },
+        { "play-animation": { "animation": "{motion.animation.card-rise}", "target": "home.shelf" } }
+      ]
+    },
+    { "id": "quiet-game", "on": { "trigger": "screen.open", "screen": "game" }, "steps": [ { "hold-music": {} } ] }
+  ]
+}

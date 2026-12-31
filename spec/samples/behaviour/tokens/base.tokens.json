@@ -1,0 +1,3 @@
+{
+  "font": { "body": { "$type": "fontFamily", "$value": ["sans-serif"] }, "display": { "$type": "fontFamily", "$value": ["sans-serif"] } }
+}
