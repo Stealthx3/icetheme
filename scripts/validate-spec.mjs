@@ -128,7 +128,7 @@ const checkPack = (dir, expect) => checkWith(loadModel(directorySource(dir)), { 
 
 console.log('sample packs');
 const sampleRoot = path.join(ROOT, 'spec/samples');
-const packs = [...['minimal', 'full'].map((n) => path.join(sampleRoot, n)),
+const packs = [...['minimal', 'full', 'behaviour'].map((n) => path.join(sampleRoot, n)),
   ...fs.readdirSync(path.join(sampleRoot, 'hostile')).sort().map((n) => path.join(sampleRoot, 'hostile', n))];
 for (const dir of packs) {
   const label = path.relative(sampleRoot, dir); const expect = readJson(path.join(dir, 'expect.json'));

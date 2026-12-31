@@ -34,6 +34,7 @@ _Theme thread · 31 December 2026 · on main at 7517be0 · for the freeze of spe
 16. **A length can't be written into a parameter**, only a bare number or a token, so `blur: 24` has no unit. *Seen.*
 17. **One wrong value gives about 20 schema errors.** The one that helps is in the middle; the first says `motion` lacks a `$value`. *Seen.*
 18. **Nothing in the format marks an example.** `tags` is free text, so a gallery has to know the word. *Read.*
+19. **Without ffmpeg, a submitted pack with music fails** on `loudness`, the same rule as music that is too loud. So the sample's `expect.json` judges it as a draft; with ffmpeg it passes as submitted too. *Seen.*
 
 ## No app uses these parts
 
@@ -42,5 +43,5 @@ The three real profiles declare no effects, animations or scripted actions, and 
 ## The theme thread's view
 
 - **Before the freeze:** 1 and 4, since they give a wrong picture or a wrong report, and 7 to 9, since each receiver would answer them differently.
-- **Cheap later:** 3, 5, 11 to 13, 15 and 17 are mostly the checker's and the fit report's work, without changing what a pack may hold. A stricter checker would still refuse packs that pass today.
+- **Cheap later:** 3, 5, 11 to 13, 15, 17 and 19 are mostly the checker's and the fit report's work, without changing what a pack may hold. A stricter checker would still refuse packs that pass today.
 - **If time is short:** freeze the fallback rules and mark effects and scripted actions as provisional in 0.2, until one app uses them. No theme loses anything.
