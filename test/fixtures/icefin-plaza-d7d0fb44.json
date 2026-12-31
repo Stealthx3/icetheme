@@ -3,38 +3,7 @@
  "repository": "icefin-player",
  "ref": "d7d0fb44",
  "theme": "plaza",
- "pending": [
-  {
-   "target": "--icefin-shape-cardRadius",
-   "value": "1.1em",
-   "why": "relative length (exchange row 9)",
-   "now": "1.1rem"
-  },
-  {
-   "target": "--icefin-osd-panelRadius",
-   "value": "1.6em",
-   "why": "relative length (exchange row 9)",
-   "now": "left to IceFin's own theme, so it is unchanged"
-  },
-  {
-   "target": "--icefin-osd-buttonRadius",
-   "value": "50%",
-   "why": "relative length (exchange row 9)",
-   "now": "left to IceFin's own theme, so it is unchanged"
-  },
-  {
-   "target": "--icefin-osd-menuRadius",
-   "value": "1.2em",
-   "why": "relative length (exchange row 9)",
-   "now": "left to IceFin's own theme, so it is unchanged"
-  },
-  {
-   "target": "--icefin-osd-headerBackground",
-   "value": "linear-gradient(180deg, rgb(58 65 72 / 0.80) 0%, rgb(58 65 7",
-   "why": "gradient direction (exchange row 7)",
-   "now": "left to IceFin's own theme, so it is unchanged"
-  }
- ],
+ "pending": [],
  "targets": [
   {
    "target": {
@@ -522,8 +491,8 @@
    "type": "dimension",
    "path": "app.icefin.osd.panel-radius",
    "values": {
-    "dark": null,
-    "light": null
+    "light": "1.6em",
+    "dark": "1.6em"
    }
   },
   {
@@ -533,8 +502,8 @@
    "type": "dimension",
    "path": "app.icefin.osd.button-radius",
    "values": {
-    "dark": null,
-    "light": null
+    "light": "50%",
+    "dark": "50%"
    }
   },
   {
@@ -544,19 +513,21 @@
    "type": "dimension",
    "path": "app.icefin.osd.menu-radius",
    "values": {
-    "dark": null,
-    "light": null
+    "light": "1.2em",
+    "dark": "1.2em"
    }
   },
   {
    "target": {
-    "name": "--icefin-osd-headerBackground"
+    "name": "--icefin-osd-headerBackground",
+    "format": "linear-gradient",
+    "angle": 180
    },
    "type": "gradient",
    "path": "app.icefin.osd.header-background",
    "values": {
-    "dark": null,
-    "light": null
+    "light": "linear-gradient(180deg, rgb(58 65 72 / 0.80) 0%, rgb(58 65 72 / 0.64) 18%, rgb(58 65 72 / 0.44) 36%, rgb(58 65 72 / 0.26) 54%, rgb(58 65 72 / 0.11) 72%, rgb(58 65 72 / 0.04) 88%, transparent 100%)",
+    "dark": "linear-gradient(180deg, rgb(58 65 72 / 0.80) 0%, rgb(58 65 72 / 0.64) 18%, rgb(58 65 72 / 0.44) 36%, rgb(58 65 72 / 0.26) 54%, rgb(58 65 72 / 0.11) 72%, rgb(58 65 72 / 0.04) 88%, transparent 100%)"
    }
   },
   {

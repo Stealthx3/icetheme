@@ -1,10 +1,10 @@
 {
   "$schema": "../spec/schema/app-profile.schema.json",
-  "$comment": "IceRom's real profile (theme thread). Written for romm-themeable e1ca4a757 (themeable 2.0.5, RomM 5.4.1). It covers every --r- token any of IceRom's ten built-in packs changes (57), the Vuetify palette and the cover colours; the 116 tokens no pack changes (layout sizes, spacing, z-index) stay the app's. Moves to icesuite-theme-profiles in Phase 6.",
+  "$comment": "IceRom's real profile (theme thread). Written for romm-themeable e1ca4a757 (themeable 2.0.5, RomM 5.4.1). It covers every --r- token any of IceRom's ten built-in packs changes (58), the Vuetify palette with its text colours and the cover colours; the 116 tokens no pack changes (layout sizes, spacing, z-index) stay the app's. Moves to icesuite-theme-profiles in Phase 6.",
   "format": "icetheme-app-profile",
   "spec": "0.2.0-draft",
   "app": "icerom",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "receiver": "web",
   "targetPrefix": "--ice-",
   "readsPrefix": false,
@@ -674,6 +674,87 @@
       }
     },
     {
+      "path": "app.icerom.vuetify.on-background",
+      "type": "color",
+      "targets": [
+        {
+          "name": "--v-theme-on-background",
+          "format": "rgb-channels-comma"
+        }
+      ],
+      "fallback": {
+        "derive": "over",
+        "of": "color.text",
+        "base": "color.background",
+        "amount": 1
+      },
+      "meaning": "Text on the v1 screens' page. Vuetify picks white or black for it from RomM's own colours, not the pack's, so without this a pack that turns a mode over loses its text (exchange row 20)"
+    },
+    {
+      "path": "app.icerom.vuetify.on-surface",
+      "type": "color",
+      "targets": [
+        {
+          "name": "--v-theme-on-surface",
+          "format": "rgb-channels-comma"
+        }
+      ],
+      "fallback": {
+        "derive": "over",
+        "of": "color.text",
+        "base": "color.background",
+        "amount": 1
+      },
+      "meaning": "Text on the v1 screens' cards"
+    },
+    {
+      "path": "app.icerom.vuetify.on-toplayer",
+      "type": "color",
+      "targets": [
+        {
+          "name": "--v-theme-on-toplayer",
+          "format": "rgb-channels-comma"
+        }
+      ],
+      "fallback": {
+        "derive": "over",
+        "of": "color.text",
+        "base": "color.background",
+        "amount": 1
+      },
+      "meaning": "Text on the v1 screens' top layer"
+    },
+    {
+      "path": "app.icerom.vuetify.romm-red",
+      "type": "color",
+      "targets": [
+        {
+          "name": "--v-theme-romm-red",
+          "format": "rgb-channels-comma"
+        }
+      ],
+      "meaning": "RomM's own red on the v1 screens (delete buttons), left to RomM unless a pack sets it"
+    },
+    {
+      "path": "app.icerom.vuetify.romm-green",
+      "type": "color",
+      "targets": [
+        {
+          "name": "--v-theme-romm-green",
+          "format": "rgb-channels-comma"
+        }
+      ],
+      "meaning": "RomM's own green on the v1 screens. The library table draws fixed white text on it, so keep it dark enough for that"
+    },
+    {
+      "path": "app.icerom.vuetify.medium-emphasis",
+      "type": "number",
+      "targets": [
+        "--v-medium-emphasis-opacity"
+      ],
+      "meaning": "How strong the v1 screens' secondary text is, 0 to 1. Left to Vuetify's own 0.7 (dark) and 0.6 (light) unless a pack sets it"
+    },
+    {
       "path": "app.icerom.vuetify.success",
       "type": "color",
       "targets": [
@@ -742,6 +823,34 @@
       "targets": [
         "--themeable-cover-icon"
       ]
+    },
+    {
+      "path": "app.icerom.color.browser-bar",
+      "type": "color",
+      "targets": [
+        "meta:theme-color"
+      ],
+      "fallback": {
+        "role": "color.background"
+      },
+      "meaning": "The browser bar and window colour. IceRom's own is #2a0145, not its background, so its default pack sets it"
+    },
+    {
+      "path": "app.icerom.color.signin-field",
+      "type": "color",
+      "meaning": "The sign-in screen's text fields, which follow the mode in IceRom's own themes. Without it they take the dark raised surface, which suits the screen's fixed white text"
+    },
+    {
+      "path": "app.icerom.color.avatar-gradient",
+      "type": "gradient",
+      "targets": [
+        {
+          "name": "--r-color-avatar-gradient",
+          "format": "linear-gradient",
+          "angle": 135
+        }
+      ],
+      "meaning": "Behind a user's initials. Left to IceRom unless a pack sets it"
     }
   ],
   "contexts": {
@@ -804,7 +913,10 @@
         "--r-color-canvas-bg-deep",
         "--r-color-bg-elevated"
       ],
-      "why": "IceRom's sign-in screen fixes its text, lines and surfaces to light-on-dark in both modes, so the card and the text fields behind that text stay dark too. Everything else there follows the mode, as today. The card's colour is one value in IceRom's own themes, so only the text fields change, in light mode (exchange row 17)"
+      "why": "IceRom's sign-in screen fixes its text, lines and surfaces to light-on-dark in both modes, so the card and the text fields behind that text stay dark too. Everything else there follows the mode, as today. IceRom's own themes let the fields follow it as well, through app.icerom.color.signin-field, so nothing changes for them (exchange row 17)",
+      "values": {
+        "--r-color-bg-elevated": "app.icerom.color.signin-field"
+      }
     }
   ],
   "keepAppValues": {
@@ -821,9 +933,14 @@
       "where": "white label text on solid primary buttons (hard-coded)"
     }
   ],
+  "appFonts": [
+    "Twemoji Country Flags"
+  ],
   "slots": [
     "brand.logo",
     "brand.mark",
+    "brand.icon",
+    "brand.icon.touch",
     "background.signin",
     "background.signin.still",
     "cover.missing",

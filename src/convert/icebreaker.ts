@@ -6,7 +6,7 @@
 // the pack's values are right for the pack's accent only.
 import { derive, srgbColor } from '../color.ts';
 import { parseColor, sameValue, type Color } from './css.ts';
-import { json, roleType, semver, toTree, type Expected, type Scheme } from './icerom.ts';
+import { json, LICENSE_TEXT, licenseLine, NOTICE, roleType, semver, toTree, type Expected, type Scheme } from './icerom.ts';
 
 const f = Math.fround;
 type Rgb = [number, number, number];
@@ -128,15 +128,15 @@ export function convertIceBreaker(tokens: any, profile: any, opts: IceBreakerOpt
     resolutionOrder: [{ $ref: '#/sets/base' }, { $ref: '#/modifiers/scheme' }],
   }));
   files.set('theme.json', json({
-    $schema: '../../spec/schema/theme.schema.json', spec: '0.1.0-draft', id: 'icebreaker-default', name: 'IceBreaker', version: semver('1.0.0'),
+    $schema: '../../spec/schema/theme.schema.json', spec: '0.2.0-draft', id: 'icebreaker-default', name: 'IceBreaker', version: semver('1.0.0'),
     description: "IceBreaker's own look with its default settings, converted so that applying it changes nothing. Values only: IceBreaker brings its own font, sounds and art.",
-    author: { name: 'IceBreaker' }, license: opts.license, tags: ['icebreaker', 'dark', 'light'],
+    author: { name: 'IceBreaker' }, license: opts.license, licenseFiles: [...(opts.licenseText ? [LICENSE_TEXT] : []), NOTICE], tags: ['icebreaker', 'dark', 'light'],
     targets: { receivers: ['compose'], apps: ['icebreaker'] }, resolver: 'pack.resolver.json', preview: { layout: 'preview/layout.svg' },
   }));
-  if (opts.licenseText) files.set('license.txt', opts.licenseText);
-  files.set('notice.txt', [
+  if (opts.licenseText) files.set(LICENSE_TEXT, opts.licenseText);
+  files.set(NOTICE, [
     'IceBreaker (icebreaker-default): from IceBreaker', '', `Source: ${opts.source.repository}, commit ${opts.source.ref}`,
-    `Licence: ${opts.license}${opts.licenseText ? ' (full text in license.txt)' : ''}`, '',
+    licenseLine(opts.license, opts.licenseText), '',
     'IceBreaker is an independent fork of Argosy (https://github.com/rommapp/argosy-launcher) by the rommapp team, under the same licence.',
     'The pack holds colours and text sizes read from design-system-docs/tokens.json and worked out as the theme code',
     '(shared/src/commonMain/kotlin/com/nendo/argosy/ui/theme) does. No files are copied.', '',

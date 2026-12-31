@@ -1,6 +1,6 @@
 {
   "$schema": "../../spec/schema/theme.schema.json",
-  "spec": "0.1.0-draft",
+  "spec": "0.2.0-draft",
   "id": "icefin-plaza",
   "name": "Plaza",
   "version": "0.9.1",
@@ -9,6 +9,10 @@
     "name": "IceFin Player"
   },
   "license": "GPL-2.0-only",
+  "licenseFiles": [
+    "assets/license.txt",
+    "assets/notice.txt"
+  ],
   "tags": [
     "icefin",
     "light",

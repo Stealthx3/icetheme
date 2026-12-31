@@ -16,6 +16,19 @@
         }
       },
       "osd": {
+        "button-radius": {
+          "$type": "dimension",
+          "$value": {
+            "value": 9999,
+            "unit": "px"
+          },
+          "$extensions": {
+            "org.icesuite.relative": {
+              "value": 50,
+              "unit": "%"
+            }
+          }
+        },
         "focus-ring": {
           "$type": "color",
           "$value": {
@@ -26,6 +39,128 @@
               0.949
             ],
             "hex": "#34bdf2"
+          }
+        },
+        "header-background": {
+          "$type": "gradient",
+          "$value": [
+            {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [
+                  0.2275,
+                  0.2549,
+                  0.2824
+                ],
+                "alpha": 0.8,
+                "hex": "#3a4148"
+              },
+              "position": 0
+            },
+            {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [
+                  0.2275,
+                  0.2549,
+                  0.2824
+                ],
+                "alpha": 0.64,
+                "hex": "#3a4148"
+              },
+              "position": 0.18
+            },
+            {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [
+                  0.2275,
+                  0.2549,
+                  0.2824
+                ],
+                "alpha": 0.44,
+                "hex": "#3a4148"
+              },
+              "position": 0.36
+            },
+            {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [
+                  0.2275,
+                  0.2549,
+                  0.2824
+                ],
+                "alpha": 0.26,
+                "hex": "#3a4148"
+              },
+              "position": 0.54
+            },
+            {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [
+                  0.2275,
+                  0.2549,
+                  0.2824
+                ],
+                "alpha": 0.11,
+                "hex": "#3a4148"
+              },
+              "position": 0.72
+            },
+            {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [
+                  0.2275,
+                  0.2549,
+                  0.2824
+                ],
+                "alpha": 0.04,
+                "hex": "#3a4148"
+              },
+              "position": 0.88
+            },
+            {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [
+                  0,
+                  0,
+                  0
+                ],
+                "alpha": 0,
+                "hex": "#000000"
+              },
+              "position": 1
+            }
+          ]
+        },
+        "menu-radius": {
+          "$type": "dimension",
+          "$value": {
+            "value": 1.2,
+            "unit": "rem"
+          },
+          "$extensions": {
+            "org.icesuite.relative": {
+              "value": 1.2,
+              "unit": "em"
+            }
+          }
+        },
+        "panel-radius": {
+          "$type": "dimension",
+          "$value": {
+            "value": 1.6,
+            "unit": "rem"
+          },
+          "$extensions": {
+            "org.icesuite.relative": {
+              "value": 1.6,
+              "unit": "em"
+            }
           }
         },
         "progress": {
@@ -837,6 +972,12 @@
       "$value": {
         "value": 1.1,
         "unit": "rem"
+      },
+      "$extensions": {
+        "org.icesuite.relative": {
+          "value": 1.1,
+          "unit": "em"
+        }
       }
     }
   }

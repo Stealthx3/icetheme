@@ -4,7 +4,7 @@
 // lands among IceRom's variables; the converter reads it backwards. For every target it takes the value
 // IceRom would show in each scheme (the pack's, else IceRom's own), so a converted theme writes exactly
 // what the original did. What it can't carry over it reports instead of approximating.
-import { parseAs, parseDimension, parseFontFamily, parseNumber, sameValue } from './css.ts';
+import { parseAs, parseDimension, parseFontFamily, parseGradient, parseNumber, sameValue } from './css.ts';
 
 export type Scheme = 'dark' | 'light';
 export const SCHEMES: Scheme[] = ['dark', 'light'];
@@ -20,16 +20,21 @@ export interface IceRomTheme {
   fonts?: { family: string; src: string; weight?: number | string; style?: string }[];
   pwa?: { themeColor?: string };
   extraCss?: string;
+  /** How strong the classic screens' secondary text is, when not Vuetify's own 0.7 (dark) and 0.6 (light). */
+  mediumEmphasis?: Record<Scheme, string>;
+  /** Values set here that the source doesn't have yet, for the notice. */
+  changedHere?: string;
 }
 
-/** IceRom's own values at the pinned commit: the token catalog and the Vuetify themes. */
+/** IceRom's own values at the pinned commit: the token catalog, the Vuetify themes (with the text colours Vuetify adds) and the browser bar. */
 export interface IceRomStock {
   ref: string;
   catalog: { name: string; group: string; defaults: Record<string, string> }[];
   vuetify: Record<Scheme, Record<string, string>>;
+  themeColor: string;
 }
 
-export interface Target { name: string; part?: string; format?: string }
+export interface Target { name: string; part?: string; format?: string; angle?: number }
 export interface Expected { target: Target; type: string; path: string; values: Record<Scheme, string | null> }
 /** Something IceRom shows that the format can't carry yet: until it can, IceRom's own shows instead. */
 export interface PendingItem { what: string; value: string; why: string }
@@ -40,25 +45,32 @@ export interface ConvertResult {
   problems: string[];
   notes: string[];
   pending: PendingItem[];
+  /** What IceRom draws on a pinned screen for the targets the pin gives an app token, per scheme. */
+  pinned: Expected[];
   /** Focus-ring widths per input mode, when the theme sets them: what IceRom draws, per context. */
   inputs?: Record<string, string>;
 }
 
 const targetOf = (t: any): Target => (typeof t === 'string' ? { name: t } : t);
 
-/** Stock asset URLs and the slots they become. */
+/** Stock URLs and the slots they become. */
 export const ASSET_SLOTS: Record<string, string> = {
   '/assets/logotipo.svg': 'brand.logo', '/assets/logotipo.png': 'brand.logo',
   '/assets/isotipo.svg': 'brand.mark', '/assets/isotipo.png': 'brand.mark',
   '/assets/logos/romm_logo_xbox_one_circle_grayscale.svg': 'app.icerom.loading-logo',
   '/assets/auth_background.svg': 'background.signin',
+  '/favicon.svg': 'brand.icon', '/apple-touch-icon.png': 'brand.icon.touch',
   '/assets/auth_background_static.svg': 'background.signin.still', '/assets/auth_background_static.png': 'background.signin.still',
 };
+
+/** The licence text and notice a pack ships (manifest `licenseFiles`), with what else the pack's files need. */
+export const LICENSE_TEXT = 'assets/license.txt', NOTICE = 'assets/notice.txt';
+export const licenseLine = (license: string, text: unknown) => `Licence: ${license}${text ? ' (full text in license.txt, beside this file)' : ''}`;
 
 /** Where a theme comes from and under what licence: never guessed, since an app's themes and art may differ. */
 export interface ConvertOptions {
   license: string;                     // SPDX expression for the converted pack
-  licenseText?: Buffer;                // written as license.txt beside the pack
+  licenseText?: Buffer;                // written as assets/license.txt
   source: { app: string; repository: string; ref: string; credit?: string };
 }
 
@@ -75,6 +87,8 @@ export function convertIceRom(theme: IceRomTheme, stock: IceRomStock, profile: a
     const t = theme.tokens ?? {};
     if (name.startsWith('--v-theme-')) { const k = name.slice(10); return theme.vuetify?.[scheme]?.[k] ?? stock.vuetify[scheme][k] ?? null; }
     if (name.startsWith('--themeable-cover-')) return theme.covers?.colors?.[name.slice(18)] ?? null;
+    if (name === 'meta:theme-color') return theme.pwa?.themeColor ?? stock.themeColor;
+    if (name === '--v-medium-emphasis-opacity') return theme.mediumEmphasis?.[scheme] ?? null;
     const d = catalog.get(name)?.defaults ?? {};
     return t[scheme]?.[name] ?? t.common?.[name] ?? d[scheme] ?? d.common ?? null;
   };
@@ -86,8 +100,18 @@ export function convertIceRom(theme: IceRomTheme, stock: IceRomStock, profile: a
     ...(profile.appTokens ?? []).map((a: any) => ({ path: a.path, type: a.type, targets: (a.targets ?? []).map(targetOf), hasFallback: a.fallback !== undefined })),
   ];
   const values = new Map<string, Record<Scheme, unknown>>(); // path → DTCG value per scheme
-  const expected: Expected[] = [];
+  const expected: Expected[] = [], pinned: Expected[] = [];
+  // a pin's app token has no target of its own: it holds what IceRom draws there in each scheme (exchange row 17)
+  const pinTokens = new Set<string>();
+  for (const pin of profile.pins ?? []) for (const [name, path] of Object.entries<string>(pin.values ?? {})) {
+    const e = entries.find((x) => x.path === path);
+    const css = { dark: eff(name, 'dark'), light: eff(name, 'light') };
+    const v = { dark: css.dark && e ? parseAs(e.type, css.dark) : null, light: css.light && e ? parseAs(e.type, css.light) : null };
+    if (!e || v.dark === null || v.light === null) { problems.push(`${path}: no value for ${name} on the pinned screen`); continue; }
+    pinTokens.add(path); values.set(path, v); pinned.push({ target: { name }, type: e.type, path, values: css });
+  }
   for (const e of entries) {
+    if (pinTokens.has(e.path)) continue;
     const per: Partial<Record<Scheme, unknown>> = {};
     for (const scheme of SCHEMES) {
       let chosen: unknown;
@@ -140,7 +164,10 @@ export function convertIceRom(theme: IceRomTheme, stock: IceRomStock, profile: a
 
   // ---- what isn't tokens ----
   const slots: Record<string, string | string[]> = {};
-  for (const [url, rel] of Object.entries(theme.assets ?? {})) {
+  // the other icons are sizes of these two, which the receiver makes itself
+  const icons = Object.entries(theme.rootFiles ?? {}).filter(([url]) => ASSET_SLOTS[url]);
+  if (theme.rootFiles && icons.length !== 2) problems.push('rootFiles: /favicon.svg and /apple-touch-icon.png are both needed for the pack\'s icons');
+  for (const [url, rel] of [...Object.entries(theme.assets ?? {}), ...icons]) {
     const slot = ASSET_SLOTS[url];
     if (!slot) { problems.push(`asset ${url} has no IceTheme slot yet`); continue; }
     if (slots[slot]) { notes.push(`${url}: ${slot} already has ${slots[slot]}; kept the first`); continue; }
@@ -153,8 +180,6 @@ export function convertIceRom(theme: IceRomTheme, stock: IceRomStock, profile: a
     if (!list?.length) continue;
     slots[`cover.${kind}`] = list.map((rel, i) => { const out = `assets/cover-${kind}-${i + 1}${rel.slice(rel.lastIndexOf('.')).toLowerCase()}`; copy(out, rel); return out; });
   }
-  if (Object.keys(theme.rootFiles ?? {}).length) pending.push({ what: 'tab and app icons', value: `${Object.keys(theme.rootFiles!).length} files`, why: 'exchange row 5 (brand.icon), in H1' });
-  if (theme.pwa?.themeColor) pending.push({ what: 'browser-bar colour', value: theme.pwa.themeColor, why: 'exchange row 6 (meta:theme-color), in H1' });
   if (theme.fonts?.length) problems.push('fonts: not converted yet (the next theme that ships one adds it)');
   let extensions: Record<string, string[]> | undefined;
   if (theme.extraCss) {
@@ -175,10 +200,8 @@ export function convertIceRom(theme: IceRomTheme, stock: IceRomStock, profile: a
     delete base[focusRole];
   }
   const mapped = new Set(entries.flatMap((e) => e.targets.map((t) => t.name)));
-  for (const scope of ['common', 'dark', 'light'] as const) for (const name of Object.keys(theme.tokens?.[scope] ?? {})) if (!mapped.has(name)) {
-    if (name === '--r-color-avatar-gradient') { if (!pending.some((p) => p.what === 'avatar gradient')) pending.push({ what: 'avatar gradient', value: theme.tokens![scope]![name], why: 'exchange row 7 (gradient direction), in H1' }); }
-    else problems.push(`${name} (${scope}): not in IceRom's profile`);
-  }
+  for (const scope of ['common', 'dark', 'light'] as const) for (const name of Object.keys(theme.tokens?.[scope] ?? {})) if (!mapped.has(name)) problems.push(`${name} (${scope}): not in IceRom's profile`);
+  for (const scheme of SCHEMES) for (const name of Object.keys(theme.vuetify?.[scheme] ?? {})) if (!mapped.has(`--v-theme-${name}`)) problems.push(`vuetify.${scheme}.${name}: not in IceRom's profile`);
 
   // ---- the pack ----
   const tree = (m: typeof base) => toTree(m);
@@ -194,9 +217,10 @@ export function convertIceRom(theme: IceRomTheme, stock: IceRomStock, profile: a
     resolutionOrder: [{ $ref: '#/sets/base' }, { $ref: '#/modifiers/scheme' }, ...(widths ? [{ $ref: '#/modifiers/input' }] : [])],
   }));
   const manifest: Record<string, unknown> = {
-    $schema: '../../spec/schema/theme.schema.json', spec: '0.1.0-draft', id: theme.id, name: theme.name, version: semver(theme.version),
+    $schema: '../../spec/schema/theme.schema.json', spec: '0.2.0-draft', id: theme.id, name: theme.name, version: semver(theme.version),
     ...(theme.description ? { description: theme.description.slice(0, 500) } : {}),
     author: { name: theme.author ?? 'IceRom' }, license: opts.license,
+    ...(opts.licenseText || copied.length ? { licenseFiles: [...(opts.licenseText ? [LICENSE_TEXT] : []), ...(copied.length ? [NOTICE] : [])] } : {}),
     ...(theme.tags?.length ? { tags: theme.tags.filter((t) => /^[a-z0-9-]{1,32}$/.test(t)).slice(0, 16) } : {}),
     targets: { receivers: ['web'], apps: ['icerom'] },
     resolver: 'pack.resolver.json',
@@ -205,22 +229,23 @@ export function convertIceRom(theme: IceRomTheme, stock: IceRomStock, profile: a
     preview: { layout: 'preview/layout.svg' },
   };
   files.set('theme.json', json(manifest));
-  if (opts.licenseText) files.set('license.txt', opts.licenseText);
+  if (opts.licenseText) files.set(LICENSE_TEXT, opts.licenseText);
   if (copied.length) {
     const { app, repository, ref, credit } = opts.source;
-    files.set('notice.txt', [
+    files.set(NOTICE, [
       `${theme.name} (${theme.id}): files copied from ${app}`,
       '',
       `Source: ${repository}, commit ${ref}`,
-      `Licence: ${opts.license}${opts.licenseText ? ' (full text in license.txt)' : ''}`,
+      licenseLine(opts.license, opts.licenseText),
       ...(credit ? ['', credit] : []),
+      ...(theme.changedHere ? ['', theme.changedHere] : []),
       '',
       'Files:',
       ...copied.map(([out, rel]) => `  ${out}  <-  ${rel}`),
       '',
     ].join('\n'));
   }
-  return { files, expected: exp, problems, notes, pending, ...(widths ? { inputs: widths } : {}) };
+  return { files, expected: exp, pinned, problems, notes, pending, ...(widths ? { inputs: widths } : {}) };
 }
 
 export const json = (v: unknown) => `${JSON.stringify(v, null, 2)}\n`;
@@ -239,12 +264,13 @@ export function parsePart(type: string, t: Target, css: string): unknown {
     }
     return null;
   }
+  if (type === 'gradient') { const g = parseGradient(css); return g && g.angle === (t.angle ?? 180) ? g.stops : null; } // the angle is the profile's
   if (t.format === 'rgb-channels-comma' || t.format === 'rgb-channels') return parseAs('color', css); // the theme gives hex; the receiver writes channels
   return parseAs(type, css);
 }
 
 /** Dotted paths → a DTCG tree; a path with children below it goes under `$root`. */
-export function toTree(map: Record<string, { type: string; value: unknown }>): Record<string, any> {
+export function toTree(map: Record<string, { type: string; value: unknown; relative?: unknown }>): Record<string, any> {
   const paths = Object.keys(map).sort();
   const out: Record<string, any> = {};
   for (const p of paths) {
@@ -252,7 +278,7 @@ export function toTree(map: Record<string, { type: string; value: unknown }>): R
     const hasChildren = paths.some((q) => q.startsWith(`${p}.`));
     let node = out;
     for (const k of parts) node = node[k] ??= {};
-    const tok = { $type: map[p].type, $value: map[p].value };
+    const tok = { $type: map[p].type, $value: map[p].value, ...(map[p].relative ? { $extensions: { 'org.icesuite.relative': map[p].relative } } : {}) };
     if (hasChildren) node.$root = tok; else Object.assign(node, tok);
   }
   return out;

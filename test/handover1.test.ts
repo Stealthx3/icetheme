@@ -84,6 +84,7 @@ const barToken = profile.appTokens.find((a: any) => /browser-bar/.test(a.path));
 
 test('row 6: meta:theme-color is one opaque colour that follows the active variant', () => {
   const doc = compile(directorySource(path.join(ROOT, 'packs/icerom-default')), { state: 'draft', trust: 'untrusted', audio: false }).compiled as any;
+  for (const v of Object.values<any>(doc.variants)) delete v['app.icerom.color.browser-bar']; // IceRom's own pack sets it; this starts from a pack that doesn't
   assert.deepEqual(documentValues(doc, profile, { scheme: 'dark' }), { 'meta:theme-color': '#07070f' }, 'without its own token, the background');
   assert.deepEqual(documentValues(doc, profile, { scheme: 'light' }), { 'meta:theme-color': '#f5f5fa' });
   assert.deepEqual(documentValues(doc, profile, { scheme: 'sepia' }), { 'meta:theme-color': '#07070f' }, 'a context the pack lacks falls back to its default (R4.1)');

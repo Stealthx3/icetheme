@@ -1,7 +1,7 @@
 IceBreaker (icebreaker-default): from IceBreaker
 
 Source: https://github.com/Stealthx3/icebreaker-client, commit 6756ee9386dc42c9445fa65a3c583e6d5183dd01
-Licence: GPL-3.0-only (full text in license.txt)
+Licence: GPL-3.0-only (full text in license.txt, beside this file)
 
 IceBreaker is an independent fork of Argosy (https://github.com/rommapp/argosy-launcher) by the rommapp team, under the same licence.
 The pack holds colours and text sizes read from design-system-docs/tokens.json and worked out as the theme code

@@ -3,23 +3,38 @@
   "repository": "romm-themeable",
   "ref": "e1ca4a757",
   "theme": "icerom-contrast-dark",
-  "pending": [
-    {
-      "what": "tab and app icons",
-      "value": "7 files",
-      "why": "exchange row 5 (brand.icon), in H1"
+  "ahead": {
+    "why": "exchange row 20: text on the classic screens",
+    "vuetify": {
+      "on-background": "#ffffff",
+      "on-surface": "#ffffff",
+      "toplayer": "#171717",
+      "on-toplayer": "#ffffff",
+      "romm-red": "#ff7a7a"
     },
-    {
-      "what": "browser-bar colour",
-      "value": "#000000",
-      "why": "exchange row 6 (meta:theme-color), in H1"
+    "mediumEmphasis": {
+      "dark": "0.7",
+      "light": "0.7"
     }
-  ],
+  },
   "inputs": {
     "pointer": "3px",
     "keyboard": "3.5px",
     "gamepad": "4.5px"
   },
+  "pinned": [
+    {
+      "target": {
+        "name": "--r-color-bg-elevated"
+      },
+      "type": "color",
+      "path": "app.icerom.color.signin-field",
+      "values": {
+        "dark": "#0d0d0d",
+        "light": "#0d0d0d"
+      }
+    }
+  ],
   "targets": [
     {
       "target": {
@@ -830,8 +845,79 @@
       "type": "color",
       "path": "app.icerom.vuetify.toplayer",
       "values": {
-        "dark": "#1c2330",
-        "light": "#e4e9f0"
+        "dark": "#171717",
+        "light": "#171717"
+      }
+    },
+    {
+      "target": {
+        "name": "--v-theme-on-background",
+        "format": "rgb-channels-comma"
+      },
+      "type": "color",
+      "path": "app.icerom.vuetify.on-background",
+      "values": {
+        "dark": "#ffffff",
+        "light": "#ffffff"
+      }
+    },
+    {
+      "target": {
+        "name": "--v-theme-on-surface",
+        "format": "rgb-channels-comma"
+      },
+      "type": "color",
+      "path": "app.icerom.vuetify.on-surface",
+      "values": {
+        "dark": "#ffffff",
+        "light": "#ffffff"
+      }
+    },
+    {
+      "target": {
+        "name": "--v-theme-on-toplayer",
+        "format": "rgb-channels-comma"
+      },
+      "type": "color",
+      "path": "app.icerom.vuetify.on-toplayer",
+      "values": {
+        "dark": "#ffffff",
+        "light": "#ffffff"
+      }
+    },
+    {
+      "target": {
+        "name": "--v-theme-romm-red",
+        "format": "rgb-channels-comma"
+      },
+      "type": "color",
+      "path": "app.icerom.vuetify.romm-red",
+      "values": {
+        "dark": "#ff7a7a",
+        "light": "#ff7a7a"
+      }
+    },
+    {
+      "target": {
+        "name": "--v-theme-romm-green",
+        "format": "rgb-channels-comma"
+      },
+      "type": "color",
+      "path": "app.icerom.vuetify.romm-green",
+      "values": {
+        "dark": "#3fb950",
+        "light": "#3fb950"
+      }
+    },
+    {
+      "target": {
+        "name": "--v-medium-emphasis-opacity"
+      },
+      "type": "number",
+      "path": "app.icerom.vuetify.medium-emphasis",
+      "values": {
+        "dark": "0.7",
+        "light": "0.7"
       }
     },
     {
@@ -924,6 +1010,30 @@
       "values": {
         "dark": "#ffffff",
         "light": "#ffffff"
+      }
+    },
+    {
+      "target": {
+        "name": "meta:theme-color"
+      },
+      "type": "color",
+      "path": "app.icerom.color.browser-bar",
+      "values": {
+        "dark": "#000000",
+        "light": "#000000"
+      }
+    },
+    {
+      "target": {
+        "name": "--r-color-avatar-gradient",
+        "format": "linear-gradient",
+        "angle": 135
+      },
+      "type": "gradient",
+      "path": "app.icerom.color.avatar-gradient",
+      "values": {
+        "dark": "linear-gradient(135deg, #a18fff, #6043c8)",
+        "light": "linear-gradient(135deg, #a18fff, #6043c8)"
       }
     }
   ]

@@ -1,6 +1,6 @@
 # IceRom's built-in themes
 
-_Theme thread · one PR per two or three themes · each stays a draft until H1's additions are in and its contrast is settled_
+_Theme thread · one PR per two or three themes · each stays a draft until its contrast is settled in IceRom_
 
 **Source, pinned.** `romm-themeable` at `e1ca4a757`, `themeable/packs/<id>/`, read only with `git show`. Each becomes `packs/icerom-<id>` through the same converter and profile as [IceRom's default pack](icerom-default.md):
 
@@ -23,16 +23,14 @@ npm run convert -- icerom --repo ../romm-themeable --ref e1ca4a757 --profile pro
 
 ## Results
 
-- **Fidelity (by values, not yet on screen):** all 81 targets give each theme's own value in every mode, six for the three accessibility themes. A few per theme are also read by hand from its `theme.json`. Converting again gives identical files.
-- **Waiting for H1**, listed as `pending` in each fixture. Until then IceRom's own shows instead:
-  - tab and app icons, 7 files each (row 5);
-  - the browser-bar colour (row 6);
-  - Aurora's and Phosphor's avatar gradient (row 7). The accessibility themes have none.
-- **The sign-in screen:** only the text fields' background differs from today, in light mode (row 17). In the two high-contrast themes nothing differs, because their modes are the same.
+- **Fidelity (by values, not yet on screen):** all 89 targets give each theme's own value in every mode, six for the three accessibility themes. A few per theme are also read by hand from its `theme.json`. Converting again gives identical files.
+- **Nothing waits for the format any more.** With spec 0.2 each pack also carries its tab and touch icons, browser-bar colour, avatar gradient, licence text and notice.
+- **The sign-in screen** draws today's colours in both modes, tested by values (row 17).
+- **One correction ahead of IceRom:** the two high-contrast packs carry the fix for the classic screens (row 20) before IceRom does. Their notices and fixtures say which values.
 
 ## Contrast
 
-Measured with the surfaces composited over the background, as the checker does from H1 on:
+Measured with the surfaces composited over the background, as the checker does:
 
 | Pair, on surface | Aurora dark / light | Phosphor dark / light | Signal dark / light |
 | --- | --- | --- | --- |
@@ -79,9 +77,9 @@ Both use IceRom's stock status and focus colours; muted and faint text are their
 | Strong border (needs 3) | 18.10 | 18.80 | 6.16 |
 | White on the accent, its hover and pressed states | 4.56 | 9.17 | 5.18 |
 
-**Every pair passes on the new screens, and nothing was corrected in the packs.** "AAA text contrast", as IceRom describes the two high-contrast themes, is true there of every text colour they control. "No motion" means their sign-in art is still; transitions keep IceRom's normal timing. There they fall short only where IceRom fixes the colours itself: its sign-in and setup screens fix their own text strengths, 4.41:1 for field labels and 2.02:1 for placeholder text (row 18).
+**Every pair passes on the new screens, with nothing corrected for them.** "AAA text contrast", as IceRom describes the two high-contrast themes, is true there of every text colour they control. "No motion" means their sign-in art is still; transitions keep IceRom's normal timing. There they fall short only where IceRom fixes the colours itself: its sign-in and setup screens fix their own text strengths, 4.41:1 for field labels and 2.02:1 for placeholder text (row 18).
 
-**The classic screens are not covered by any of this, and the two high-contrast themes fail there** (row 20). Dark / light mode, worked out from IceRom's and Vuetify 4.2.2's source, not yet seen on screen:
+**On the classic screens the two high-contrast themes fail in IceRom today** (row 20), and the packs correct it. This is IceRom today, dark / light mode, worked out from IceRom's and Vuetify 4.2.2's source, not yet seen on screen:
 
 | On the classic screens | High Contrast Dark | High Contrast Light | Signal |
 | --- | --- | --- | --- |
@@ -93,3 +91,5 @@ Both use IceRom's stock status and focus colours; muted and faint text are their
 | `text-romm-green` on `toplayer` | 6.20 / **2.08** | 6.20 / **2.08** | 6.20 / **2.08** |
 
 Bold is under 4.5:1; the two high-contrast themes aim for 7:1, which medium-emphasis text misses in light mode. The `toplayer` rows are the same as stock IceRom's, because no accessibility theme changes any colour in them. The other seven built-ins keep readable body text there, since none turns a dark mode light or a light one dark.
+
+With the correction, the lowest values in the two packs are 13.69:1 for body text, 8.13:1 for secondary text and 7.06:1 for the red and green. High Contrast Dark keeps the stock green, because the classic library table draws fixed white text on it. A test holds all three at 7:1, and every other IceRom pack's text there at 4.5:1.

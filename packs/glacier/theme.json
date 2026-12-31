@@ -3,12 +3,13 @@
   "spec": "0.2.0-draft",
   "id": "glacier",
   "name": "Glacier",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "IceSuite's own look: the Glacier palette, deep-water surfaces and Ice accents, in dark and light with a high-contrast preset.",
   "author": {
     "name": "IceSuite"
   },
   "license": "CC-BY-4.0",
+  "licenseFiles": ["assets/license.txt"],
   "tags": [
     "icesuite",
     "dark",

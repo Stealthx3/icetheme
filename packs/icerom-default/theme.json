@@ -1,6 +1,6 @@
 {
   "$schema": "../../spec/schema/theme.schema.json",
-  "spec": "0.1.0-draft",
+  "spec": "0.2.0-draft",
   "id": "icerom-default",
   "name": "IceRom",
   "version": "1.0.0",
@@ -9,6 +9,10 @@
     "name": "IceRom"
   },
   "license": "AGPL-3.0-only",
+  "licenseFiles": [
+    "assets/license.txt",
+    "assets/notice.txt"
+  ],
   "targets": {
     "receivers": [
       "web"

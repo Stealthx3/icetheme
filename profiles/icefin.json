@@ -4,7 +4,7 @@
   "format": "icetheme-app-profile",
   "spec": "0.2.0-draft",
   "app": "icefin",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "receiver": "web",
   "targetPrefix": "--ice-",
   "readsPrefix": false,
@@ -318,7 +318,11 @@
       "path": "app.icefin.osd.header-background",
       "type": "gradient",
       "targets": [
-        "--icefin-osd-headerBackground"
+        {
+          "name": "--icefin-osd-headerBackground",
+          "format": "linear-gradient",
+          "angle": 180
+        }
       ],
       "meaning": "The shade behind the player's header"
     },

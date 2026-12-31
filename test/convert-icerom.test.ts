@@ -10,7 +10,7 @@ import { ROOT } from '../src/spec.ts';
 import { directorySource } from '../src/source.ts';
 import { compile } from '../src/compile.ts';
 import { readCatalog, profileCheck } from '../src/profile.ts';
-import { parseColor, parseShadow, parseFontFamily, parseDimension, sameValue } from '../src/convert/css.ts';
+import { parseColor, parseGradient, parseRelative, parseShadow, parseFontFamily, parseDimension, sameValue } from '../src/convert/css.ts';
 import { parsePart } from '../src/convert/icerom.ts';
 import { parseVuetifyThemes } from '../src/convert/cli.ts';
 
@@ -32,6 +32,10 @@ test('CSS values parse exactly, or not at all', () => {
   assert.equal(parseShadow('0 2px var(--x)'), null);
   assert.deepEqual(parseFontFamily('"Segoe UI", -apple-system, system-ui, sans-serif'), ['Segoe UI', '-apple-system', 'system-ui', 'sans-serif']);
   assert.equal(parseDimension('calc(58px + var(--r-safe-t))'), null);
+  assert.deepEqual([parseRelative('1.1em'), parseRelative('50%'), parseRelative('12px')], [{ value: 1.1, unit: 'em' }, { value: 50, unit: '%' }, null]);
+  const g = parseGradient('linear-gradient(rgb(1 2 3 / 0.5) 0%, #fff 40%, transparent 100%)')!;
+  assert.deepEqual([g.angle, g.stops.map((s) => [s.position, s.color.alpha ?? 1])], [180, [[0, 0.5], [0.4, 1], [1, 0]]]);
+  for (const bad of ['radial-gradient(#000, #fff)', 'linear-gradient(to right, #000, #fff)', 'linear-gradient(#000, #111, #fff)', 'linear-gradient(#000 80%, #fff 20%)']) assert.equal(parseGradient(bad), null, bad);
 });
 
 test('Vuetify themes are read from RomM\'s themes.ts', () => {
@@ -47,7 +51,7 @@ test('no visible change: every target gets IceRom\'s own value in both schemes',
   const c = compiled();
   const variant = { dark: c.variants.default, light: c.variants['scheme=light'] } as const;
   const fallbackOf = (p: string) => (profile.appTokens ?? []).find((a: any) => a.path === p)?.fallback;
-  assert.equal(fixture.targets.length, 81);
+  assert.equal(fixture.targets.length, 89);
   for (const e of fixture.targets) for (const scheme of ['dark', 'light'] as const) {
     const css = e.values[scheme], tok = variant[scheme][e.path];
     if (css === null) {
@@ -77,6 +81,9 @@ const BY_HAND: [string, 'default' | 'scheme=light', (v: any) => unknown, unknown
   ['font.body', 'default', (v) => v, ['Twemoji Country Flags', 'Segoe UI', '-apple-system', 'BlinkMacSystemFont', 'system-ui', 'Inter', 'Roboto', 'sans-serif']],
   ['type.display', 'default', (v) => v.fontSize, { value: 32, unit: 'px' }],                                              // --r-font-size-3xl: 32px
   ['radius.card', 'default', (v) => v, { value: 14, unit: 'px' }],                                                        // 14px
+  ['app.icerom.color.browser-bar', 'scheme=light', (v) => v.hex, '#2a0145'],                                              // index.html's theme-color, in both modes
+  ['app.icerom.color.avatar-gradient', 'default', (v) => v.map((s: any) => [s.color.hex, s.position]), [['#a18fff', 0], ['#6043c8', 1]]], // linear-gradient(135deg, #a18fff, #6043c8)
+  ['app.icerom.color.signin-field', 'scheme=light', (v) => v, { components: [0, 0, 0], alpha: 0.025 }],                   // --r-color-bg-elevated, light: rgba(0, 0, 0, 0.025)
   ['app.icerom.vuetify.primary', 'default', (v) => v.components.map((x: number) => Math.round(x * 255)).join(','), '139,116,232'], // Vuetify dark primary #8B74E8, written as R,G,B
   ['app.icerom.vuetify.background', 'scheme=light', (v) => v.components.map((x: number) => Math.round(x * 255)).join(','), '242,244,248'], // light background #F2F4F8
 ];
@@ -99,15 +106,16 @@ test('a two-layer shadow parses layer by layer (no stock IceRom target has one)'
 
 test('the converter refuses to run without a licence', async () => {
   const { convertIceRom } = await import('../src/convert/icerom.ts');
-  assert.throws(() => convertIceRom({ id: 'x', name: 'X' }, { ref: 'r', catalog: [], vuetify: { dark: {}, light: {} } }, profile, () => Buffer.alloc(0), undefined as any), /licence/);
+  assert.throws(() => convertIceRom({ id: 'x', name: 'X' }, { ref: 'r', catalog: [], vuetify: { dark: {}, light: {} }, themeColor: '#000000' }, profile, () => Buffer.alloc(0), undefined as any), /licence/);
 });
 
-test('the sign-in screen stays dark: the pin\'s targets have dark values', () => {
-  const c = compiled();
-  for (const t of profile.pins[0].targets) {
-    const e = fixture.targets.find((x: any) => x.target.name === t);
-    assert.ok(e, `${t} is recorded`);
-    assert.ok(sameValue(c.variants.default[e.path].value, parsePart(e.type, e.target, e.values.dark)), t);
+test('the sign-in screen looks as it does today: its card stays, its fields follow the mode (exchange row 17)', () => {
+  const c = compiled(), pin = profile.pins[0];
+  assert.deepEqual(pin.values, { '--r-color-bg-elevated': 'app.icerom.color.signin-field' });
+  for (const name of pin.targets) for (const scheme of ['dark', 'light'] as const) {
+    const e = fixture.targets.find((x: any) => x.target.name === name), token = pin.values[name];
+    const drawn = token ? c.variants[scheme === 'light' ? 'scheme=light' : 'default'][token].value : c.variants.default[e.path].value;
+    assert.ok(sameValue(drawn, parsePart(e.type, e.target, e.values[scheme])), `${name} (${scheme})`);
   }
 });
 
@@ -124,5 +132,5 @@ test('converting again from romm-themeable gives the same pack (when the reposit
   });
   assert.deepEqual(r.problems, []);
   for (const [rel, data] of r.files) assert.equal(Buffer.from(data).toString('base64'), fs.readFileSync(path.join(ROOT, 'packs/icerom-default', rel)).toString('base64'), rel);
-  assert.deepEqual(JSON.parse(JSON.stringify(r.expected)), fixture.targets);
+  assert.deepEqual(JSON.parse(JSON.stringify([r.expected, r.pinned, r.pending])), [fixture.targets, fixture.pinned, []]);
 });

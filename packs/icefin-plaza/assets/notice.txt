@@ -1,7 +1,7 @@
 Plaza (icefin-plaza): from IceFin Player
 
 Source: https://github.com/Stealthx3/icefin-player, commit d7d0fb449bd2895350e2e4ceb6bd22f997555138
-Licence: GPL-2.0-only (full text in license.txt)
+Licence: GPL-2.0-only (full text in license.txt, beside this file)
 
 IceFin Player is free software under the GNU General Public License v2.0, as inherited from Jellyfin Desktop; copyright its contributors.
 Every sound and piece of music here is synthesised by IceFin Player's own scripts, with nothing recorded or sampled, so those scripts are its source.
