@@ -115,6 +115,7 @@ enum class Rule(val id: String) {
     LOUDNESS("loudness"),
     MOTION_REDUCED("motion-reduced"),
     MOTION_COST("motion-cost"),
+    MOTION_MODES("motion-modes"),
     RESERVED("reserved"),
     WAY_BACK("way-back"),
     TRUST("trust"),

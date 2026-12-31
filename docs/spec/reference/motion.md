@@ -45,7 +45,7 @@ Under reduced motion a receiver plays `reduced` alternatives, once and never fur
 
 ## Checker rules
 
-`flash`, `motion-reduced` (schema also requires `reduced`), `motion-cost`, `trust` (effects below trusted).
+`flash`, `motion-reduced` (schema also requires `reduced`), `motion-cost`, `motion-modes`, `trust` (effects below trusted).
 
 ## Conformance
 
@@ -53,6 +53,7 @@ Under reduced motion a receiver plays `reduced` alternatives, once and never fur
 | --- | --- |
 | `full` (`tokens/motion.tokens.json`) | `card-rise` with a reduced alternative, `fade-in`, an infinite `focus-pulse`, a `glass` effect |
 | `hostile/flash` | Rule `flash` |
+| `hostile/motion-modes` | An animation whose colour changes with the mode: rule `motion-modes` |
 | `hostile/no-reduced` | An animation without `reduced`, refused by `schema` |
 
 ## Open

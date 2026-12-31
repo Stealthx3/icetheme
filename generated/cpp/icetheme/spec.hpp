@@ -89,7 +89,7 @@ inline constexpr std::array<FamilyInfo, 25> kFamilies{{
     {"preference-pages", 1, Trust::Untrusted, true}
 }};
 
-inline constexpr std::array<std::string_view, 21> kRules{{ "schema", "refs", "contrast", "contrast-app", "flash", "loudness", "motion-reduced", "motion-cost", "reserved", "way-back", "trust", "sanitize-css", "sanitize-svg", "archive", "variants", "integrity", "apply", "preview-layout", "license-files", "font-files", "relative-length" }};
+inline constexpr std::array<std::string_view, 22> kRules{{ "schema", "refs", "contrast", "contrast-app", "flash", "loudness", "motion-reduced", "motion-cost", "motion-modes", "reserved", "way-back", "trust", "sanitize-css", "sanitize-svg", "archive", "variants", "integrity", "apply", "preview-layout", "license-files", "font-files", "relative-length" }};
 inline constexpr std::array<std::string_view, 6> kReservedCommands{{ "back", "home", "menu", "quit", "power", "accessibility" }};
 inline constexpr std::array<std::string_view, 13> kSlots{{ "brand.logo", "brand.mark", "brand.icon", "brand.icon.touch", "background.app", "background.signin", "background.signin.still", "cover.missing", "cover.unmatched", "wallpaper", "font.files", "music.ambient", "music.menu" }};
 inline constexpr std::array<std::string_view, 16> kSoundEvents{{ "navigate", "focus", "boundary", "select", "back", "open", "close", "toggle", "favorite", "unfavorite", "error", "download.start", "download.complete", "download.cancel", "launch", "volume.preview" }};

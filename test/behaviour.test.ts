@@ -84,7 +84,7 @@ test('scripted actions: run for a trusted pack, declined for an untrusted one, a
     const untrusted = report(id, 'untrusted', app(id));
     assert.deepEqual(lines(untrusted, 'action'), { welcome: 'declined, rule trust', 'quiet-game': 'declined, rule trust' }, id);
     assert.deepEqual(lines(untrusted, 'slot', 'sound'), { 'music.menu': 'applied', open: 'applied' }, 'its sound and music files need no trust');
-    assert.deepEqual(lines(report(id, 'trusted', app(id, { regions: [] })), 'action'), { welcome: 'declined', 'quiet-game': 'applied' }, 'the shelf is missing');
+    assert.deepEqual(lines(report(id, 'trusted', app(id, { regions: [] })), 'action'), { welcome: 'adapted, without play-animation motion.animation.card-rise on home.shelf', 'quiet-game': 'applied' }, 'the shelf is missing');
   }
 });
 

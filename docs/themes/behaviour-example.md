@@ -8,6 +8,8 @@ _Theme thread · 31 December 2026 · on main at 7517be0 · for the freeze of spe
 
 **Seen** means tried with a changed copy of the example. **Read** means the documents don't say.
 
+> **Since then (31 December):** points 1 to 4, 15, 17 and 19 are fixed in the checker and the fit report. Points 5, 11 to 14, 16 and 18 are in [`docs/REFINEMENTS.md`](../REFINEMENTS.md). Points 6 to 10 wait for the first app that uses these parts, which are provisional in 0.2. The list below is as it was found.
+
 ## Wrong results without a word
 
 1. **An animation's colours and timing are fixed at the default mode's values.** With `{color.accent}` in a keyframe, light mode plays the dark accent. A duration set for light is ignored too. An effect's parameters do follow the mode, so the two disagree. *Seen. No theme is affected: Glacier's two animations use no colours, and its durations are the same in every mode.*

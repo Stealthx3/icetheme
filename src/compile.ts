@@ -5,9 +5,10 @@
 import path from 'node:path';
 import type { PackSource } from './source.ts';
 import { loadModel, leavesPack, resolutionFor, type PackModel } from './model.ts';
-import { resolutionsOf, check, durationMs, type CheckFinding, type CheckOptions } from './check/index.ts';
+import { resolutionsOf, check, type CheckFinding, type CheckOptions } from './check/index.ts';
 import { aliasTarget, roleById, type Resolution, type Resolved } from './tokens.ts';
 import { asSrgb, type Color } from './color.ts';
+import { ANIMATION, EFFECT, animationOf, effectOf } from './motion.ts';
 import { familiesUsed, familyVersion, minTrust } from './families.ts';
 import { sha256, packHash } from './hash.ts';
 import { COMPILER, SPEC_VERSION, SPEC_0_1, roles, compiledSchemaFor, validate } from './spec.ts';
@@ -96,37 +97,12 @@ function compileChecked(source: PackSource, opts: CompileOptions): CompileResult
     if (Object.keys(perVariant).length) overlays[r] = perVariant;
   }
 
-  // ---- motion ----
+  // ---- motion: the same in every mode (rule `motion-modes`), so the default variant's is the pack's ----
   const animations: Record<string, any> = {};
   const effects: Record<string, any> = {};
   for (const [p, d] of [...dflt.resolution.defs].sort(([a], [b]) => (a < b ? -1 : 1))) {
-    const an = d.ext['org.icesuite.animation'];
-    const ef = d.ext['org.icesuite.effect'];
-    if (an) {
-      const t = dflt.resolution.get(p)!.value as any;
-      animations[p] = {
-        duration: durationMs(t.duration) ?? 0,
-        delay: durationMs(t.delay) ?? 0,
-        timingFunction: t.timingFunction,
-        keyframes: an.keyframes.map((k: any) => Object.fromEntries(Object.entries(k).map(([kk, vv]) => [kk, resolveInline(dflt.resolution, vv)]))),
-        ...(an.iterations !== undefined ? { iterations: an.iterations } : {}),
-        ...(an.direction ? { direction: an.direction } : {}),
-        ...(an.fill ? { fill: an.fill } : {}),
-        cost: an.cost,
-        reduced: an.reduced === 'none' ? 'none' : aliasTarget(an.reduced)!,
-        ...(an.trigger ? { trigger: an.trigger } : {}),
-      };
-    }
-    if (ef) {
-      effects[p] = {
-        use: ef.use,
-        intensity: dflt.resolution.get(p)!.value as number,
-        // a reference stays the token's path, so the receiver takes the active variant's value
-        ...(ef.parameters ? { parameters: Object.fromEntries(Object.entries(ef.parameters).map(([k, v]) => [k, aliasTarget(v) ?? v])) } : {}),
-        fallback: ef.fallback === 'none' ? 'none' : aliasTarget(ef.fallback)!,
-        ...(ef.cost ? { cost: ef.cost } : {}),
-      };
-    }
+    if (d.ext[ANIMATION]) animations[p] = animationOf(dflt.resolution, d);
+    if (d.ext[EFFECT]) effects[p] = effectOf(dflt.resolution, d);
   }
 
   // ---- assets ----
@@ -216,11 +192,6 @@ function tokenMap(r: Resolution): TokenMap {
 }
 
 const sortKeys = <T extends Record<string, unknown>>(o: T): T => Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1))) as T;
-
-function resolveInline(r: Resolution, v: unknown): unknown {
-  const t = aliasTarget(v);
-  return t ? r.get(t)?.value : v;
-}
 
 // ---- receiver conversion ----
 // web keeps the pack's units (px, rem); qml gets px at 1× (1rem = 16px); compose gets dp, and sp for type sizes.

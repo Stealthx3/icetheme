@@ -76,5 +76,15 @@ export function validate(schema: string, data: unknown): string[] {
   const v = ajv.getSchema(old ? `${SCHEMAS}${old[1]}/${schema}` : SCHEMA_BASE + schema);
   if (!v) throw new Error(`schema ${schema} not found`);
   if (v(data)) return [];
-  return (v.errors as any[]).map((e) => `${e.instancePath || '/'} ${e.message}${e.params?.additionalProperty ? ` (${e.params.additionalProperty})` : ''}`);
+  // An `anyOf` reports every alternative that didn't fit, the likely one among them. The deepest place is where the
+  // mistake is, so it comes first, and the lines that only say that no alternative fitted come last.
+  const depth = (e: any) => e.instancePath.split('/').length, vague = (e: any) => Number(['anyOf', 'oneOf', 'not', 'if'].includes(e.keyword));
+  return [...new Set([...(v.errors as any[])].sort((a, b) => depth(b) - depth(a) || vague(a) - vague(b)).map(readable))];
+}
+
+const REFERENCE = '^\\{[^{}]+\\}$';
+function readable(e: any): string {
+  const p = e.params ?? {}, where = e.instancePath || '/';
+  if (e.keyword === 'pattern' && p.pattern === REFERENCE) return `${where} must be a reference in braces, such as {color.accent}`;
+  return `${where} ${e.message}${p.additionalProperty ? ` (${p.additionalProperty})` : p.allowedValues ? ` (${p.allowedValues.join(', ')})` : 'allowedValue' in p ? ` (${JSON.stringify(p.allowedValue)})` : ''}`;
 }
