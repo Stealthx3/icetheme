@@ -89,11 +89,11 @@ const licensed = (() => {
 })();
 
 test('version step: a compiled pack is stamped with the lowest minor it needs', () => {
-  assert.equal(SPEC_VERSION, '0.2.0-draft');
+  assert.equal(SPEC_VERSION, '0.2.0');
   assert.deepEqual(SPEC_MINORS, ['0.1', '0.2']);
   const minimal = compiled(path.join(samples, 'minimal'));
   assert.equal(minimal.spec, '0.1.0-draft'); // nothing 0.2 in it: 0.1 receivers keep loading it
-  assert.equal(licensed.compiled.spec, '0.2.0-draft'); // fonts[].licenseFile is 0.2
+  assert.equal(licensed.compiled.spec, '0.2.0'); // fonts[].licenseFile is 0.2
   assert.deepEqual(validate('frozen/compiled-pack.0.1.schema.json', minimal), [], 'a 0.1-stamped pack meets the frozen 0.1 schema');
   assert.deepEqual(verifyCompiled(read('spec/examples/compiled.minimal.json')), []); // written by the 0.1 compiler
   assert.ok(verifyCompiled({ ...minimal, spec: '9.0.0' }).some((p) => /not supported/.test(p.message)));
@@ -110,7 +110,7 @@ test('version step: a receiver that declares only 0.1 refuses a 0.2 pack on purp
   const only01 = { ...web, spec: ['0.1'] };
   const fit = fitReport(licensed.compiled, only01, { trust: 'untrusted' });
   assert.equal(fit.outcome, 'refused');
-  assert.match(fit.refusals.map((r: any) => r.message).join('\n'), /spec 0.2.0-draft is not supported \(supported: 0.1\)/);
+  assert.match(fit.refusals.map((r: any) => r.message).join('\n'), /spec 0.2.0 is not supported \(supported: 0.1\)/);
   assert.notEqual(fitReport(compiled(path.join(samples, 'minimal')), only01, { trust: 'untrusted' }).outcome, 'refused');
   assert.notEqual(fitReport(read('spec/examples/compiled.minimal.json'), web, { trust: 'untrusted' }).outcome, 'refused');
 });

@@ -60,7 +60,7 @@ test('review of #7: a fixed context becomes the base; the app\'s other scheme is
 });
 
 test('review of #7: reduced motion is written (R6), through the condition the receiver sets itself', () => {
-  const moving = changed(glacier, (d) => { d.modifiers.motion = { contexts: ['full', 'reduced'], default: 'full' }; d.variants['motion=reduced'] = d.variants.default; });
+  const moving = changed(glacier, (d) => { d.modifiers.motion = { contexts: ['full', 'reduced'], default: 'full' }; for (const [k, v] of Object.entries(d.variants)) d.variants[k === 'default' ? 'motion=reduced' : `${k},motion=reduced`] = v; });
   const blocks = blockPlan(moving, profile, web);
   const reduced = blocks.find((b) => b.key === 'motion=reduced')!;
   assert.ok(reduced, 'motion=reduced has a block');

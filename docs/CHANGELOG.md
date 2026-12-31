@@ -9,6 +9,13 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
   - **Compiled packs:** an asset's `media` is the one its extension means; a shared role keeps its own type, in the checker too; shared options, layout presets and their parameters take only the vocabulary's values, and an app's own take plain names. `npm run validate` checks that the schema agrees with the roles and the vocabulary.
   - **App profiles:** a target can say `relative: false`, where the property it feeds takes no `em` or `%`. A `condition` and a scope take classes, ids and attribute tests, and no pseudo-class.
 - `coverage.roles` in a compiled pack means what it did in 0.1, how the **default** look got each role. The new `coverage.given` lists, for each receiver, the roles the pack gives itself in any look. Fit reports read that, so a role set only for the web is no longer reported as lost on Compose.
+- What an outside review of the conformance suite found open in the spec, settled before the freeze:
+  - **Variants** are found by their set of contexts, whatever the order. The order that decides ties comes from the longest variant key, which the hash covers, and no longer from the member order of `modifiers`, which it doesn't.
+  - **Names that lead nowhere** refuse a compiled pack (R2): a missing or moving `reduced`, a missing or circular `fallback`, an action's missing animation, a `default` outside its `contexts`, a combination without a variant, an overlay for no variant. The compiler no longer writes such a pack either.
+  - **One pattern for each kind of name** (`spec/schema/names.schema.json`), with digits. `layout.byApp` takes any app's id in the schemas; the compiler checks it against the vocabulary.
+  - **Colours:** the components decide, and `hex` is never drawn.
+  - **Versions:** packs that need 0.2 are stamped `0.2.0`, and 0.2's schemas have addresses of their own. Packs stamped `0.1.0-draft` or `0.2.0-draft` still load.
+  - **The receiver standard** lists what the conformance suite covers, which rule each refusal names, how depth counts and how numbers are written.
 - Handover H1: what converting IceRom's and IceFin Player's own themes showed the format lacked (exchange log rows 3, 5–9, 11, 13, 15 and 17).
   - **Row 3, `contrast`:** a translucent surface is measured as it is drawn, over everything it may lie on, and the worst result counts. IceRom's default pack loses eight false findings and gains the two real ones that were missed.
   - **Row 5, icons:** slots `brand.icon` and `brand.icon.touch`, one square picture each; the receiver makes the sizes. The checker measures the picture.

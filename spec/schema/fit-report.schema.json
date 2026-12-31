@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://icetheme.invalid/schema/0.1/fit-report.schema.json",
+  "$id": "https://icetheme.invalid/schema/0.2/fit-report.schema.json",
   "title": "IceTheme fit report",
   "description": "What a receiver (at run time) or the compiler (at build time, for one app profile) will do with a compiled pack: each part applied, adapted (and how) or declined (and why), plus any refusal. An app may confirm a pack for the user only when the outcome is `clean`; otherwise the user, or at build time the administrator, sees the report beside the layout preview.",
   "type": "object",

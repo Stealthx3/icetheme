@@ -140,7 +140,7 @@ test('ruling 6, blocker 3: kept values are the app\'s while the pack doesn\'t va
   const shape = fitReport(glacier, web, { profile: p, trust: 'untrusted' }).items.find((i: any) => i.id === 'shape');
   assert.equal(shape.status, 'adapted');
   assert.match(shape.why, /keeps its own values for size.focus.width/);
-  const withInput = changed(glacier, (d) => { d.modifiers.input = { contexts: ['pointer', 'gamepad'], default: 'pointer' }; });
+  const withInput = changed(glacier, (d) => { d.modifiers.input = { contexts: ['pointer', 'gamepad'], default: 'pointer' }; for (const [k, v] of Object.entries(d.variants)) d.variants[k === 'default' ? 'input=gamepad' : `${k},input=gamepad`] = v; });
   const s2 = fitReport(withInput, web, { profile: p, trust: 'untrusted' }).items.find((i: any) => i.id === 'shape');
   assert.doesNotMatch(s2.why ?? '', /keeps its own values/);
 });

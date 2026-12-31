@@ -13,8 +13,10 @@ _Spec 0.1: 17 December 2026, approved by the owner on 18 December. Spec 0.2: fro
   - R5's neutral art, with the logo kept;
   - §5 platform settings.
 - **Receiver declarations:** `systemFonts` and `platformSettings`.
-- **The compiler** writes `0.2.0-draft` and reads packs written for 0.1 or 0.2.
-- **Compiled packs:** `coverage.given`, the shared roles a pack gives each receiver.
+- **The compiler** stamps `0.2.0` on a pack that needs 0.2, and reads packs written for 0.1 or 0.2.
+- **Compiled packs:** `coverage.given`, the shared roles a pack gives each receiver; variants found by their set of contexts, whatever the order.
+- **Names:** one pattern for each kind, in `spec/schema/names.schema.json`, with digits allowed.
+- **Schema addresses:** 0.2's schemas say `/schema/0.2/` in their `$id`; 0.1's frozen ones keep `/schema/0.1/`.
 - **Commands:** `icetheme profile-check`; `fit` validates profiles.
 - **Refused in 0.2, though 0.1 took it.** No pack or app profile in this repository is refused as a draft. The same holds for packs 0.1 already compiled:
   - a negative `radius.*` or `size.focus.width`;
@@ -26,7 +28,10 @@ _Spec 0.1: 17 December 2026, approved by the owner on 18 December. Spec 0.2: fro
   - a compiled pack over the receivers' limits: document size, asset size, or 1024 assets;
   - a shared role with another type than its own, such as `radius.medium` as a number;
   - an `app.*` option, layout parameter or preference value that isn't a plain name of at most 64 characters, a layout parameter whose name isn't one, or a preference that offers a value its shared option doesn't have;
-  - in compiled packs not made by our compiler: a file whose `media` doesn't match its extension, or a shared option or layout value outside the vocabulary;
+  - an animation whose reduced alternative moves, even in a draft, or exists only in a variant other than the default; the same for an effect's `fallback` and an action's animation that exist only there, or fallbacks that go round in a circle;
+  - an app's name with an empty part, such as `app.icerom.sound.a..b`;
+  - in compiled packs not made by our compiler: a combination of contexts without a variant, or a name that leads nowhere;
+  - in the same packs: a file whose `media` doesn't match its extension, or a shared option or layout value outside the vocabulary;
   - once submitted, a pack or font whose licence wants its text in every copy and that doesn't ship it.
 
 The spec is the pack format, the compiled-pack and fit-report formats, the policy, the capability registry and the receiver standard. Packs are Design Tokens Community Group format 2025.10 files with the Resolver module; IceTheme's additions sit under `org.icesuite.*`.

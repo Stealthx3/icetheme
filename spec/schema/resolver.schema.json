@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://icetheme.invalid/schema/0.1/resolver.schema.json",
+  "$id": "https://icetheme.invalid/schema/0.2/resolver.schema.json",
   "title": "IceTheme pack resolver (*.resolver.json)",
   "description": "A DTCG Resolver module 2025.10 document, with IceTheme's limits: modifiers are named from the vocabulary (`scheme`, `preset`, `input`, `motion`, `time`, `receiver`) or `app.<app>.<name>`; sources are references to the pack's own token files or to its sets; no URLs.",
   "type": "object",
@@ -20,13 +20,13 @@
     },
     "modifiers": {
       "type": "object",
-      "propertyNames": { "pattern": "^(scheme|preset|input|motion|time|receiver|app\\.[a-z-]+\\.[a-z0-9-]+)$" },
+      "propertyNames": { "pattern": "^(scheme|preset|input|motion|time|receiver|app\\.[a-z0-9-]+\\.[a-z0-9-]+)$" },
       "additionalProperties": {
         "type": "object", "required": ["contexts"],
         "properties": {
           "description": { "type": "string" },
-          "contexts": { "type": "object", "minProperties": 1, "propertyNames": { "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$" }, "additionalProperties": { "$ref": "#/$defs/sources" } },
-          "default": { "type": "string" }
+          "contexts": { "type": "object", "minProperties": 1, "propertyNames": { "$ref": "names.schema.json#/$defs/contextName" }, "additionalProperties": { "$ref": "#/$defs/sources" } },
+          "default": { "$ref": "names.schema.json#/$defs/contextName" }
         },
         "additionalProperties": false
       }

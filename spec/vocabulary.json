@@ -1,6 +1,6 @@
 {
   "$schema": "./schema/vocabulary.schema.json",
-  "spec": "0.1.0-draft",
+  "spec": "0.2.0",
   "description": "The shared names a pack may use outside its tokens: resolver modifiers and contexts, asset slots, sound events, component options, layout presets, receiver commands and scripted-action steps. App-only names go under `app.<app>.` and are declared by that app's profile.",
 
   "apps": ["icerom", "icetome", "icefin", "icebreaker", "icetome-reader"],

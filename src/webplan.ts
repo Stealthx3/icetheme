@@ -5,7 +5,7 @@
 //
 // Order: the base block (the pack's default, with every `fixed` context applied); then one block per variant
 // the app can select, from fewer contexts that differ from the base to more, ties in the pack's modifier
-// order; then pins, which fix only the modifiers they name, later pins over earlier ones; then the user's overrides,
+// order (`modifiersOf` in compiled.ts); then pins, which fix only the modifiers they name, later pins over earlier ones; then the user's overrides,
 // under every selector so far. Every block's selectors have at least the specificity of the base block's selector from
 // the same scope, so the later block wins.
 //
@@ -16,6 +16,7 @@
 import { selectableContexts, type ReceiverLike } from './fit.ts';
 import { isGeneric } from './check/index.ts';
 import { targetsOf, isDocumentTarget } from './profile.ts';
+import { modifiersOf, variantFor } from './compiled.ts';
 import { composite, derive, srgbColor, toSrgb, type Color } from './color.ts';
 
 export interface Block {
@@ -59,10 +60,17 @@ function raise(selector: string, floor: [number, number, number]): string {
 /** The highest specificity among the blocks' selectors. */
 const strongest = (blocks: Block[]) => blocks.flatMap((b) => b.selectors.map(specificity)).reduce((a, b) => (atLeast(a, b) ? a : b));
 
+/** The key of the variant for these contexts. A pack without one never gets here: R2 refuses it (`referenceProblems` in compiled.ts). */
+function variantAt(doc: any, ctx: Record<string, string>): string {
+  const key = variantFor(doc, ctx);
+  if (key === undefined) throw new Error('the pack has no variant for these contexts; R2 refuses such a pack');
+  return key;
+}
+
 type Placed = Pick<Block, 'selectors' | 'scopes' | 'media'>;
 
 export function blockPlan(doc: any, profile: any, receiver: ReceiverLike = 'web', userTargets?: string[]): Block[] {
-  const mods = Object.entries<any>(doc.modifiers ?? {});
+  const mods = modifiersOf(doc);
   const order = new Map(mods.map(([m], i) => [m, i]));
   const contexts = profile?.contexts ?? {};
   // what the app's page can show for each modifier, whether or not the pack has it: the fixed context, or every listed value
@@ -71,7 +79,7 @@ export function blockPlan(doc: any, profile: any, receiver: ReceiverLike = 'web'
   const sel = selectableContexts(doc, profile, receiver);
   // the base: each modifier's fixed context, else the pack's default
   const base: Record<string, string> = Object.fromEntries(mods.map(([m, def]) => [m, contexts[m]?.source === 'fixed' ? sel[m][0] : def.default]));
-  const keyOf = (ctx: Record<string, string>) => mods.filter(([m, def]) => ctx[m] !== def.default).map(([m]) => `${m}=${ctx[m]}`).join(',') || 'default';
+  const keyOf = (ctx: Record<string, string>) => variantAt(doc, ctx);
   const how = (m: string, c: string) => contexts[m]?.values?.[c] ?? {};
   /** Where a block for these contexts goes. Every scope gets it: a scope that can't show a context through the page reaches it by the receiver's attribute. */
   const place = (parts: Part[], bySwitch = false): Placed => {
@@ -101,7 +109,6 @@ export function blockPlan(doc: any, profile: any, receiver: ReceiverLike = 'web'
   for (const [m] of mods) combos = combos.flatMap((parts) => [parts, ...sel[m].filter((c) => c !== base[m]).map((c) => [...parts, [m, c] as Part])]);
   const variants = combos.filter((p) => p.length)
     .map((parts) => ({ parts, ctx: { ...base, ...Object.fromEntries(parts) } }))
-    .filter((v) => keyOf(v.ctx) in (doc.variants ?? {}))
     .sort((a, b) => a.parts.length - b.parts.length || cmp(a.parts.map(([m]) => order.get(m)!), b.parts.map(([m]) => order.get(m)!)));
   for (const v of variants) for (const p of places(v.parts)) blocks.push({ kind: 'variant', key: keyOf(v.ctx), ...p });
   // 3. pins: fix only the modifiers they name; the others follow the active contexts (high contrast still reaches a pinned screen).
@@ -129,7 +136,6 @@ export function blockPlan(doc: any, profile: any, receiver: ReceiverLike = 'web'
     const targets: string[] | undefined = pin.targets?.filter((t: string) => !own.some(([o]) => o === t));
     if (!targets || targets.length) for (const v of all.filter((x) => !x.parts.some(([m]) => pinned(m)))) {
       const { pinnedKey: key } = keysOf(v);
-      if (!(key in (doc.variants ?? {}))) continue;
       for (const p of places(v.parts)) blocks.push({ kind: 'pin', key, ...under(p), ...(targets ? { targets } : {}) });
     }
     for (const v of own.length ? all : []) {
@@ -137,7 +143,7 @@ export function blockPlan(doc: any, profile: any, receiver: ReceiverLike = 'web'
       const has = own.filter(([, token]) => sets(active, token)), not = own.filter(([, token]) => !sets(active, token)).map(([t]) => t);
       for (const p of places(v.parts)) {
         if (has.length) blocks.push({ kind: 'pin', key: active, ...under(p), targets: has.map(([t]) => t), values: Object.fromEntries(has) });
-        if (not.length && pinnedKey in (doc.variants ?? {})) blocks.push({ kind: 'pin', key: pinnedKey, ...under(p), targets: not });
+        if (not.length) blocks.push({ kind: 'pin', key: pinnedKey, ...under(p), targets: not });
       }
     }
   }
@@ -200,8 +206,8 @@ function fallbackColor(f: any, col: (id: string) => Color | null): Color | null 
  */
 export function documentValues(doc: any, profile: any, chosen: Record<string, string> = {}): Record<string, string> {
   const active = { ...chosen, ...Object.fromEntries(Object.entries<any>(profile?.contexts ?? {}).filter(([, c]) => c.source === 'fixed').map(([m, c]) => [m, c.value])) };
-  const key = Object.entries<any>(doc.modifiers ?? {}).map(([m, d]) => [m, d.contexts.includes(active[m]) ? active[m] : d.default, d.default]).filter(([, c, d]) => c !== d).map(([m, c]) => `${m}=${c}`).join(',') || 'default';
-  const tokens = { ...(doc.variants?.[key] ?? doc.variants?.default), ...(doc.overlays?.web?.[key] ?? {}) };
+  const key = variantAt(doc, active);
+  const tokens = { ...doc.variants[key], ...(doc.overlays?.web?.[key] ?? {}) };
   const col = (id: string): Color | null => (tokens[id]?.type === 'color' ? tokens[id].value : null);
   const out: Record<string, string> = {};
   for (const t of targetsOf(profile).filter((x) => isDocumentTarget(x.name))) {

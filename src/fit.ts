@@ -10,6 +10,7 @@ import { contrast, composite, type Color } from './color.ts';
 import { PLATFORM_SETTINGS, targetsOf } from './profile.ts';
 import { fontListsIn, faceFor, familySet, isGeneric } from './check/index.ts';
 import { strictJsonBytes } from './json.ts';
+import { modifiersOf, variantFor, referenceProblems } from './compiled.ts';
 
 export interface Problem { rule: string; message: string }
 type Status = 'applied' | 'adapted' | 'declined';
@@ -45,7 +46,7 @@ export function limitProblems(doc: any, bytes?: number, limits: any = policy.rec
   return out;
 }
 
-/** Schema, spec version, hash, and (with `assetsDir`) every asset's own hash. Empty when the pack may be used. */
+/** Schema, references inside the document, spec version, hash, and (with `assetsDir`) every asset's own hash. Empty when the pack may be used. */
 export function verifyCompiled(doc: any, assetsDir?: string, specs: string[] = SPEC_MINORS): Problem[] {
   const out: Problem[] = [];
   // the version first: a pack for a minor this receiver doesn't declare is refused for that, plainly
@@ -53,6 +54,9 @@ export function verifyCompiled(doc: any, assetsDir?: string, specs: string[] = S
   const errors = validate(compiledSchemaFor(specs), doc);
   for (const e of errors.slice(0, 10)) out.push({ rule: 'schema', message: `compiled pack: ${e}` });
   if (errors.length) return out;
+  // the document agrees with itself: every variant is there and every name leads somewhere
+  const dangling = referenceProblems(doc);
+  if (dangling.length) return dangling.slice(0, 10).map((e) => ({ rule: 'schema', message: `compiled pack: ${e}` }));
   if (!specs.includes(minor(doc.spec))) out.push({ rule: 'integrity', message: `spec ${doc.spec} is not supported (supported: ${specs.join(', ')})` });
   if (packHash(doc) !== doc.hash) out.push({ rule: 'integrity', message: 'hash does not match the compiled pack\'s canonical JSON' });
   const assets = assetsOf(doc);
@@ -91,7 +95,7 @@ export function verifyCompiledBytes(buf: Uint8Array, assetsDir?: string, specs: 
 
 const GROUP_FAMILY: Record<string, string> = { surfaces: 'color', text: 'color', accent: 'color', 'lines-focus-states': 'color', status: 'color', shape: 'shape', type: 'typography', elevation: 'elevation', motion: 'motion-basics' };
 const OPTION_FAMILY = (k: string) => (k === 'density' ? 'density' : k === 'focus.effect' ? 'focus-effects' : 'component-options');
-const SLOT_FAMILY = (k: string) => (/^(background\.|wallpaper$)/.test(k) ? 'backgrounds' : /^music\.|^app\.[a-z-]+\.music\./.test(k) ? 'music' : k === 'font.files' ? 'fonts' : 'image-slots');
+const SLOT_FAMILY = (k: string) => (/^(background\.|wallpaper$)/.test(k) ? 'backgrounds' : /^music\.|^app\.[a-z0-9-]+\.music\./.test(k) ? 'music' : k === 'font.files' ? 'fonts' : 'image-slots');
 const MATERIAL_CHAIN = ['glass', 'translucent', 'solid'];
 
 export interface FitOptions { profile?: any; trust: Trust; assetsDir?: string; state?: State }
@@ -114,7 +118,7 @@ export function platformReads(setting: string, receiver: string, declared?: Reco
 export function selectableContexts(doc: any, profile: any, receiverLike: ReceiverLike): Record<string, string[]> {
   const { id: receiver, platformSettings: declared } = decl(receiverLike);
   const out: Record<string, string[]> = {};
-  for (const [m, def] of Object.entries<any>(doc.modifiers ?? {})) {
+  for (const [m, def] of modifiersOf(doc)) {
     const all: string[] = def.contexts, c = profile?.contexts?.[m];
     const pages = !!profile && 'preference-pages' in (profile.capabilities ?? {}) && (doc.preferences ?? []).some((p: any) => p.controls?.modifier === m);
     let sel: string[];
@@ -136,11 +140,6 @@ export function selectableContexts(doc: any, profile: any, receiverLike: Receive
   return out;
 }
 
-const keyOf = (doc: any, ctx: Record<string, string>) => {
-  const parts = Object.entries<any>(doc.modifiers ?? {}).filter(([m, def]) => ctx[m] && ctx[m] !== def.default).map(([m]) => `${m}=${ctx[m]}`);
-  return parts.length ? parts.join(',') : 'default';
-};
-
 /**
  * The variants the receiver can show while the app is in the contexts `when` names (ruling 1): for a modifier
  * the pack defines, the named context if the app can select it, else the pack's default (R4.1's fallback);
@@ -155,7 +154,7 @@ export function variantsWhen(doc: any, profile: any, receiver: ReceiverLike, whe
   }
   let combos: Record<string, string>[] = [{}];
   for (const [m, list] of Object.entries(sel)) combos = combos.flatMap((ctx) => list.map((c) => ({ ...ctx, [m]: c })));
-  return [...new Set(combos.map((ctx) => keyOf(doc, ctx)))].filter((k) => k in (doc.variants ?? {}));
+  return [...new Set(combos.map((ctx) => variantFor(doc, ctx)))].filter((k) => k !== undefined);
 }
 
 /**
@@ -176,9 +175,9 @@ function drawnAs(doc: any, profile: any, receiver: string, pair: any, key: strin
       if (pin.targets && !(name !== null && pin.targets.includes(name))) continue;
       const token = name === null ? undefined : pin.values?.[name];
       const fixed = Object.fromEntries(Object.entries<string>(pin.contexts).filter(([m]) => doc.modifiers?.[m]).map(([m, c]) => [m, doc.modifiers[m].contexts.includes(c) ? c : doc.modifiers[m].default]));
-      const pinnedKey = keyOf(doc, { ...active, ...fixed });
+      const pinnedKey = variantFor(doc, { ...active, ...fixed });
       if (token && token in at(key, token).tokens) drawn = at(key, token);
-      else if (pinnedKey in doc.variants) drawn = at(pinnedKey, pair.role);
+      else if (pinnedKey !== undefined) drawn = at(pinnedKey, pair.role);
     }
     out.set(`${drawn.key} ${drawn.path}`, drawn);
   }
@@ -304,7 +303,7 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
     });
     // contexts: how the app picks each of the pack's modifiers (G4, G5)
     const selectable = profile ? selectableContexts(doc, profile, receiver) : {};
-    if (profile) for (const [m, def] of Object.entries<any>(doc.modifiers ?? {})) {
+    if (profile) for (const [m, def] of modifiersOf(doc)) {
       const c = profile.contexts?.[m], sel = selectable[m];
       const never = def.contexts.filter((x: string) => !sel.includes(x));
       const via = !c ? (m === 'motion' ? 'the reduced-motion setting (R6)' : 'a pack preferences page') : c.source === 'app' ? `${app}'s own switch` : c.source === 'platform' ? `the platform's ${c.platform} setting` : c.source === 'preference' ? 'a pack preferences page' : `${app}'s fixed ${m}`;

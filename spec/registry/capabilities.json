@@ -1,6 +1,6 @@
 {
   "$schema": "../schema/registry.schema.json",
-  "spec": "0.1.0-draft",
+  "spec": "0.2.0",
   "description": "The capability registry: 25 families a pack may use and a receiver may support. A receiver declares the families and versions it supports; the compiler reports a pack's coverage against them, and a receiver that lacks one applies its fallback and says so in the fit report. `minTrust` is the lowest trust level that may use the family.",
   "families": [
     { "id": "color", "version": 1, "minTrust": "untrusted", "covers": "Colour roles and app colour tokens", "fallback": "Role fallbacks from roles.json, then the receiver's built-in default", "expected": ["web", "qml", "compose"] },

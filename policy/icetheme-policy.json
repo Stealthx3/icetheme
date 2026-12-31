@@ -1,7 +1,7 @@
 {
   "$schema": "../spec/schema/policy.schema.json",
   "policy": "0.1.0-draft",
-  "spec": "0.1.0-draft",
+  "spec": "0.2.0",
   "description": "Every security and safety rule IceTheme enforces, in one file so every app applies the same ones. The compiler's checker and every receiver read this file; a receiver may be stricter, never looser.",
 
   "trustLevels": {

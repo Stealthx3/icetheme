@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // The checker: every rule in the policy's `checker.rules`, run over a pack model.
 // Each finding carries the rule id, its severity for the pack's state, and the rule's fix hint.
+import { moves } from '../compiled.ts';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -88,7 +89,7 @@ export function check(model: PackModel, opts: CheckOptions): CheckFinding[] {
   return finish(found, opts);
 }
 
-/** Colour objects: an sRGB `hex` must agree with its components, since receivers may use either. */
+/** Colour objects: an sRGB `hex` must agree with its components. Receivers draw the components, never `hex` (R4), which is there for people reading the file. */
 function checkColorObjects(model: PackModel, add: Add) {
   const visit = (v: unknown, where: string) => {
     if (Array.isArray(v)) { v.forEach((x) => visit(x, where)); return; }
@@ -295,9 +296,6 @@ function checkContrast(model: PackModel, add: Add) {
 }
 
 // ---------------------------------------------------------------- motion
-const TRANSFORMS = ['translateX', 'translateY', 'scale', 'rotate'];
-const IDENTITY: Record<string, number> = { scale: 1, rotate: 0 };
-const isIdentity = (k: string, v: any) => (k === 'translateX' || k === 'translateY' ? (v?.value ?? 0) === 0 : v === undefined || v === IDENTITY[k]);
 
 function checkMotion(model: PackModel, add: Add) {
   const r = (model.variants.find((v) => v.key === 'default') ?? model.variants[0]).resolution;
@@ -319,8 +317,7 @@ function checkMotion(model: PackModel, add: Add) {
       if (!alt || !alt.ext['org.icesuite.animation']) add('refs', `reduced alternative ${an.reduced} is not an animation token`, where);
       else {
         const ra = alt.ext['org.icesuite.animation'];
-        const moves = (ra.keyframes ?? []).some((k: any) => TRANSFORMS.some((p) => p in k && !isIdentity(p, k[p])));
-        if (moves) add('motion-reduced', `reduced alternative ${t} moves (translate, scale or rotate)`, where);
+        if (moves(ra)) add('motion-reduced', `reduced alternative ${t} moves (translate, scale or rotate)`, where);
         if (ra.iterations === 'infinite') add('motion-reduced', `reduced alternative ${t} repeats forever`, where);
         if (ra.cost === 'heavy') add('motion-reduced', `reduced alternative ${t} is heavy`, where);
       }
@@ -398,6 +395,8 @@ function checkActions(model: PackModel, add: Add) {
 // ---------------------------------------------------------------- layout: way-back
 function checkLayout(model: PackModel, add: Add) {
   const m = model.manifest;
+  // the schemas take any app's name, so a new app needs no new spec version; the compiler knows the apps there are
+  for (const app of Object.keys(m.layout?.byApp ?? {})) if (!vocabulary.apps.includes(app)) add('schema', `layout.byApp: ${app} is not one of the vocabulary's apps (${vocabulary.apps.join(', ')})`, `theme.json#layout.byApp.${app}`);
   if (m.options?.['navigation.position'] !== 'hidden') return;
   const covers = (l: any) => l?.preset === 'hero' && l?.parameters?.['hero.height'] === 'full';
   if (covers(m.layout)) add('way-back', 'navigation is hidden and the hero covers the whole screen: no visible way back', 'theme.json#layout');
@@ -439,7 +438,7 @@ function checkLoudness(model: PackModel, add: Add) {
   const m = model.manifest, S = policy.sound;
   const clips: { rel: string; music: boolean }[] = [];
   for (const v of Object.values<any>(m.sounds ?? {})) if (typeof v === 'string') clips.push({ rel: v, music: false });
-  for (const [k, v] of Object.entries<any>(m.slots ?? {})) if (/^music\.|^app\.[a-z-]+\.music\./.test(k)) for (const p of [v].flat()) if (typeof p === 'string') clips.push({ rel: p, music: true });
+  for (const [k, v] of Object.entries<any>(m.slots ?? {})) if (/^music\.|^app\.[a-z0-9-]+\.music\./.test(k)) for (const p of [v].flat()) if (typeof p === 'string') clips.push({ rel: p, music: true });
   for (const c of clips) {
     if (leavesPack(c.rel) || !model.source.has(c.rel)) continue;
     let l: Loudness | null;

@@ -27,7 +27,7 @@ export function familiesUsed(model: PackModel): Map<string, string[]> {
   if (m.layout) use('layout-presets', 'layout');
   for (const k of Object.keys(m.slots ?? {})) {
     if (/^(background\.|wallpaper$)/.test(k)) use('backgrounds', `slots.${k}`);
-    else if (/^music\.|^app\.[a-z-]+\.music\./.test(k)) use('music', `slots.${k}`);
+    else if (/^music\.|^app\.[a-z0-9-]+\.music\./.test(k)) use('music', `slots.${k}`);
     else if (k === 'font.files') use('fonts', `slots.${k}`);
     else use('image-slots', `slots.${k}`);
   }

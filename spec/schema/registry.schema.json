@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://icetheme.invalid/schema/0.1/registry.schema.json",
+  "$id": "https://icetheme.invalid/schema/0.2/registry.schema.json",
   "title": "IceTheme capability registry (spec/registry/capabilities.json)",
   "type": "object",
   "required": ["spec", "families"],

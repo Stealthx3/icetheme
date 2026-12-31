@@ -38,7 +38,7 @@ Which system settings each receiver reads, recorded from each platform's own doc
 
 ## Conformance
 
-Each rule has conformance cases ([conformance](conformance.md)); `npm run validate` checks the example declaration against the registry.
+The conformance suite ([conformance](conformance.md)) has cases for part of the rules, and the standard's §2 lists which; `npm run validate` checks the example declaration against the registry.
 
 ## Open
 
