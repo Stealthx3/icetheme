@@ -6,8 +6,8 @@ import path from 'node:path';
 import { openSource } from './archive.ts';
 import { loadModel } from './model.ts';
 import { check, type CheckFinding } from './check/index.ts';
-import { compile } from './compile.ts';
-import { fitReport, verifyCompiledBytes } from './fit.ts';
+import { compile, compiledBytes } from './compile.ts';
+import { fitReport, limitProblems, verifyCompiledBytes } from './fit.ts';
 import { validateProfile, profileCheck, readCatalog } from './profile.ts';
 import { drawPreview } from './preview.ts';
 import { generateTypes } from './typegen.ts';
@@ -88,7 +88,8 @@ export function main(argv: string[]): number {
         const bad = targets.filter((t) => t.file === null);
         if (bad.length) { for (const t of bad) console.error(`icetheme: refusing to write ${t.rel}: it resolves outside --out`); return 1; }
         for (const t of targets) { fs.mkdirSync(path.dirname(t.file!), { recursive: true }); fs.writeFileSync(t.file!, t.buf); }
-        writeJson(path.join(out, 'compiled.json'), r.compiled);
+        fs.mkdirSync(out, { recursive: true });
+        fs.writeFileSync(path.join(out, 'compiled.json'), compiledBytes(r.compiled));
         console.log(`compiled ${r.compiled!.pack.id} ${r.compiled!.pack.version}: ${Object.keys(r.compiled!.variants).length} variant(s), overlays for ${Object.keys(r.compiled!.overlays).join(', ') || 'none'}; ${r.compiled!.hash}`);
         return 0;
       }
@@ -110,6 +111,8 @@ export function main(argv: string[]): number {
         let docIn: any, receiver: any, profile: any;
         try {
           const read = (f: string) => { const r = strictJsonBytes(fs.readFileSync(f)); if (!r.ok) throw new Error(`${f}: ${r.problem}`); return r.value as any; };
+          const over = limitProblems({}, fs.statSync(compiledFile).size); // before it is read, as a receiver would
+          if (over.length) throw new Error(over[0].message);
           docIn = read(compiledFile); receiver = read(flags.receiver);
           if (typeof flags.profile === 'string') profile = read(flags.profile);
         } catch (e) { console.error(`icetheme: ${(e as Error).message}`); return 2; }

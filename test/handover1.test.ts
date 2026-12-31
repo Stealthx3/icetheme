@@ -10,7 +10,8 @@ import { directorySource } from '../src/source.ts';
 import { loadModel } from '../src/model.ts';
 import { check, groundsOf } from '../src/check/index.ts';
 import { contrast, type Color } from '../src/color.ts';
-import { compile } from '../src/compile.ts';
+import { compile, compiledBytes } from '../src/compile.ts';
+import { main } from '../src/cli.ts';
 import { fitReport, verifyCompiled } from '../src/fit.ts';
 import { validateProfile, profileCheck, readCatalog } from '../src/profile.ts';
 import { documentValues } from '../src/webplan.ts';
@@ -57,6 +58,8 @@ function sample(change: (manifest: any) => void, files: Record<string, string | 
   for (const [rel, data] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); fs.writeFileSync(path.join(dir, rel), data); }
   return {
     check: (state: 'draft' | 'submitted' = 'draft') => check(loadModel(directorySource(dir)), { state, trust: 'untrusted', audio: false }),
+    /** Compile with limits of its own, whatever the result. */
+    compileWith: (receiverLimits: Record<string, number>) => compile(directorySource(dir), { state: 'draft', trust: 'untrusted', audio: false, receiverLimits }),
     compile: () => { const r = compile(directorySource(dir), { state: 'draft', trust: 'untrusted', audio: false }); assert.ok(r.ok, r.findings.map((f) => f.message).join('\n')); return r as typeof r & { compiled: any }; },
   };
 }
@@ -230,4 +233,37 @@ test('font-files sees a font named only in a receiver context', () => {
   fs.writeFileSync(f, JSON.stringify(t));
   const found = check(loadModel(directorySource(dir)), { state: 'draft', trust: 'untrusted', audio: false }).filter((x) => x.rule === 'font-files').map((x) => x.message);
   assert.ok(found.some((m) => /\(compose receiver\) names "Only On Compose" first/.test(m)), found.join('\n'));
+});
+
+// ---- from the third reading of #7 ----
+
+test('the compiler refuses to write a pack every receiver would refuse for its size', () => {
+  const s = sample(() => {});
+  const over = (receiverLimits: Record<string, number>) => {
+    const r = s.compileWith({ maxCompiledBytes: 1e9, maxAssetBytes: 1e9, maxTotalAssetBytes: 1e9, ...receiverLimits });
+    return r.ok ? '' : r.findings.filter((f: any) => f.severity === 'error').map((f: any) => f.message).join('\n') + (r.compiled || r.files.size ? ' WROTE' : '');
+  };
+  assert.equal(over({}), '');
+  assert.match(over({ maxCompiledBytes: 1000 }), /every receiver would refuse the compiled pack: compiled pack: \d+ bytes, over the 1000-byte limit$/);
+  assert.match(over({ maxAssetBytes: 10 }), /preview\.layout: \S+ is \d+ bytes, over the 10-byte limit/);
+  assert.match(over({ maxTotalAssetBytes: 10 }), /the assets add up to \d+ bytes, over the 10-byte limit$/);
+  // the bytes counted are the bytes written
+  const { compiled } = s.compile();
+  assert.equal(compiledBytes(compiled).toString(), `${JSON.stringify(compiled, null, 2)}\n`);
+});
+
+test('icetheme fit applies the compiled pack\'s size limit before reading it', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ice-big-')), file = path.join(dir, 'compiled.json');
+  const doc = JSON.stringify(sample(() => {}).compile().compiled);
+  const fit = () => {
+    const said: string[] = [], was = console.error;
+    console.error = (m: string) => { said.push(m); };
+    try { return [main(['fit', file, '--receiver', path.join(ROOT, 'spec/examples/receiver.web.json'), '--out', path.join(dir, 'fit.json')]), said.join('\n')]; } finally { console.error = was; }
+  };
+  fs.writeFileSync(file, doc);
+  assert.equal(fit()[0], 1); // read and reported on: this folder has no asset files, so the report is a refusal
+  fs.writeFileSync(file, doc + ' '.repeat(4194304));
+  const [code, said] = fit();
+  assert.equal(code, 2);
+  assert.match(String(said), /over the 4194304-byte limit/);
 });

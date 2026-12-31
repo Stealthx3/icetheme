@@ -33,6 +33,17 @@ export function assetsOf(doc: any): { where: string; asset: any }[] {
   return out;
 }
 
+/** The policy's limits on a compiled pack that its document alone can show: the document's size (`bytes`, when known), each asset and their total. */
+export function limitProblems(doc: any, bytes?: number, limits: any = policy.receiver): Problem[] {
+  const out: Problem[] = [];
+  if (bytes !== undefined && bytes > limits.maxCompiledBytes) out.push({ rule: 'schema', message: `compiled pack: ${bytes} bytes, over the ${limits.maxCompiledBytes}-byte limit` });
+  const assets = assetsOf(doc);
+  for (const { where, asset } of assets) if (asset.bytes > limits.maxAssetBytes) out.push({ rule: 'integrity', message: `${where}: ${asset.path} is ${asset.bytes} bytes, over the ${limits.maxAssetBytes}-byte limit` });
+  const total = assets.reduce((n, { asset }) => n + asset.bytes, 0);
+  if (total > limits.maxTotalAssetBytes) out.push({ rule: 'integrity', message: `the assets add up to ${total} bytes, over the ${limits.maxTotalAssetBytes}-byte limit` });
+  return out;
+}
+
 /** Schema, spec version, hash, and (with `assetsDir`) every asset's own hash. Empty when the pack may be used. */
 export function verifyCompiled(doc: any, assetsDir?: string, specs: string[] = SPEC_MINORS): Problem[] {
   const out: Problem[] = [];
@@ -44,9 +55,9 @@ export function verifyCompiled(doc: any, assetsDir?: string, specs: string[] = S
   if (!specs.includes(minor(doc.spec))) out.push({ rule: 'integrity', message: `spec ${doc.spec} is not supported (supported: ${specs.join(', ')})` });
   if (packHash(doc) !== doc.hash) out.push({ rule: 'integrity', message: 'hash does not match the compiled pack\'s canonical JSON' });
   const assets = assetsOf(doc);
-  // the whole pack's size, from the document alone, before any file is opened
-  const total = assets.reduce((n, { asset }) => n + asset.bytes, 0);
-  if (total > policy.receiver.maxTotalAssetBytes) return [...out, { rule: 'integrity', message: `the assets add up to ${total} bytes, over the ${policy.receiver.maxTotalAssetBytes}-byte limit` }];
+  // the sizes the document gives, before any file is opened
+  const over = limitProblems(doc);
+  if (over.length) return [...out, ...over];
   if (assetsDir) for (const { where, asset } of assets) {
     const rel = String(asset.path);
     if (rel.split('/').includes('..') || path.isAbsolute(rel)) { out.push({ rule: 'integrity', message: `${where}: ${rel} leaves the pack` }); continue; }
@@ -70,7 +81,8 @@ export function verifyCompiled(doc: any, assetsDir?: string, specs: string[] = S
 
 /** R2 from the file's bytes: strict JSON (UTF-8, no duplicate names, no lone surrogates), then verifyCompiled. */
 export function verifyCompiledBytes(buf: Uint8Array, assetsDir?: string, specs: string[] = SPEC_MINORS): { doc: any; problems: Problem[] } {
-  if (buf.length > policy.receiver.maxCompiledBytes) return { doc: null, problems: [{ rule: 'schema', message: `compiled pack: ${buf.length} bytes, over the ${policy.receiver.maxCompiledBytes}-byte limit` }] };
+  const over = limitProblems({}, buf.length);
+  if (over.length) return { doc: null, problems: over };
   const r = strictJsonBytes(buf);
   if (!r.ok) return { doc: null, problems: [{ rule: 'schema', message: `compiled pack: ${r.problem}` }] };
   return { doc: r.value, problems: verifyCompiled(r.value, assetsDir, specs) };

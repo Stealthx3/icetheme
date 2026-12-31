@@ -12,6 +12,7 @@ import { familiesUsed, familyVersion, minTrust } from './families.ts';
 import { sha256, packHash } from './hash.ts';
 import { COMPILER, SPEC_VERSION, roles, validate } from './spec.ts';
 import { convertFont, type FontFormat } from './fonts.ts';
+import { limitProblems } from './fit.ts';
 
 export type Receiver = 'web' | 'qml' | 'compose';
 export const RECEIVERS: Receiver[] = ['web', 'qml', 'compose'];
@@ -42,14 +43,20 @@ export function lowestSpecFor(manifest: any, maps: TokenMap[]): string {
   return maps.some((map) => Object.values(map).some((t) => t.relative)) || manifest.licenseFiles?.length || (manifest.fonts ?? []).some((f: any) => f.licenseFile !== undefined) ? SPEC_VERSION : '0.1.0-draft';
 }
 
-export function compile(source: PackSource, opts: CheckOptions): CompileResult {
+/** `compiled.json` as it is written: the bytes the receivers' size limit counts. */
+export const compiledBytes = (compiled: unknown): Buffer => Buffer.from(`${JSON.stringify(compiled, null, 2)}\n`);
+
+/** `receiverLimits` replaces the policy's `receiver` limits, for tests. */
+export interface CompileOptions extends CheckOptions { receiverLimits?: Record<string, number> }
+
+export function compile(source: PackSource, opts: CompileOptions): CompileResult {
   try { return compileChecked(source, opts); } catch (e) {
     const message = `could not be compiled: ${(e as Error).message}`.slice(0, 300);
     return { ok: false, findings: [{ rule: 'schema', severity: 'error', message, fix: 'Fix the file the message names, then check the pack again' }], files: new Map() };
   }
 }
 
-function compileChecked(source: PackSource, opts: CheckOptions): CompileResult {
+function compileChecked(source: PackSource, opts: CompileOptions): CompileResult {
   const model = loadModel(source);
   const findings = check(model, opts);
   const files = new Map<string, Buffer>();
@@ -181,6 +188,8 @@ function compileChecked(source: PackSource, opts: CheckOptions): CompileResult {
   // never write a pack that receivers would refuse: a value the token schemas can't see (a type set on a group) shows up here
   const invalid = validate('compiled-pack.schema.json', compiled);
   if (invalid.length) return { ok: false, findings: [...findings, ...invalid.slice(0, 10).map((e) => ({ rule: 'schema', severity: 'error' as const, message: `the compiled pack would be refused: ${e}`.slice(0, 300), fix: 'Correct the value the message names' }))], files: new Map() };
+  const over = limitProblems(compiled, compiledBytes(compiled).length, opts.receiverLimits);
+  if (over.length) return { ok: false, findings: [...findings, ...over.map((p) => ({ rule: p.rule, severity: 'error' as const, message: `every receiver would refuse the compiled pack: ${p.message}`, fix: 'Use fewer modifiers or tokens, or smaller files' }))], files: new Map() };
   return { ok: true, findings, compiled, files };
 }
 
