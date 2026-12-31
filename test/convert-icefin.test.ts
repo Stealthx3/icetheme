@@ -31,6 +31,7 @@ const plaza = load('plaza', 168, 61, 19);
 const THEMES = [
   plaza,
   load('almanac', 61, 8, 8),
+  load('arcade', 134, 35, 9),
 ];
 
 test('IceFin\'s profile: every target is a name IceFin has, or one a patch adds', () => {
@@ -82,6 +83,15 @@ const OTHERS_BY_HAND: Record<string, typeof BY_HAND> = {
     ['app.icefin.osd.panel-background', 'default', [13, 42, 92], 0.86], ['app.icefin.osd.panel-background', 'scheme=dark', [7, 26, 61], 0.86],
     ['app.icefin.osd.focus-ring', 'default', [0, 0, 0], 0], ['app.icefin.osd.text', 'default', [238, 243, 255], 1],
     ['app.icefin.almanac.player-shade', 'scheme=dark', [7, 26, 61], 1], ['app.icefin.almanac.recording-focused', 'default', [184, 38, 26], 1],
+  ],
+  arcade: [
+    ['color.surface', 'default', [23, 29, 37], 1],
+    ['color.surface', 'scheme=dark', [14, 20, 27], 1],
+    ['app.icefin.color.on-focus', 'scheme=dark', [4, 18, 31], 1],
+    ['color.scrim', 'scheme=dark', [4, 6, 9], 0.8],
+    ['app.icefin.color.focus-ring', 'scheme=dark', [232, 234, 236], 1],
+    ['app.icefin.osd.menu-background', 'scheme=dark', [28, 32, 38], 1],
+    ['app.icefin.arcade.play-top', 'default', [89, 191, 64], 1],
   ],
 };
 test('no visible change, by hand: values read from the themes\' files without the converter', () => {
