@@ -50,13 +50,13 @@ export function compare(app, dir, rule) {
   }
   const pass = rows.length > 0 && rows.every((r) => r.verdict === 'same' && !r.values.length), pct = (x) => `${(x * 100).toFixed(1)}%`;
   const bad = new Map(); for (const r of rows) for (const v of r.values) { const k = `${v.name}\u0000${v.app}\u0000${v.pack}`; bad.set(k, [...(bad.get(k) ?? []), r.id]); }
-  const md = [`# ${run.pack} against ${run.theme}`, '', `**${pass ? 'Same on every screen' : `${rows.filter((r) => r.verdict === 'same' && !r.values.length).length} of ${rows.length} screens the same`}.** A pixel counts as different when a channel is more than ${rule.tolerance} of 255 away.`, '',
+  const md = [`# ${run.pack} against ${run.theme}`, '', `**${pass ? 'Same on every screen' : `${rows.filter((r) => r.verdict === 'same' && !r.values.length).length} of ${rows.length} screens the same`}.** A pixel counts as different when a channel is more than ${rule.tolerance} of 255 away. Drawn by ${run.browser}.`, '',
     '| Screen | Verdict | Pixels different | Where (x, y, width, height) | Largest step | Control differs by | Values different |', '| --- | --- | --- | --- | --- | --- | --- |',
     ...rows.map((r) => `| ${r.id} | ${r.verdict}${r.moved.length ? ` (${r.moved.join(', ')})` : ''} | ${r.diff.size ?? r.diff.count} | ${r.diff.box?.join(', ') ?? ''} | ${r.diff.largest} | ${pct(r.control)} | ${r.values.length} |`),
     ...(bad.size ? ['', '## Values that differ', '', '| Target | App | Pack | Screens |', '| --- | --- | --- | --- |', ...[...bad].map(([k, ids]) => { const [n, a, b] = k.split('\u0000'); return `| \`${n}\` | \`${a || 'not set'}\` | \`${b || 'not set'}\` | ${new Set(ids).size} |`; })] : []),
     ...Object.entries(run.notes).map(([k, v]) => `\n${k}: ${[v].flat().join(', ') || 'none'}`)].join('\n');
   fs.writeFileSync(path.join(dir, 'report.md'), `${md}\n`);
-  fs.writeFileSync(path.join(dir, 'report.json'), `${JSON.stringify({ pass, rule, rows }, null, 1)}\n`);
+  fs.writeFileSync(path.join(dir, 'report.json'), `${JSON.stringify({ pass, browser: run.browser, rule, rows }, null, 1)}\n`);
   return { pass, rows, md };
 }
 

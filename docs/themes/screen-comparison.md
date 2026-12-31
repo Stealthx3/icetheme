@@ -28,6 +28,8 @@ Every screen is shot four times:
 
 **The values are compared as well**, in the same run: all 89 targets of IceRom's profile, the browser-bar colour among them, and all 168 of IceFin's, as the page holds them. This covers what no picture shows, such as an error colour on a screen without errors.
 
+The report names the browser that drew the pictures, since two versions can round differently. All four pictures of a screen come from one run, so from one browser.
+
 The run passes when every screen is **same** and no value differs. Each remaining difference becomes a row in `docs/exchange/LOG.md`.
 
 ## What is shot
@@ -59,7 +61,7 @@ for p in icerom-signal icefin-plaza; do npm run icetheme -- compile packs/$p --o
 
 2. **Write `apply.js`** for the receiver as it is by then. It is one expression, run in the page: a function that takes `{ compiled, profile, assets }`, starts the receiver and resolves when the pack is drawn. `assets` is the URL the compiled files are served under. Afterwards the page has to say `data-ice-pack="<pack id>"`, or the run stops.
 
-3. **IceRom**, in the web guest. Build and serve it as `spike/icerom/guest-run.sh` does, in front of the test server, then:
+3. **IceRom**, in the web guest, with a RomM 5.4.1 server (`romm54` below). That is the version the packs' IceRom commit is built on, and the server moves with it when the packs are converted again (coordinator, 31 Dec). Build and serve it as `spike/icerom/guest-run.sh` does, in front of the test server, then:
 
 ```bash
 node scripts/screens/capture.mjs icerom --url http://127.0.0.1:8099 --creds ~/servers/creds.json --server romm54 --compiled out/icerom-signal --apply apply.js --out out/screens-icerom
@@ -96,7 +98,6 @@ If a screen comes out unsteady or blind, shoot it alone with `--only <id>` and a
 
 ## Not known until the first visit
 
-- **Which RomM server to use.** This IceRom commit is built on RomM 5.4.1. The shared lab's list now has 5.5.2, so the visit needs a 5.4.1 server like the spike's (`romm54` above), or an IceRom built on 5.5.2.
 - **Whether both apps run with a standing clock.** It works on the stand-in pages. If one of them waits on the time of day, its screens come out unsteady or time out, and the clock has to run from a fixed start instead.
 - **Whether IceFin's web view takes the picture sizes**, or keeps its window's.
 - **How much Plaza hides from the blank.** Values that are neither colours nor lengths can't be made loud. The report lists them under "left as they were by the control".
@@ -113,6 +114,8 @@ If a screen comes out unsteady or blind, shoot it alone with `--only <id>` and a
 ```bash
 npm run screens-test
 ```
+
+It runs in CI when `scripts/screens/` or the converter code it uses changes (`.github/workflows/screens.yml`), or in a lab guest. Not on a workstation: it starts a browser and a small server.
 
 The self-test has six cases: a matching pack for each app, a colour three steps off, a pack that draws nothing, a pack that misses a colour, and a screen that never holds still. `test/screens.test.ts` checks the rule and the plan in `npm test`.
 

@@ -11,7 +11,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Cdp, Page, launchBrowser, sleep } from './cdp.mjs';
+import { Cdp, Page, browserVersion, launchBrowser, sleep } from './cdp.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
@@ -68,6 +68,7 @@ function icerom(app, o) {
   const browserReady = launchBrowser();
   let browser, cdp;
   return {
+    version: async () => browserVersion((browser ??= await browserReady).port),
     /** A fresh browser profile for each look, mode and set of screens, so nothing carries over. */
     async open(look, mode, ui) {
       browser ??= await browserReady; cdp ??= await Cdp.open(browser.url);
@@ -127,6 +128,7 @@ function icefin(app, o) {
   const ready = "window.api && window.icefinTheme && window.icefinTheme.active && window.icefinTokenEngine && window.ApiClient && window.ApiClient.getCurrentUserId()";
   const shown = `(() => { const r = document.getElementById('icefin-theme-root'); return !!r && !r.hidden && r.childElementCount > 0 && !r.querySelector('[aria-busy="true"], .icefin-loading') || !!document.querySelector('.page:not(.hide), .mainAnimatedPage:not(.hide)'); })()`;
   return {
+    version: () => browserVersion(o.port),
     async open(look, mode) {
       if (!page) {
         const target = (await (await fetch(`http://127.0.0.1:${o.port}/json`)).json()).find((t) => t.type === 'page');
@@ -176,6 +178,7 @@ export async function capture(app, driver, o) {
   fs.mkdirSync(o.out, { recursive: true });
   if (fs.readdirSync(o.out).length) throw new Error(`${o.out} isn't empty: old and new pictures would mix`);
   try {
+    run.browser = await drv.version();
     for (const mode of app.modes) for (const look of LOOKS) for (const ui of [...new Set(app.screens.map((s) => s.ui ?? 'v2'))]) {
       const screens = app.screens.filter((s) => (s.ui ?? 'v2') === ui && (!o.only || o.only.includes(s.id))).sort((a, b) => !!b.signedOut - !!a.signedOut);
       if (!screens.length) continue;
