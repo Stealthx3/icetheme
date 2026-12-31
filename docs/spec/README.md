@@ -37,6 +37,9 @@ _Spec 0.1: 17 December 2026, approved by the owner on 18 December. Spec 0.2: fro
   - an animation or effect named `none`, the word for no alternative and no fallback;
   - an action's `play-sound` with an event that isn't written like a sound event: `focus.move` or `app.<app>.sound.<event>`, or its `play-music` with a slot that isn't written `music.<name>` or `app.<app>.music.<name>`, such as `music.Main Theme`;
   - in an app profile: a sound event, option or layout preset of an app's own that isn't written `app.<app>.sound.<event>`, `app.<app>.<name>` or `app.<app>.layout.<name>`, or a `spec` that isn't a 0.1 or 0.2 version;
+  - an SVG that isn't well-formed XML, holds an element, attribute or address that the policy doesn't list, can flash more than three times a second, or draws more than 10,000 elements (receiver standard R7);
+  - extension CSS with an animation of its own, `linear()`, `offset` or `offset-distance`, more than one full turn in a value, an animated SVG, or an address that isn't plainly a picture or font of the pack;
+  - a PNG, JPEG or WebP that isn't what its name says, or that is animated;
   - once submitted, a pack or font whose licence wants its text in every copy and that doesn't ship it.
 
 The spec is the pack format, the compiled-pack and fit-report formats, the policy, the capability registry and the receiver standard. Packs are Design Tokens Community Group format 2025.10 files with the Resolver module; IceTheme's additions sit under `org.icesuite.*`.
