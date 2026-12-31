@@ -19,3 +19,4 @@ Each discovery made while converting a theme is one numbered row: the theme, wha
 
 | # | Date | Theme | Seen | Evidence | Kind | Answer | Version | By |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2 | 2026-12-31 | Glacier | A font's licence text has no place in the manifest, so the compiled pack carries the font files but not the notice their licence requires in every copy (Bitstream Vera: "shall be included in all copies"; OFL fonts say the same) | `packs/glacier/assets/fonts/dejavu-license.txt` is in the source pack only; `icetheme compile packs/glacier` writes the TTF and WOFF2 files and no licence | format gap | Proposed: `fonts[].licenseFile` (a pack path, `.txt`), copied and hashed into the compiled pack as `fonts[].license`; receivers show it on the pack's details. IceFin Player's and IceRom's bundled fonts will need it too | open | themes |

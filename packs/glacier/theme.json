@@ -3,7 +3,7 @@
   "spec": "0.1.0-draft",
   "id": "glacier",
   "name": "Glacier",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "IceSuite's own look: the Glacier palette, deep-water surfaces and Ice accents, in dark and light with a high-contrast preset.",
   "author": {
     "name": "IceSuite"
@@ -29,6 +29,22 @@
     ]
   },
   "resolver": "glacier.resolver.json",
+  "fonts": [
+    {
+      "family": "DejaVu Sans",
+      "src": "assets/fonts/dejavu-sans.ttf",
+      "weight": 400,
+      "style": "normal",
+      "license": "Bitstream-Vera"
+    },
+    {
+      "family": "DejaVu Sans",
+      "src": "assets/fonts/dejavu-sans-bold.ttf",
+      "weight": 700,
+      "style": "normal",
+      "license": "Bitstream-Vera"
+    }
+  ],
   "options": {
     "density": "normal",
     "card.shape": "native",
