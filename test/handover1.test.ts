@@ -11,7 +11,7 @@ import { loadModel } from '../src/model.ts';
 import { check, groundsOf } from '../src/check/index.ts';
 import { contrast, type Color } from '../src/color.ts';
 import { compile } from '../src/compile.ts';
-import { fitReport } from '../src/fit.ts';
+import { fitReport, verifyCompiled } from '../src/fit.ts';
 import { validateProfile, profileCheck, readCatalog } from '../src/profile.ts';
 import { documentValues } from '../src/webplan.ts';
 import { ROOT } from '../src/spec.ts';
@@ -131,4 +131,32 @@ test('row 7: the app gives a gradient\'s angle on the web; every receiver may ta
   const qml = (target: any) => errors({ format: 'icetheme-app-profile', spec: '0.2.0-draft', app: 'icebreaker', version: '0', receiver: 'qml', roles: {}, appTokens: [{ path: 'app.icebreaker.color.shade', type: 'gradient', targets: [target] }], capabilities: { color: 1 } });
   assert.equal(qml({ name: 'shade.top', part: 'first' }), '');
   assert.match(qml({ name: 'shade.all', format: 'linear-gradient', angle: 90 }), /web only; take the parts first and last/);
+});
+
+// ---- row 8: licence texts ----
+
+test('row 8: a pack\'s licence texts are copied and hashed into the compiled pack, which then needs spec 0.2', () => {
+  const texts = { 'assets/license.txt': 'The licence text.\n', 'assets/notice.txt': 'Who made the art.\n' };
+  const { compiled, files } = sample((m) => { m.licenseFiles = Object.keys(texts); }, texts).compile();
+  assert.deepEqual(compiled.licenseFiles.map((a: any) => a.path), Object.keys(texts));
+  assert.equal(compiled.spec, '0.2.0-draft');
+  assert.equal(files.get('assets/notice.txt')!.toString(), texts['assets/notice.txt']);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ice-lic-'));
+  for (const [rel, buf] of files) { fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); fs.writeFileSync(path.join(dir, rel), buf); }
+  assert.deepEqual(verifyCompiled(compiled, dir), []);
+  fs.writeFileSync(path.join(dir, 'assets/notice.txt'), 'Who made the bug.\n');
+  assert.match(verifyCompiled(compiled, dir).map((x) => x.message).join('\n'), /licenseFiles\.1: .* does not match its hash/);
+  assert.ok(sample((m) => { m.licenseFiles = ['assets/license.html']; }, { 'assets/license.html': 'x' }).check().some((f) => f.rule === 'schema'));
+});
+
+test('row 8: license-files warns in a draft and fails once submitted, unless the licence wants no notice', () => {
+  const found = (license: string, state: 'draft' | 'submitted', more: (m: any) => void = () => {}) => sample((m) => { m.license = license; more(m); }, { 'assets/license.txt': 'x' }).check(state).filter((f) => f.rule === 'license-files').map((f) => f.severity);
+  for (const free of ['CC0-1.0', '0BSD', 'Unlicense', 'MIT OR CC0-1.0', '(CC0-1.0 AND 0BSD)']) assert.deepEqual(found(free, 'submitted'), [], free);
+  for (const bound of ['AGPL-3.0-only', 'CC-BY-4.0', 'CC0-1.0 AND MIT', 'LicenseRef-DejaVu']) {
+    assert.deepEqual(found(bound, 'draft'), ['warning'], bound); assert.deepEqual(found(bound, 'submitted'), ['error'], bound);
+    assert.deepEqual(found(bound, 'submitted', (m) => { m.licenseFiles = ['assets/license.txt']; }), [], bound);
+  }
+  const font = (licenseFile?: string) => found('CC0-1.0', 'submitted', (m) => { m.fonts[0].license = 'OFL-1.1'; if (licenseFile) m.fonts[0].licenseFile = licenseFile; });
+  assert.deepEqual(font(), ['error']); assert.deepEqual(font('assets/license.txt'), []);
+  assert.equal(findings('packs/icerom-default', 'license-files').length, read('packs/icerom-default/theme.json').licenseFiles ? 0 : 1);
 });

@@ -26,6 +26,7 @@ export function assetsOf(doc: any): { where: string; asset: any }[] {
     for (const [r, a] of Object.entries<any>(f.files ?? {})) out.push({ where: `fonts.${f.family}.${r}`, asset: a });
     if (f.licenseFile) out.push({ where: `fonts.${f.family}.licenseFile`, asset: f.licenseFile });
   }
+  (doc.licenseFiles ?? []).forEach((a: any, i: number) => out.push({ where: `licenseFiles.${i}`, asset: a }));
   for (const [k, v] of Object.entries<any>(doc.extensions ?? {})) for (const a of v) out.push({ where: `extensions.${k}`, asset: a });
   if (doc.preview?.layout) out.push({ where: 'preview.layout', asset: doc.preview.layout });
   for (const [r, a] of Object.entries<any>(doc.preview?.layoutByReceiver ?? {})) out.push({ where: `preview.layoutByReceiver.${r}`, asset: a });

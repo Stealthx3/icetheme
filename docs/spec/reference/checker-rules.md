@@ -31,9 +31,10 @@ Every check the compiler runs has an **id, a severity per pack state and a fix h
 | `preview-layout` | The layout preview is present, safe and readable | warning | error |
 | `variants` | The pack's contexts make at most 64 variants | error | error |
 | `font-files` | 0.2: each font family a pack names first is a generic family or a font the pack ships. A named system font may be missing, and receivers that can't load system fonts by name use the app's own font | warning | warning |
+| `license-files` | 0.2: a pack or font under a licence that wants its text or a notice in every copy ships that text (`licenseFiles`, `fonts[].licenseFile`). Licences that don't are the policy's `licenses.noticeFree`: CC0-1.0, 0BSD, Unlicense | warning | error |
 | `integrity` | A compiled pack's hash, asset hashes and spec version check out (receivers and `icetheme verify`) | error | error |
 
-`schema` and `trust` join the plan's first list (decision log, 17 Dec); `variants` and `integrity` joined in Phase 2 (18 Dec); `contrast-app` and `font-files` joined in spec 0.2 (spike gaps G15 and G16, owner, 24 Dec). The compiler's checker runs on a pack alone; `contrast-app` needs an app profile, so `icetheme fit` runs it and reports it in the fit report's `findings`. Each rule's fix hint is in the policy file.
+`schema` and `trust` join the plan's first list (decision log, 17 Dec); `variants` and `integrity` joined in Phase 2 (18 Dec); `contrast-app` and `font-files` joined in spec 0.2 (spike gaps G15 and G16, owner, 24 Dec), and `license-files` in handover H1 (exchange row 8). The compiler's checker runs on a pack alone; `contrast-app` needs an app profile, so `icetheme fit` runs it and reports it in the fit report's `findings`. Each rule's fix hint is in the policy file.
 
 ## Rules on the receiver side
 
@@ -61,6 +62,7 @@ Every hostile sample's `expect.json` names the rule ids that must fail; good sam
 | `way-back` | `way-back-layout`, `way-back-focus` |
 | `variants` | `variants` |
 | `font-files` | none: it only warns. `test/spec02.test.ts` covers Glacier (DejaVu Sans) and the full sample (Inter) |
+| `license-files` | `license-files` |
 | `contrast-app` | none: it needs a profile. `test/profile.test.ts` covers the example profile's fixed pair |
 | `integrity` | `compiled/hash-mismatch`, `compiled/asset-mismatch` |
 

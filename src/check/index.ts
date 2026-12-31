@@ -82,6 +82,7 @@ export function check(model: PackModel, opts: CheckOptions): CheckFinding[] {
     else readSfnt(buf);
   }, f);
   guard('font-files', () => checkFontFiles(model, add));
+  guard('license-files', () => checkLicenseFiles(model, add));
   guard('preview-layout', () => checkPreview(model, add));
   if (opts.audio !== false) guard('loudness', () => checkLoudness(model, add));
   return finish(found, opts);
@@ -429,6 +430,16 @@ export const familySet = (fonts: any): Set<string> => new Set((Array.isArray(fon
 /** The one face a receiver that must pick a single family takes (R5): the first the pack ships, then the first generic one, then null (the app's own font). */
 export function faceFor(list: string[], shipped: Set<string>, systemFonts = false): string | null {
   return list.find((f) => shipped.has(f.toLowerCase())) ?? (systemFonts ? list[0] : list.find((f) => isGeneric(f))) ?? null;
+}
+
+/** Whether an SPDX expression lets copies go without a text or notice: some `OR` choice whose every part does. */
+const noticeFree = (expression: string) => expression.replace(/[()]/g, ' ').split(/\sOR\s/i).some((choice) => choice.split(/\sAND\s/i).every((x) => (policy.licenses.noticeFree as string[]).includes(x.trim())));
+
+/** Rule `license-files` (exchange rows 2 and 8): what a licence wants in every copy is in the pack, so compiled packs carry it. */
+function checkLicenseFiles(model: PackModel, add: Add) {
+  const m = model.manifest;
+  if (typeof m?.license === 'string' && !noticeFree(m.license) && !m.licenseFiles?.length) add('license-files', `the pack is under ${m.license} and names no licence text (licenseFiles)`, 'theme.json');
+  for (const f of Array.isArray(m?.fonts) ? m.fonts : []) if (typeof f?.license === 'string' && !noticeFree(f.license) && !f.licenseFile) add('license-files', `the font "${f.family}" is under ${f.license} and names no licence text (licenseFile)`, 'theme.json#fonts');
 }
 
 /** Rule `font-files` (spike gap G16): a family named first is generic or shipped in the pack. */

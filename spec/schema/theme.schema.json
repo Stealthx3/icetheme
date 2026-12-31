@@ -63,6 +63,11 @@
         "additionalProperties": false
       }
     },
+    "licenseFiles": {
+      "type": "array", "minItems": 1, "maxItems": 16, "uniqueItems": true,
+      "items": { "allOf": [{ "$ref": "#/$defs/assetPath" }, { "type": "string", "pattern": "\\.txt$" }] },
+      "description": "Spec 0.2: the pack's licence texts and notices, as plain-text files (`assets/license.txt`, `assets/notice.txt`). They are copied and hashed into the compiled pack, so every copy carries what its licence requires. A font's own licence goes in its `licenseFile`"
+    },
     "options": {
       "type": "object",
       "propertyNames": { "pattern": "^([a-z]+(\\.[a-z]+)?|app\\.[a-z-]+\\.[a-z0-9.-]+)$" },

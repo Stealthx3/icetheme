@@ -125,6 +125,7 @@ export function manifestPaths(m: any): { path: string; field: string }[] {
   for (const [k, v] of Object.entries<any>(m.slots ?? {})) for (const p of [v].flat()) add(p, `slots.${k}`);
   for (const [k, v] of Object.entries<any>(m.sounds ?? {})) add(v, `sounds.${k}`);
   for (const f of Array.isArray(m.fonts) ? m.fonts : []) { add(f?.src, 'fonts'); add(f?.licenseFile, 'fonts'); }
+  for (const p of Array.isArray(m.licenseFiles) ? m.licenseFiles : []) add(p, 'licenseFiles');
   for (const [k, v] of Object.entries<any>(m.extensions ?? {})) for (const p of [v].flat()) add(p, `extensions.${k}`);
   add(m.preview?.layout, 'preview.layout');
   for (const [k, v] of Object.entries<any>(m.preview?.layoutByReceiver ?? {})) add(v, `preview.layoutByReceiver.${k}`);

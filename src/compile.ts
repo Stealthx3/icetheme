@@ -34,11 +34,11 @@ const MEDIA: Record<string, string> = {
 
 /**
  * The lowest spec a compiled pack needs, so recompiling a 0.1 pack never locks out 0.1 receivers (ruling of the
- * coordinating session, 31 Dec). Only a font's `licenseFile` needs 0.2 today. Its `license` id is 0.2 too, but it
- * never raises the stamp on its own: it is carried only in a pack that is 0.2 for another reason.
+ * coordinating session, 31 Dec). Licence files need 0.2, the pack's or a font's. A font's `license` id is 0.2 too, but
+ * it never raises the stamp on its own: it is carried only in a pack that is 0.2 for another reason.
  */
-export function lowestSpecFor(fonts: any[]): string {
-  return fonts.some((f) => f.licenseFile !== undefined) ? SPEC_VERSION : '0.1.0-draft';
+export function lowestSpecFor(manifest: any): string {
+  return manifest.licenseFiles?.length || (manifest.fonts ?? []).some((f: any) => f.licenseFile !== undefined) ? SPEC_VERSION : '0.1.0-draft';
 }
 
 export function compile(source: PackSource, opts: CheckOptions): CompileResult {
@@ -123,7 +123,7 @@ function compileChecked(source: PackSource, opts: CheckOptions): CompileResult {
   for (const [k, v] of Object.entries<any>(m.slots ?? {})) slots[k] = Array.isArray(v) ? v.map((p: string) => asset(p)) : asset(v);
   const sounds: Record<string, Asset> = {};
   for (const [k, v] of Object.entries<any>(m.sounds ?? {})) sounds[k] = asset(v);
-  const needs = lowestSpecFor(m.fonts ?? []);
+  const needs = lowestSpecFor(m);
   const fonts = (m.fonts ?? []).map((f: any) => {
     const src = source.read(f.src);
     const files: Record<string, Asset> = {};
@@ -167,6 +167,7 @@ function compileChecked(source: PackSource, opts: CheckOptions): CompileResult {
     ...(Object.keys(sounds).length ? { sounds } : {}),
     ...(m.haptics ? { haptics: m.haptics } : {}),
     ...(fonts.length ? { fonts } : {}),
+    ...(m.licenseFiles?.length ? { licenseFiles: m.licenseFiles.map((p: string) => asset(p)) } : {}),
     ...(m.options ? { options: m.options } : {}),
     ...(m.layout ? { layout: m.layout } : {}),
     ...(model.actions ? { actions: model.actions.actions ?? [] } : {}),

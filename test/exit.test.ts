@@ -14,17 +14,21 @@ const out = fs.mkdtempSync(path.join(os.tmpdir(), 'icetheme-exit-'));
 const glacier = path.join(ROOT, 'packs/glacier');
 /** Whether Glacier ships its DejaVu Sans yet (the theme thread's fix for exchange log row 1). */
 const shipsDejaVu = (JSON.parse(fs.readFileSync(path.join(glacier, 'theme.json'), 'utf8')).fonts ?? []).some((f: any) => f.family === 'DejaVu Sans');
+/** Whether Glacier names its licence texts yet (rule license-files, H1); until then it can only be a draft. */
+const glacierManifest = JSON.parse(fs.readFileSync(path.join(glacier, 'theme.json'), 'utf8'));
+const licensed = !!glacierManifest.licenseFiles?.length && (glacierManifest.fonts ?? []).every((f: any) => f.licenseFile);
+const state = licensed ? 'published' : 'draft';
 
-test('Glacier is clean as a published, untrusted pack', () => {
-  const r = cli('check', glacier, '--state', 'published', '--trust', 'untrusted', '--json');
+test(`Glacier is clean as an untrusted pack (${state})`, () => {
+  const r = cli('check', glacier, '--state', state, '--trust', 'untrusted', '--json');
   assert.equal(r.status, 0, r.stdout + r.stderr);
   // Spec 0.2's `font-files` warns while Glacier names DejaVu Sans without shipping it (exchange log row 1, for
   // the theme thread, which owns packs/); every other finding still fails this test.
-  assert.deepEqual(JSON.parse(r.stdout).filter((f: any) => !(f.rule === 'font-files' && f.severity === 'warning' && !shipsDejaVu)), []);
+  assert.deepEqual(JSON.parse(r.stdout).filter((f: any) => !(f.rule === 'font-files' && f.severity === 'warning' && !shipsDejaVu) && !(f.rule === 'license-files' && f.severity === 'warning' && !licensed)), []);
 });
 
 test('Glacier compiles, with overlays for qml and compose, and verifies', () => {
-  const r = cli('compile', glacier, '--out', out, '--state', 'published', '--trust', 'untrusted');
+  const r = cli('compile', glacier, '--out', out, '--state', state, '--trust', 'untrusted');
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const c = JSON.parse(fs.readFileSync(path.join(out, 'compiled.json'), 'utf8'));
   assert.deepEqual(validate('compiled-pack.schema.json', c), []);

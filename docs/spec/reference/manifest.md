@@ -24,6 +24,7 @@ The manifest says who made a pack, what it targets, and where its other layers a
 | `tokens` | no | token-file paths | Merged in order when the pack has no resolver; default `tokens/base.tokens.json` |
 | `resolver` | no | path `*.resolver.json` | The pack's contexts ([contexts](contexts.md)) |
 | `slots`, `sounds`, `haptics`, `fonts` | no | | See [slots and sounds](slots-and-sounds.md). 0.2: a font may name `licenseFile`, its licence text (a `.txt` file under `assets/`), which the compiled pack carries and hashes |
+| `licenseFiles` | no | up to 16 | 0.2: the pack's own licence texts and notices, `.txt` files under `assets/`. The compiled pack carries and hashes them, and receivers show them with the pack's details. A licence that wants its text or a notice in every copy needs them (rule `license-files`) |
 | `options`, `layout`, `preferences` | no | | See [options and layout presets](options-and-layout.md) |
 | `actions` | no | path `*.actions.json` | See [scripted actions](scripted-actions.md) |
 | `extensions` | no | `{web, qml, compose, shaders}` | See [extensions](extensions.md) |

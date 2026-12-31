@@ -184,6 +184,7 @@ The plan's wording "base, receiver overlay, active contexts" is the same order: 
 - Extension CSS **MUST** be sanitized again on load with the policy's rules for the pack's trust level, and every SVG asset with the SVG rules; a file that fails is declined, never partly applied.
 - QML extensions load only from `built-in` packs; precompiled shaders (`.qsb`, never source) from `trusted` packs and above. Both load only on the QML receiver.
 - **0.2, text:** any string from a pack shown to a person (a pack's name, a preference label, a licence text) **MUST** be shown as plain text. In QML, `Text` defaults to `AutoText`, which renders rich text and can load remote images, so the receiver sets `textFormat: Text.PlainText`. On the web it uses `textContent`, never `innerHTML`.
+- **0.2, licences:** a receiver **MUST** make a pack's licence texts (`licenseFiles`, `fonts[].licenseFile`) readable from the pack's details, beside its name and author. It draws nothing else from them.
 - **0.2, fonts:** a pack's fonts **MUST** be registered under a name of the receiver's own making (namespaced per pack), so a pack can never replace a font the app relies on, such as its icon font.
 
 ### R8. Reserved commands
