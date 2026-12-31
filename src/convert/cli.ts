@@ -167,6 +167,19 @@ function writeFiles(dir: string, files: Map<string, string | Buffer>) {
   }
 }
 
+/** One of IceRom's built-in packs as a theme, under the id `icerom-<id>`. */
+export function iceRomBuiltIn(repo: string, ref: string, id: string): { theme: IceRomTheme; read: (rel: string) => Buffer } {
+  const dir = `themeable/packs/${id}`, theme = JSON.parse(gitShow(repo, ref, `${dir}/theme.json`).toString('utf8'));
+  return { theme: { ...theme, id: `icerom-${id}` }, read: (rel) => gitShow(repo, ref, `${dir}/${rel}`) };
+}
+export const BUILT_IN_CREDIT = "Drawn for IceRom's theme module (romm-themeable), which is part of a fork of RomM and under RomM's licence.\nThese files are unmodified.";
+/** Everything a conversion records about where a theme comes from. */
+export const iceRomSource = (repo: string, ref: string, builtIn?: string) => ({
+  app: builtIn ? `IceRom's built-in theme ${builtIn} (themeable/packs/${builtIn})` : 'RomM, as carried in IceRom (romm-themeable)',
+  repository: 'https://github.com/Stealthx3/romm-themeable (RomM upstream: https://github.com/rommapp/romm)',
+  ref: fullCommit(repo, ref), credit: builtIn ? BUILT_IN_CREDIT : STOCK_CREDIT,
+});
+
 export function main(argv: string[]): number {
   let parsed;
   try { parsed = parse(argv); } catch (e) { console.error((e as Error).message); return 2; }
@@ -189,25 +202,20 @@ export function main(argv: string[]): number {
   let theme: IceRomTheme, read: (rel: string) => Buffer;
   if (flags.pack) {
     if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(flags.pack)) { console.error('--pack must be a built-in pack id'); return 2; }
-    const dir = `themeable/packs/${flags.pack}`;
-    theme = JSON.parse(gitShow(repo, ref, `${dir}/theme.json`).toString('utf8'));
-    read = (rel) => gitShow(repo, ref, `${dir}/${rel}`);
+    ({ theme, read } = iceRomBuiltIn(repo, ref, flags.pack));
   } else { theme = STOCK_THEME; read = (rel) => gitShow(repo, ref, rel); }
   const r = convertIceRom(theme, stock, profile, read, {
     license: flags.license,
     ...(flags['license-file'] ? { licenseText: gitShow(repo, ref, flags['license-file']) } : {}),
-    source: {
-      app: flags.pack ? `IceRom's built-in pack ${flags.pack}` : 'RomM, as carried in IceRom (romm-themeable)',
-      repository: 'https://github.com/Stealthx3/romm-themeable (RomM upstream: https://github.com/rommapp/romm)',
-      ref: fullCommit(repo, ref),
-      ...(flags.pack ? {} : { credit: STOCK_CREDIT }),
-    },
+    source: iceRomSource(repo, ref, flags.pack),
   });
   for (const n of r.notes) console.log(`note    ${n}`);
+  for (const p of r.pending) console.log(`pending ${p.what}: ${p.value.slice(0, 80)} (${p.why})`);
   for (const p of r.problems) console.log(`problem ${p}`);
   writeFiles(flags.out, r.files);
+  if (flags.pack) writeFiles(flags.out, new Map([['preview/layout.svg', drawPreview(loadModel(directorySource(path.resolve(flags.out))))]]));
   if (flags.expected) {
-    fs.writeFileSync(flags.expected, `${JSON.stringify({ app: 'icerom', repository: 'romm-themeable', ref, theme: theme.id, targets: r.expected }, null, 2)}\n`);
+    fs.writeFileSync(flags.expected, `${JSON.stringify({ app: 'icerom', repository: 'romm-themeable', ref, theme: theme.id, ...(r.pending.length ? { pending: r.pending } : {}), ...(r.inputs ? { inputs: r.inputs } : {}), targets: r.expected }, null, 2)}\n`);
   }
   console.log(`converted ${theme.id}: ${r.files.size} files, ${r.expected.length} targets, ${r.problems.length} problem(s)`);
   return r.problems.length ? 1 : 0;

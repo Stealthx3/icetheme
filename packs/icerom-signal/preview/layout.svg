@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <title>Signal: layout preview</title>
+  <desc>The shelf layout with side navigation, 21 placeholder cards and the focus treatment (ring) on the first card, in the pack&apos;s default colours.</desc>
+  <rect width="640" height="360" fill="#0d1117"/>
+  <rect width="72" height="360" fill="#1b222c"/>
+  <g fill="#bfc4cc"><rect x="24" y="40" width="24" height="24" rx="6"/><rect x="24" y="88" width="24" height="24" rx="6"/><rect x="24" y="136" width="24" height="24" rx="6"/><rect x="24" y="184" width="24" height="24" rx="6"/></g>
+  <path d="M96 32 l10 -8 v16 z" fill="#bfc4cc"/>
+  <rect x="96" y="52" width="120" height="6" rx="3" fill="#a3a9b3"/>
+  <rect x="96" y="152" width="120" height="6" rx="3" fill="#a3a9b3"/>
+  <rect x="96" y="252" width="120" height="6" rx="3" fill="#a3a9b3"/>
+  <g fill="#151b24"><rect x="96" y="64" width="54" height="72" rx="14"/><rect x="164" y="64" width="54" height="72" rx="14"/><rect x="232" y="64" width="54" height="72" rx="14"/><rect x="300" y="64" width="54" height="72" rx="14"/><rect x="368" y="64" width="54" height="72" rx="14"/><rect x="436" y="64" width="54" height="72" rx="14"/><rect x="504" y="64" width="54" height="72" rx="14"/><rect x="96" y="164" width="54" height="72" rx="14"/><rect x="164" y="164" width="54" height="72" rx="14"/><rect x="232" y="164" width="54" height="72" rx="14"/><rect x="300" y="164" width="54" height="72" rx="14"/><rect x="368" y="164" width="54" height="72" rx="14"/><rect x="436" y="164" width="54" height="72" rx="14"/><rect x="504" y="164" width="54" height="72" rx="14"/><rect x="96" y="264" width="54" height="72" rx="14"/><rect x="164" y="264" width="54" height="72" rx="14"/><rect x="232" y="264" width="54" height="72" rx="14"/><rect x="300" y="264" width="54" height="72" rx="14"/><rect x="368" y="264" width="54" height="72" rx="14"/><rect x="436" y="264" width="54" height="72" rx="14"/><rect x="504" y="264" width="54" height="72" rx="14"/></g>
+  <rect x="91" y="59" width="64" height="82" rx="19" fill="none" stroke="#f0e442" stroke-width="3"/>
+</svg>
