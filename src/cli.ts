@@ -8,6 +8,7 @@ import { loadModel } from './model.ts';
 import { check, type CheckFinding } from './check/index.ts';
 import { compile } from './compile.ts';
 import { fitReport, verifyCompiled } from './fit.ts';
+import { validateProfile, profileCheck, readCatalog } from './profile.ts';
 import { drawPreview } from './preview.ts';
 import { generateTypes } from './typegen.ts';
 import { COMPILER, STATES, TRUST_LEVELS, type State, type Trust } from './spec.ts';
@@ -18,7 +19,8 @@ Usage:
   icetheme check   <pack> [--state draft|submitted|published|built-in] [--trust untrusted|trusted|built-in] [--json] [--no-audio]
   icetheme resolve <pack> [--variant <key>] [--receiver web|qml|compose]
   icetheme compile <pack> --out <dir> [--state …] [--trust …]
-  icetheme fit     <compiled.json> --receiver <declaration.json> [--profile <app-profile.json>] [--trust …] [--out <file>]
+  icetheme fit     <compiled.json> --receiver <declaration.json> [--profile <app-profile.json>] [--state …] [--trust …] [--out <file>]
+  icetheme profile-check <app-profile.json> [--catalog <names file>]
   icetheme verify  <compiled.json>
   icetheme preview <pack> [--out <file>] [--app <app>]
   icetheme types   --out <dir>
@@ -105,12 +107,24 @@ export function main(argv: string[]): number {
         if (typeof flags.receiver !== 'string') throw new Error('fit needs --receiver <declaration.json>');
         const read = (f: string) => JSON.parse(fs.readFileSync(f, 'utf8'));
         const compiledFile = args[0];
-        const fit = fitReport(read(compiledFile), read(flags.receiver), {
-          profile: typeof flags.profile === 'string' ? read(flags.profile) : undefined,
-          trust, assetsDir: path.dirname(compiledFile),
-        });
+        const profile = typeof flags.profile === 'string' ? read(flags.profile) : undefined;
+        if (profile) {
+          const bad = validateProfile(profile);
+          if (bad.length) { for (const b of bad) console.error(`error   schema         ${flags.profile}${b.path ? ` ${b.path}` : ''}: ${b.message}`); console.error('icetheme: the app profile is not valid; no fit report written'); return 2; }
+        }
+        const fit = fitReport(read(compiledFile), read(flags.receiver), { profile, trust, state, assetsDir: path.dirname(compiledFile) });
         if (typeof flags.out === 'string') writeJson(flags.out, fit); else process.stdout.write(`${JSON.stringify(fit, null, 2)}\n`);
-        return fit.outcome === 'refused' ? 1 : 0;
+        for (const f of (fit.findings ?? []) as CheckFinding[]) console.error(`${f.severity.padEnd(7)} ${f.rule.padEnd(14)} ${f.message}`);
+        return fit.outcome === 'refused' || (fit.findings ?? []).some((f: CheckFinding) => f.severity === 'error') ? 1 : 0;
+      }
+      case 'profile-check': {
+        need(1);
+        const profile = JSON.parse(fs.readFileSync(args[0], 'utf8'));
+        const catalog = typeof flags.catalog === 'string' ? readCatalog(fs.readFileSync(flags.catalog, 'utf8')) : null;
+        const problems = catalog ? profileCheck(profile, catalog) : validateProfile(profile);
+        for (const p of problems) console.log(`error   ${p.rule.padEnd(14)} ${p.path ? `${p.path}: ` : ''}${p.message}`);
+        console.log(problems.length ? `${problems.length} problem(s)` : `profile ${profile.app}@${profile.version} is valid${catalog ? ` and every target is in the catalog (${catalog.size} names)` : ''}`);
+        return problems.length ? 1 : 0;
       }
       case 'verify': {
         need(1);

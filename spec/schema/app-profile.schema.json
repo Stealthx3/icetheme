@@ -7,17 +7,19 @@
   "required": ["format", "spec", "app", "version", "receiver", "roles", "capabilities"],
   "properties": {
     "$schema": { "type": "string" },
+    "$comment": { "type": "string", "description": "A note for people reading the profile; ignored" },
     "format": { "const": "icetheme-app-profile" },
     "spec": { "type": "string" },
     "app": { "type": "string", "pattern": "^[a-z0-9-]+$" },
     "version": { "type": "string" },
     "receiver": { "enum": ["web", "qml", "compose"] },
     "targetPrefix": { "type": "string", "description": "For the web receiver: the CSS variable prefix, `--ice-`" },
+    "readsPrefix": { "type": "boolean", "default": false, "description": "Web only (spec 0.2): whether the app also reads every role under its `--ice-` name. When false, as for every IceSuite app today, a role with no targets is not drawn, and the fit report says so" },
     "roles": {
       "type": "object",
-      "description": "Shared role id to the app's targets: CSS variables, QML properties or Compose slots. An empty list means the app reads the role under its `--ice-` name only",
+      "description": "Shared role id to the app's targets: CSS variables, QML properties or Compose slots. An empty list means the app draws the role only through its `--ice-` name, which counts only when `readsPrefix` is true",
       "propertyNames": { "pattern": "^[a-z]+(\\.[a-z-]+)+$" },
-      "additionalProperties": { "type": "array", "items": { "type": "string" } }
+      "additionalProperties": { "type": "array", "items": { "$ref": "#/$defs/target" } }
     },
     "aliases": {
       "type": "object",
@@ -32,7 +34,7 @@
         "properties": {
           "path": { "type": "string", "pattern": "^app\\.[a-z-]+\\.[a-z0-9-]+(\\.[a-z0-9-]+)*$" },
           "type": { "$ref": "tokens.schema.json#/$defs/typeName" },
-          "targets": { "type": "array", "items": { "type": "string" } },
+          "targets": { "type": "array", "items": { "$ref": "#/$defs/target" } },
           "fallback": { "$ref": "#/$defs/fallback" },
           "meaning": { "type": "string" }
         },
@@ -45,7 +47,7 @@
       "items": {
         "type": "object", "required": ["target", "from"],
         "properties": {
-          "target": { "type": "string" },
+          "target": { "$ref": "#/$defs/target" },
           "from": { "$ref": "#/$defs/fallback" }
         },
         "additionalProperties": false
@@ -75,10 +77,105 @@
       "type": "object",
       "description": "Each capability family the app supports and its version",
       "additionalProperties": { "type": "integer", "minimum": 1 }
+    },
+    "contexts": {
+      "type": "object",
+      "description": "Spec 0.2. For each modifier (`scheme`, `preset`, `input`, `time`, `motion` or `app.<app>.<name>`), how the app picks the active context. A modifier left out is picked on a pack preferences page if the app has one, else stays at the pack's default; `motion` follows the system's reduced-motion setting either way (R6)",
+      "propertyNames": { "$ref": "#/$defs/modifierName" },
+      "additionalProperties": {
+        "type": "object", "required": ["source"],
+        "properties": {
+          "source": { "enum": ["app", "platform", "preference", "fixed"], "description": "`app`: the app's own switch (its light/dark setting, its input-mode detection); `platform`: a system setting the receiver reads; `preference`: a pack preferences page; `fixed`: always `value`" },
+          "platform": { "type": "string", "description": "For `platform`: which setting, such as `contrast` or `reduced-motion`. What each receiver can read is in the receiver standard" },
+          "value": { "type": "string", "description": "For `fixed`: the context always used" },
+          "values": {
+            "type": "object",
+            "description": "Web, for `app` and `platform`: how each context shows on the page. A pack context with no entry is never selected",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "condition": { "type": "string", "description": "A compound-selector fragment the app puts on its root element for this context, such as `.r-v2-dark`; it replaces `&` in `web.scopes`" },
+                "media": { "type": "string", "description": "A media query that selects this context, such as `(prefers-contrast: more)`; the block is wrapped in `@media`" }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "allOf": [
+          { "if": { "properties": { "source": { "const": "fixed" } } }, "then": { "required": ["value"] } },
+          { "if": { "properties": { "source": { "const": "platform" } } }, "then": { "required": ["platform"] } }
+        ],
+        "additionalProperties": false
+      }
+    },
+    "web": {
+      "type": "object",
+      "description": "Web only (spec 0.2): where the receiver writes its values",
+      "properties": {
+        "scopes": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Selector templates for the receiver's blocks. `&` marks where the active contexts' conditions go; `{name}` becomes the active context of modifier `name` (`.v-theme--{scheme}` → `.v-theme--dark`). Each template has at least one of the two. Default `[\":root&\"]`" }
+      },
+      "additionalProperties": false
+    },
+    "pins": {
+      "type": "array",
+      "description": "Spec 0.2. Parts of the app that always use one context, whatever the active one, such as a sign-in screen that is always dark",
+      "items": {
+        "type": "object", "required": ["contexts", "why"],
+        "properties": {
+          "screen": { "type": "string", "description": "A screen id from `screens`" },
+          "selector": { "type": "string", "description": "Web: the element the pin covers; the receiver writes the pinned variant's values under it" },
+          "targets": { "type": "array", "items": { "type": "string" }, "description": "Only these targets are pinned (default: every target)" },
+          "contexts": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Modifier → the context used, such as `{\"scheme\": \"dark\"}`" },
+          "why": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "keepAppValues": {
+      "type": "object",
+      "description": "Spec 0.2. Targets the app itself varies by a modifier, such as IceRom's focus-ring width by input mode. The receiver writes them only when the pack varies that modifier too; otherwise the app keeps its own values",
+      "propertyNames": { "$ref": "#/$defs/modifierName" },
+      "additionalProperties": { "type": "array", "items": { "type": "string" } }
+    },
+    "fixedPairs": {
+      "type": "array",
+      "description": "Spec 0.2. Places where a role is drawn against one of the app's own fixed colours, such as text on a bar the pack can't reach, or the accent under hard-coded white text. Rule `contrast-app` checks each in every variant",
+      "items": {
+        "type": "object", "required": ["role", "against", "where"],
+        "properties": {
+          "role": { "type": "string", "pattern": "^[a-z]+(\\.[a-z-]+)+$", "description": "A shared colour role" },
+          "against": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$", "description": "The app's fixed colour, opaque sRGB" },
+          "min": { "type": "number", "minimum": 1, "maximum": 21, "default": 4.5, "description": "The contrast the pair needs: 4.5 for text; 3 for large text, focus indicators and other non-text parts" },
+          "where": { "type": "string", "description": "Where the pair is drawn, in words" },
+          "when": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Only in variants with these contexts, such as `{\"scheme\": \"light\"}`" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "partial": {
+      "type": "array",
+      "description": "Spec 0.2. Parts of the app a pack reaches only partly, such as an IceFin Player theme whose screens keep their own palette until converted. The fit report marks each `adapted` with `how: partial`",
+      "items": {
+        "type": "object", "required": ["where", "why"],
+        "properties": { "where": { "type": "string", "description": "A screen, region or layout preset id, or words" }, "why": { "type": "string" } },
+        "additionalProperties": false
+      }
     }
   },
   "additionalProperties": false,
   "$defs": {
+    "target": {
+      "description": "Where the app reads a value: a name (a CSS variable, a QML property, a Compose slot) or, from spec 0.2, an object that also says which part of a composite token it takes and how a colour is written",
+      "oneOf": [
+        { "type": "string", "minLength": 1 },
+        { "type": "object", "required": ["name"], "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "part": { "enum": ["fontFamily", "fontSize", "fontWeight", "lineHeight", "letterSpacing", "color", "offsetX", "offsetY", "blur", "spread", "duration", "delay", "timingFunction"], "description": "One part of a `typography`, `shadow` or `transition` token; the token's type must have it" },
+          "format": { "enum": ["value", "rgb-channels", "rgb-channels-comma"], "default": "value", "description": "How a colour is written: `value` (the receiver's usual form), `rgb-channels` (`R G B`, 0–255) or `rgb-channels-comma` (`R,G,B`). Alpha is dropped. Only for colours" }
+        }, "additionalProperties": false }
+      ]
+    },
+    "modifierName": { "type": "string", "pattern": "^([a-z]+|app\\.[a-z0-9-]+\\.[a-z0-9-]+)$" },
     "fallback": {
       "oneOf": [
         { "type": "object", "required": ["role"], "properties": { "role": { "type": "string" } }, "additionalProperties": false },

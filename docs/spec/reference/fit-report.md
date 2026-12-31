@@ -1,6 +1,6 @@
 # Fit report
 
-_Spec 0.1 draft · reference · status: started_
+_Spec 0.2 draft · reference · status: started_
 
 **Defined by:** [`spec/schema/fit-report.schema.json`](../../../spec/schema/fit-report.schema.json) · **Example:** [`spec/examples/fit-report.full-on-icebreaker.json`](../../../spec/examples/fit-report.full-on-icebreaker.json) · **Guide:** [Fit report](../guide.md#fit-report) · plan §4.6
 
@@ -21,14 +21,22 @@ Before a pack is applied, a **fit report** says what will happen to each part of
 | `summary` | Counts of applied, adapted, declined |
 | `items` | One per part: `kind`, `id`, `status`, `how` (adapted), `why` (adapted, declined), `family`, `rule` |
 | `refusals` | Findings `{rule, severity, message, path?, fix?}`; at least one when `outcome` is `refused` |
+| `findings` | 0.2: findings that don't refuse the pack, such as rule `contrast-app` on the profile's fixed pairs; severities follow the pack's state |
 | `preview` | The layout preview shown beside the report |
 
-`kind` is one of `role-group`, `token`, `app-namespace`, `slot`, `sound`, `font`, `option`, `layout`, `animation`, `effect`, `action`, `extension`, `preference`, `capability`.
+`kind` is one of `role-group`, `token`, `app-namespace`, `slot`, `sound`, `font`, `option`, `layout`, `animation`, `effect`, `action`, `extension`, `preference`, `capability`, and from 0.2 `context` and `region`.
+
+## Against an app profile (0.2)
+
+- **Role groups.** A group is `applied` when the app draws every role in it, `adapted` when it draws only some (`how` names the roles drawn, `why` the ones it doesn't), and `declined` when it draws none. A role is drawn when the profile gives it a target, or on the web when `readsPrefix` is true. On a receiver that draws in sRGB, wide-gamut colours also make a group `adapted`.
+- **Contexts.** Each modifier the pack uses gets a `context` item. It is `applied` when the app selects it (its own switch, a platform setting or a preferences page) and `adapted` when it is fixed, can never be picked, or some contexts are never selected (`why` names them).
+- **Regions.** Each `partial` entry in the profile is a `region` item, `adapted` with `how: partial`.
+- **Findings.** The profile's fixed pairs are checked with rule `contrast-app`, and any finding makes the outcome `needs-review`. `icetheme fit` exits 1 when a finding is an error at the pack's `--state`.
 
 ## Outcomes
 
 - **`clean`:** everything applied. **An app may confirm a pack for the user only when the outcome is `clean`.**
-- **`needs-review`:** something was adapted or declined. The user sees the report beside the layout preview and decides; at build time the administrator does.
+- **`needs-review`:** something was adapted or declined, or a check against the profile found something. The user sees the report beside the layout preview and decides; at build time the administrator does.
 - **`refused`:** the pack is not applied at all (receiver rule R2 or R9): wrong spec version, a hash mismatch, an invalid document or a failed apply.
 
 ## Checker rules
@@ -42,7 +50,7 @@ Each conformance case holds the expected fit report per receiver; the harness co
 ## Open
 
 - How the report is shown is each app's; a shared web component may come with the web receiver.
-- Whether items for role groups should list the individual roles adapted (for example colours clamped to sRGB on a receiver without wide gamut).
+- A run-time fit report from each receiver (Phase 4) follows the same items.
 
 ---
 

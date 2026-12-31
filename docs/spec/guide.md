@@ -161,7 +161,12 @@ Reference: [compiled pack](reference/compiled-pack.md).
 
 ## Fit report
 
-**For pack creators.** The fit report tells you, per app, what will be applied, adapted or declined. Aim for `clean` in the apps you target; `icetheme fit` writes one per receiver and app profile, and `icetheme check` lists every rule's findings.
+**For pack creators.** The fit report tells you, per app, what will be applied, adapted or declined. Aim for `clean` in the apps you target. `icetheme fit` writes one per receiver and app profile, and `icetheme check` lists every rule's findings. With a profile, the report also says:
+
+- which roles the app really draws;
+- how the app picks each of your contexts: your light scheme, say, is used only if the app has a light mode;
+- where your colours reach only partly;
+- whether any role fails against a colour the app keeps fixed, as `findings`. Run `icetheme fit --state submitted` before you submit: those findings are errors then.
 
 **For receiver authors.** Write a report before applying anything. Put every part you can't use in it with a reason. Confirm a pack without asking only when the outcome is `clean`.
 
@@ -171,7 +176,21 @@ Reference: [fit report](reference/fit-report.md).
 
 **For pack creators.** You don't write profiles; apps do. A profile tells you which roles, slots, options and presets an app shows.
 
-**For receiver authors and app teams.** Describe your app as data: map each role to your variables, list your app tokens with fallbacks, derive what you need (palettes, scales) from roles, and list your slots, sounds, options, presets, screens and regions. If data can't express something, ask for a receiver feature rather than writing profile code.
+**For receiver authors and app teams.** Describe your app as data:
+
+- map each role to your variables, taking one part of a composite (`{"name": "--size-md", "part": "fontSize"}`) or writing a colour as channels (`{"name": "--accent-rgb", "format": "rgb-channels"}`) where your app needs it;
+- list your app tokens with fallbacks, and derive what you need (palettes, scales) from roles;
+- list your slots, sounds, options, presets, screens and regions.
+
+Then say what the receiver can't guess:
+
+- `contexts`: how you pick light or dark, contrast and input mode (your own switch, a system setting, fixed);
+- `pins`: screens that always stay one way;
+- `keepAppValues`: values you vary yourself;
+- `fixedPairs`: places your own fixed colours meet a pack's;
+- `partial`: places a pack only partly reaches.
+
+Run `icetheme profile-check your-profile.json --catalog your-names.txt` in your CI, so a renamed variable fails the build instead of silently dropping a colour. If data can't express something, ask for a receiver feature rather than writing profile code.
 
 Reference: [app profiles](reference/app-profiles.md).
 

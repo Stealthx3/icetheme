@@ -1,6 +1,6 @@
 # The `icetheme` compiler
 
-_Phase 2 · status: compiler gate pending_
+_Phase 2, extended for spec 0.2 in Phase 4 · status: compiler gate approved 18 Dec_
 
 The compiler turns a pack source (a folder or a `.icetheme` zip) into one **compiled pack**: every reference, fallback, derivation and context resolved, one token map per variant, one overlay per receiver, every asset bound by its own SHA-256, and the document hashed over its RFC 8785 canonical JSON. Receivers load compiled packs only (receiver rule R1). The checker runs first, with the policy's rule ids; errors stop compilation and warnings are printed. The compiled pack depends only on the pack's bytes and the compiler's version.
 
@@ -26,7 +26,8 @@ The tests need no services and run on the host. `scripts/make-sample-assets.mjs`
 | `check <pack> [--state draft\|submitted\|published\|built-in] [--trust untrusted\|trusted\|built-in] [--json] [--no-audio]` | Runs every checker rule; severities follow the state (default `draft`) |
 | `resolve <pack> [--variant <key>] [--receiver web\|qml\|compose]` | Prints one variant's resolved tokens with a receiver's overlay applied |
 | `compile <pack> --out <dir> [--state …] [--trust …]` | Checks, then writes `compiled.json` and the assets it binds (fonts converted per receiver) |
-| `fit <compiled.json> --receiver <declaration.json> [--profile <app-profile.json>] [--trust …] [--out <file>]` | Writes the build-time fit report for one receiver and, optionally, one app |
+| `fit <compiled.json> --receiver <declaration.json> [--profile <app-profile.json>] [--state …] [--trust …] [--out <file>]` | Writes the build-time fit report for one receiver and, optionally, one app. The profile must be valid (exit 2 if not). Its fixed pairs are checked with rule `contrast-app` at `--state`, and an error exits 1 |
+| `profile-check <app-profile.json> [--catalog <names>]` | Validates an app profile beyond its schema and, with a catalog of the app's own names (JSON or one per line), checks every target exists |
 | `verify <compiled.json>` | Checks the schema, spec version, hash and every asset's hash (rule `integrity`) |
 | `preview <pack> [--out <file>] [--app <app>]` | Draws a first layout preview from the layout preset, options and default colours |
 | `types --out <dir>` | Writes Kotlin and C++ types from the spec's data (committed under `generated/`) |

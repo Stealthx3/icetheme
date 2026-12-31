@@ -62,3 +62,16 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
 - **2026-12-24** · decision · **The loop.** Discoveries go in `docs/exchange/LOG.md`, one numbered row each, appended by the thread that makes them on its own branch. Each is a receiver fault (fixed), a format gap (the format is extended) or an app limit (goes in that app's profile and to the coordinating session). Nothing is added that only makes one theme work. Every change gets a conformance test that fails without it first, every converted theme is checked again after each change, and the changes from one theme are batched into one numbered handover. Additions go ahead on the receiver thread's recommendation; anything that breaks a converted theme or the approved format is parked for the owner. Improvements that aren't defects go in `docs/REFINEMENTS.md` — _why:_ owner's brief, 24–25 Dec
 - **2026-12-31** · action · Row 64 recorded as decided and `main` (f5b562f, the spike included) pushed to `https://github.com/Stealthx3/icetheme` by the coordinating session after a clean PII scan of files, history and screenshots. From now on work goes up as branches and pull requests to the coordinating session, which reviews and merges; no pushes to `main`, tags, releases, publishing or branch deletions from here — _why:_ the owner's "Proceed with icetheme" (31 Dec), relayed by the coordinating session
 - **2026-12-31** · decision · GitHub CI runs the compiler, spec and conformance tests, with every action pinned by its full commit SHA, as its own small pull request. devkit is pinned at 1.3.2 in `.icesuite.json`, and the PII Redaction Standard's copy moves to v1.2. The PII history scan's one hit, the section number `3.2.2.3` in 492a5ab, is a false positive and gets an allowance — _why:_ the coordinating session's brief, 31 Dec
+- **2026-12-31** · decision · Spec 0.2 lands in parts on `feat/receivers`. Part 1 covers app profiles and fit reports:
+  - target objects `{name, part, format}` with formats `value`, `rgb-channels` and `rgb-channels-comma`;
+  - `readsPrefix`, false by default, so a role with no target counts as not drawn;
+  - `contexts` per modifier, with source `app`, `platform`, `preference` or `fixed`, web `values` (`condition` or `media`) and `web.scopes` templates using `&` and `{modifier}`;
+  - `pins`, `keepAppValues`, `fixedPairs` (min 4.5 by default) and `partial`;
+  - fit-report kinds `context` and `region`, plus a `findings` array;
+  - checker rule `contrast-app`, run by `icetheme fit` because it needs a profile;
+  - `icetheme profile-check` with JSON or plain-text catalogs;
+  - `fit` refusing an invalid profile with exit status 2;
+  - `$comment` allowed in profiles;
+  - the IceRom example rewritten and checked against IceRom 5.4.1's names (`test/fixtures/catalog.icerom.txt`, which adds the cover and Vuetify variables its compiler writes).
+
+  Every addition is optional, so 0.1 profiles stay valid. The spec version string stays `0.1.0-draft` until the compiled pack or the receiver standard changes in a later part, so existing packs need no edit — _by claude_, veto open

@@ -5,6 +5,13 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
 ## [Unreleased]
 
 ### Added
+- Spec 0.2, part 1: app profiles and fit reports (spike gaps G1, G3, G4, G5, G6, G7, G8, G15).
+  - **App profiles:** target objects with `part` and a colour `format`; `readsPrefix`; `contexts` with web `values` and `web.scopes`; `pins`; `keepAppValues`; `fixedPairs`; `partial`.
+  - **Fit reports:** per-role coverage, `context` and `region` items, and `findings`.
+  - **Rule `contrast-app`.**
+  - **Commands:** `icetheme fit` validates the profile and takes `--state`; new `icetheme profile-check`.
+  - **Example profile:** rewritten for IceRom 5.4.1 and checked against its names.
+- The Phase 3 spike (`spike/`), the Phase 0 baselines and the gap list; GitHub CI.
 - The `icetheme` compiler (Phase 2): pack folders and `.icetheme` archives, DTCG token resolution with the shared roles' fallbacks and derivations, resolver variants and per-receiver overlays, compiled packs hashed over RFC 8785 canonical JSON, the policy checker with rule ids (new: `variants`, `integrity`), EBU R 128 loudness, WOFF2 font conversion, fit reports, `verify`, the layout preview generator, Kotlin and C++ types (`generated/`), and `npm test` / `npm run exit-test`.
 - The Glacier pack (`packs/glacier/`), eight more hostile samples, two compiled-pack fixtures, and sounds and a CC0 test font in the full sample.
 - The IceTheme 1.0 plan (2nd edition), decision log, vendored standards and the Phase 0 inventory.

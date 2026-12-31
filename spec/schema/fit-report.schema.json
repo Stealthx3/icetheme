@@ -41,7 +41,7 @@
       "items": {
         "type": "object", "required": ["kind", "id", "status"],
         "properties": {
-          "kind": { "enum": ["role-group", "token", "app-namespace", "slot", "sound", "font", "option", "layout", "animation", "effect", "action", "extension", "preference", "capability"] },
+          "kind": { "enum": ["role-group", "token", "app-namespace", "slot", "sound", "font", "option", "layout", "animation", "effect", "action", "extension", "preference", "capability", "context", "region"] },
           "id": { "type": "string" },
           "status": { "enum": ["applied", "adapted", "declined"] },
           "how": { "type": "string", "description": "For `adapted`: what the receiver did instead" },
@@ -57,6 +57,7 @@
       }
     },
     "refusals": { "type": "array", "items": { "$ref": "#/$defs/finding" } },
+    "findings": { "type": "array", "description": "Checks run against the app's profile that don't refuse the pack, such as rule `contrast-app` on its fixed pairs. Any finding makes the outcome `needs-review`; severities follow the pack's state", "items": { "$ref": "#/$defs/finding" } },
     "preview": { "type": "string", "description": "The preview the user sees beside the report" }
   },
   "allOf": [

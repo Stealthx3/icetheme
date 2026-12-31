@@ -75,7 +75,15 @@ if (fs.existsSync(exDir)) for (const f of fs.readdirSync(exDir)) {
   const schema = { 'icetheme-compiled': 'compiled-pack.schema.json', 'icetheme-fit-report': 'fit-report.schema.json', 'icetheme-app-profile': 'app-profile.schema.json', 'icetheme-receiver': 'receiver.schema.json' }[data.format];
   if (!schema) { fail(`spec/examples/${f}: unknown format`); continue; }
   check(schema, data, `spec/examples/${f}`);
-  if (data.format === 'icetheme-app-profile') for (const id of Object.keys(data.roles)) if (!roleIds.has(id)) fail(`spec/examples/${f}: unknown role ${id}`);
+  if (data.format === 'icetheme-app-profile') {
+    for (const id of Object.keys(data.roles)) if (!roleIds.has(id)) fail(`spec/examples/${f}: unknown role ${id}`);
+    // The profile's own checks, and every target against the app's catalog when the fixtures have one (G3).
+    const { validateProfile, profileCheck, readCatalog } = await import('../dist/src/profile.js');
+    const cat = path.join(ROOT, 'test/fixtures', `catalog.${data.app}.txt`);
+    const problems = fs.existsSync(cat) ? profileCheck(data, readCatalog(fs.readFileSync(cat, 'utf8'))) : validateProfile(data);
+    for (const p of problems) fail(`spec/examples/${f}: ${p.path ?? ''} ${p.message}`);
+    if (!problems.length) ok(`spec/examples/${f}: profile-check${fs.existsSync(cat) ? ` against test/fixtures/catalog.${data.app}.txt` : ''}`);
+  }
   // Declared capabilities (receiver standard §3): known families, at versions the registry has.
   const declared = data.format === 'icetheme-receiver' || data.format === 'icetheme-app-profile' ? data.capabilities
     : data.format === 'icetheme-fit-report' ? data.receiver.capabilities || {} : data.coverage.families;
