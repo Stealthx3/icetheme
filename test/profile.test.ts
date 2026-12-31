@@ -240,3 +240,59 @@ test('G3: profile-check names every target the catalog lacks, aliases included; 
   assert.deepEqual([...readCatalog('{"tokens": [{"name": "c"}], "targets": ["d"]}')].sort(), ['c', 'd']);
   assert.equal(quiet(() => main(['profile-check', path.join(ROOT, 'spec/examples/app-profile.icerom.json'), '--catalog', path.join(ROOT, 'test/fixtures/catalog.icerom.txt')])), 0);
 });
+
+// ---------- second review of #3 ----------
+
+test('review 2, fix 1: a fixed context is the only one the app shows; the pack default is not added', () => {
+  const p = example(); // white on the accent, fixed on top, min 3
+  const light = { ...p, contexts: { ...p.contexts, scheme: { source: 'fixed', value: 'light' } } };
+  const keys = fixedPairFindings(glacier, 'web', light, 'submitted').map((f) => /variant (\S+);/.exec(f.message)![1]);
+  assert.ok(!keys.includes('default') && !keys.includes('preset=high-contrast'), 'no dark variant for an app fixed at light');
+  const ctx = fitReport(glacier, web, { profile: light, trust: 'untrusted' }).items.find((i: any) => i.kind === 'context' && i.id === 'scheme');
+  assert.deepEqual([ctx.status, ctx.how], ['adapted', 'always light']);
+  const dark = { ...p, contexts: { ...p.contexts, scheme: { source: 'fixed', value: 'dark' } } };
+  assert.ok(fixedPairFindings(glacier, 'web', dark, 'submitted').some((f) => /variant default;/.test(f.message)));
+  assert.ok(!fixedPairFindings(glacier, 'web', dark, 'submitted').some((f) => /variant scheme=light/.test(f.message)));
+});
+
+test('review 2, fix 2: a role reached only through an alias is drawn', () => {
+  const p = { ...example(), aliases: { '--r-color-brand-accent': '--ice-color-accent-subtle' } };
+  const accent = fitReport(glacier, web, { profile: p, trust: 'untrusted' }).items.find((i: any) => i.id === 'accent');
+  assert.equal(accent.status, 'applied');
+});
+
+test('review 2, ruling 10: a part taken from a shadow list says "first of N layers"', () => {
+  const two = changed(glacier, (d) => { const l = d.variants.default['shadow.low'].value; d.variants.default['shadow.low'].value = [l, l]; });
+  const p = minimalProfile({ roles: { 'shadow.low': [{ name: 'cs.shadowColor', part: 'color' }] }, capabilities: { color: 1, elevation: 1 } });
+  const el = fitReport(two, compose, { profile: p, trust: 'untrusted' }).items.find((i: any) => i.id === 'elevation');
+  assert.equal(el.status, 'adapted');
+  assert.match(el.how, /first of 2 layers of shadow.low/);
+});
+
+test('review 2, addition b: alpha in `against` is refused with a clear message', () => {
+  const p = example();
+  assert.match(msgs({ ...p, fixedPairs: [{ ...p.fixedPairs[0], against: '#ffffffcc' }] }), /alpha isn't supported in `against`/);
+});
+
+test('review 2, strings: balanced brackets and quotes; comma-free media queries; media lists', () => {
+  const p = example();
+  assert.match(msgs({ ...p, web: { scopes: [':root[a&'] } }), /unbalanced brackets or quotes/);
+  assert.match(msgs({ ...p, pins: [{ ...p.pins[0], selector: '.a[data-x="y]' }] }), /unbalanced brackets or quotes/);
+  const comma = structuredClone(p); comma.contexts.preset.values['high-contrast'].media = '(prefers-contrast: more), (forced-colors: active)';
+  assert.ok(validateProfile(comma).some((e) => e.rule === 'schema'));
+  assert.deepEqual(validateProfile(p), []); // the example's list form
+});
+
+test('review 2, nits: shared media can\'t tell contexts apart; placeholders need values; no part on a derivation', () => {
+  const p = example();
+  const shared = { ...p, web: { scopes: [':root[data-ice-pack] .v-{scheme}', ':root[data-ice-pack] .x'] }, contexts: { scheme: { source: 'app', values: { dark: { condition: '.d', media: '(prefers-color-scheme: dark)' }, light: { condition: '.l', media: '(prefers-color-scheme: dark)' } } } } };
+  assert.match(msgs(shared), /scope :root\[data-ice-pack\] \.x can't tell scheme's contexts apart/);
+  assert.match(msgs({ ...p, web: { scopes: [':root&', '.t--{time}'] } }), /uses \{time\}, but contexts.time lists no values/);
+  assert.match(msgs({ ...p, derive: [{ target: { name: '--r-color-brand-primary-pressed', part: 'fontSize' }, from: p.derive[0].from }] }), /part on a derived value/);
+});
+
+test('review 2, nit: a platform setting selects only the contexts it stands for', () => {
+  const oled = changed(glacier, (d) => { d.modifiers.preset.contexts.push('oled'); d.variants['preset=oled'] = d.variants['preset=high-contrast']; });
+  const sel = selectableContexts(oled, minimalProfile({ contexts: { preset: { source: 'platform', platform: 'contrast' } } }), 'compose');
+  assert.deepEqual(sel.preset.sort(), ['default', 'high-contrast']);
+});

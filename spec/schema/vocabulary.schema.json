@@ -20,19 +20,20 @@
       "type": "array",
       "description": "Spec 0.2: the system settings an app profile may name as a `platform` context source, with what each receiver can read, recorded from each platform's own documentation (receiver standard §5). One source for profile validation, fit reports and the receiver standard's table",
       "items": {
-        "type": "object", "required": ["id", "modifier", "meaning", "checked", "receivers"],
+        "type": "object", "required": ["id", "modifier", "selects", "meaning", "checked", "receivers"],
         "properties": {
           "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
           "modifier": { "type": "string" },
+          "selects": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "The contexts of `modifier` this setting can select (contrast: `high-contrast`); others stay at the pack's default" },
           "meaning": { "type": "string" },
           "checked": { "type": "string", "format": "date" },
           "receivers": {
-            "type": "object", "required": ["web", "qml", "compose"],
+            "type": "object", "required": ["web", "qml", "compose"], "description": "Per receiver; `qml-webengine` is the web receiver inside the QML receiver's WebEngine views",
             "additionalProperties": {
               "type": "object", "required": ["reads"],
               "properties": {
-                "reads": { "enum": ["yes", "conditional", "no", "unchecked"], "description": "`yes`: documented and readable; `conditional`: only where `when` says; `no`: documented as not readable; `unchecked`: not yet checked, so treated as not readable" },
-                "how": { "type": "string" }, "when": { "type": "string" }, "source": { "type": "string", "format": "uri" }
+                "reads": { "enum": ["yes", "conditional", "no", "undocumented", "unchecked"], "description": "`yes`: documented and readable; `conditional`: only where `when` says; `no`: documented as not readable; `undocumented`: the platform's documentation doesn't say, so treated as not readable; `unchecked`: not yet checked, likewise" },
+                "how": { "type": "string" }, "when": { "type": "string" }, "sources": { "type": "array", "items": { "type": "string", "format": "uri" }, "description": "The platform's own pages (and, for browsers, the compatibility tables) the record rests on" }
               },
               "additionalProperties": false
             }

@@ -93,5 +93,24 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
   - kept values count in role coverage;
   - a pack preference whose modifier the app picks itself follows that context instead of being declined.
 
-  The example's login pin gets the selector `.r-v2-auth` (IceRom's sign-in layout root, `frontend/src/v2/layouts/AuthLayout.vue`), and it gains an `input` context with its focus-ring width kept. Profiles that write a target twice, which 0.1 allowed, are now invalid: that is the one breaking change against 0.1 — _why:_ the coordinating session's review of #3, 31 Dec
+  The example's login pin gets the selector `.r-v2-auth` (IceRom's sign-in layout root, `frontend/src/v2/layouts/AuthLayout.vue`), and it gains an `input` context with its focus-ring width kept. Profiles that write a target twice, which 0.1 allowed, are now invalid (the full list of 0.1 breaks is in the second review's entry below) — _why:_ the coordinating session's review of #3, 31 Dec
 - **2026-12-31** · decision · **One fresh branch from `main` per pull request** for both threads, squash-merged by the coordinating session. This adjusts the owner's 24 Dec wording, which named the long-lived branches `feat/receivers` and `feat/themes`. The plan, the usage plan and the exchange log now say "a fresh branch from main per PR"; the owner's entry above keeps the owner's words — _why:_ the coordinating session's adjustment, 31 Dec; owner's veto open
+- **2026-12-31** · approval · The owner approved both CLAUDE.md lines: the two IceTheme threads as the exception to one session per repository, and "Public at `Stealthx3/icetheme`: one fresh branch from `main` per pull request…". Approved in the coordinating session ("Yes, both claude.md changes."), which made the edit as #6 (f5ff467) — owner
+- **2026-12-31** · decision · Second review of #3:
+  - **Fixed contexts:** a `fixed` context selects only its value; the pack's default is no longer added.
+  - **Aliases:** a role reached only through an alias counts as drawn.
+  - **Shadow lists:** a target taking one part of a shadow list reports "first of N layers".
+  - **`against`:** alpha is refused with a clear message.
+  - **Strings:** scopes and pin selectors need balanced brackets and quotes. Media queries are comma-free, and a list of queries stands for OR, with each modifier's media nested.
+  - **Scopes:** may be `{template, for}`, following only some modifiers. IceRom's Vuetify scope follows `scheme` and `preset` with no `&`, since RomM's v1 interface has no `.r-v2-dark` class.
+  - **Write order and specificity** for the web: the default block, then variants from fewer non-default contexts to more (ties in the pack's modifier order), then pins. Every variant selector is at least as specific as the default block's selector from the same scope. `src/webplan.ts` plans it and the tests check it.
+  - **Platform list:**
+    - entries gain `selects` (the contexts a setting can choose) and cited `sources`;
+    - the Qt accessor is `QStyleHints::accessibility()`;
+    - Qt's Linux source is no longer claimed, since Qt doesn't document it;
+    - Qt 6.12's `motionPreference` makes reduced motion conditional for QML;
+    - Qt WebEngine gets its own `undocumented` entry.
+  - **Resolver contexts** share the compiled pack's pattern.
+  - **Breaking against 0.1, the full list:** a target written twice; target names outside the pattern; `aliases` on QML or Compose; aliases to non-role names; unknown roles in `derive` or `fallback`.
+
+  — _why:_ the coordinating session's second review, 31 Dec; additions a–c are the coordinating session's calls, owner's veto open

@@ -73,8 +73,13 @@ export function selectableContexts(doc: any, profile: any, receiver: string): Re
     else if (c.source === 'fixed') sel = [all.includes(c.value) ? c.value : def.default];
     else if (c.source === 'preference') sel = pages ? all : [def.default];
     else if (c.source === 'platform' && !['yes', 'conditional'].includes(platformReads(c.platform, receiver))) sel = [def.default];
-    else sel = c.values ? all.filter((x) => x in c.values) : receiver === 'web' ? [] : all;
-    out[m] = [...new Set([def.default, ...sel])];
+    else {
+      // a platform setting selects only the contexts it stands for (contrast: high-contrast), whatever else the pack has
+      const selects: string[] | null = c.source === 'platform' ? PLATFORM_SETTINGS.find((x) => x.id === c.platform)?.selects ?? [] : null;
+      sel = (c.values ? all.filter((x) => x in c.values) : receiver === 'web' ? [] : all).filter((x) => !selects || selects.includes(x));
+    }
+    // A fixed context is the only one the app ever shows; otherwise the default block (R4.1) is always there too.
+    out[m] = c?.source === 'fixed' ? sel : [...new Set([def.default, ...sel])];
   }
   return out;
 }
@@ -161,7 +166,10 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
     // Targets the app keeps for a modifier the pack doesn't vary are the app's own, not the pack's (ruling 6).
     const kept = new Set<string>(Object.entries<string[]>(profile?.keepAppValues ?? {}).filter(([m]) => !(m in (doc.modifiers ?? {}))).flatMap(([, l]) => l));
     const targetName = (t: any) => (typeof t === 'string' ? t : t.name);
-    const drawn = (id: string) => !profile || (profile.readsPrefix && rid === 'web') || (profile.roles?.[id] ?? []).some((t: any) => !kept.has(targetName(t)));
+    // A role is also drawn when an alias points at its --ice- name.
+    const prefix = profile?.targetPrefix ?? '--ice-';
+    const aliased = new Set(Object.values<string>(profile?.aliases ?? {}).map((to) => roles.roles.find((r) => `${prefix}${r.id.replace(/\./g, '-')}` === to)?.id).filter(Boolean));
+    const drawn = (id: string) => !profile || (profile.readsPrefix && rid === 'web') || aliased.has(id) || (profile.roles?.[id] ?? []).some((t: any) => !kept.has(targetName(t)));
     for (const g of groups) push('role-group', g, GROUP_FAMILY[g], () => {
       const inGroup = roles.roles.filter((r) => r.group === g);
       const missing = inGroup.filter((r) => !drawn(r.id)).map((r) => r.id);
@@ -175,6 +183,13 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
       }
       const wide = inGroup.filter((r) => base[r.id]?.type === 'color' && base[r.id].value?.colorSpace && base[r.id].value.colorSpace !== 'srgb');
       if (rid !== 'web' && wide.length) { hows.push(`${wide.map((r) => r.id).join(', ')} converted to sRGB`); whys.push(`the ${rid} receiver draws in sRGB`); }
+      // ruling 10: a target taking one part of a shadow gets the first layer of a list
+      for (const r of inGroup) {
+        const v = base[r.id]?.value;
+        if (base[r.id]?.type !== 'shadow' || !Array.isArray(v) || v.length === 1 || !(profile?.roles?.[r.id] ?? []).some((t: any) => typeof t === 'object' && t.part)) continue;
+        hows.push(v.length ? `first of ${v.length} layers of ${r.id}` : `${r.id} left unset (no layers)`);
+        whys.push(`${app} takes one part of ${r.id}, a list of ${v.length} shadow layers`);
+      }
       return hows.length ? { kind: 'role-group', id: g, status: 'adapted', how: hows.join('; '), why: whys.join('; '), family: GROUP_FAMILY[g] } : null;
     });
     // contexts: how the app picks each of the pack's modifiers (G4, G5)

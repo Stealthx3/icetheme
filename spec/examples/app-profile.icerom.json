@@ -56,10 +56,10 @@
   ],
   "contexts": {
     "scheme": { "source": "app", "values": { "dark": { "condition": ".r-v2-dark" }, "light": { "condition": ".r-v2-light" } } },
-    "preset": { "source": "platform", "platform": "contrast", "values": { "high-contrast": { "media": "(prefers-contrast: more), (forced-colors: active)" } } },
+    "preset": { "source": "platform", "platform": "contrast", "values": { "high-contrast": { "media": ["(prefers-contrast: more)", "(forced-colors: active)"] } } },
     "input": { "source": "app", "values": { "keyboard": { "condition": "[data-input=\"key\"]" }, "gamepad": { "condition": "[data-input=\"pad\"]" } } }
   },
-  "web": { "scopes": [":root[data-ice-pack].r-v2&", ":root[data-ice-pack]& .r-v2", ":root[data-ice-pack]& .v-theme--{scheme}"] },
+  "web": { "scopes": [":root[data-ice-pack].r-v2&", ":root[data-ice-pack]& .r-v2", { "template": ":root[data-ice-pack] .v-theme--{scheme}", "for": ["scheme", "preset"] }] },
   "pins": [
     { "screen": "login", "selector": ".r-v2-auth", "contexts": { "scheme": "dark" }, "targets": ["--r-color-bg", "--r-color-canvas-bg", "--r-color-canvas-bg-deep", "--r-color-surface", "--r-color-bg-elevated", "--r-color-panel"], "why": "IceRom's sign-in screen is always dark and keeps its light text in both modes" }
   ],

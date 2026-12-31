@@ -20,7 +20,24 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
     - `partial` gains `when`;
     - `part` on a shadow list takes the first layer;
     - platform settings come from the vocabulary's new `platformSettings`.
-  - **Changed for 0.1 profiles.** They still validate, except one that writes a target twice (a role and an alias for the same name). But they behave differently:
+  - **Second review of #3:**
+    - a fixed context selects only its value;
+    - roles reached through an alias count as drawn;
+    - shadow lists report "first of N layers";
+    - `against` refuses alpha with a clear message;
+    - scopes and pin selectors need balanced brackets and quotes;
+    - media queries are comma-free, and a list of them stands for OR;
+    - scopes may be `{template, for}`;
+    - the write order and specificity are specified, with `src/webplan.ts` and its tests;
+    - platform settings gain `selects`, cited sources, a Qt WebEngine entry and Qt 6.12's motion preference.
+  - **Changed for 0.1 profiles.** These now fail validation, where 0.1 accepted them:
+    - a target written by two entries (a role and an alias for the same name);
+    - target names outside the pattern (`--name` on the web, a dotted name for QML and Compose);
+    - `aliases` on a QML or Compose profile;
+    - aliases that don't point at a role's `--ice-` name;
+    - unknown roles in `derive` or `fallback`.
+
+    0.1 profiles without these still validate, but behave differently:
     - an empty target list now means "not drawn";
     - reports gain `context` and `region` items;
     - names and ids a profile can't resolve, and `fit` with an invalid profile, a profile for another receiver or malformed JSON, exit with status 2.

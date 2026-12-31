@@ -67,6 +67,7 @@ export function validateProfile(profile: any): ProfileProblem[] {
     if (t.part && type && !(COMPOSITE_PARTS[type] ?? []).includes(t.part)) bad(`${t.name}: a ${type} has no part ${t.part}`, t.path);
     if (t.format && t.format !== 'value' && type && type !== 'color' && !(type === 'shadow' && t.part === 'color')) bad(`${t.name}: format ${t.format} needs a colour`, t.path);
     if (t.format && t.format !== 'value' && !type) bad(`${t.name}: format ${t.format} on a derived value; a derivation is written as the receiver's usual form`, t.path);
+    if (t.part && t.kind === 'derive') bad(`${t.name}: part on a derived value; a derivation gives one whole value`, t.path);
     if (web && !t.name.startsWith('--')) bad(`${t.name}: a web target is a CSS custom property (--name)`, t.path);
     if (writers.has(t.name)) bad(`${t.name} is written by both ${writers.get(t.name)} and ${t.path}; one entry per target`, t.path);
     else writers.set(t.name, t.path);
@@ -116,23 +117,43 @@ export function validateProfile(profile: any): ProfileProblem[] {
   // web scopes: each tells apart the values of every modifier the profile selects on the page (ruling 7)
   if (profile.web && !web) bad('`web` is for web profiles only', '/web');
   if (profile.readsPrefix && !web) bad('`readsPrefix` is for web profiles only', '/readsPrefix');
-  for (const s of profile.web?.scopes ?? []) {
-    const names = (s.match(/\{([a-z.0-9-]+)\}/g) ?? []).map((x: string) => x.slice(1, -1));
-    if (!s.includes('&') && !names.length) bad(`web scope ${s} has neither & nor a {modifier} placeholder, so every variant would land on it`, '/web/scopes');
-    for (const m of names) if (!modifierOk(m)) bad(`web scope ${s} names unknown modifier {${m}}`, '/web/scopes');
-    for (const [m, c] of Object.entries<any>(profile.contexts ?? {})) {
-      if (!c.values) continue;
-      const byMedia = Object.values<any>(c.values).every((x) => x.media);
-      const byCondition = s.includes('&') && Object.values<any>(c.values).every((x) => x.condition || x.media);
-      if (!byMedia && !byCondition && !names.includes(m)) bad(`web scope ${s} can't tell ${m}'s contexts apart: two variants would land on one selector`, '/web/scopes');
+  const balanced = (x: string) => {
+    let depth = 0, quoted = false;
+    for (const ch of x) {
+      if (ch === '"') quoted = !quoted;
+      else if (!quoted && ch === '[') depth++;
+      else if (!quoted && ch === ']') { if (--depth < 0) return false; }
     }
-  }
+    return depth === 0 && !quoted;
+  };
+  const mediaKey = (m: any) => [m ?? []].flat().slice().sort().join('|');
+  (profile.web?.scopes ?? []).forEach((scope: any, i: number) => {
+    const at = `/web/scopes/${i}`;
+    const t: string = typeof scope === 'string' ? scope : scope.template;
+    const follows: string[] | null = typeof scope === 'string' ? null : scope.for;
+    if (!balanced(t)) bad(`web scope ${t} has unbalanced brackets or quotes`, at);
+    const names = (t.match(/\{([a-z.0-9-]+)\}/g) ?? []).map((x: string) => x.slice(1, -1));
+    if (!t.includes('&') && !names.length) bad(`web scope ${t} has neither & nor a {modifier} placeholder, so every variant would land on it`, at);
+    for (const m of names) {
+      if (!modifierOk(m)) bad(`web scope ${t} names unknown modifier {${m}}`, at);
+      else if (!profile.contexts?.[m]?.values) bad(`web scope ${t} uses {${m}}, but contexts.${m} lists no values to expand it to`, at);
+    }
+    for (const m of follows ?? []) if (!modifierOk(m)) bad(`web scope ${t} follows unknown modifier ${m}`, at);
+    for (const [m, c] of Object.entries<any>(profile.contexts ?? {})) {
+      if (!c.values || (follows && !follows.includes(m))) continue;
+      const vals = Object.values<any>(c.values);
+      const byMedia = vals.every((x) => x.media) && new Set(vals.map((x) => mediaKey(x.media))).size === vals.length;
+      const byCondition = t.includes('&') && vals.every((x) => x.condition || x.media);
+      if (!byMedia && !byCondition && !names.includes(m)) bad(`web scope ${t} can't tell ${m}'s contexts apart: two variants would land on one selector`, at);
+    }
+  });
 
   // pins, kept values, fixed pairs, partial regions
   const written = new Set(targets.map((t) => t.name));
   (profile.pins ?? []).forEach((p: any, i: number) => {
     if (!p.screen && !p.selector) bad('a pin needs a screen or a selector', `/pins/${i}`);
     if (web && !p.selector) bad('a web pin needs a selector: a screen id alone is nothing the page can select', `/pins/${i}`);
+    if (p.selector && !balanced(p.selector)) bad(`pin selector ${p.selector} has unbalanced brackets or quotes`, `/pins/${i}/selector`);
     if (p.screen && !(profile.screens ?? []).includes(p.screen)) bad(`pin names screen ${p.screen}, which is not in screens`, `/pins/${i}/screen`);
     if (p.selector && !web) bad('a pin selector is web only', `/pins/${i}/selector`);
     for (const t of p.targets ?? []) if (!written.has(t)) bad(`pin target ${t} is not a target the profile writes`, `/pins/${i}/targets`);
@@ -144,6 +165,7 @@ export function validateProfile(profile: any): ProfileProblem[] {
   }
   (profile.fixedPairs ?? []).forEach((p: any, i: number) => {
     if (roleType.get(p.role) !== 'color') bad(`fixed pair role ${p.role} is not a colour role`, `/fixedPairs/${i}/role`);
+    if (p.against.length === 9) bad(`alpha isn't supported in \`against\` (${p.against}): give the opaque colour the app's translucent one makes on its usual background`, `/fixedPairs/${i}/against`);
     for (const [m, c] of Object.entries<string>(p.when ?? {})) contextOk(m, c, `/fixedPairs/${i}/when/${m}`);
   });
   (profile.partial ?? []).forEach((p: any, i: number) => {

@@ -58,7 +58,7 @@ No braces, semicolons, at-signs, slashes, backslashes or apostrophes get through
 | `source` | Meaning |
 | --- | --- |
 | `app` | The app's own switch: its light/dark setting, its input-mode detection |
-| `platform` | A system setting the receiver reads, named in `platform`. The settings, and what each receiver can read, are the vocabulary's `platformSettings` (`contrast`, `reduced-motion`), recorded from each platform's own documentation. A setting a receiver can't read leaves the pack's default |
+| `platform` | A system setting the receiver reads, named in `platform`. The settings, and what each receiver can read, are the vocabulary's `platformSettings` (`contrast`, `reduced-motion`), recorded from each platform's own documentation with their sources. Qt WebEngine has its own entry (`qml-webengine`). A setting selects only the contexts it stands for (`selects`: contrast selects `high-contrast`); a setting a receiver can't read, or whose reading is undocumented, leaves the pack's default |
 | `preference` | A pack preferences page (family `preference-pages`) |
 | `fixed` | Always `value` |
 
@@ -68,12 +68,21 @@ A modifier left out is picked on a pack preferences page when the app has one. O
 
 - A `condition` is a compound-selector fragment the app puts on its root element, such as `.r-v2-dark`. It replaces `&` in each of `web.scopes`.
 - A `{name}` in a scope becomes the active context of modifier `name`, so `.v-theme--{scheme}` becomes `.v-theme--dark`.
-- A `media` query wraps the block in `@media`, as `(prefers-contrast: more)` selects a `high-contrast` preset.
+- A `media` value is one query, or a list of queries any of which selects the context: `["(prefers-contrast: more)", "(forced-colors: active)"]` selects a `high-contrast` preset. A query joins features with `and` only; commas are refused, because joining `A, B` with another condition would change its meaning. Each modifier's media wraps the block in its own nested `@media`.
+- A scope may be an object `{template, for}`. It then follows only the modifiers in `for`: variants that vary another modifier aren't written to it, and its `&` takes only those modifiers' conditions. IceRom's Vuetify scope follows `scheme` and `preset` with no `&`, because RomM's v1 interface sets `.v-theme--dark`/`--light` but not v2's `.r-v2-dark`/`-light`.
 
 **What the web receiver writes:**
 
 1. **An unconditional default block**, always, for the pack's `default` variant. In it, each `{name}` placeholder expands to every value the profile lists for that modifier. So a pack with no `scheme` still covers `.v-theme--dark` and `.v-theme--light`, and a pack never disappears under a context it doesn't define (`prefers-contrast: less`, or light mode for a dark-only pack).
 2. **One block per variant whose contexts the app can select**, overriding the default. That way the app's own switch picks Glacier's matching variant with no script.
+
+**Write order and specificity.** The web receiver writes:
+
+1. the default block;
+2. the variant blocks, from fewer non-default contexts to more, with ties in the pack's modifier order (`scheme=light`, then `preset=high-contrast`, then `scheme=light,preset=high-contrast`);
+3. the pins.
+
+Every variant block's selectors have at least the specificity of the default block's selector from the same scope, because conditions only add to a template. So when two blocks match with equal specificity, the one written later wins. `blockPlan()` in `src/webplan.ts` computes the plan, and `test/webplan.test.ts` checks the order and the specificity on packs with and without a scheme.
 
 On the web every `app` or `platform` context needs `values`. A pack context with no entry in `values` is never selected, and the fit report says `adapted` and names it. Every scope must tell apart the values of every modifier selected on the page, through `&`, a `{name}` placeholder or `media`, so that no two variants land on one selector. QML and Compose apps give the receiver the active contexts instead, so they need no `values`.
 
@@ -84,12 +93,13 @@ On the web every `app` or `platform` context needs `values`. A pack context with
 3. **The active contexts' blocks.**
 4. **The default block.**
 
-**Pins** keep a screen on fixed contexts. On QML and Compose the app applies the pin to its `screen`. On the web a pin needs a `selector`, since a screen id is nothing a page can select. IceRom's sign-in screen is always dark, so its pin is `{"screen": "login", "selector": ".r-v2-auth", "contexts": {"scheme": "dark"}}`. `targets` narrows a pin to some of the targets the profile writes.
+**Pins** are written last, under their selector, for each of the default block's roots. A pin sets values on the pinned element itself. If the app's own stylesheet sets the same variables on that element with higher specificity (a scoped style on its sign-in page, say), the app's value wins there; profile authors check that. **Pins** keep a screen on fixed contexts. On QML and Compose the app applies the pin to its `screen`. On the web a pin needs a `selector`, since a screen id is nothing a page can select. IceRom's sign-in screen is always dark, so its pin is `{"screen": "login", "selector": ".r-v2-auth", "contexts": {"scheme": "dark"}}`. `targets` narrows a pin to some of the targets the profile writes.
 
 ## Fixed pairs
 
 `{role, against, layer, min?, where, when?}` says a colour role is drawn against `against`, an opaque colour the pack can't change.
 
+- **`against`** is opaque `#rrggbb`. Alpha (`#rrggbbaa`) is refused with a message saying so: give the colour the app's translucent one makes on its usual background.
 - **`layer`** says which is on top. With `role-on-top` (text in a pack colour on an app's own bar), a translucent role is composited over the fixed colour. With `fixed-on-top` (hard-coded white text on a pack's accent), a translucent role is first composited over the variant's `color.background`.
 - **`min`** is 4.5 for text (the default), and 3 for large text, focus indicators and other non-text parts.
 - **`when`** is the app state the pair is drawn in. The variants checked are the ones the receiver would show then. A context the pack doesn't define falls back to the pack's default (R4.1), so a dark-only pack is checked against a pair drawn in light mode. A state the app can't be in (a `fixed` modifier at another context) checks nothing.
