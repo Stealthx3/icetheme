@@ -48,6 +48,7 @@
   },
   "aliases": { "--r-color-brand-accent": "--ice-color-accent-secondary" },
   "appTokens": [
+    { "path": "app.icerom.color.browser-bar", "type": "color", "targets": ["meta:theme-color"], "fallback": { "role": "color.background" }, "meaning": "The browser bar and window colour. IceRom's own is #2a0145, not its background, so IceRom's default pack sets this token" },
     { "path": "app.icerom.color.identity-gold", "type": "color", "targets": ["--r-color-romm-gold"], "fallback": { "role": "color.status.warning" }, "meaning": "RomM's gold identity colour" },
     { "path": "app.icerom.font.mono", "type": "fontFamily", "targets": ["--r-font-family-mono"], "fallback": { "value": ["ui-monospace", "monospace"] } }
   ],

@@ -42,6 +42,8 @@ A target is a name: a CSS variable, a QML property or a Compose slot. From 0.2 i
 - **`format`** says how a colour is written: `value` (the receiver's usual form, the default), `rgb-channels` (`R G B`, 0–255, as IceFin Player's `--icefin-*-channel` variables) or `rgb-channels-comma` (`R,G,B`, as Vuetify's `--v-theme-*` variables). Alpha is dropped. Only colours (and a shadow's `color` part) take a channel format.
 - **A shadow with several layers** gives `part` its first layer. An empty shadow list leaves the target unset.
 
+**The browser bar (0.2).** `meta:theme-color` is the one target that isn't a style: a colour the web receiver puts in the page's `<meta name="theme-color">` and changes with the active variant. Give it as a plain name, on a colour role, an app token or a derivation. IceRom maps it from its own token, with the background as fallback: `{"path": "app.icerom.color.browser-bar", "type": "color", "targets": ["meta:theme-color"], "fallback": {"role": "color.background"}}`. A pin can't name it, since a pin covers an element and the bar belongs to the whole page.
+
 **Names.** A target is a CSS custom property (`--name`) on the web, and a dotted name (`cs.background`) for QML and Compose. **Each target is written by one entry only.** A role's target, an app token's target, a derivation's target and an alias are all entries, and two entries naming the same target are an error. `aliases` map a name the app reads onto a role's `--ice-` name, and the alias counts as that name's one entry.
 
 **Strings that reach CSS are restricted by the schema:**

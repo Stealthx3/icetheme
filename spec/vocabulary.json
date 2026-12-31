@@ -103,6 +103,10 @@
 
   "actionTriggers": ["screen.open", "screen.close", "focus.change", "select", "idle", "state.change"],
 
+  "documentTargets": [
+    { "id": "meta:theme-color", "receivers": ["web"], "type": "color", "meaning": "Spec 0.2: the browser's bar and window colour (`<meta name=\"theme-color\">`): one opaque colour, following the active variant" }
+  ],
+
   "platformSettings": [
     {
       "id": "contrast", "modifier": "preset", "selects": ["high-contrast"], "meaning": "The system's increased- or high-contrast setting; selects a pack's `high-contrast` preset (spike gap G5)", "checked": "2026-12-31",

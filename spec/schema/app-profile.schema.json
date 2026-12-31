@@ -179,7 +179,7 @@
     "target": {
       "description": "Where the app reads a value: a name (a CSS variable, a QML property, a Compose slot) or, from spec 0.2, an object that also says which part of a composite token it takes and how a colour is written",
       "oneOf": [
-        { "$ref": "#/$defs/targetName" },
+        { "$ref": "#/$defs/targetName" }, { "$ref": "#/$defs/documentTarget" },
         { "type": "object", "required": ["name"], "properties": {
           "name": { "$ref": "#/$defs/targetName" },
           "part": { "enum": ["fontFamily", "fontSize", "fontWeight", "lineHeight", "letterSpacing", "color", "offsetX", "offsetY", "blur", "spread", "duration", "delay", "timingFunction"], "description": "One part of a `typography`, `shadow` or `transition` token; the token's type must have it. On a shadow with several layers, the first layer's part; on an empty shadow list, the target is left unset" },
@@ -189,6 +189,7 @@
     },
     "modifierName": { "type": "string", "pattern": "^([a-z]+|app\\.[a-z0-9-]+\\.[a-z0-9-]+)$" },
     "targetName": { "type": "string", "pattern": "^(--[A-Za-z0-9_-]+|[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*)$", "description": "A CSS custom property (`--r-color-bg`) or a dotted QML property or Compose slot (`cs.background`). Nothing else reaches CSS" },
+    "documentTarget": { "type": "string", "pattern": "^meta:[a-z][a-z-]*$", "description": "Spec 0.2, web only: something of the document that is not a style, from the vocabulary's `documentTargets` (`meta:theme-color`, the browser bar). The receiver sets it by script; it never appears in CSS, so pins and kept values can't name it" },
     "contextName": { "type": "string", "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$" },
     "scopeTemplate": { "type": "string", "pattern": "^([A-Za-z0-9_.#:\\[\\]=\" >+~*&-]|\\{[a-z][a-z0-9.-]*\\})+$" },
     "mediaQuery": { "type": "string", "pattern": "^\\((prefers-contrast|prefers-color-scheme|prefers-reduced-motion|prefers-reduced-transparency|forced-colors): ?[a-z-]+\\)( and \\((prefers-contrast|prefers-color-scheme|prefers-reduced-motion|prefers-reduced-transparency|forced-colors): ?[a-z-]+\\))*$" },

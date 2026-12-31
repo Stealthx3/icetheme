@@ -12,7 +12,8 @@ import { check, groundsOf } from '../src/check/index.ts';
 import { contrast, type Color } from '../src/color.ts';
 import { compile } from '../src/compile.ts';
 import { fitReport } from '../src/fit.ts';
-import { validateProfile } from '../src/profile.ts';
+import { validateProfile, profileCheck, readCatalog } from '../src/profile.ts';
+import { documentValues } from '../src/webplan.ts';
 import { ROOT } from '../src/spec.ts';
 
 const read = (rel: string) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
@@ -82,4 +83,35 @@ test('row 5: without an icon in the pack the app keeps its own, and a pack stays
   const own = sample((m) => { m.slots['brand.icon'] = 'assets/icon.png'; }, { 'assets/icon.png': png(512, 512) }).compile().compiled;
   assert.deepEqual(slots(own), { 'brand.icon': ['applied', undefined], 'brand.icon.touch': ['applied', "the pack's brand.icon"] });
   assert.match(validateProfile({ ...p, neutralArt: ['brand.icon'] }).map((x) => x.message).join(), /logo and icon always stays/);
+});
+
+// ---- row 6: the browser bar ----
+
+const errors = (p: any) => validateProfile(p).map((x) => x.message).join('\n');
+const barProfile = (bar: any) => ({ ...profile, appTokens: [...profile.appTokens.filter((a: any) => !/browser-bar/.test(a.path)), ...(bar ? [bar] : [])] });
+const barToken = profile.appTokens.find((a: any) => /browser-bar/.test(a.path));
+
+test('row 6: meta:theme-color is one opaque colour that follows the active variant', () => {
+  const doc = compile(directorySource(path.join(ROOT, 'packs/icerom-default')), { state: 'draft', trust: 'untrusted', audio: false }).compiled as any;
+  assert.deepEqual(documentValues(doc, profile, { scheme: 'dark' }), { 'meta:theme-color': '#07070f' }, 'without its own token, the background');
+  assert.deepEqual(documentValues(doc, profile, { scheme: 'light' }), { 'meta:theme-color': '#f5f5fa' });
+  assert.deepEqual(documentValues(doc, profile, { scheme: 'sepia' }), { 'meta:theme-color': '#07070f' }, 'a context the pack lacks falls back to its default (R4.1)');
+  doc.variants.default['app.icerom.color.browser-bar'] = { type: 'color', value: rgba(42, 1, 69) };
+  assert.equal(documentValues(doc, profile)['meta:theme-color'], '#2a0145', 'the pack\'s own token wins');
+  doc.variants.default['app.icerom.color.browser-bar'].value.alpha = 0.5;
+  assert.equal(documentValues(doc, profile)['meta:theme-color'], '#19042a', 'a translucent colour is drawn over the background');
+  const derived = { ...barProfile(null), derive: [...profile.derive, { target: 'meta:theme-color', from: { derive: 'over', of: 'color.text', base: 'color.background', amount: 0 } }] };
+  assert.equal(errors(derived), '');
+  assert.equal(documentValues(doc, derived)['meta:theme-color'], '#07070f');
+});
+
+test('row 6: a document target is the web\'s, known, a colour, and never reaches CSS or a pin', () => {
+  assert.equal(errors(profile), '');
+  assert.match(errors(barProfile({ ...barToken, targets: ['meta:viewport'] })), /not a document target of the web receiver/);
+  assert.match(errors(barProfile({ ...barToken, type: 'dimension', fallback: undefined })), /takes one color, not a dimension/);
+  assert.notEqual(errors({ ...profile, pins: [{ selector: '.x', contexts: { scheme: 'dark' }, targets: ['meta:theme-color'], why: 'test' }] }), '');
+  assert.notEqual(errors(barProfile({ ...barToken, targets: ['meta:theme-color"><script>'] })), '');
+  const qml = read('spec/examples/receiver.qml.json');
+  assert.match(errors({ format: 'icetheme-app-profile', spec: '0.2.0-draft', app: 'icebreaker', version: '0', receiver: qml.id, roles: { 'color.background': ['meta:theme-color'] }, capabilities: { color: 1 } }), /not a document target of the qml receiver/);
+  assert.deepEqual(profileCheck(profile, new Set(readCatalog(fs.readFileSync(path.join(ROOT, 'test/fixtures/catalog.icerom.txt'), 'utf8')))), []);
 });

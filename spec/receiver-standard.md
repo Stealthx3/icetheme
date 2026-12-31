@@ -252,6 +252,14 @@ Three things a pack changes that aren't values in the app's own interface.
 - An installed web app keeps the icon it was installed with until the system refreshes it. A receiver **MUST NOT** promise otherwise, and its report lists the slot as `applied`.
 - Pictures from the pack pass R2 and R7 before any size is made from them.
 
+### The browser bar
+
+- A web profile may map one colour to the target `meta:theme-color`, the content of `<meta name="theme-color">`. It is the only kind of target that isn't a style: the vocabulary's `documentTargets` lists it, and it never appears in the blocks of R4.
+- The receiver sets it by script, from the active variant, and **MUST** set it again on every change of context (scheme, preset, any other), whatever chose the context.
+- The value is **one opaque colour**. A translucent one is composited over the same variant's `color.background`.
+- The receiver keeps one such element without a `media` attribute and sets aside the app's own ones. Removing the pack puts them back.
+- `documentValues()` in `src/webplan.ts` is the reference.
+
 ## 8. Relation to other documents
 
 - Fields and formats: [`docs/spec/reference/`](../docs/spec/reference/), one page per spec item.

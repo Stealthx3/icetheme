@@ -16,6 +16,9 @@ const ids = (list: { id: string }[]) => new Set(list.map((x) => x.id));
 const SLOTS = ids(vocabulary.slots), SOUNDS = ids(vocabulary.soundEvents), OPTIONS = ids(vocabulary.componentOptions), PRESETS = ids(vocabulary.layoutPresets);
 const MODIFIERS = new Set(Object.keys(vocabulary.modifiers));
 const FAMILIES = new Set(registry.families.map((f) => f.id));
+/** The targets that aren't styles: the receiver sets them by script, never in CSS (exchange row 6). */
+export const DOCUMENT_TARGETS: any[] = vocabulary.documentTargets ?? [];
+export const isDocumentTarget = (name: string) => name.startsWith('meta:');
 export const PLATFORM_SETTINGS: any[] = vocabulary.platformSettings ?? [];
 
 const asTarget = (t: any): { name: string; part?: string; format?: string } => (typeof t === 'string' ? { name: t } : t);
@@ -68,7 +71,11 @@ export function validateProfile(profile: any): ProfileProblem[] {
     if (t.format && t.format !== 'value' && type && type !== 'color' && !(type === 'shadow' && t.part === 'color')) bad(`${t.name}: format ${t.format} needs a colour`, t.path);
     if (t.format && t.format !== 'value' && !type) bad(`${t.name}: format ${t.format} on a derived value; a derivation is written as the receiver's usual form`, t.path);
     if (t.part && t.kind === 'derive') bad(`${t.name}: part on a derived value; a derivation gives one whole value`, t.path);
-    if (web && !t.name.startsWith('--')) bad(`${t.name}: a web target is a CSS custom property (--name)`, t.path);
+    if (isDocumentTarget(t.name)) {
+      const known = DOCUMENT_TARGETS.find((d) => d.id === t.name && d.receivers.includes(profile.receiver));
+      if (!known) bad(`${t.name}: not a document target of the ${profile.receiver} receiver (known: ${DOCUMENT_TARGETS.map((d) => `${d.id} on ${d.receivers.join(', ')}`).join('; ')})`, t.path);
+      else if (type && type !== known.type) bad(`${t.name} takes one ${known.type}, not a ${type}`, t.path);
+    } else if (web && !t.name.startsWith('--')) bad(`${t.name}: a web target is a CSS custom property (--name)`, t.path);
     if (writers.has(t.name)) bad(`${t.name} is written by both ${writers.get(t.name)} and ${t.path}; one entry per target`, t.path);
     else writers.set(t.name, t.path);
   }
@@ -195,10 +202,10 @@ export function readCatalog(text: string): Set<string> {
   return names;
 }
 
-/** `icetheme profile-check`: the profile is valid and every target it writes, aliases included, is a name the app has. */
+/** `icetheme profile-check`: the profile is valid and every target it writes, aliases included, is a name the app has (document targets are the browser's, not the app's). */
 export function profileCheck(profile: any, catalog: Set<string>): ProfileProblem[] {
   const out = validateProfile(profile);
   if (out.some((p) => p.rule === 'schema' && !p.path)) return out; // the schema failed; targets can't be read
-  for (const t of targetsOf(profile)) if (!catalog.has(t.name)) out.push({ rule: 'target', message: `${t.name} (from ${t.from}) is not in the app's catalog`, path: t.path });
+  for (const t of targetsOf(profile)) if (!isDocumentTarget(t.name) && !catalog.has(t.name)) out.push({ rule: 'target', message: `${t.name} (from ${t.from}) is not in the app's catalog`, path: t.path });
   return out;
 }

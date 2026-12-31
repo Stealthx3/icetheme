@@ -14,6 +14,8 @@
 // and in a scope that can't carry the page's condition. So every scope gets every variant.
 import { selectableContexts, type ReceiverLike } from './fit.ts';
 import { isGeneric } from './check/index.ts';
+import { targetsOf, isDocumentTarget } from './profile.ts';
+import { asSrgb, composite, derive, srgbColor, type Color } from './color.ts';
 
 export interface Block {
   kind: 'base' | 'variant' | 'user' | 'pin';
@@ -127,6 +129,41 @@ export function fontStack(list: string[], registered: Record<string, string> = {
   const names = new Map(Object.entries(registered).map(([family, name]) => [family.toLowerCase(), name]));
   const own = (f: string) => (isGeneric(f) || SYSTEM_NAMES.has(f.toLowerCase()) ? f : cssString(f));
   return [...list.map((f) => (names.has(f.toLowerCase()) ? cssString(names.get(f.toLowerCase())!) : own(f))), ...appList.map(own)].join(', ');
+}
+
+/** A profile's fallback or derivation as a colour, from one variant's tokens; null when it gives none. */
+function fallbackColor(f: any, col: (id: string) => Color | null): Color | null {
+  if (!f) return null;
+  if (f.role) return col(f.role);
+  if (f.value) return typeof f.value === 'object' && f.value.colorSpace ? f.value : null;
+  const of = f.of ? col(f.of) : null, other = (id?: string) => (id ? col(id) : null);
+  switch (f.derive) {
+    case 'copy': return of;
+    case 'alpha': return of && derive.alpha(of, f.amount ?? 1);
+    case 'over': { const base = other(f.base); return of && base && derive.over(of, base, f.amount ?? 1); }
+    case 'mix': { const toward = other(f.toward); return of && toward && derive.mix(of, toward, f.amount ?? 0); }
+    case 'contrast-pick': { const against = other(f.against); return against && f.candidates?.length ? derive.contrastPick(against, f.candidates) : null; }
+    default: return null;
+  }
+}
+
+/**
+ * The document targets' values for the active contexts (exchange row 6): `meta:theme-color` is one opaque `#rrggbb`.
+ * They aren't in any block, since they aren't CSS: the receiver sets them by script and again whenever a context
+ * changes. A translucent colour is drawn over the same variant's `color.background`, whose own alpha is ignored.
+ */
+export function documentValues(doc: any, profile: any, active: Record<string, string> = {}): Record<string, string> {
+  const key = Object.entries<any>(doc.modifiers ?? {}).map(([m, d]) => [m, d.contexts.includes(active[m]) ? active[m] : d.default, d.default]).filter(([, c, d]) => c !== d).map(([m, c]) => `${m}=${c}`).join(',') || 'default';
+  const tokens = { ...(doc.variants?.[key] ?? doc.variants?.default), ...(doc.overlays?.web?.[key] ?? {}) };
+  const col = (id: string): Color | null => (tokens[id]?.type === 'color' ? tokens[id].value : null);
+  const out: Record<string, string> = {};
+  for (const t of targetsOf(profile).filter((x) => isDocumentTarget(x.name))) {
+    const at = t.path.split('/');
+    const value = (t.kind === 'derive' ? null : col(t.from)) ?? fallbackColor(t.kind === 'derive' ? profile.derive[at[2]].from : t.kind === 'appToken' ? profile.appTokens[at[2]].fallback : null, col);
+    const under = col('color.background');
+    if (value) out[t.name] = ((value.alpha ?? 1) < 1 && under ? srgbColor(composite(value, { ...under, alpha: 1 })) : asSrgb({ ...value, alpha: 1 })).hex!;
+  }
+  return out;
 }
 
 function cmp(a: number[], b: number[]): number {
