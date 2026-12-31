@@ -12,6 +12,18 @@ import { compile } from '../src/compile.ts';
 
 export const samples = path.join(ROOT, 'spec/samples');
 
+/**
+ * Asserts that the work grows with the size of the input and not with its square: four times the input may cost at most
+ * eight times as much, where a quadratic scan costs sixteen. It counts processor time and takes the best of three, so a
+ * busy or slow machine changes both sides alike. `size` is the smaller input; the larger one must still be read whole.
+ */
+export function growsLinearly(what: string, size: number, run: (n: number) => void) {
+  const cost = (n: number) => Math.min(...[1, 2, 3].map(() => { const from = process.cpuUsage(); run(n); const { user, system } = process.cpuUsage(from); return (user + system) / 1000; }));
+  run(size); // compiled and warm before it counts
+  const one = cost(size), four = cost(4 * size);
+  assert.ok(four < 8 * one + 20, `${what}: ${one.toFixed(1)} ms for ${size}, but ${four.toFixed(1)} ms for ${4 * size}`); // 20 ms, since short runs measure badly
+}
+
 const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
 const crc32 = (b: Buffer) => { let c = 0xffffffff; for (const x of b) c = crcTable[(c ^ x) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
 

@@ -36,3 +36,22 @@ test('SVG: namespaced scripts, encoded URLs, entities', () => {
   assert.ok(svgProblems('<svg><style>@import url(x.css);</style></svg>').length > 0);
   assert.deepEqual(svgProblems('<svg viewBox="0 0 10 10"><defs><linearGradient id="g"/></defs><rect fill="url(#g)" width="10" height="10"/><use href="#g"/></svg>'), []);
 });
+
+test('an address in an open url() is found, since CSS closes it at the end of the value', () => {
+  for (const [value, address] of [['"url(https://evil.invalid/x#a"', 'https://evil.invalid/x#a'], [`'url("https://evil.invalid/x#a'`, 'https://evil.invalid/x#a'], ['"url( https://evil.invalid/x"', 'https://evil.invalid/x'], ['"\\75 rl(https://evil.invalid/x"', 'https://evil.invalid/x']]) {
+    const said = svgProblems(`<svg><rect fill=${value}/></svg>`);
+    assert.equal(said.length, 1, value);
+    assert.ok(said[0].startsWith(`url(${address}`), said[0]);
+  }
+  assert.ok(svgProblems('<svg><style>a{fill:url(https://evil.invalid/x').length);
+  assert.deepEqual(svgProblems('<svg><rect fill="url(#a"/><rect fill="url( \'#a\' )"/><rect fill="url(#a)"/></svg>'), []);
+  assert.ok(css('a{background:url(https://evil.invalid/x').length);
+});
+
+test('each string of nested functions is checked, and an escaped quote starts none', () => {
+  const outside = 'https://evil.invalid/x';
+  assert.equal(css(`a{background:image-set(image-set("a.svg" 1x, "${outside}" 2x) 1x)}`).length > 0, true);
+  assert.ok(css(`a{background:image-set(\\""${outside}" 1x)}`).length);
+  assert.ok(css(`a{background:image-set(\\" 1x)}`).length);
+  assert.ok(css(`a{background:url(url(${outside}))}`).length);
+});

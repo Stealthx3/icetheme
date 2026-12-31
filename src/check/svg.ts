@@ -14,7 +14,17 @@ const decodeCssEscapes = (s: string) => s
   .replace(/\\([0-9a-f]{1,6})[ \t\r\n\f]?/gi, (_, h) => cp(parseInt(h, 16)))
   .replace(/\\([^\n0-9a-f])/gi, '$1');
 
-const URL_IN = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^"'\s)]*))\s*\)/gi;
+/**
+ * The start of every url()'s target, whether it is closed or not: CSS closes an open one at the end of the value, so
+ * `fill="url(https://…"` is an address too. Enough of it to see whether it points inside the file, and to say what it is.
+ */
+function urlTargets(s: string): string[] {
+  return [...s.matchAll(/url\(\s*/gi)].map((u) => {
+    const from = u.index! + u[0].length, q = s[from], quoted = q === '"' || q === "'";
+    const rest = s.slice(quoted ? from + 1 : from, from + 82), end = quoted ? rest.indexOf(q) : rest.search(/["'\s)]/);
+    return (end < 0 ? rest : rest.slice(0, end)).trim().slice(0, 80);
+  });
+}
 
 /** An SVG's proportions, from its root's `viewBox`, else its `width` and `height`; null when it gives neither. */
 export function svgSize(src: string): { width: number; height: number } | null {
@@ -44,8 +54,8 @@ export function svgProblems(src: string): string[] {
     const v = (h[1] ?? h[2] ?? h[3] ?? '').trim();
     if (!v.startsWith('#')) out.push(`external reference ${v.slice(0, 80)}`);
   }
-  if (/attributeName\s*=\s*["']?\s*(?:xlink:)?href\b/i.test(s)) out.push('animation that sets href');
-  for (const u of s.matchAll(URL_IN)) { const v = (u[1] ?? u[2] ?? u[3] ?? '').trim(); if (!v.startsWith('#')) out.push(`url(${v.slice(0, 80)})`); }
+  if (/attributeName\s*=\s*(?:["']\s*)?(?:xlink:)?href\b/i.test(s)) out.push('animation that sets href');
+  for (const v of urlTargets(s)) if (!v.startsWith('#')) out.push(`url(${v})`);
   if (/@import/i.test(s)) out.push('@import in a stylesheet');
   if (/<!DOCTYPE|<!ENTITY|<\?xml-stylesheet/i.test(s)) out.push('DTD, entity or XML stylesheet');
   if (/javascript:|vbscript:|data:text\/html/i.test(flat)) out.push('script URL');

@@ -15,6 +15,8 @@ export interface Scanned {
   text: string;
   /** The same, with every string's contents (quotes kept) replaced by `x`, same length. */
   masked: string;
+  /** Every quoted string: where its quote stands in both, and its text. */
+  strings: { at: number; value: string }[];
 }
 
 const HEX = /[0-9a-f]/i;
@@ -33,14 +35,15 @@ function escapeAt(s: string, i: number): [string, number] {
 
 /** One linear pass, as a CSS tokenizer reads: strings first (with their escapes), comments outside strings, escapes decoded. */
 export function scanCss(src: string): Scanned {
-  const text: string[] = [], masked: string[] = [];
+  const text: string[] = [], masked: string[] = [], strings: Scanned['strings'] = [];
+  let at = 0; // the length of the text so far
   const s = src;
   for (let i = 0; i < s.length;) {
     const c = s[i];
     if (c === '/' && s[i + 1] === '*') {
       const end = s.indexOf('*/', i + 2), stop = end < 0 ? s.length : end + 2;
       const blank = s.slice(i, stop).replace(/[^\n]/g, ' ');
-      text.push(blank); masked.push(blank); i = stop;
+      text.push(blank); masked.push(blank); at += blank.length; i = stop;
     } else if (c === '"' || c === "'") {
       let j = i + 1, body = '';
       while (j < s.length && s[j] !== c && s[j] !== '\n') {
@@ -48,41 +51,34 @@ export function scanCss(src: string): Scanned {
       }
       const closed = j < s.length && s[j] === c;
       text.push(c + body + (closed ? c : '')); masked.push(c + 'x'.repeat(body.length) + (closed ? c : ''));
+      strings.push({ at, value: body }); at += body.length + (closed ? 2 : 1);
       i = closed ? j + 1 : j;
     } else if (c === '\\') {
-      const [d, k] = escapeAt(s, i); text.push(d); masked.push(d); i = k;
-    } else { text.push(c); masked.push(c); i++; }
+      const [d, k] = escapeAt(s, i);
+      if (d === '"' || d === "'") strings.push({ at, value: '' }); // an escaped quote starts no string; in a function's argument it is refused as an empty address
+      text.push(d); masked.push(d); at += d.length; i = k;
+    } else { text.push(c); masked.push(c); at++; i++; }
   }
-  return { text: text.join(''), masked: masked.join('') };
+  return { text: text.join(''), masked: masked.join(''), strings };
 }
 
-/** The argument of a function call starting at `open` (the index of `(`), with nested parentheses balanced, in the masked text. */
-function argEnd(masked: string, open: number): number {
-  let depth = 0;
-  for (let i = open; i < masked.length; i++) {
-    if (masked[i] === '(') depth++;
-    else if (masked[i] === ')' && --depth === 0) return i;
+/** For each `(` in the masked text, the index of the `)` that closes it, or the end when none does. */
+function parenEnds(masked: string): Map<number, number> {
+  const ends = new Map<number, number>(), open: number[] = [];
+  for (let i = 0; i < masked.length; i++) {
+    if (masked[i] === '(') { open.push(i); ends.set(i, masked.length); } else if (masked[i] === ')' && open.length) ends.set(open.pop()!, i);
   }
-  return masked.length;
+  return ends;
 }
-/** Every quoted string inside [from, to) of the original text, located through the masked copy. */
-function stringsIn(sc: Scanned, from: number, to: number): string[] {
-  const out: string[] = [];
-  for (let i = from; i < to; i++) {
-    const q = sc.masked[i];
-    if (q !== '"' && q !== "'") continue;
-    let j = i + 1;
-    while (j < to && sc.masked[j] === 'x') j++;
-    out.push(sc.text.slice(i + 1, j));
-    i = j;
-  }
-  return out;
+/** The index of the first of these ascending numbers that is at least `x`. */
+function firstFrom(sorted: number[], x: number): number {
+  let lo = 0, hi = sorted.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (sorted[mid] < x) lo = mid + 1; else hi = mid; }
+  return lo;
 }
-
-const lineOf = (s: string, i: number) => { let n = 1; for (let k = 0; k < i && k < s.length; k++) if (s[k] === '\n') n++; return n; };
 
 /** Selectors that read what a user types: `[value…]`, `[ns|value…]`, `[*|value…]`, `[type=password]`. */
-const FORM_VALUE = /\[\s*(?:(?:\*|[\w-]*)\|)?\s*(?:value\b|type\s*[~|^$*]?=\s*["']?\s*password)/i;
+const FORM_VALUE = /\[\s*(?:(?:\*|[\w-]+)?\|\s*)?(?:value\b|type\s*[~|^$*]?=\s*(?:["']\s*)?password)/i;
 const RESERVED = /data-ice-(?:command|reserved)/i;
 
 /**
@@ -96,7 +92,8 @@ export function cssProblems(src: string, file: string, mode: 'strict' | 'extende
   const max = ext.maxBytes ?? strict.maxBytes;
   if (Buffer.byteLength(src) > max) return [{ rule: 'sanitize-css', message: `larger than ${max} bytes; not read further` }];
   const sc = scanCss(src);
-  const add = (message: string, at?: number, rule: CssProblem['rule'] = 'sanitize-css') => out.push({ rule, message, line: at === undefined ? undefined : lineOf(sc.text, at) });
+  const lines = [...sc.text.matchAll(/\n/g)].map((l) => l.index!);
+  const add = (message: string, at?: number, rule: CssProblem['rule'] = 'sanitize-css') => out.push({ rule, message, line: at === undefined ? undefined : firstFrom(lines, at) + 1 });
   const m = sc.masked;
 
   // at-rules (outside strings)
@@ -138,17 +135,30 @@ export function cssProblems(src: string, file: string, mode: 'strict' | 'extende
     if (/^[a-z][a-z0-9+.-]*:|^\/\//i.test(v) || v.startsWith('/') || rel.startsWith('..') || !has(rel)) add(`url(${v.slice(0, 80)}) is not one of the pack's files`, at);
     else if (fonts && !fontFiles.includes(rel)) add(`@font-face src ${v.slice(0, 80)} is not one of the manifest's fonts`, at);
   };
-  const fontFaces: [number, number][] = [];
-  for (const f of m.matchAll(/@font-face\s*\{/gi)) { const close = m.indexOf('}', f.index); fontFaces.push([f.index!, close < 0 ? m.length : close]); }
-  const inFontFace = (i: number) => fontFaces.some(([a, b]) => i > a && i < b);
-  for (const f of fontFaces) if (/local\s*\(/i.test(m.slice(f[0], f[1]))) add('@font-face src: local() not allowed', f[0]);
+  // each @font-face up to the next `}`, which ends every one before it that is still open
+  const faces: number[] = [], faceEnds: number[] = [], locals = [...m.matchAll(/local\s*\(/gi)].map((l) => ({ at: l.index!, end: l.index! + l[0].length }));
+  const localsAt = locals.map((l) => l.at);
+  let close = -1;
+  for (const f of m.matchAll(/@font-face\s*\{/gi)) {
+    if (close < f.index!) { close = m.indexOf('}', f.index); if (close < 0) close = m.length; }
+    faces.push(f.index!); faceEnds.push(close);
+    const l = locals[firstFrom(localsAt, f.index!)];
+    if (l && l.end <= close) add('@font-face src: local() not allowed', f.index);
+  }
+  const inFontFace = (i: number) => { const last = firstFrom(faces, i) - 1; return last >= 0 && i < faceEnds[last]; };
+  // Functions may nest as deep as the file is long, so each string is checked once, and once more as a font's.
+  const ends = parenEnds(m), stringsAt = sc.strings.map((x) => x.at), checked = new Set<number>(), read = [0, 0];
+  const checkString = (k: number, at: number, fonts: boolean) => { const key = 2 * k + Number(fonts); if (!checked.has(key)) { checked.add(key); checkTarget(sc.strings[k].value, at, fonts); } };
+  let bare = 0; // where the last url() without quotes ends
   for (const u of m.matchAll(/\b(url|image-set|-webkit-image-set|image|src)\s*\(/gi)) {
-    const open = u.index! + u[0].length - 1, close = argEnd(m, open);
-    const fn = u[1].toLowerCase();
-    if (fn === 'url') {
-      const strs = stringsIn(sc, open + 1, close);
-      checkTarget(strs.length ? strs[0] : sc.text.slice(open + 1, close), u.index!, inFontFace(u.index!));
-    } else for (const s of stringsIn(sc, open + 1, close)) checkTarget(s, u.index!, inFontFace(u.index!)); // url() inside is caught on its own
+    const open = u.index! + u[0].length - 1, end = ends.get(open)!, fonts = inFontFace(u.index!), first = firstFrom(stringsAt, open + 1);
+    if (u[1].toLowerCase() !== 'url') {
+      if (end <= read[Number(fonts)]) continue; // inside one whose strings are checked
+      for (let k = first; k < stringsAt.length && stringsAt[k] < end; k++) checkString(k, u.index!, fonts); // url() inside is caught on its own
+      read[Number(fonts)] = end;
+    } else if (stringsAt[first] < end) checkString(first, u.index!, fonts);
+    else if (u.index! < bare) add(`url(${sc.text.slice(open + 1, Math.min(end, open + 81)).trim()}) is not one of the pack's files`, u.index); // inside another one without quotes
+    else { bare = end; checkTarget(sc.text.slice(open + 1, end), u.index!, fonts); }
   }
   return out;
 }
