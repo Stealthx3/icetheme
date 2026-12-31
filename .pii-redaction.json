@@ -5,7 +5,8 @@
     "email": "6005279+Stealthx3@users.noreply.github.com"
   },
   "allow": [
-    "and"
+    "and",
+    "3.2.2.3"
   ],
   "skip": [
     "docs/standards/PII-REDACTION-STANDARD.md"
