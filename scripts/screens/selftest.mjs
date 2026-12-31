@@ -3,7 +3,7 @@
 // Runs the whole comparison on two small stand-in apps, one per driver, in a real browser with made-up packs: one that
 // matches, one a single shade off, one that applies nothing, and a screen that never holds still. Proves the tools
 // before a lab visit; needs no guest, no app and no receiver.
-// Usage: npm run screens-test   (needs Chrome or Chromium: $CHROME, or on the PATH)
+// Usage: npm run screens-test, in CI or a lab guest, not on a workstation   (needs Chrome or Chromium: $CHROME, or on the PATH)
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -78,6 +78,7 @@ try {
       await capture(app, driver, { url, creds: path.join(work, 'creds.json'), server: 'stand', port: own.port, out, now: Date.UTC(2026, 5, 14, 12), notes, note: (k, v) => { notes[k] = v; }, apply: applier(app, dir, path.join(dir, 'apply.js')) });
       const r = compare(app, out, rule); got = [...new Set(r.rows.map((x) => x.verdict))].join(); wrong = Math.max(...r.rows.map((x) => x.values.length));
       if (r.pass !== (want === 'same')) err = `pass is ${r.pass}`;
+      if (!/Drawn by \S*Chrome\/\d/.test(r.md)) err = 'the report doesn\'t name the browser';
     } catch (e) { err = e.message; } finally { console.log = log; }
     const ok = !err && got === want && wrong === values; failed += !ok;
     console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}: ${err ?? `${got}, ${wrong} value(s) different`}`);
