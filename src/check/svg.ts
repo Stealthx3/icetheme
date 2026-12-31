@@ -16,6 +16,22 @@ const decodeCssEscapes = (s: string) => s
 
 const URL_IN = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^"'\s)]*))\s*\)/gi;
 
+/** An SVG's proportions, from its root's `viewBox`, else its `width` and `height`; null when it gives neither. */
+export function svgSize(src: string): { width: number; height: number } | null {
+  const root = /<svg\b[^>]{0,20000}/i.exec(src)?.[0];
+  const attr = (name: string) => new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i').exec(root ?? '');
+  const box = attr('viewBox'), v = (box?.[1] ?? box?.[2] ?? '').trim().split(/[\s,]+/).map(Number);
+  const [width, height] = v.length === 4 ? [v[2], v[3]] : ['width', 'height'].map((n) => { const m = attr(n), t = (m?.[1] ?? m?.[2] ?? '').trim(); return /^[\d.]+(px)?$/.test(t) ? parseFloat(t) : NaN; });
+  return width > 0 && height > 0 ? { width, height } : null;
+}
+
+/** A PNG's pixel size, from its header; null when it isn't a PNG. */
+export function pngSize(buf: Uint8Array): { width: number; height: number } | null {
+  const b = Buffer.from(buf.buffer, buf.byteOffset, buf.byteLength);
+  if (b.length < 24 || b.readUInt32BE(0) !== 0x89504e47 || b.readUInt32BE(4) !== 0x0d0a1a0a || b.toString('latin1', 12, 16) !== 'IHDR') return null;
+  return { width: b.readUInt32BE(16), height: b.readUInt32BE(20) };
+}
+
 export function svgProblems(src: string): string[] {
   if (Buffer.byteLength(src) > policy.svg.maxBytes) return [`larger than ${policy.svg.maxBytes} bytes; not read further`];
   const out: string[] = [];

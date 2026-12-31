@@ -240,7 +240,19 @@ The rules in the order a receiver meets them:
 6. Build the values in layer order (R4), with reduced or low motion if active (R6).
 7. Apply atomically (R9), then re-assert reserved commands (R8).
 
-## 7. Relation to other documents
+## 7. Beyond the page's styles (0.2)
+
+Three things a pack changes that aren't values in the app's own interface.
+
+### The app's icon
+
+- A receiver draws the app's icon from `brand.icon` while the pack is applied, and makes every size the app uses from that one picture. IceRom, for example, uses `favicon.svg` (when the picture is an SVG), 16, 32, 192 and 512 pixels, and `favicon.ico`. A receiver that can't draw a size (a page can't write an `.ico`) leaves it to its host.
+- For a touch icon it uses `brand.icon.touch`. Without one it draws `brand.icon` over `color.background`, inset by an eighth on each side. Transparent parts of `brand.icon.touch` are drawn over `color.background` too.
+- With neither slot, **the app's own icon stays**. Removing the pack puts it back.
+- An installed web app keeps the icon it was installed with until the system refreshes it. A receiver **MUST NOT** promise otherwise, and its report lists the slot as `applied`.
+- Pictures from the pack pass R2 and R7 before any size is made from them.
+
+## 8. Relation to other documents
 
 - Fields and formats: [`docs/spec/reference/`](../docs/spec/reference/), one page per spec item.
 - How to write a pack or a receiver: [`docs/spec/guide.md`](../docs/spec/guide.md).

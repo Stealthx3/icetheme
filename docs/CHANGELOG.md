@@ -7,6 +7,7 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
 ### Added
 - Handover H1: what converting IceRom's and IceFin Player's own themes showed the format lacked (exchange log rows 3 and 5–9, 11).
   - **Row 3, `contrast`:** a translucent surface is measured as it is drawn, over everything it may lie on, and the worst result counts. IceRom's default pack loses eight false findings and gains the two real ones that were missed.
+  - **Row 5, icons:** slots `brand.icon` and `brand.icon.touch`, one square picture each; the receiver makes the sizes. The checker measures the picture.
 - Spec 0.2, part 1: app profiles and fit reports (spike gaps G1, G3, G4, G5, G6, G7, G8, G15).
   - **App profiles:** target objects with `part` and a colour `format`; `readsPrefix`; `contexts` with web `values` and `web.scopes`; `pins`; `keepAppValues`; `fixedPairs`; `partial`.
   - **Fit reports:** per-role coverage, `context` and `region` items, and `findings`.

@@ -89,7 +89,7 @@ export function validateProfile(profile: any): ProfileProblem[] {
   for (const s of profile.soundEvents ?? []) if (!SOUNDS.has(s) && !own(s)) bad(`unknown sound event ${s}`, '/soundEvents');
   for (const s of profile.neutralArt ?? []) {
     if (!(profile.slots ?? []).includes(s)) bad(`neutral art for ${s}, which is not in slots`, '/neutralArt');
-    if (s === 'brand.logo' || s === 'brand.mark') bad(`${s} can't have neutral art: the app's logo always stays unless the pack supplies one`, '/neutralArt');
+    if (s.startsWith('brand.')) bad(`${s} can't have neutral art: the app's logo${s.startsWith('brand.icon') ? ' and icon' : ''} always stays unless the pack supplies one`, '/neutralArt');
   }
   for (const o of Object.keys(profile.options ?? {})) if (!OPTIONS.has(o) && !own(o)) bad(`unknown option ${o}`, `/options/${o}`);
   for (const p of profile.layoutPresets ?? []) if (!PRESETS.has(p.id) && !own(p.id)) bad(`unknown layout preset ${p.id}`, '/layoutPresets');

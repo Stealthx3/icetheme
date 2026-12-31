@@ -12,7 +12,7 @@ import { fromWoff2, readSfnt } from '../fonts.ts';
 import { policy, roles, vocabulary, ruleById, capabilitiesOf, type State, type Trust } from '../spec.ts';
 import { familiesUsed } from '../families.ts';
 import { cssProblems } from './css.ts';
-import { svgProblems } from './svg.ts';
+import { svgProblems, svgSize, pngSize } from './svg.ts';
 import { parseWav, measurePcm, measureWithFfmpeg, type Loudness } from '../audio.ts';
 import { MAX_VARIANTS } from '../resolver.ts';
 
@@ -177,6 +177,16 @@ function checkVocabulary(model: PackModel, add: Add) {
     const s = vocabulary.slots.find((x: any) => x.id === k);
     if (!s) continue;
     for (const p of [v].flat()) if (typeof p === 'string' && !s.formats.includes(path.posix.extname(p).slice(1).toLowerCase())) add('schema', `slot ${k} takes ${s.formats.join(', ')}, not ${p}`, 'theme.json#slots');
+    // icons (exchange row 5): the receiver makes every size from one picture, so it must be square and large enough
+    if (s.square) for (const p of [v].flat()) {
+      if (typeof p !== 'string' || leavesPack(p) || !model.source.has(p)) continue;
+      const ext = path.posix.extname(p).slice(1).toLowerCase();
+      if (!s.formats.includes(ext)) continue;
+      const size = ext === 'svg' ? svgSize(model.source.read(p).toString('utf8')) : pngSize(model.source.read(p));
+      if (!size) add('schema', `slot ${k}: ${ext === 'svg' ? 'the SVG gives neither a viewBox nor a width and height' : 'not a readable PNG'}`, p);
+      else if (Math.abs(size.width - size.height) > 1e-6 * size.width) add('schema', `slot ${k} takes a square picture, not ${size.width}×${size.height}`, p);
+      else if (ext === 'png' && s.minSide && size.width < s.minSide) add('schema', `slot ${k} needs a PNG of at least ${s.minSide}×${s.minSide} pixels, not ${size.width}×${size.height}`, p);
+    }
     if (s.kind === 'image-list' && Array.isArray(v) && s.max && v.length > s.max) add('schema', `slot ${k} takes at most ${s.max} files`, 'theme.json#slots');
   }
   for (const k of [...Object.keys(m.sounds ?? {}), ...Object.keys(m.haptics ?? {})]) if (!isApp(k) && !vocabulary.soundEvents.some((s: any) => s.id === k)) add('schema', `unknown sound event ${k}`, 'theme.json');

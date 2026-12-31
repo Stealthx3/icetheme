@@ -12,6 +12,8 @@ A **slot** is a named place for an asset. The manifest maps slot ids to files un
 | --- | --- | --- | --- |
 | `brand.logo` | image | svg, png, webp | the app's own logo, which always stays unless the pack supplies one |
 | `brand.mark` | image | svg, png, webp | `brand.logo` |
+| `brand.icon` | image, square | svg, or png of at least 512×512 | the app's own icon (0.2) |
+| `brand.icon.touch` | image, square, opaque | svg, or png of at least 180×180 | `brand.icon` drawn on `color.background`, inset by an eighth (0.2) |
 | `background.app` | image | svg, png, webp, jpg | `color.background`, or the app's neutral art in the pack's colours |
 | `background.signin` | image | svg, png, webp, jpg | `background.app` |
 | `background.signin.still` | image | svg, png, webp, jpg | `background.signin`; used under reduced motion |
@@ -29,7 +31,9 @@ Apps add their own as `app.<app>.<name>` (`app.icerom.isotype`), declared in the
 - **An empty `background.app`** falls to `color.background`, then neutral art, never to the app's brand art.
 - **The app's logo always stays** unless the pack supplies one.
 
-The fit report lists each empty slot the profile uses, with what it got. The pack's own fallback slot, the app's logo, `color.background` or neutral art are information (`applied` with `how`), so a pack can still be `clean`. The app's own brand art is `adapted`.
+**Icons (0.2).** `brand.icon` is one square picture; the receiver makes every size the app uses from it (receiver standard §7). `brand.icon.touch` is for home screens that fill transparent parts themselves, so make it opaque and draw to the edges; the system rounds the corners. An app already installed on a home screen or desktop keeps the icon it was installed with until the system refreshes it.
+
+The fit report lists each empty slot the profile uses, with what it got. The pack's own fallback slot, the app's logo or icon, `color.background` or neutral art are information (`applied` with `how`), so a pack can still be `clean`. The app's own brand art is `adapted`.
 
 ## Fonts
 

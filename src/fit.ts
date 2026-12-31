@@ -270,6 +270,7 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
       let fb = v.fallback; while (fb && !(fb in (doc.slots ?? {}))) fb = vocabulary.slots.find((x: any) => x.id === fb)?.fallback;
       if (fb) items.push({ kind: 'slot', id: k, status: 'applied', how: `the pack's ${fb}`, family: fam });
       else if (k === 'brand.logo' || k === 'brand.mark') items.push({ kind: 'slot', id: k, status: 'applied', how: `${app}'s own logo`, family: fam });
+      else if (k === 'brand.icon' || k === 'brand.icon.touch') items.push({ kind: 'slot', id: k, status: 'applied', how: `${app}'s own icon`, family: fam });
       else if (k === 'background.app') items.push({ kind: 'slot', id: k, status: 'applied', how: (profile.neutralArt ?? []).includes(k) ? "color.background, then neutral art in the pack's colours" : 'color.background', family: fam });
       else if ((profile.neutralArt ?? []).includes(k)) items.push({ kind: 'slot', id: k, status: 'applied', how: "neutral art in the pack's colours", family: fam });
       else items.push({ kind: 'slot', id: k, status: 'adapted', how: `${app}'s own art`, why: `the pack has no ${k}, and ${app} has no neutral art for it`, family: fam });

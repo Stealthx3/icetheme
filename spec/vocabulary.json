@@ -18,6 +18,8 @@
   "slots": [
     { "id": "brand.logo", "kind": "image", "formats": ["svg", "png", "webp"], "meaning": "The full logo or wordmark" },
     { "id": "brand.mark", "kind": "image", "formats": ["svg", "png", "webp"], "meaning": "The square mark, for small places and loading", "fallback": "brand.logo" },
+    { "id": "brand.icon", "kind": "image", "formats": ["svg", "png"], "square": true, "minSide": 512, "meaning": "Spec 0.2: the app's icon while the pack is applied (browser tab, home screen, window). One square picture; the receiver makes the sizes it needs" },
+    { "id": "brand.icon.touch", "kind": "image", "formats": ["svg", "png"], "square": true, "minSide": 180, "meaning": "Spec 0.2: the home-screen icon where the system fills transparent parts itself (iOS). Opaque, edge to edge", "fallback": "brand.icon" },
     { "id": "background.app", "kind": "image", "formats": ["svg", "png", "webp", "jpg"], "meaning": "The app's backdrop image; drawn under `color.background`'s scrim" },
     { "id": "background.signin", "kind": "image", "formats": ["svg", "png", "webp", "jpg"], "meaning": "The sign-in screen's background; an animated SVG needs `background.signin.still`", "fallback": "background.app" },
     { "id": "background.signin.still", "kind": "image", "formats": ["svg", "png", "webp", "jpg"], "meaning": "The still alternative used under reduced motion", "fallback": "background.signin" },

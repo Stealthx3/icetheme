@@ -132,6 +132,8 @@ enum class Rule(val id: String) {
 object Slots {
     const val BRAND_LOGO: String = "brand.logo"
     const val BRAND_MARK: String = "brand.mark"
+    const val BRAND_ICON: String = "brand.icon"
+    const val BRAND_ICON_TOUCH: String = "brand.icon.touch"
     const val BACKGROUND_APP: String = "background.app"
     const val BACKGROUND_SIGNIN: String = "background.signin"
     const val BACKGROUND_SIGNIN_STILL: String = "background.signin.still"
