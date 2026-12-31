@@ -250,6 +250,10 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
     const aliased = new Set(Object.values<string>(profile?.aliases ?? {}).map((to) => roles.roles.find((r) => `${prefix}${r.id.replace(/\./g, '-')}` === to)?.id).filter(Boolean));
     const drawn = (id: string) => !profile || (profile.readsPrefix && rid === 'web') || aliased.has(id) || (profile.roles?.[id] ?? []).some((t: any) => !kept.has(targetName(t)));
     // exchange row 9: only the web draws a length relative to its element; elsewhere the token's own value stands in
+    // the roles the pack gives itself, as this receiver sees them; a pack stamped 0.1 says so for its default look alone
+    const lists: string[] | undefined = doc.coverage.given?.[rid];
+    const given = (id: string) => (lists ? lists.includes(id) : doc.coverage.roles[id] === 'set');
+    const unsaid = !lists && (Object.keys(doc.variants ?? {}).length > 1 || !!doc.overlays?.[rid]);
     const relatives = (paths: string[]) => {
       if (rid === 'web') { // and only where the target's property takes one
         const plain = (profile ? targetsOf(profile) : []).filter((t) => t.relative === false && !kept.has(t.name));
@@ -265,8 +269,8 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
       const inGroup = roles.roles.filter((r) => r.group === g);
       const own = (profile?.appComputed ?? []).filter((c: any) => c.role && !drawn(c.role) && inGroup.some((r) => r.id === c.role)); // exchange row 15: the app's own work, not a gap
       const missing = inGroup.filter((r) => !drawn(r.id) && !own.some((c: any) => c.role === r.id)).map((r) => r.id);
-      const works = own.map((c: any) => `${app} works out ${c.role} itself, from ${c.from.join(', ')}`).join('; ');
-      const lost = own.map((c: any) => c.role).filter((id: string) => doc.coverage.roles[id] === 'set'); // the pack chose it, and nobody draws it
+      const works = own.map((c: any) => `${app} works out ${c.role} itself, from ${c.from.join(', ')}${unsaid && !given(c.role) ? ' (the pack doesn\'t say whether another look or receiver sets it)' : ''}`).join('; ');
+      const lost = own.map((c: any) => c.role).filter(given); // the pack chose it, and nobody draws it
       if (missing.length && missing.length + own.length === inGroup.length) return { kind: 'role-group', id: g, status: 'declined', why: `${app} draws none of these roles`, family: GROUP_FAMILY[g] };
       const hows: string[] = [], whys: string[] = [], gone: string[] = [...missing, ...lost];
       if (lost.length) whys.push(`the pack's own ${lost.join(', ')} ${lost.length > 1 ? "aren't" : "isn't"} drawn`);

@@ -11,7 +11,7 @@ The compiler resolves every reference, fallback, derivation and context in a pac
 | Field | Meaning |
 | --- | --- |
 | `format` | `icetheme-compiled` |
-| `spec` | The lowest spec version the pack needs: `0.1.0-draft` unless it uses something new in 0.2 (today only licence files, the pack's or a font's, relative lengths, and an effect parameter that names a token), then `0.2.0-draft`. Recompiling a 0.1 pack therefore keeps 0.1 receivers able to load it. A receiver that declares only an older minor refuses a newer pack under R2, on purpose. A 0.2 receiver declares both minors and checks every pack against the 0.2 schema, the stricter one; `spec/schema/frozen/` keeps 0.1's, with the token and fit-report schemas it refers to |
+| `spec` | The lowest spec version the pack needs: `0.1.0-draft` unless it uses something new in 0.2 (today only licence files, the pack's or a font's, relative lengths, and an effect parameter that names a token), then `0.2.0-draft`. `coverage.given` goes only into a pack stamped 0.2, and never raises the stamp. Recompiling a 0.1 pack therefore keeps 0.1 receivers able to load it. A receiver that declares only an older minor refuses a newer pack under R2, on purpose. A 0.2 receiver declares both minors and checks every pack against the 0.2 schema, the stricter one; `spec/schema/frozen/` keeps 0.1's, with the token and fit-report schemas it refers to |
 | `compiler` | `{name, version}` that made it |
 | `pack` | `{id, name, version, author?, license?, extends?}`; `extends` names the parent already merged in |
 | `hash` | `sha256:<64 hex>` (below) |
@@ -26,7 +26,7 @@ The compiler resolves every reference, fallback, derivation and context in a pac
 | `actions` | Checked scripted actions; receivers decline them below trusted |
 | `extensions` | Assets per receiver key |
 | `preview` | The layout preview asset(s) |
-| `coverage` | `roles` (each role `set`, when the pack gives it somewhere, in any variant or for any receiver, or how the default variant filled it in: `fallback` (a copy or fixed value) or `derived` (computed); never shown as what one look or one receiver covers, which is the fit report's job), `families` (each family used and the version it needs), `minTrust` (the lowest level that can apply all of it) |
+| `coverage` | `roles` (how the default variant got each shared role: `set` by the pack, `fallback` (a copy or fixed value) or `derived` (computed)), `given` (0.2: for each receiver the pack is for, the shared roles the pack gives itself in any variant), `families` (each family used and the version it needs), `minTrust` (the lowest level that can apply all of it) |
 | `checks` | Only ever an empty list, which the 0.1 compiler wrote. Warnings are not part of a pack: they depend on the pack state, trust level and installed tools, so they would change the hash; `icetheme check` shows them |
 
 ## Token maps

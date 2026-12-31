@@ -132,8 +132,13 @@
       "type": "object", "required": ["roles", "families"],
       "properties": {
         "roles": {
-          "type": "object", "description": "Where each shared role's value came from: `set` when the pack gives it in any variant or for any receiver (0.1: in the default variant), else how the default variant filled it in. `set` means given somewhere in the pack: it is not the coverage of one look or one receiver, which only a fit report gives",
+          "type": "object", "description": "Where each shared role's value came from in the default variant: `set` by the pack, or filled in as a `fallback` or `derived`. For the pack's default receiver; `given` has the rest",
           "additionalProperties": { "enum": ["set", "fallback", "derived"] }
+        },
+        "given": {
+          "type": "object", "description": "Spec 0.2, in every pack stamped 0.2: for each receiver the pack is for, the shared roles the pack gives itself in any variant, as that receiver sees it. A receiver uses it to say which of the pack's own values it doesn't draw. It isn't the coverage of one look; the fit report is",
+          "propertyNames": { "enum": ["web", "qml", "compose"] },
+          "additionalProperties": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/tokenPath" } }
         },
         "families": {
           "type": "object", "description": "Each capability family the pack uses and the version it needs",
