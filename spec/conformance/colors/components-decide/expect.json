@@ -1,0 +1,1 @@
+{"since":"0.2","checks":[{"contexts":{},"colors":{"app.icerom.a":"#0033ff","app.icerom.b":"#0033ff","app.icerom.c":"#0033ff","app.icerom.d":"#ff0000","app.icerom.e":"#ffffff","app.icerom.f":"#00ff00"}}],"why":"A colour's components are drawn, never its `hex`, which here names another colour or is missing; a component of `none` is 0"}

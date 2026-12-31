@@ -1,0 +1,1 @@
+{"accepts":true,"since":"0.2","why":"An action plays a sound event the pack has no sound for, so the app's own sound plays (hash recomputed)"}

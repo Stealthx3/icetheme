@@ -1,0 +1,1 @@
+{"receiver":"web","since":"0.2","checks":[{"contexts":{},"lengths":{"--card":"50%","--small":"4px","--track":"1.1em","--half":"0.5em"}}],"why":"A relative length is written as the pack gives it, and its pixel value is ignored; a plain length stays plain"}

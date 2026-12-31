@@ -1,0 +1,1 @@
+{"accepts":true,"since":"0.2","why":"A reduced alternative that names each transform at rest, so it does not move (hash recomputed)"}

@@ -1,0 +1,1 @@
+{"refuses":["schema"],"why":"A variant key that names a context at its default, which keys leave out (hash recomputed)","since":"0.2"}
