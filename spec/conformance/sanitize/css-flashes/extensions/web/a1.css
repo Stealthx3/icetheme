@@ -1,0 +1,1 @@
+@keyframes pack-minimal__a{50%{opacity:0}}.a{animation:pack-minimal__a 2s cubic-bezier(.4,0,.2,1) infinite;width:calc(1px + var(--w))}.b{transition:opacity .15s ease-out}.c{animation:none;transition-duration:.1s;animation-play-state:paused}

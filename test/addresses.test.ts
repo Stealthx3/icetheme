@@ -16,7 +16,7 @@ import { directorySource, memorySource } from '../src/source.ts';
 import { ROOT } from '../src/spec.ts';
 
 const PACK = ['assets/a.png', 'assets/f.woff2'];
-const css = (src: string, mode: 'strict' | 'extended' = 'strict') => cssProblems(src, 'extensions/web/pack.css', mode, (p) => PACK.includes(p), ['assets/f.woff2']).map((p) => p.message);
+const css = (src: string, mode: 'strict' | 'extended' = 'strict') => cssProblems(src, 'extensions/web/pack.css', mode, (p) => PACK.includes(p), ['assets/f.woff2'], { id: 'glacier', taken: new Set() }).map((p) => p.message);
 const OUT = 'https://evil.invalid/x', LF = '\n', CR = '\r', FF = '\f', NS = 'xmlns="http://www.w3.org/2000/svg"', XL = 'xmlns:xlink="http://www.w3.org/1999/xlink"';
 const DATA = 'data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%3E';
 const svg = (body: string, more = '') => `<svg ${NS} viewBox="0 0 9 9"${more ? ` ${more}` : ''}>${body}</svg>`;
@@ -178,7 +178,7 @@ test('an attribute is read as XML has it and as HTML has it', () => {
 });
 
 test('a picture is what its type says, and a file that is no UTF-8 is declined by the checker too', () => {
-  const doc = (media: string) => ({ slots: { 'app.icerom.a': { path: 'a', media } } }), bytes = (...b: (number | string)[]) => Buffer.concat(b.map((x) => (typeof x === 'string' ? Buffer.from(x, 'latin1') : Buffer.from([x]))));
+  const doc = (media: string) => ({ pack: { id: 'glacier' }, slots: { 'app.icerom.a': { path: 'a', media } } }), bytes = (...b: (number | string)[]) => Buffer.concat(b.map((x) => (typeof x === 'string' ? Buffer.from(x, 'latin1') : Buffer.from([x]))));
   const declined = (media: string, data: Buffer) => declinedFiles(doc(media), () => data, 'untrusted').map((f) => f.rule);
   const pictures = { 'image/png': bytes(0x89, 'PNG\r\n', 0x1a, '\n'), 'image/jpeg': bytes(0xff, 0xd8, 0xff, 0xe0), 'image/webp': bytes('RIFF', 1, 0, 0, 0, 'WEBP') };
   for (const media of Object.keys(pictures)) for (const [kind, data] of Object.entries({ ...pictures, svg: Buffer.from(svg('<rect/>')), nothing: Buffer.alloc(0) })) assert.deepEqual(declined(media, data), kind === media ? [] : ['schema'], `${kind} as ${media}`);

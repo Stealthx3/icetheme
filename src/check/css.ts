@@ -4,6 +4,7 @@
 import path from 'node:path';
 import { policy } from '../spec.ts';
 import { cssText, walkCss, type CssRules } from './css-read.ts';
+import { sheetFlashProblem, type PackSheets } from './svg-limits.ts';
 import { svgProblems } from './svg.ts';
 
 export interface CssProblem { rule: 'sanitize-css' | 'reserved'; message: string; line?: number }
@@ -12,8 +13,9 @@ export interface CssProblem { rule: 'sanitize-css' | 'reserved'; message: string
  * @param file the CSS file's pack path, so relative `url()`s can be checked
  * @param has whether a pack path exists
  * @param fontFiles the pack paths `@font-face` may load (the manifest's `fonts[].src`)
+ * @param pack the pack's id and the names its earlier sheets gave to keyframes; a sheet that passes adds its own
  */
-export function cssProblems(src: string, file: string, mode: 'strict' | 'extended', has: (p: string) => boolean, fontFiles: string[]): CssProblem[] {
+export function cssProblems(src: string, file: string, mode: 'strict' | 'extended', has: (p: string) => boolean, fontFiles: string[], pack: PackSheets): CssProblem[] {
   const out: CssProblem[] = [];
   const max = (mode === 'extended' ? policy.css.extended.maxBytes : undefined) ?? policy.css.strict.maxBytes;
   if (Buffer.byteLength(src) > max) return [{ rule: 'sanitize-css', message: `larger than ${max} bytes; not read further` }];
@@ -31,6 +33,8 @@ export function cssProblems(src: string, file: string, mode: 'strict' | 'extende
       else if (inFontFace && !fonts.has(rel)) add(`@font-face src ${v.slice(0, 80)} is not one of the manifest's fonts`, at);
     },
   });
+  const flash = out.length ? null : sheetFlashProblem(s, policy.motion.maxFlashesPerSecond, pack);
+  if (flash) add(flash);
   return out;
 }
 

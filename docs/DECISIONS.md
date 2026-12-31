@@ -303,3 +303,16 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
   - **Chrome with style sheets that passed,** to see that nothing is asked for, comes later (`docs/REFINEMENTS.md`, row 14).
 
   — _why:_ a list of what is harmless fails on the safe side when a browser adds something
+- **2026-12-31** · decision · What an SVG may ask of people and renderers, before the freeze (coordinating session, on icetheme#36; the owner's veto is open):
+  - **Flashing:** count what one animation can do at most, refuse more than three flashes a second, and refuse what can't be worked out. No analysis of the picture. _By claude:_ every property counts, since a colour or a move can flash as well as an opacity; what plays on one element adds up; `<animateMotion>` and `<mpath>` leave the list.
+  - **References:** the ruling was that a `<use>` may not lead to another, with a limit on elements. _By claude:_ one number does both, the elements drawn once every reference is followed (`svg.maxDrawn`, 10,000). Masks, patterns, clips and markers multiply in the same way, so a rule for `<use>` alone would have left the gap open.
+  - **Extension CSS** gets the same count. Times written as `var()` or `calc()` are declined in animations and transitions only.
+  - **Extension CSS never touches the app's own animations.** Only whole animations with keyframes of the same sheet, and names of keyframes start with the pack's id. _By claude,_ on how:
+    - The prefix is `pack-<pack id>__`. The id alone wouldn't do: a pack with the id `fade` could take the app's `fade-in`, and an app can't know every id. `ice-` is what the receiver writes for the pack's own animations, and a sheet could have replaced those.
+    - Every `animation-…` property can make a calm animation flash, except the play state, the fill mode and the composition. The `transition-…` properties and `all` can't.
+    - A name may stand in one sheet of a pack only, or a second sheet could replace calm keyframes that the first one runs fast.
+    - The app keeps its side: names without the two prefixes, and what repeats is written whole and without variables.
+  - **Many elements that flash in turn** aren't caught (`docs/REFINEMENTS.md`, row 12). A rule that adds them all up would refuse calm pictures, and an honest gap is better.
+  - **SVG as an image only** (R7) stays.
+
+  — _why:_ flashing can cause seizures, so the check errs on the safe side

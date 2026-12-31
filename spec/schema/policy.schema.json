@@ -12,7 +12,7 @@
     "archive": { "type": "object", "required": ["maxBytes", "maxUncompressedBytes", "maxCompressionRatio", "maxFiles", "pathPattern", "allowedExtensions"] },
     "ids": { "type": "object" },
     "css": { "type": "object", "required": ["strict", "extended"] },
-    "svg": { "type": "object", "required": ["elements", "attributes", "textOnly", "plainText", "maxBytes", "maxDepth"] },
+    "svg": { "type": "object", "required": ["elements", "attributes", "textOnly", "plainText", "maxBytes", "maxDepth", "maxDrawn"] },
     "preview": { "type": "object", "required": ["path", "maxBytes", "requires", "forbids"] },
     "sound": { "type": "object" },
     "motion": { "type": "object", "required": ["maxFlashesPerSecond", "safeProperties"] },

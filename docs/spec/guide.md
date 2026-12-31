@@ -98,7 +98,7 @@ Reference: [contexts](reference/contexts.md).
 }
 ```
 
-Mark anything that animates blur or shadows `heavy`. Never flash more than three times a second. Engine effects (`glass`, `crt`, …) need a trusted pack and always name a fallback.
+Mark anything that animates blur or shadows `heavy`. Never flash more than three times a second. In extension CSS, write animations whole and in plain times, as in `animation: pack-glacier__glow 2s ease-in-out infinite`, with the `@keyframes` in the same sheet. Their names start with `pack-`, your pack's id (dots as `_`) and `__`. `var()` and `calc()` are declined in `animation` and `transition` (everywhere else they are fine), and so are parts of an animation on their own, such as `animation-duration` or `animation-delay`: to start a second element later, write its `animation` whole again. For reduced motion, write `animation: none`. Engine effects (`glass`, `crt`, …) need a trusted pack and always name a fallback.
 
 **For receiver authors.** Play animations with your platform's animation API from the compiled `animations` block. Under the system's reduced-motion setting, play `reduced` instead; in low-power mode, also replace `heavy` ones (rule R6).
 
@@ -113,7 +113,7 @@ Reference: [motion](reference/motion.md).
 "sounds": { "select": "assets/sounds/select.ogg", "back": "assets/sounds/back.ogg" }
 ```
 
-Keep sounds short (≤3 s) and normalised to −16 LUFS. SVGs must pass the SVG sanitizer: only the elements and attributes the policy lists, so no scripts, no event attributes, no pictures inside, and links only to `#id`. Export them as plain or optimised SVG: what an editor adds for itself (`<metadata>`, `inkscape:` or `c2pa:` names) is refused, and so is a background blur from Figma, which it writes as `<foreignObject>`. If your sign-in background animates, add `background.signin.still`.
+Keep sounds short (≤3 s) and normalised to −16 LUFS. SVGs must pass the SVG sanitizer: only the elements and attributes the policy lists, so no scripts, no event attributes, no pictures inside, and links only to `#id`. An animation inside one may flash at most three times a second, and its times must be plain numbers (no `var()` or `calc()`). Export them as plain or optimised SVG: what an editor adds for itself (`<metadata>`, `inkscape:` or `c2pa:` names) is refused, and so is a background blur from Figma, which it writes as `<foreignObject>`. If your sign-in background animates, add `background.signin.still`.
 
 What you leave out isn't a hole. For backgrounds, sign-in art and placeholder covers, an app that can draws neutral art in your colours. The app's own logo stays unless you ship `brand.logo`.
 
@@ -235,6 +235,7 @@ Reference: [capability registry](reference/capability-registry.md).
 
 - **Checking.** You needn't carry a schema validator. Your own structural check is enough, as long as it refuses the conformance suite's malformed packs. If you run where you can't hash (a page on plain http), let your host process check the pack and hand you the checked bytes, or carry your own SHA-256.
 - **Serving a pack's files over HTTP.** Send each one with `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox`, `X-Content-Type-Options: nosniff` and the type from the pack's list, with `; charset=utf-8` for style sheets and SVGs (R7). Don't serve a declined file at all. No test of the suite can see this, so check it yourself. Give your own page a policy as well, such as `img-src 'self' data:; font-src 'self'; style-src 'self'`.
+- **Your own animations, if you load extension CSS.** Never let the name of your `@keyframes` start with `pack-` or `ice-`. Write an animation that repeats whole in `animation`, with fixed times and no variables. Otherwise a pack could make a calm spinner flash (R7).
 - **"Theme default."** Give every preference a pack can also set a "theme default" state, and make it the default. On upgrade, a stored value equal to your old default becomes "theme default"; anything else stays.
 - **Platform settings.** Declare in `platformSettings` the system settings you read, and claim only what your platform documents (§5 lists what each does). Say `systemFonts: false` if you can't load an installed font by name.
 

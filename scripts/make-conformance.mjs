@@ -463,6 +463,39 @@ drawings('svg-xml', [
   ['Not well formed: an element never closed', `<svg ${SVG_NS}><rect>`],
   ['Not well formed: an attribute twice', svg(`<use href="#a" href="${ELSEWHERE}"/>`)],
 ], 'Well-formed XML that an HTML parser reads the same way');
+const blink = '@keyframes a{50%{opacity:0}}', moves = (rules, frames = blink) => svg(`<style>${frames}${rules}</style><rect class="a"/>`), smil = (...parts) => svg(`<rect>${parts.join('')}</rect>`);
+drawings('svg-flashes', [
+  [null, moves('.a{animation:a 2s ease-in-out -.5s infinite}'), 'One flash in two seconds'],
+  ['Five flashes a second', moves('.a{animation:a .2s infinite}')],
+  ['The same, with escapes and a comment', moves('.a{\\61nimation/**/:200ms \\61  infinite}')],
+  ['The duration from another rule', moves('.a{animation:a 5s infinite}rect{animation-duration:.2s}')],
+  ['Five flashes in the first second of a slow cycle', moves('.a{animation:a 9s infinite}', `@keyframes a{${[1, 3, 5, 7, 9].map((n) => `${n}%{opacity:0}${n + 1}%{opacity:1}`).join('')}}`)],
+  ['A property that is no opacity', moves('.a{animation:a .2s infinite}', '@keyframes a{50%{fill:#fff}}')],
+  ['A duration behind `var()`', moves('.a{--t:.2s;animation:a var(--t) infinite}')],
+  ['A curve that swings on its own', moves('.a{animation:a 2s linear(0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0) infinite}')],
+  ['A style attribute', svg(`<style>${blink}</style><rect style="animation:a .2s infinite"/>`)],
+  [null, smil('<animate attributeName="opacity" values="1;0;1" dur="4s" repeatCount="indefinite"/><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="6s" repeatCount="indefinite"/>'), 'Two slow animations of the drawing itself'],
+  ['`<animate>` with a short `dur`', smil('<animate attributeName="opacity" values="1;0;1" dur=".2s" repeatCount="indefinite"/>')],
+  ['`<animate>` with many values', smil(`<animate attributeName="opacity" values="${'1;0;'.repeat(6)}1" dur="1s"/>`)],
+  ['Values that `keyTimes` push together', smil('<animate attributeName="opacity" values="1;0;1;0;1;0;1;0;1" keyTimes="0;.01;.02;.03;.04;.05;.06;.07;1" dur="9s"/>')],
+  ['Five short `<set>`, each after the other', smil(...[0, 1, 2, 3, 4].map((n) => `<set attributeName="opacity" to="0" begin="${n / 5}s" dur=".1s"/>`))],
+  ['One that starts itself again', smil('<set id="b" attributeName="opacity" to="0" begin="0s;b.end+.1s" dur=".1s"/>')],
+  ['Motion along a path', smil('<animateMotion path="M0 0h9" dur="9s"/>')],
+  ['The same keyframes five times on one element, each a little later', moves(`.a{animation:${[0, 2, 4, 6, 8].map((n) => `a .1s .${n}s`).join()}}`)],
+  ['A negative time can only be the delay, so the second one is the duration', moves('.a{animation:-.1s a .1s infinite}')],
+], 'No animation in an SVG flashes more than three times a second, or hides how often it does');
+/** Seven steps, each drawing the one before ten times. */
+const steps = (tag, draw, rules = '') => svg(`${rules}<${tag} id="s0"><rect/></${tag}>${[1, 2, 3, 4, 5, 6].map((n) => `<${tag} id="s${n}">${draw(n - 1).repeat(10)}</${tag}>`).join('')}${draw(6)}`);
+drawings('svg-references', [
+  [null, svg('<defs><clipPath id="c"><use href="#p"/></clipPath><path id="p" d="M0 0h9v9z"/><linearGradient id="g" href="#h"/><linearGradient id="h"><stop offset="0"/></linearGradient><pattern id="t" width="1" height="1"><rect/></pattern></defs><g clip-path="url(#c)"><rect fill="url(#g)"/><rect fill="url(#t)"/></g>'), 'A clip of a used shape, a gradient after another, and a pattern'],
+  ['`<use>` in `<use>`: a million elements', steps('g', (n) => `<use href="#s${n}"/>`)],
+  ['Masks in masks', steps('mask', (n) => `<rect mask="url(#s${n})"/>`)],
+  ['Patterns in patterns', steps('pattern', (n) => `<rect style="fill:url('#s${n}')"/>`)],
+  ['The same from a style sheet', steps('mask', (n) => `<rect class="s${n}"/>`, `<style>${[0, 1, 2, 3, 4, 5, 6].map((n) => `.s${n}{mask:url(#s${n})}`).join('')}</style>`)],
+  ['A percent sign in the name', steps('g', (n) => `<use href="#%73${n}"/>`)],
+  ['A chain that doubles thirty times', svg(`<g id="d0"><rect/></g>${Array.from({ length: 30 }, (_, i) => `<g id="d${i + 1}">${`<use href="#d${i}"/>`.repeat(2)}</g>`).join('')}`)],
+  ['A pattern that draws itself', svg('<pattern id="a" width="1" height="1"><rect fill="url(#a)"/></pattern><rect fill="url(#a)"/>')],
+], 'A small drawing stays small once its references are followed');
 const inCss = (id, files, why) => sanitize(id, { files, why, receiver: 'web', at: (n) => `extensions/web/a${n}.css`, place: (d, assets) => { d.extensions = { web: assets }; } });
 const OWN = '../../preview/layout.svg';
 inCss('css-addresses', [
@@ -508,6 +541,25 @@ inCss('css-edges', [
   ['`</style`, even in a string', 'a{content:"</style><b>"}'],
   ['A byte-order mark before `@font-face` with a font of the system', '\ufeff@font-face{font-family:x;src:local(Arial)}'],
 ], 'A style sheet ends where it began, and nothing in it reaches out');
+/** A sheet with keyframes of the pack's own, `k` in the rules; each sheet needs another name. */
+const blinks = (name, rules) => `@keyframes pack-minimal__${name}{50%{opacity:0}}${rules.replace(/\bk\b/g, `pack-minimal__${name}`)}`;
+inCss('css-flashes', [
+  [null, blinks('a', '.a{animation:k 2s cubic-bezier(.4,0,.2,1) infinite;width:calc(1px + var(--w))}.b{transition:opacity .15s ease-out}.c{animation:none;transition-duration:.1s;animation-play-state:paused}'), 'One flash in two seconds; `var()` and `calc()` where no time stands; properties that can speed nothing up'],
+  ['Five flashes a second', blinks('b', '.a{animation:k .2s infinite}')],
+  ['Only for some screens', blinks('c', '@media (min-width:1px){.a{animation:k .2s infinite}}')],
+  ['A duration behind `var()`', blinks('d', '.a{animation:k var(--t) infinite}')],
+  ['A duration behind `calc()` in a transition', '.a{transition:opacity calc(1s / 9)}'],
+  ["Keyframes that aren't in the sheet, so they may be the app's", '.a{animation:spin 2s infinite}'],
+  ["A duration on its own, which may meet the app's own animation", '.a{animation-duration:.1s}'],
+  ['A direction on its own: `normal` jumps back where `alternate` turned round', '.a{animation-direction:normal}'],
+  ['A time in `animation` without keyframes', '.a{animation:.1s infinite}'],
+  ["Keyframes without the pack's prefix, which may replace the app's", '@keyframes spin{50%{opacity:0}}'],
+  ['The prefix in other letters; the names of keyframes tell case apart', '@keyframes Pack-Minimal__e{50%{opacity:0}}'],
+  ['The prefix of what the receiver writes itself (R4)', '@keyframes ice-minimal__f{50%{opacity:0}}'],
+  ['Two keyframes of one name, one of them too fast', `@keyframes pack-minimal__g{to{opacity:0}}${blinks('g', '.a{animation:k .2s infinite}')}`],
+  ['A name that the first sheet has already', '@keyframes pack-minimal__a{50%{opacity:0}}'],
+  [null, blinks('b', '.a{animation:k 1s infinite}'), 'A name that only a declined sheet had'],
+], 'No animation in a style sheet flashes more than three times a second, hides how often it does, or touches one of the app');
 const START = { png: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13], jpg: [0xff, 0xd8, 0xff, 0xe0], webp: [...Buffer.from('RIFF\0\0\0\0WEBP')] };
 /** Only the first bytes: whether a receiver can decode the rest is not asked here. */
 const picture = (kind) => Object.assign(Buffer.from(START[kind]), { kind });

@@ -6,6 +6,7 @@
 import { policy } from '../spec.ts';
 import { cssRules } from './css.ts';
 import { cssText, walkCss } from './css-read.ts';
+import { drawnElements, flashProblem } from './svg-limits.ts';
 import { readXml, XmlError, type XmlElement } from './xml.ts';
 
 const SVG_NS = 'http://www.w3.org/2000/svg', XLINK_NS = 'http://www.w3.org/1999/xlink';
@@ -47,7 +48,7 @@ export function pngSize(buf: Uint8Array): { width: number; height: number } | nu
 }
 
 export function svgProblems(src: string): string[] {
-  const { elements, attributes, maxBytes, maxDepth } = policy.svg;
+  const { elements, attributes, maxBytes, maxDepth, maxDrawn } = policy.svg;
   if (Buffer.byteLength(src) > maxBytes) return [`larger than ${maxBytes} bytes; not read further`];
   const out = new Set<string>(), allowed = new Set<string>(elements), listed = new Set<string>(attributes), plain = new Set<string>(policy.svg.plainText);
   let all: XmlElement[];
@@ -74,6 +75,10 @@ export function svgProblems(src: string): string[] {
     }
     if (el.name === 'style') { if (el.text.includes('<')) out.add('`<` in a style sheet'); css(el.text); }
   }
+  if (out.size) return [...out]; // the two limits below take a drawing whose names and lengths are in order
+  const drawn = drawnElements(all), flash = flashProblem(all, policy.motion.maxFlashesPerSecond);
+  if (drawn > maxDrawn) out.add(drawn === Infinity ? 'a reference that leads back to itself' : `draws more than ${maxDrawn} elements once every reference is followed`);
+  if (flash) out.add(flash);
   return [...out];
 }
 

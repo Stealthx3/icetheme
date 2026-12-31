@@ -14,6 +14,9 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
   - **Unknown functions:** a string or a `var()` in a function that the policy doesn't list as harmless (`css.strict.plainFunctions`) counts as an address. `-moz-image-rect("https://…")` passed before, and Firefox loaded it up to version 119.
   - **Pictures:** a PNG, JPEG or WebP must start as one, so an SVG can't hide behind another name.
   - **The receiver's side** (R7): a pack's files go out over HTTP with headers that keep one opened by its own address from running or loading anything; extension CSS is loaded as a sheet of its own; and the app's page should have a content security policy too. `npm run browser-test` checks the headers in a browser.
+  - **Flashing:** an SVG or a style sheet is declined when one of its animations could flash more than three times a second, or when its speed can't be worked out. The check counts the most the file could do and doesn't look at the picture. `<animateMotion>` and `<mpath>` are off the list, since a path's speed can't be worked out.
+  - **Extension CSS and the app's animations:** a pack's `@keyframes` start with `pack-<pack id>__`, and parts of an animation such as `animation-duration` no longer stand on their own. Otherwise a pack could make one of the app's calm animations flash. The app has a part in this too (R7).
+  - **Size once drawn:** at most 10,000 elements (`svg.maxDrawn`), counting an element again each time `<use>`, a pattern, a mask, a clip or a marker draws it. The largest of the packs' drawings has 407.
   - **No longer refused:** Inkscape's plain export (`xmlns:svg`), long selectors in an SVG, `type()` in an image set, `;utf8` in a `data:` address, and `#name` after a pack path.
   - **Faster:** a style sheet of 256 KiB could keep the check busy for many seconds.
   - The tests on growth fail when a file was refused unread, and repeat a short run until it can be measured.

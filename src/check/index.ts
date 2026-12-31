@@ -72,10 +72,11 @@ export function check(model: PackModel, opts: CheckOptions): CheckFinding[] {
   guard('way-back', () => checkLayout(model, add));
 
   const fontFiles = list((Array.isArray(m.fonts) ? m.fonts : []).map((f: any) => f?.src));
-  for (const f of list(m.extensions?.web).filter((f) => !leavesPack(f) && source.has(f))) guard('sanitize-css', () => {
+  const names = { id: String(m.id), taken: new Set<string>() };
+  for (const f of [...new Set(list(m.extensions?.web))].filter((f) => !leavesPack(f) && source.has(f))) guard('sanitize-css', () => {
     const src = utf8Text(source.read(f));
     if (src === null) { add('sanitize-css', 'not UTF-8', f); return; }
-    for (const p of cssProblems(src, f, policy.trustLevels[opts.trust].css, (x) => source.has(x), fontFiles)) add(p.rule, p.message, p.line ? `${f}:${p.line}` : f);
+    for (const p of cssProblems(src, f, policy.trustLevels[opts.trust].css, (x) => source.has(x), fontFiles, names)) add(p.rule, p.message, p.line ? `${f}:${p.line}` : f);
   }, f);
   for (const f of source.files.filter((x) => x.rel.toLowerCase().endsWith('.svg') && source.has(x.rel))) guard('sanitize-svg', () => {
     if (f.bytes > policy.svg.maxBytes) { add('sanitize-svg', `larger than ${policy.svg.maxBytes} bytes`, f.rel); return; }
