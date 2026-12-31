@@ -53,7 +53,7 @@ IceTheme defines `org.icesuite.animation` ([motion](motion.md)) and `org.icesuit
 
 `%` works only on `radius.*` and `app.*` tokens, because elsewhere (a focus ring's width) CSS refuses it and drops the whole declaration. A radius or `size.focus.width` can't be negative. A relative length written only in a `qml` or `compose` context is never drawn, and rule `relative-length` warns about it.
 
-The web receiver draws the relative length. Every other receiver draws `$value`, and its fit report says `adapted`, so choose a `$value` that looks right alone. A token that refers to this one takes both. Inside a `typography`, `shadow` or `border` value only `$value` counts.
+The web receiver draws the relative length, except in a target whose app profile says `relative: false`. Every other receiver draws `$value`, and its fit report says `adapted`, so choose a `$value` that looks right alone. A token that refers to this one takes both. Inside a `typography`, `shadow` or `border` value only `$value` counts.
 
 ## Checker rules and families
 

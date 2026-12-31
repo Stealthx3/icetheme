@@ -251,7 +251,14 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
     const drawn = (id: string) => !profile || (profile.readsPrefix && rid === 'web') || aliased.has(id) || (profile.roles?.[id] ?? []).some((t: any) => !kept.has(targetName(t)));
     // exchange row 9: only the web draws a length relative to its element; elsewhere the token's own value stands in
     const relatives = (paths: string[]) => {
-      const list = rid === 'web' ? [] : paths.filter((p) => Object.values<any>(doc.variants ?? {}).some((v) => v[p]?.relative));
+      if (rid === 'web') { // and only where the target's property takes one
+        const plain = (profile ? targetsOf(profile) : []).filter((t) => t.relative === false && !kept.has(t.name));
+        const at = (p: string) => plain.filter((t) => t.from === p || (profile.pins ?? []).some((pin: any) => pin.values?.[t.name] === p)).map((t) => t.name);
+        const has = paths.filter((p) => at(p).length && Object.keys(doc.variants ?? {}).some((k) => (doc.overlays?.web?.[k]?.[p] ?? doc.variants[k][p])?.relative));
+        const names = [...new Set(has.flatMap(at))];
+        return has.length ? { how: `the fixed length for ${has.join(', ')} in ${names.join(', ')}`, why: `${app}'s ${names.join(', ')} ${names.length > 1 ? 'take' : 'takes'} no em or % lengths`, missing: has } : null;
+      }
+      const list = paths.filter((p) => Object.values<any>(doc.variants ?? {}).some((v) => v[p]?.relative));
       return list.length ? { how: `the fixed length for ${list.join(', ')}`, why: `the ${rid} receiver draws no em or % lengths`, missing: list } : null;
     };
     for (const g of groups) push('role-group', g, GROUP_FAMILY[g], () => {
