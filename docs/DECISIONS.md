@@ -63,3 +63,54 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
 - **2026-12-31** · action · Row 64 recorded as decided and `main` (f5b562f, the spike included) pushed to `https://github.com/Stealthx3/icetheme` by the coordinating session after a clean PII scan of files, history and screenshots. From now on work goes up as branches and pull requests to the coordinating session, which reviews and merges; no pushes to `main`, tags, releases, publishing or branch deletions from here — _why:_ the owner's "Proceed with icetheme" (31 Dec), relayed by the coordinating session
 - **2026-12-31** · decision · GitHub CI runs the compiler, spec and conformance tests, with every action pinned by its full commit SHA, as its own small pull request. devkit is pinned at 1.3.2 in `.icesuite.json`, and the PII Redaction Standard's copy moves to v1.2. The PII history scan's one hit, the section number `3.2.2.3` in 492a5ab, is a false positive and gets an allowance — _why:_ the coordinating session's brief, 31 Dec
 - **2026-12-31** · decision · GitHub CI: `.github/workflows/test.yml` runs `npm ci`, `npm test`, `npm run validate` and `npm run spike-test` on Node 22 and 24 (ubuntu-24.04) for every push and pull request. Actions are pinned by full commit SHA (`actions/checkout` v7.0.1, `actions/setup-node` v7.2.0), the token is read-only and checkout keeps no credentials. The conformance suite joins it when it lands — _by claude_, on the coordinating session's brief; veto open
+- **2026-12-31** · decision · Spec 0.2 lands in parts, one pull request each. Part 1 covers app profiles and fit reports:
+  - target objects `{name, part, format}` with formats `value`, `rgb-channels` and `rgb-channels-comma`;
+  - `readsPrefix`, false by default, so a role with no target counts as not drawn;
+  - `contexts` per modifier, with source `app`, `platform`, `preference` or `fixed`, web `values` (`condition` or `media`) and `web.scopes` templates using `&` and `{modifier}`;
+  - `pins`, `keepAppValues`, `fixedPairs` (min 4.5 by default) and `partial`;
+  - fit-report kinds `context` and `region`, plus a `findings` array;
+  - checker rule `contrast-app`, run by `icetheme fit` because it needs a profile;
+  - `icetheme profile-check` with JSON or plain-text catalogs;
+  - `fit` refusing an invalid profile with exit status 2;
+  - `$comment` allowed in profiles;
+  - the IceRom example rewritten and checked against IceRom 5.4.1's names (`test/fixtures/catalog.icerom.txt`, which adds the cover and Vuetify variables its compiler writes).
+
+  Every addition is optional, so 0.1 profiles stay valid. The spec version string stays `0.1.0-draft` until the compiled pack or the receiver standard changes in a later part, so existing packs need no edit — _by claude_, veto open
+- **2026-12-31** · decision · Review of #3 (spec 0.2 part 1) by an independent reviewer. Rulings 4–10 are the coordinating session's; the owner's veto is open.
+  - **Ruling 4:** the web receiver always writes an unconditional default block (each `{name}` expanding to every value the profile lists for that modifier), and context blocks override it; `forced-colors: active` selects high contrast beside `prefers-contrast: more`.
+  - **Ruling 5:** every string that reaches CSS is restricted by pattern in the profile and compiled-pack schemas (target names, aliases, context names, `condition`, `media` with five listed features, `scopes`, pin `selector`, compiled modifier names and contexts).
+  - **Ruling 6:** precedence is kept values, then pins, then contexts, then the default block, and a target is written by one entry only (aliases included).
+  - **Ruling 7:** scopes must tell apart every page-selected modifier's contexts.
+  - **Ruling 8:** fixed pairs need `layer` (`role-on-top`, `fixed-on-top`).
+  - **Ruling 9:** `partial` entries take `when` (`layout` or `option`).
+  - **Ruling 10:** `part` on a shadow list takes its first layer.
+
+  The blocking fixes, by claude:
+  - `when` resolves through R4.1's fallback over the contexts the app can select;
+  - aliases, pin targets, kept values, roles in fallbacks and derivations, and context values are all checked;
+  - `platform` settings come from a new vocabulary list, `platformSettings`, which records what each receiver can read (from the same documentation as receiver standard §5);
+  - a web `app` or `platform` context needs `values`, and a web pin needs a selector;
+  - kept values count in role coverage;
+  - a pack preference whose modifier the app picks itself follows that context instead of being declined.
+
+  The example's login pin gets the selector `.r-v2-auth` (IceRom's sign-in layout root, `frontend/src/v2/layouts/AuthLayout.vue`), and it gains an `input` context with its focus-ring width kept. Profiles that write a target twice, which 0.1 allowed, are now invalid (the full list of 0.1 breaks is in the second review's entry below) — _why:_ the coordinating session's review of #3, 31 Dec
+- **2026-12-31** · decision · **One fresh branch from `main` per pull request** for both threads, squash-merged by the coordinating session. This adjusts the owner's 24 Dec wording, which named the long-lived branches `feat/receivers` and `feat/themes`. The plan, the usage plan and the exchange log now say "a fresh branch from main per PR"; the owner's entry above keeps the owner's words — _why:_ the coordinating session's adjustment, 31 Dec; owner's veto open
+- **2026-12-31** · approval · The owner approved both CLAUDE.md lines: the two IceTheme threads as the exception to one session per repository, and "Public at `Stealthx3/icetheme`: one fresh branch from `main` per pull request…". Approved in the coordinating session ("Yes, both claude.md changes."), which made the edit as #6 (f5ff467) — owner
+- **2026-12-31** · decision · Second review of #3:
+  - **Fixed contexts:** a `fixed` context selects only its value; the pack's default is no longer added.
+  - **Aliases:** a role reached only through an alias counts as drawn.
+  - **Shadow lists:** a target taking one part of a shadow list reports "first of N layers".
+  - **`against`:** alpha is refused with a clear message.
+  - **Strings:** scopes and pin selectors need balanced brackets and quotes. Media queries are comma-free, and a list of queries stands for OR, with each modifier's media nested.
+  - **Scopes:** may be `{template, for}`, following only some modifiers. IceRom's Vuetify scope follows `scheme` and `preset` with no `&`, since RomM's v1 interface has no `.r-v2-dark` class.
+  - **Write order and specificity** for the web: the default block, then variants from fewer non-default contexts to more (ties in the pack's modifier order), then pins. Every variant selector is at least as specific as the default block's selector from the same scope. `src/webplan.ts` plans it and the tests check it.
+  - **Platform list:**
+    - entries gain `selects` (the contexts a setting can choose) and cited `sources`;
+    - the Qt accessor is `QStyleHints::accessibility()`;
+    - Qt's Linux source is no longer claimed, since Qt doesn't document it;
+    - Qt 6.12's `motionPreference` makes reduced motion conditional for QML;
+    - Qt WebEngine gets its own `undocumented` entry.
+  - **Resolver contexts** share the compiled pack's pattern.
+  - **Breaking against 0.1, the full list:** a target written twice; target names outside the pattern; `aliases` on QML or Compose; aliases to non-role names; unknown roles in `derive` or `fallback`.
+
+  — _why:_ the coordinating session's second review, 31 Dec; additions a–c are the coordinating session's calls, owner's veto open

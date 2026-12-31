@@ -5,7 +5,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { packHash, sha256 } from './hash.ts';
-import { validate, SPEC_VERSION, roles, registry, vocabulary, trustAtLeast, capabilitiesOf, policy, type Trust } from './spec.ts';
+import { validate, SPEC_VERSION, roles, registry, vocabulary, trustAtLeast, capabilitiesOf, policy, ruleById, type Trust, type State } from './spec.ts';
+import { contrast, composite, type Color } from './color.ts';
+import { PLATFORM_SETTINGS } from './profile.ts';
 
 export interface Problem { rule: string; message: string }
 type Status = 'applied' | 'adapted' | 'declined';
@@ -48,7 +50,90 @@ const OPTION_FAMILY = (k: string) => (k === 'density' ? 'density' : k === 'focus
 const SLOT_FAMILY = (k: string) => (/^(background\.|wallpaper$)/.test(k) ? 'backgrounds' : /^music\.|^app\.[a-z-]+\.music\./.test(k) ? 'music' : k === 'font.files' ? 'fonts' : 'image-slots');
 const MATERIAL_CHAIN = ['glass', 'translucent', 'solid'];
 
-export interface FitOptions { profile?: any; trust: Trust; assetsDir?: string }
+export interface FitOptions { profile?: any; trust: Trust; assetsDir?: string; state?: State }
+export interface FitFinding { rule: string; severity: 'error' | 'warning'; message: string; path?: string; fix?: string }
+
+/** How a receiver reads a platform setting (vocabulary `platformSettings`): yes, conditional, no or unchecked. */
+export function platformReads(setting: string, receiver: string): string {
+  return PLATFORM_SETTINGS.find((s) => s.id === setting)?.receivers?.[receiver]?.reads ?? 'no';
+}
+
+/**
+ * The contexts the app can select for each of the pack's modifiers, through this profile on this receiver.
+ * The pack's default is always selectable: the receiver writes an unconditional default block (R4.1).
+ */
+export function selectableContexts(doc: any, profile: any, receiver: string): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const [m, def] of Object.entries<any>(doc.modifiers ?? {})) {
+    const all: string[] = def.contexts, c = profile?.contexts?.[m];
+    const pages = !!profile && 'preference-pages' in (profile.capabilities ?? {}) && (doc.preferences ?? []).some((p: any) => p.controls?.modifier === m);
+    let sel: string[];
+    if (!profile) sel = all;
+    else if (!c) sel = m === 'motion' || pages ? all : [def.default]; // R6: every receiver follows reduced motion
+    else if (c.source === 'fixed') sel = [all.includes(c.value) ? c.value : def.default];
+    else if (c.source === 'preference') sel = pages ? all : [def.default];
+    else if (c.source === 'platform' && !['yes', 'conditional'].includes(platformReads(c.platform, receiver))) sel = [def.default];
+    else {
+      // a platform setting selects only the contexts it stands for (contrast: high-contrast), whatever else the pack has
+      const selects: string[] | null = c.source === 'platform' ? PLATFORM_SETTINGS.find((x) => x.id === c.platform)?.selects ?? [] : null;
+      sel = (c.values ? all.filter((x) => x in c.values) : receiver === 'web' ? [] : all).filter((x) => !selects || selects.includes(x));
+    }
+    // A fixed context is the only one the app ever shows; otherwise the default block (R4.1) is always there too.
+    out[m] = c?.source === 'fixed' ? sel : [...new Set([def.default, ...sel])];
+  }
+  return out;
+}
+
+const keyOf = (doc: any, ctx: Record<string, string>) => {
+  const parts = Object.entries<any>(doc.modifiers ?? {}).filter(([m, def]) => ctx[m] && ctx[m] !== def.default).map(([m]) => `${m}=${ctx[m]}`);
+  return parts.length ? parts.join(',') : 'default';
+};
+
+/**
+ * The variants the receiver can show while the app is in the contexts `when` names (ruling 1): for a modifier
+ * the pack defines, the named context if the app can select it, else the pack's default (R4.1's fallback);
+ * a modifier the pack doesn't define changes nothing; an app fixed at another context is never there.
+ */
+export function variantsWhen(doc: any, profile: any, receiver: string, when: Record<string, string> = {}): string[] {
+  const sel = selectableContexts(doc, profile, receiver);
+  for (const [m, c] of Object.entries(when)) {
+    const fixed = profile?.contexts?.[m];
+    if (fixed?.source === 'fixed' && fixed.value !== c) return [];
+    if (sel[m]) sel[m] = sel[m].includes(c) ? [c] : [doc.modifiers[m].default];
+  }
+  let combos: Record<string, string>[] = [{}];
+  for (const [m, list] of Object.entries(sel)) combos = combos.flatMap((ctx) => list.map((c) => ({ ...ctx, [m]: c })));
+  return [...new Set(combos.map((ctx) => keyOf(doc, ctx)))].filter((k) => k in (doc.variants ?? {}));
+}
+
+/** Rule `contrast-app`: each fixed pair the profile declares, in every variant the app can show then (G15). */
+export function fixedPairFindings(doc: any, receiver: string, profile: any, state: State = 'draft'): FitFinding[] {
+  const out: FitFinding[] = [];
+  const rule = ruleById('contrast-app');
+  const hex = (h: string): Color => ({ colorSpace: 'srgb', components: [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as [number, number, number] });
+  (profile?.fixedPairs ?? []).forEach((pair: any, i: number) => {
+    const min = pair.min ?? 4.5, fixed = hex(pair.against);
+    for (const key of variantsWhen(doc, profile, receiver, pair.when)) {
+      const tokens = { ...doc.variants[key], ...(doc.overlays?.[receiver]?.[key] ?? {}) };
+      const tok = tokens[pair.role];
+      if (tok?.type !== 'color') continue;
+      const role = tok.value as Color;
+      let ratio: number;
+      if (pair.layer === 'role-on-top') ratio = contrast(role, fixed); // a translucent role is composited over the fixed colour
+      else {
+        const bg = tokens['color.background']?.value as Color | undefined; // a translucent role underneath sits on the background
+        const under: Color = (role.alpha ?? 1) < 1 && bg ? { colorSpace: 'srgb', components: composite(role, bg) } : role;
+        ratio = contrast(fixed, under);
+      }
+      if (ratio + 1e-9 < min) out.push({
+        rule: 'contrast-app', severity: rule.severity[state],
+        message: `${profile.app}: ${pair.layer === 'role-on-top' ? `${pair.role} on ${pair.against.toLowerCase()}` : `${pair.against.toLowerCase()} on ${pair.role}`} (${pair.where}) is ${ratio.toFixed(2)}:1 in variant ${key}; it needs ${min}:1`,
+        path: `profile/fixedPairs/${i}`, fix: rule.fix,
+      });
+    }
+  });
+  return out;
+}
 
 export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<string, any> {
   const rid: string = receiver.id, profile = opts.profile, app: string = profile?.app ?? 'any';
@@ -77,10 +162,54 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
   if (!problems.length) {
     // role groups (adapted when wide-gamut colours become sRGB on this receiver)
     const groups = [...new Set(roles.roles.map((r) => r.group))];
+    // A role counts as drawn when the profile gives it a target, or when the app reads `--ice-` names (G7).
+    // Targets the app keeps for a modifier the pack doesn't vary are the app's own, not the pack's (ruling 6).
+    const kept = new Set<string>(Object.entries<string[]>(profile?.keepAppValues ?? {}).filter(([m]) => !(m in (doc.modifiers ?? {}))).flatMap(([, l]) => l));
+    const targetName = (t: any) => (typeof t === 'string' ? t : t.name);
+    // A role is also drawn when an alias points at its --ice- name.
+    const prefix = profile?.targetPrefix ?? '--ice-';
+    const aliased = new Set(Object.values<string>(profile?.aliases ?? {}).map((to) => roles.roles.find((r) => `${prefix}${r.id.replace(/\./g, '-')}` === to)?.id).filter(Boolean));
+    const drawn = (id: string) => !profile || (profile.readsPrefix && rid === 'web') || aliased.has(id) || (profile.roles?.[id] ?? []).some((t: any) => !kept.has(targetName(t)));
     for (const g of groups) push('role-group', g, GROUP_FAMILY[g], () => {
-      const wide = roles.roles.filter((r) => r.group === g && base[r.id]?.type === 'color' && base[r.id].value?.colorSpace && base[r.id].value.colorSpace !== 'srgb');
-      return rid !== 'web' && wide.length ? { kind: 'role-group', id: g, status: 'adapted', how: `${wide.map((r) => r.id).join(', ')} converted to sRGB`, why: `the ${rid} receiver draws in sRGB`, family: GROUP_FAMILY[g] } : null;
+      const inGroup = roles.roles.filter((r) => r.group === g);
+      const missing = inGroup.filter((r) => !drawn(r.id)).map((r) => r.id);
+      if (missing.length === inGroup.length) return { kind: 'role-group', id: g, status: 'declined', why: `${app} draws none of these roles`, family: GROUP_FAMILY[g] };
+      const hows: string[] = [], whys: string[] = [];
+      if (missing.length) {
+        hows.push(`only ${inGroup.filter((r) => drawn(r.id)).map((r) => r.id).join(', ')} drawn`);
+        const keptHere = missing.filter((id) => (profile.roles?.[id] ?? []).length > 0);
+        const none = missing.filter((id) => !keptHere.includes(id));
+        whys.push([none.length ? `${app} has no target for ${none.join(', ')}` : '', keptHere.length ? `${app} keeps its own values for ${keptHere.join(', ')}` : ''].filter(Boolean).join('; '));
+      }
+      const wide = inGroup.filter((r) => base[r.id]?.type === 'color' && base[r.id].value?.colorSpace && base[r.id].value.colorSpace !== 'srgb');
+      if (rid !== 'web' && wide.length) { hows.push(`${wide.map((r) => r.id).join(', ')} converted to sRGB`); whys.push(`the ${rid} receiver draws in sRGB`); }
+      // ruling 10: a target taking one part of a shadow gets the first layer of a list
+      for (const r of inGroup) {
+        const v = base[r.id]?.value;
+        if (base[r.id]?.type !== 'shadow' || !Array.isArray(v) || v.length === 1 || !(profile?.roles?.[r.id] ?? []).some((t: any) => typeof t === 'object' && t.part)) continue;
+        hows.push(v.length ? `first of ${v.length} layers of ${r.id}` : `${r.id} left unset (no layers)`);
+        whys.push(`${app} takes one part of ${r.id}, a list of ${v.length} shadow layers`);
+      }
+      return hows.length ? { kind: 'role-group', id: g, status: 'adapted', how: hows.join('; '), why: whys.join('; '), family: GROUP_FAMILY[g] } : null;
     });
+    // contexts: how the app picks each of the pack's modifiers (G4, G5)
+    const selectable = profile ? selectableContexts(doc, profile, rid) : {};
+    if (profile) for (const [m, def] of Object.entries<any>(doc.modifiers ?? {})) {
+      const c = profile.contexts?.[m], sel = selectable[m];
+      const never = def.contexts.filter((x: string) => !sel.includes(x));
+      const via = !c ? (m === 'motion' ? 'the reduced-motion setting (R6)' : 'a pack preferences page') : c.source === 'app' ? `${app}'s own switch` : c.source === 'platform' ? `the platform's ${c.platform} setting` : c.source === 'preference' ? 'a pack preferences page' : `${app}'s fixed ${m}`;
+      const reads = c?.source === 'platform' ? platformReads(c.platform, rid) : null;
+      if (!never.length && reads !== 'conditional') items.push({ kind: 'context', id: m, status: 'applied' });
+      else if (sel.length === 1) items.push({ kind: 'context', id: m, status: 'adapted', how: `always ${sel[0]}`, why: c?.source === 'fixed' ? `${app} fixes ${m} at ${c.value}` : reads && reads !== 'yes' ? `the ${rid} receiver can't read the ${c.platform} setting (${reads})` : `${app} has no way to pick ${m}` });
+      else items.push({ kind: 'context', id: m, status: 'adapted', how: `${sel.join(', ')} through ${via}`, why: [never.length ? `${app} never selects ${never.join(', ')}` : '', reads === 'conditional' ? `the ${rid} receiver reads ${c.platform} only where the platform allows (receiver standard §5)` : ''].filter(Boolean).join('; ') });
+    }
+    // parts of the app a pack reaches only partly (G1, G7): always, or when the pack picks that layout or option
+    const layoutOf = (doc.layout?.byApp?.[app] ?? doc.layout)?.preset;
+    for (const part of profile?.partial ?? []) {
+      const w = part.when;
+      const applies = !w || (w.layout !== undefined && w.layout === layoutOf) || Object.entries<any>(w.option ?? {}).some(([k, v]) => doc.options?.[k] === v);
+      if (applies) items.push({ kind: 'region', id: part.where, status: 'adapted', how: 'partial', why: part.why });
+    }
     // app namespaces: only this app's (other apps' tokens are for other apps, not declined here)
     const apps = new Set(Object.keys(base).filter((p) => p.startsWith('app.')).map((p) => p.split('.')[1]));
     for (const a of apps) if (a === app) items.push({ kind: 'app-namespace', id: `app.${a}`, status: 'applied' });
@@ -126,7 +255,17 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
       if (extFamily[k]) push('extension', a.path, extFamily[k]);
       else items.push({ kind: 'extension', id: a.path, status: 'applied' });
     }
-    for (const p of doc.preferences ?? []) push('preference', p.id, 'preference-pages');
+    // a preference whose modifier the app picks itself is honoured there, not on a pack page (G4)
+    for (const p of doc.preferences ?? []) {
+      const c = profile?.contexts?.[p.controls?.modifier];
+      if (c && c.source !== 'preference') {
+        familiesSeen.add('preference-pages');
+        const ctxItem = items.find((i) => i.kind === 'context' && i.id === p.controls.modifier);
+        items.push(!ctxItem || ctxItem.status === 'applied'
+          ? { kind: 'preference', id: p.id, status: 'applied', family: 'preference-pages' }
+          : { kind: 'preference', id: p.id, status: 'adapted', how: ctxItem.how!, why: ctxItem.why!, family: 'preference-pages' });
+      } else push('preference', p.id, 'preference-pages');
+    }
     // families the pack uses that no item above covered
     for (const fam of Object.keys(doc.coverage?.families ?? {})) if (!familiesSeen.has(fam)) {
       const b = blocked(fam);
@@ -134,8 +273,9 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
     }
   }
 
+  const findings = !problems.length && profile ? fixedPairFindings(doc, rid, profile, opts.state ?? 'draft') : [];
   const count = (s: Status) => items.filter((i) => i.status === s).length;
-  const outcome = problems.length ? 'refused' : count('adapted') + count('declined') ? 'needs-review' : 'clean';
+  const outcome = problems.length ? 'refused' : count('adapted') + count('declined') + findings.length ? 'needs-review' : 'clean';
   const severityOf = (rule: string) => policy.checker.rules.find((r: any) => r.id === rule)?.severity?.published ?? 'error';
   return {
     format: 'icetheme-fit-report',
@@ -148,6 +288,7 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
     summary: { applied: count('applied'), adapted: count('adapted'), declined: count('declined') },
     items,
     ...(problems.length ? { refusals: problems.map((p) => ({ rule: p.rule, severity: severityOf(p.rule), message: p.message })) } : {}),
+    ...(findings.length ? { findings } : {}),
     ...(doc.preview?.layout ? { preview: doc.preview.layoutByReceiver?.[rid]?.path ?? doc.preview.layout.path } : {}),
   };
 }

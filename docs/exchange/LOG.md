@@ -1,6 +1,6 @@
 # Exchange log: receiver thread ↔ theme thread
 
-Each discovery made while converting a theme is one numbered row: the theme, what was seen, the evidence, its kind, the answer, and the version of the format or receiver that carries it. Each thread appends its own rows on its own branch (`feat/receivers`, `feat/themes`) and tells the other by message. The coordinating session merges both into `main`. Numbers are claimed in order on `main`: if both threads take the same number, the later merge renumbers its rows.
+Each discovery made while converting a theme is one numbered row: the theme, what was seen, the evidence, its kind, the answer, and the version of the format or receiver that carries it. Each thread appends its own rows in its own pull request (a fresh branch from `main` each time) and tells the other by message. The coordinating session merges both into `main`. Numbers are claimed in order on `main`: if both threads take the same number, the later merge renumbers its rows.
 
 **Kinds:**
 

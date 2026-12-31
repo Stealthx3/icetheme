@@ -25,10 +25,11 @@
     "hash": { "$ref": "#/$defs/sha256" },
     "modifiers": {
       "type": "object",
-      "description": "Each modifier the pack uses, its contexts and its default",
+      "description": "Each modifier the pack uses, its contexts and its default. Spec 0.2: names and contexts are restricted, because receivers write them into selectors",
+      "propertyNames": { "pattern": "^([a-z]+|app\\.[a-z0-9-]+\\.[a-z0-9-]+)$" },
       "additionalProperties": {
         "type": "object", "required": ["contexts", "default"],
-        "properties": { "contexts": { "type": "array", "minItems": 1, "items": { "type": "string" } }, "default": { "type": "string" } },
+        "properties": { "contexts": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$" } }, "default": { "type": "string", "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$" } },
         "additionalProperties": false
       }
     },

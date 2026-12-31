@@ -1,6 +1,6 @@
 # Checker rules
 
-_Spec 0.1 draft · reference · status: started_
+_Spec 0.2 draft · reference · status: started_
 
 **Defined by:** `checker` in [`policy/icetheme-policy.json`](../../../policy/icetheme-policy.json); the finding form in [`fit-report.schema.json`](../../../spec/schema/fit-report.schema.json) (`$defs/finding`) · **Guide:** [Checker rules](../guide.md#checker-rules) · plan §5.3
 
@@ -17,6 +17,7 @@ Every check the compiler runs has an **id, a severity per pack state and a fix h
 | `schema` | Every file matches its schema | error | error |
 | `refs` | References resolve, no cycles, shared roles never reference app namespaces | error | error |
 | `contrast` | `color.text` ≥ 4.5:1 on `color.background` and `color.surface`; `color.focus` ≥ 3:1 on both; status colours ≥ 4.5:1 on `color.surface` and `color.text.on-accent` ≥ 4.5:1 on `color.accent` when the pack sets them; in every variant | warning | error |
+| `contrast-app` | 0.2: each fixed pair an app profile declares (a role drawn against one of the app's own colours) meets its contrast in every variant the app can show in the pair's `when` state, composited in the pair's `layer` order; run by `icetheme fit` with the profile | warning | error |
 | `flash` | No animation flashes more than 3 times a second (WCAG 2.3.1) | error | error |
 | `loudness` | Sounds and music within the limits: integrated loudness ≤ −16 LUFS, true peak ≤ −1 dBTP, events ≤ 3 s, music ≤ 600 s (EBU R 128; unmeasurable audio is a finding) | warning | error |
 | `motion-reduced` | Every animation names a reduced alternative, and that alternative does not move, repeat forever or cost heavy | warning | error |
@@ -31,7 +32,7 @@ Every check the compiler runs has an **id, a severity per pack state and a fix h
 | `variants` | The pack's contexts make at most 64 variants | error | error |
 | `integrity` | A compiled pack's hash, asset hashes and spec version check out (receivers and `icetheme verify`) | error | error |
 
-`schema` and `trust` join the plan's first list (decision log, 17 Dec); `variants` and `integrity` joined in Phase 2 (18 Dec). Each rule's fix hint is in the policy file.
+`schema` and `trust` join the plan's first list (decision log, 17 Dec); `variants` and `integrity` joined in Phase 2 (18 Dec); `contrast-app` joined in spec 0.2 (spike gap G15, owner, 24 Dec). The compiler's checker runs on a pack alone; `contrast-app` needs an app profile, so `icetheme fit` runs it and reports it in the fit report's `findings`. Each rule's fix hint is in the policy file.
 
 ## Rules on the receiver side
 

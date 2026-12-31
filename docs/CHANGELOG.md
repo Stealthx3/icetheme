@@ -5,6 +5,43 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
 ## [Unreleased]
 
 ### Added
+- Spec 0.2, part 1: app profiles and fit reports (spike gaps G1, G3, G4, G5, G6, G7, G8, G15).
+  - **App profiles:** target objects with `part` and a colour `format`; `readsPrefix`; `contexts` with web `values` and `web.scopes`; `pins`; `keepAppValues`; `fixedPairs`; `partial`.
+  - **Fit reports:** per-role coverage, `context` and `region` items, and `findings`.
+  - **Rule `contrast-app`.**
+  - **Commands:** `icetheme fit` validates the profile and takes `--state`; new `icetheme profile-check`.
+  - **Example profile:** rewritten for IceRom 5.4.1 and checked against its names.
+  - **Review of #3 (coordinator's rulings, owner's veto open):**
+    - the web receiver always writes an unconditional default block, and contexts override it;
+    - precedence is kept values, then pins, then contexts, then the default block, with one entry per target;
+    - every string that reaches CSS is restricted, in profiles and in compiled packs' modifiers;
+    - scopes must tell contexts apart;
+    - fixed pairs gain `layer`, and `when` resolves as the receiver would;
+    - `partial` gains `when`;
+    - `part` on a shadow list takes the first layer;
+    - platform settings come from the vocabulary's new `platformSettings`.
+  - **Second review of #3:**
+    - a fixed context selects only its value;
+    - roles reached through an alias count as drawn;
+    - shadow lists report "first of N layers";
+    - `against` refuses alpha with a clear message;
+    - scopes and pin selectors need balanced brackets and quotes;
+    - media queries are comma-free, and a list of them stands for OR;
+    - scopes may be `{template, for}`;
+    - the write order and specificity are specified, with `src/webplan.ts` and its tests;
+    - platform settings gain `selects`, cited sources, a Qt WebEngine entry and Qt 6.12's motion preference.
+  - **Changed for 0.1 profiles.** These now fail validation, where 0.1 accepted them:
+    - a target written by two entries (a role and an alias for the same name);
+    - target names outside the pattern (`--name` on the web, a dotted name for QML and Compose);
+    - `aliases` on a QML or Compose profile;
+    - aliases that don't point at a role's `--ice-` name;
+    - unknown roles in `derive` or `fallback`.
+
+    0.1 profiles without these still validate, but behave differently:
+    - an empty target list now means "not drawn";
+    - reports gain `context` and `region` items;
+    - names and ids a profile can't resolve, and `fit` with an invalid profile, a profile for another receiver or malformed JSON, exit with status 2.
+- The Phase 3 spike (`spike/`), the Phase 0 baselines and the gap list; GitHub CI.
 - The `icetheme` compiler (Phase 2): pack folders and `.icetheme` archives, DTCG token resolution with the shared roles' fallbacks and derivations, resolver variants and per-receiver overlays, compiled packs hashed over RFC 8785 canonical JSON, the policy checker with rule ids (new: `variants`, `integrity`), EBU R 128 loudness, WOFF2 font conversion, fit reports, `verify`, the layout preview generator, Kotlin and C++ types (`generated/`), and `npm test` / `npm run exit-test`.
 - The Glacier pack (`packs/glacier/`), eight more hostile samples, two compiled-pack fixtures, and sounds and a CC0 test font in the full sample.
 - The IceTheme 1.0 plan (2nd edition), decision log, vendored standards and the Phase 0 inventory.

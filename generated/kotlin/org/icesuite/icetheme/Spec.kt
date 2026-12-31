@@ -110,6 +110,7 @@ enum class Rule(val id: String) {
     SCHEMA("schema"),
     REFS("refs"),
     CONTRAST("contrast"),
+    CONTRAST_APP("contrast-app"),
     FLASH("flash"),
     LOUDNESS("loudness"),
     MOTION_REDUCED("motion-reduced"),

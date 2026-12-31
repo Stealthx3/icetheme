@@ -99,5 +99,27 @@
     { "id": "wait", "parameters": { "duration": "duration value" } }
   ],
 
-  "actionTriggers": ["screen.open", "screen.close", "focus.change", "select", "idle", "state.change"]
+  "actionTriggers": ["screen.open", "screen.close", "focus.change", "select", "idle", "state.change"],
+
+  "platformSettings": [
+    {
+      "id": "contrast", "modifier": "preset", "selects": ["high-contrast"], "meaning": "The system's increased- or high-contrast setting; selects a pack's `high-contrast` preset (spike gap G5)", "checked": "2026-12-31",
+      "receivers": {
+        "web": { "reads": "yes", "how": "`@media (prefers-contrast: more)`, and `@media (forced-colors: active)` for forced colours, in current Chromium, Firefox and WebKit", "sources": ["https://www.w3.org/TR/mediaqueries-5/#prefers-contrast", "https://www.w3.org/TR/mediaqueries-5/#forced-colors", "https://developer.mozilla.org/en-US/docs/Web/CSS/@media/prefers-contrast#browser_compatibility", "https://developer.mozilla.org/en-US/docs/Web/CSS/@media/forced-colors#browser_compatibility"] },
+        "qml": { "reads": "conditional", "when": "Qt 6.10 or later: `QStyleHints::accessibility()->contrastPreference()`, with `contrastPreferenceChanged`. Qt 6.8 (Debian 13) has no such API. Qt does not document which desktop setting it reads on Linux", "sources": ["https://doc.qt.io/qt-6/qaccessibilityhints.html", "https://doc.qt.io/qt-6/qstylehints.html#accessibility-prop"] },
+        "qml-webengine": { "reads": "undocumented", "when": "Qt WebEngine's documentation does not say whether a page's `prefers-contrast` follows the system; the QML side reads the setting and passes the context to the page", "sources": ["https://doc.qt.io/qt-6/qtwebengine-index.html"] },
+        "compose": { "reads": "conditional", "when": "Android API 34 or later: `UiModeManager.getContrast()`. Undocumented for the JVM desktop, Linux included", "sources": ["https://developer.android.com/reference/android/app/UiModeManager#getContrast()", "https://docs.oracle.com/en/java/javase/21/docs/api/java.desktop/java/awt/doc-files/DesktopProperties.html"] }
+      },
+      "notDocumented": ["Steam Deck Game Mode (gamescope): no contrast setting exposed to apps"]
+    },
+    {
+      "id": "reduced-motion", "modifier": "motion", "selects": ["reduced"], "meaning": "The system's reduce-motion setting; selects `motion: reduced` (receiver rule R6)", "checked": "2026-12-31",
+      "receivers": {
+        "web": { "reads": "yes", "how": "`@media (prefers-reduced-motion: reduce)`, in current Chromium, Firefox and WebKit", "sources": ["https://www.w3.org/TR/mediaqueries-5/#prefers-reduced-motion", "https://developer.mozilla.org/en-US/docs/Web/CSS/@media/prefers-reduced-motion#browser_compatibility"] },
+        "qml": { "reads": "conditional", "when": "Qt 6.12 or later: `QStyleHints::accessibility()->motionPreference()`, with `motionPreferenceChanged`. Earlier Qt has no such API, so the app's own switch stands in (R6 requires one)", "sources": ["https://doc.qt.io/qt-6/qaccessibilityhints.html"] },
+        "qml-webengine": { "reads": "undocumented", "when": "Qt WebEngine's documentation does not say whether a page's `prefers-reduced-motion` follows the system", "sources": ["https://doc.qt.io/qt-6/qtwebengine-index.html"] },
+        "compose": { "reads": "unchecked", "when": "Not yet checked against the Android and JVM documentation; until it is, the app's own switch stands in (R6 requires one)" }
+      }
+    }
+  ]
 }
