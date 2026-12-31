@@ -1910,6 +1910,443 @@
       "meaning": "Behind the large pictures"
     },
     {
+      "path": "app.icefin.harbor.bright",
+      "type": "color",
+      "targets": [
+        "--icefin-color-harborBright",
+        {
+          "name": "--icefin-color-harborBright-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "The brightest text: on pictures, on focused entries and in the player"
+    },
+    {
+      "path": "app.icefin.harbor.gloss",
+      "type": "color",
+      "targets": [
+        "--icefin-color-harborGloss",
+        {
+          "name": "--icefin-color-harborGloss-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "Bevels, lines and washes of light; how strong stays in the stylesheet"
+    },
+    {
+      "path": "app.icefin.harbor.shadow",
+      "type": "color",
+      "targets": [
+        "--icefin-color-harborShadow",
+        {
+          "name": "--icefin-color-harborShadow-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.harbor.shade",
+      "type": "color",
+      "targets": [
+        "--icefin-color-harborShade",
+        {
+          "name": "--icefin-color-harborShade-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "Behind text on pictures, and the grooves of lines"
+    },
+    {
+      "path": "app.icefin.harbor.focus-edge",
+      "type": "color",
+      "targets": [
+        "--icefin-color-harborFocusEdge",
+        {
+          "name": "--icefin-color-harborFocusEdge-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "The dark edge round a focused entry"
+    },
+    {
+      "path": "app.icefin.harbor.panel-dim",
+      "type": "color",
+      "targets": [
+        "--icefin-color-harborPanelDim",
+        {
+          "name": "--icefin-color-harborPanelDim-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "Over the screen behind a panel"
+    },
+    {
+      "path": "app.icefin.harbor.input-text",
+      "type": "color",
+      "targets": [
+        "--icefin-color-harborInputText",
+        {
+          "name": "--icefin-color-harborInputText-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "Text in a field"
+    },
+    {
+      "path": "app.icefin.harbor.notice-bad-top",
+      "type": "color",
+      "targets": [
+        "--icefin-color-harborNoticeBadTop",
+        {
+          "name": "--icefin-color-harborNoticeBadTop-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.harbor.notice-bad-bottom",
+      "type": "color",
+      "targets": [
+        "--icefin-color-harborNoticeBadBottom",
+        {
+          "name": "--icefin-color-harborNoticeBadBottom-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.harbor.transport-top",
+      "type": "color",
+      "targets": [
+        "--icefin-color-harborTransportTop",
+        {
+          "name": "--icefin-color-harborTransportTop-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "The bar that holds the player's buttons"
+    },
+    {
+      "path": "app.icefin.harbor.transport-bottom",
+      "type": "color",
+      "targets": [
+        "--icefin-color-harborTransportBottom",
+        {
+          "name": "--icefin-color-harborTransportBottom-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.harbor.button-text",
+      "type": "color",
+      "targets": [
+        "--icefin-color-harborButtonText",
+        {
+          "name": "--icefin-color-harborButtonText-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.harbor.button-top",
+      "type": "color",
+      "targets": [
+        "--icefin-color-harborButtonTop",
+        {
+          "name": "--icefin-color-harborButtonTop-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "Player buttons and the keyboard's keys"
+    },
+    {
+      "path": "app.icefin.harbor.button-bottom",
+      "type": "color",
+      "targets": [
+        "--icefin-color-harborButtonBottom",
+        {
+          "name": "--icefin-color-harborButtonBottom-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.harbor.button-hover-top",
+      "type": "color",
+      "targets": [
+        "--icefin-color-harborButtonHoverTop",
+        {
+          "name": "--icefin-color-harborButtonHoverTop-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.harbor.button-hover-bottom",
+      "type": "color",
+      "targets": [
+        "--icefin-color-harborButtonHoverBottom",
+        {
+          "name": "--icefin-color-harborButtonHoverBottom-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.harbor.field",
+      "type": "color",
+      "targets": [
+        "--icefin-color-harborField",
+        {
+          "name": "--icefin-color-harborField-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "The ground of a field"
+    },
+    {
+      "path": "app.icefin.harbor.input-hint",
+      "type": "color",
+      "targets": [
+        "--icefin-color-harborInputHint",
+        {
+          "name": "--icefin-color-harborInputHint-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.harbor.key-bottom",
+      "type": "color",
+      "targets": [
+        "--icefin-color-harborKeyBottom",
+        {
+          "name": "--icefin-color-harborKeyBottom-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.harbor.channel-number",
+      "type": "color",
+      "targets": [
+        "--icefin-color-harborChannelNumber",
+        {
+          "name": "--icefin-color-harborChannelNumber-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "The plate behind a channel's number"
+    },
+    {
+      "path": "app.icefin.harbor.on-channel-number",
+      "type": "color",
+      "targets": [
+        "--icefin-color-harborOnChannelNumber",
+        {
+          "name": "--icefin-color-harborOnChannelNumber-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.harbor.programme-top",
+      "type": "color",
+      "targets": [
+        "--icefin-color-harborProgrammeTop",
+        {
+          "name": "--icefin-color-harborProgrammeTop-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.harbor.programme-bottom",
+      "type": "color",
+      "targets": [
+        "--icefin-color-harborProgrammeBottom",
+        {
+          "name": "--icefin-color-harborProgrammeBottom-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.harbor.live-top",
+      "type": "color",
+      "targets": [
+        "--icefin-color-harborLiveTop",
+        {
+          "name": "--icefin-color-harborLiveTop-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "A programme that is on now"
+    },
+    {
+      "path": "app.icefin.harbor.live-bottom",
+      "type": "color",
+      "targets": [
+        "--icefin-color-harborLiveBottom",
+        {
+          "name": "--icefin-color-harborLiveBottom-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.harbor.recording",
+      "type": "color",
+      "targets": [
+        "--icefin-color-harborRecording",
+        {
+          "name": "--icefin-color-harborRecording-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "The recording mark"
+    },
+    {
+      "path": "app.icefin.harbor.play-top",
+      "type": "color",
+      "targets": [
+        "--icefin-color-harborPlayTop",
+        {
+          "name": "--icefin-color-harborPlayTop-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "The first button on a details page"
+    },
+    {
+      "path": "app.icefin.harbor.play-bottom",
+      "type": "color",
+      "targets": [
+        "--icefin-color-harborPlayBottom",
+        {
+          "name": "--icefin-color-harborPlayBottom-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.harbor.play-hover-top",
+      "type": "color",
+      "targets": [
+        "--icefin-color-harborPlayHoverTop",
+        {
+          "name": "--icefin-color-harborPlayHoverTop-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.harbor.play-hover-bottom",
+      "type": "color",
+      "targets": [
+        "--icefin-color-harborPlayHoverBottom",
+        {
+          "name": "--icefin-color-harborPlayHoverBottom-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.harbor.menu",
+      "type": "color",
+      "targets": [
+        "--icefin-color-harborMenu",
+        {
+          "name": "--icefin-color-harborMenu-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "The menus beside the screen and the keyboard"
+    },
+    {
+      "path": "app.icefin.harbor.menu-rail",
+      "type": "color",
+      "targets": [
+        "--icefin-color-harborMenuRail",
+        {
+          "name": "--icefin-color-harborMenuRail-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.harbor.player-shade",
+      "type": "color",
+      "targets": [
+        "--icefin-color-harborPlayerShade",
+        {
+          "name": "--icefin-color-harborPlayerShade-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "Behind the player's controls, over the video. The same in both modes, so it isn't the background"
+    },
+    {
+      "path": "app.icefin.harbor.dim-first",
+      "type": "color",
+      "targets": [
+        "--icefin-color-harborDimFirst",
+        {
+          "name": "--icefin-color-harborDimFirst-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "Behind an open menu, in a rule a later one replaces"
+    },
+    {
+      "path": "app.icefin.harbor.dim",
+      "type": "color",
+      "targets": [
+        "--icefin-color-harborDim",
+        {
+          "name": "--icefin-color-harborDim-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "Behind an open menu, and over the large pictures"
+    },
+    {
+      "path": "app.icefin.harbor.deck",
+      "type": "color",
+      "targets": [
+        "--icefin-color-harborDeck",
+        {
+          "name": "--icefin-color-harborDeck-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "Behind the large pictures"
+    },
+    {
+      "path": "app.icefin.harbor.tile-edge",
+      "type": "color",
+      "targets": [
+        "--icefin-color-harborTileEdge",
+        {
+          "name": "--icefin-color-harborTileEdge-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "The edge of a tile under the pointer"
+    },
+    {
+      "path": "app.icefin.harbor.switch-knob",
+      "type": "color",
+      "targets": [
+        "--icefin-color-harborSwitchKnob",
+        {
+          "name": "--icefin-color-harborSwitchKnob-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
       "path": "app.icefin.baseline.page",
       "type": "color",
       "targets": [
@@ -2203,7 +2640,7 @@
     },
     {
       "where": "harbor screens",
-      "why": "IceFin's harbor theme is not converted yet: its stylesheet holds its own colours",
+      "why": "Harbor's stylesheet reads the pack's app.icefin.harbor.* colours only once IceFin carries patches/icefin-player",
       "when": {
         "layout": "app.icefin.layout.harbor"
       }
