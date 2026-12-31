@@ -170,6 +170,9 @@ The plan's wording "base, receiver overlay, active contexts" is the same order: 
 
 **0.2: relative lengths.** A `dimension` with `relative` is written on the web as that length (`1.1em`, `50%`), and its `value` is ignored. Every other receiver uses `value` and reports the length as `adapted`.
 
+- `%` is allowed only on `radius.*` and `app.*` tokens, and a radius or `size.focus.width` can't be negative, plain or relative; a compiled pack that breaks this is refused (R2). CSS drops a whole declaration for one value it can't take, so `outline: 50% solid` would remove the focus ring.
+- Wherever the property a target feeds takes no relative length, the web receiver **MUST** write `value` instead.
+
 ### R5. Registry fallbacks
 
 - When a pack uses a family the receiver does not declare, or a version higher than it declares, the receiver **MUST** apply that family's `fallback` from the registry.

@@ -146,7 +146,15 @@
       "type": "object",
       "description": "Token path (dotted, `$root` dropped) to resolved value. Colours keep the DTCG object form; dimensions and durations keep value and unit (the compose overlay gives `dp` and `sp`, the qml overlay `px` at 1x).",
       "propertyNames": { "$ref": "#/$defs/tokenPath" },
-      "additionalProperties": { "$ref": "#/$defs/resolved" }
+      "additionalProperties": { "$ref": "#/$defs/resolved" },
+      "allOf": [
+        { "$comment": "a percentage is valid only where CSS takes one: a corner radius, or a target of the app's own",
+          "patternProperties": { "^(?!radius\\.|app\\.)": { "type": "object", "properties": { "relative": { "type": "object", "properties": { "unit": { "const": "em" } } } } } } },
+        { "$comment": "CSS drops the whole declaration for a negative radius or outline width",
+          "patternProperties": { "^(radius\\.|size\\.focus\\.width$)": { "type": "object", "properties": {
+            "value": { "if": { "type": "object" }, "then": { "type": "object", "properties": { "value": { "if": { "type": "number" }, "then": { "type": "number", "minimum": 0 } } } } },
+            "relative": { "type": "object", "properties": { "value": { "type": "number", "minimum": 0 } } } } } } }
+      ]
     },
     "resolved": {
       "type": "object", "required": ["type", "value"],

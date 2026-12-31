@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { PackModel, Finding } from '../model.ts';
 import { leavesPack, manifestPaths, resolutionFor } from '../model.ts';
-import { aliasesIn, aliasTarget, roleById, type Resolved } from '../tokens.ts';
+import { aliasesIn, aliasTarget, roleById, type Resolution, type Resolved } from '../tokens.ts';
 import { contrast, composite, srgbColor, type Color } from '../color.ts';
 import { fromWoff2, readSfnt } from '../fonts.ts';
 import { policy, roles, vocabulary, ruleById, capabilitiesOf, type State, type Trust } from '../spec.ts';
@@ -109,9 +109,26 @@ function checkColorObjects(model: PackModel, add: Add) {
     const to = aliasTarget(p), type = to ? v.resolution.get(to)?.type : undefined; // rule refs reports a missing one
     if (type && !['color', 'number', 'dimension', 'duration'].includes(type)) add('schema', `${d.path}: effect parameter ${k} refers to a ${type}; it takes a color, number, dimension or duration`, d.file);
   }
-  for (const v of model.variants) for (const d of v.resolution.defs.values()) { // a relative length needs a dimension to fall back to
-    const type = d.ext['org.icesuite.relative'] ? v.resolution.get(d.path)?.type : undefined;
-    if (type && type !== 'dimension') add('schema', `${d.path}: org.icesuite.relative goes on a dimension, not a ${type}`, d.file);
+  checkLengths(model, add);
+}
+
+/** Every variant as the pack's default receiver sees it, then, where tokens differ by receiver, as each receiver does (`on`). */
+function resolutionsOf(model: PackModel): { key: string; on: string; resolution: Resolution }[] {
+  const receivers: string[] = model.plan.receiver ? model.manifest?.targets?.receivers ?? ['web', 'qml', 'compose'] : [];
+  return [...model.variants.map((v) => ({ key: v.key, on: '', resolution: v.resolution })),
+    ...receivers.flatMap((r) => model.variants.map((v) => ({ key: v.key, on: r, resolution: resolutionFor(model, model.plan.order({ ...v.ctx, receiver: r })) })))];
+}
+
+/** Lengths CSS would refuse, taking the whole declaration with them, and relative lengths nobody draws (exchange row 9). */
+function checkLengths(model: PackModel, add: Add) {
+  const all = resolutionsOf(model), fileOf = (r: Resolution, p: string) => r.defs.get(p)?.file ?? 'tokens';
+  for (const { key, on, resolution: r } of all) for (const p of new Set([...r.defs.keys(), ...roleById.keys()])) {
+    const t = r.get(p), rel = t?.relative as { value: number; unit: string } | undefined;
+    if (!t) continue;
+    if (rel && t.type !== 'dimension') { add('schema', `${p}: org.icesuite.relative goes on a dimension, not a ${t.type}`, fileOf(r, p)); continue; }
+    if (rel?.unit === '%' && !/^(radius|app)\./.test(p)) add('schema', `${p}: a relative length in % works only on radius.* and app.*; anywhere else CSS may refuse it, so use em`, fileOf(r, p));
+    if (/^(radius\.|size\.focus\.width$)/.test(p) && [rel?.value, (t.value as any)?.value].some((n) => typeof n === 'number' && n < 0)) add('schema', `${p}: a radius or focus width can't be negative`, fileOf(r, p));
+    if (rel && (on === 'qml' || on === 'compose') && !all.find((x) => x.key === key && x.on === 'web')?.resolution.get(p)?.relative) add('relative-length', `${p}: a relative length only in the ${on} context is never drawn: ${on} uses the fixed length, and only the web draws em and %`, fileOf(r, p));
   }
 }
 
@@ -455,10 +472,7 @@ function checkFontFiles(model: PackModel, add: Add) {
   const shipped = familySet(model.manifest?.fonts);
   const seen = new Set<string>();
   // every variant, then every receiver's own version of it; and every typography token's family as well as fontFamily tokens
-  const receivers: string[] = model.plan.receiver ? model.manifest?.targets?.receivers ?? ['web', 'qml', 'compose'] : [];
-  const all = [...model.variants.map((v) => ({ key: v.key, resolution: v.resolution, on: '' })),
-    ...receivers.flatMap((r) => model.variants.map((v) => ({ key: v.key, resolution: resolutionFor(model, model.plan.order({ ...v.ctx, receiver: r })), on: r })))];
-  for (const v of all) {
+  for (const v of resolutionsOf(model)) {
     for (const [p, list] of fontListsIn([...v.resolution.defs.keys()].map((k) => [k, v.resolution.get(k)] as [string, any]))) {
       const first = list[0];
       if (isGeneric(first) || shipped.has(first.toLowerCase()) || seen.has(first)) continue;

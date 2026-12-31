@@ -35,12 +35,12 @@ const MEDIA: Record<string, string> = {
 
 /**
  * The lowest spec a compiled pack needs, so recompiling a 0.1 pack never locks out 0.1 receivers (ruling of the
- * coordinating session, 31 Dec). Licence files need 0.2, the pack's or a font's, and so does
- * a relative length. A font's `license` id is 0.2 too, but
- * it never raises the stamp on its own: it is carried only in a pack that is 0.2 for another reason.
+ * coordinating session, 31 Dec). Licence files need 0.2, the pack's or a font's, and so do a relative length, in a
+ * variant or in a receiver's overlay, and an effect parameter that refers to a token. A font's `license` id is 0.2 too,
+ * but it never raises the stamp on its own: it is carried only in a pack that is 0.2 for another reason.
  */
-export function lowestSpecFor(manifest: any, maps: TokenMap[]): string {
-  return maps.some((map) => Object.values(map).some((t) => t.relative)) || manifest.licenseFiles?.length || (manifest.fonts ?? []).some((f: any) => f.licenseFile !== undefined) ? SPEC_VERSION : '0.1.0-draft';
+export function lowestSpecFor(manifest: any, maps: TokenMap[], effects: Record<string, any> = {}): string {
+  return maps.some((map) => Object.values(map).some((t) => t.relative)) || Object.values(effects).some((e) => Object.values(e.parameters ?? {}).some((p) => typeof p === 'string')) || manifest.licenseFiles?.length || (manifest.fonts ?? []).some((f: any) => f.licenseFile !== undefined) ? SPEC_VERSION : '0.1.0-draft';
 }
 
 /** `compiled.json` as it is written: the bytes the receivers' size limit counts. */
@@ -132,7 +132,7 @@ function compileChecked(source: PackSource, opts: CompileOptions): CompileResult
   for (const [k, v] of Object.entries<any>(m.slots ?? {})) slots[k] = Array.isArray(v) ? v.map((p: string) => asset(p)) : asset(v);
   const sounds: Record<string, Asset> = {};
   for (const [k, v] of Object.entries<any>(m.sounds ?? {})) sounds[k] = asset(v);
-  const needs = lowestSpecFor(m, Object.values(variants));
+  const needs = lowestSpecFor(m, [...Object.values(variants), ...Object.values(overlays).flatMap((o) => Object.values(o))], effects);
   const fonts = (m.fonts ?? []).map((f: any) => {
     const src = source.read(f.src);
     const files: Record<string, Asset> = {};

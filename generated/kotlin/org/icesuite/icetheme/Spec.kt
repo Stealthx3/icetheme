@@ -125,7 +125,8 @@ enum class Rule(val id: String) {
     INTEGRITY("integrity"),
     PREVIEW_LAYOUT("preview-layout"),
     LICENSE_FILES("license-files"),
-    FONT_FILES("font-files");
+    FONT_FILES("font-files"),
+    RELATIVE_LENGTH("relative-length");
 
     companion object { fun of(id: String): Rule? = entries.firstOrNull { it.id == id } }
 }

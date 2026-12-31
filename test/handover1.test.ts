@@ -17,6 +17,7 @@ import { validateProfile, profileCheck, readCatalog } from '../src/profile.ts';
 import { cssName, documentValues } from '../src/webplan.ts';
 import { ROOT, registry } from '../src/spec.ts';
 import { packHash } from '../src/hash.ts';
+import { sample } from './helpers.ts';
 
 const read = (rel: string) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
 const profile = read('spec/examples/app-profile.icerom.json');
@@ -50,20 +51,6 @@ test('row 3: IceRom\'s default pack has its four real shortfalls and no false on
 const png = (w: number, h: number) => { const b = Buffer.alloc(33); b.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]); b.writeUInt32BE(13, 8); b.write('IHDR', 12, 'latin1'); b.writeUInt32BE(w, 16); b.writeUInt32BE(h, 20); return b; };
 
 /** The full sample copied, its manifest changed and files added; a function to check and one to compile it. */
-function sample(change: (manifest: any) => void, files: Record<string, string | Buffer> = {}, tokens?: (t: any) => void) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ice-h1-'));
-  fs.cpSync(path.join(ROOT, 'spec/samples/full'), dir, { recursive: true });
-  const edit = (rel: string, fn: (d: any) => void) => { const f = path.join(dir, rel), d = JSON.parse(fs.readFileSync(f, 'utf8')); fn(d); fs.writeFileSync(f, JSON.stringify(d)); };
-  edit('theme.json', change);
-  if (tokens) edit('tokens/base.tokens.json', tokens);
-  for (const [rel, data] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); fs.writeFileSync(path.join(dir, rel), data); }
-  return {
-    check: (state: 'draft' | 'submitted' = 'draft') => check(loadModel(directorySource(dir)), { state, trust: 'untrusted', audio: false }),
-    /** Compile with limits of its own, whatever the result. */
-    compileWith: (receiverLimits: Record<string, number>) => compile(directorySource(dir), { state: 'draft', trust: 'untrusted', audio: false, receiverLimits }),
-    compile: () => { const r = compile(directorySource(dir), { state: 'draft', trust: 'untrusted', audio: false }); assert.ok(r.ok, r.findings.map((f) => f.message).join('\n')); return r as typeof r & { compiled: any }; },
-  };
-}
 
 test('row 5: brand.icon and brand.icon.touch take one square picture, large enough for every size', () => {
   const icon = (slot: string, file: string, data: string | Buffer) => sample((m) => { m.slots[slot] = file; }, { [file]: data }).check().filter((f) => f.severity === 'error').map((f) => f.message).join('\n');
@@ -170,12 +157,11 @@ test('row 8: license-files warns in a draft and fails once submitted, unless the
 test('row 9: a relative length rides beside a DTCG dimension, for the web only, and makes the pack 0.2', () => {
   const relative = { value: 50, unit: '%' };
   const { compiled } = sample(() => {}, {}, (t) => {
-    t.shape = { round: { $type: 'dimension', $value: { value: 9999, unit: 'px' }, $extensions: { 'org.icesuite.relative': relative } }, pill: { $type: 'dimension', $value: '{shape.round}' } };
-    t.radius = { ...t.radius, $type: 'dimension', medium: { $value: '{shape.round}' } };
+    t.radius = { ...t.radius, $type: 'dimension', round: { $value: { value: 9999, unit: 'px' }, $extensions: { 'org.icesuite.relative': relative } }, pill: { $value: '{radius.round}' }, medium: { $value: '{radius.round}' } };
     delete t.radius.card; // falls back to a copy of radius.medium
   }).compile();
   const base = compiled.variants.default;
-  for (const p of ['shape.round', 'shape.pill', 'radius.medium', 'radius.card']) assert.deepEqual(base[p], { type: 'dimension', value: { value: 9999, unit: 'px' }, relative }, p);
+  for (const p of ['radius.round', 'radius.pill', 'radius.medium', 'radius.card']) assert.deepEqual(base[p], { type: 'dimension', value: { value: 9999, unit: 'px' }, relative }, p);
   assert.deepEqual(compiled.overlays.compose.default['radius.medium'], { type: 'dimension', value: { value: 9999, unit: 'dp' } });
   assert.ok(!('relative' in compiled.overlays.qml.default['radius.medium']));
   assert.equal(compiled.spec, '0.2.0-draft');

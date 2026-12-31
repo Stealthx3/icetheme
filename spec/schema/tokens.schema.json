@@ -146,7 +146,7 @@
 
     "relative": {
       "type": "object", "required": ["value", "unit"], "additionalProperties": false,
-      "description": "Spec 0.2, on a `dimension` token: the length relative to the element that uses it, which DTCG dimensions can't say. The web receiver draws it; every other receiver uses the token's own `$value`",
+      "description": "Spec 0.2, on a `dimension` token: the length relative to the element that uses it, which DTCG dimensions can't say. The web receiver draws it; every other receiver uses the token's own `$value`. `%` is only for `radius.*` and `app.*` tokens, and a radius or `size.focus.width` can't be negative (the checker says so)",
       "properties": { "value": { "type": "number" }, "unit": { "enum": ["em", "%"], "description": "`em`: the element's font size; `%`: what CSS takes the percentage of (for a corner radius, the element's own box)" } }
     },
     "extensions": {
