@@ -112,7 +112,7 @@ test('the reference harness passes the whole core suite', () => {
   assert.equal(r.status, 0, out.results.filter((x: any) => !x.ok).map((x: any) => `${x.id}: ${x.detail}`).join('\n'));
   assert.ok(out.total >= 211);
   assert.deepEqual([out.skipped, out.notes, out.suite], [[], [], suite.version]);
-  assert.deepEqual([...new Set(out.results.map((x: any) => x.kind))].sort(), ['colors', 'jcs', 'lengths', 'load', 'profile']);
+  assert.deepEqual([...new Set(out.results.map((x: any) => x.kind))].sort(), ['colors', 'jcs', 'lengths', 'load', 'profile', 'sanitize']);
 });
 
 /** How many load cases must be accepted. */
@@ -144,6 +144,16 @@ test('the length cases catch a receiver that gets relative lengths wrong, and ar
   // nobody but the runner can skip a case
   const shy = altered("if (o.lengths) { delete o.lengths; o.skipped = 'not today' }", 'lengths/');
   assert.deepEqual([shy.status, failed(shy).length], [1, 5]);
+});
+
+test('the sanitizing cases name each file a receiver gets wrong, in both directions', () => {
+  const total = altered('', 'sanitize/').results.length;
+  const none = altered('if (o.declined) o.declined = []', 'sanitize/'), all = altered("if (o.declined) o.declined = fs.readdirSync(q.compiled.replace('compiled.json', ''), { recursive: true }).map(String).filter((f) => /a\\d+\\.(svg|css|png|jpg|webp)$/.test(f))", 'sanitize/');
+  const good = ['a1.css', 'a1.css', 'a1.png', 'a1.svg', 'a1.svg', 'a1.svg', 'a13.svg', 'a15.css', 'a16.css', 'a18.svg', 'a2.jpg', 'a26.css', 'a3.svg', 'a3.webp'], names = (o: any) => failed(o).map((x: string) => x.replace(/.*\//, '')).sort();
+  assert.deepEqual(names(all), good);
+  assert.equal(names(none).length, total - good.length - 6, 'every file to decline, and not the six "no others"');
+  assert.deepEqual(failed(altered("if (o.declined) o.declined.push('preview/layout.svg')", 'sanitize/svg-xml')), ['svg-xml#others']);
+  assert.equal(failed(altered("if (o.declined) delete o.declined", 'sanitize/')).length, total);
 });
 
 test('the runner asks each receiver only what applies to it, and says why it skips the rest', () => {

@@ -175,7 +175,17 @@ for (const f of files.filter((x) => x.endsWith('/expect.json'))) {
   };
   if (reason || kind === 'load') consider(kind, id, reason, inCopy(async ({ compiled }) => verdict(await ask({ op: 'load', compiled, trust: 'untrusted' }), expect)));
   else if (kind === 'profile') consider(kind, id, null, inCopy(async ({ profile }) => verdict(await ask({ op: 'profile', profile }), expect)));
-  else for (const [i, c] of expect.checks.entries()) {
+  else if (kind === 'sanitize') { // asked once; each file is a result of its own, so one gap doesn't hide another
+    let answer;
+    const each = (id, judge) => consider(kind, id, null, async () => {
+      const r = await (answer ??= inCopy(({ compiled }) => ask({ op: 'sanitize', compiled, trust: 'untrusted' }))());
+      if (typeof r === 'string') return r; // the files weren't written
+      const listed = r.error === undefined && Array.isArray(r.declined) && r.declined.every((x) => typeof x === 'string') ? r.declined : null;
+      return judge(listed, r.error ?? show(r));
+    });
+    for (const [file, { declines, why }] of Object.entries(expect.files)) each(`${id}#${file}`, (listed, said) => (listed && listed.includes(file) === declines ? null : `expected it ${declines ? 'declined' : 'used'} (${why}); got ${listed ? 'the opposite' : said}`));
+    each(`${id}#others`, (listed, said) => { const others = listed?.filter((f) => !Object.hasOwn(expect.files, f)); return others?.length === 0 ? null : `expected no other file declined; got ${others?.join(', ') ?? said}`; });
+  } else for (const [i, c] of expect.checks.entries()) {
     const want = c[kind];
     // the receiver whose values are meant: the harness's own, and for the reference one the case is for
     const receiver = c.receiver ?? (hello.receiver === 'reference' ? [expect.receiver ?? 'web'].flat()[0] : hello.receiver);

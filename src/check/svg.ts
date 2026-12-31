@@ -1,30 +1,18 @@
 // SPDX-License-Identifier: MIT
-// The SVG sanitizer's checks (policy `svg`): a deny-list over the source, read the strict way.
-// Comments are not stripped (in HTML-parsed SVG a `<!--` inside an attribute is not a comment), character
-// references and CSS escapes are decoded, and control characters are dropped before URL schemes are matched,
-// as browsers do. Every pattern is linear. Receivers sanitise again before drawing (receiver rule R7).
+// The SVG sanitizer's checks (policy `svg`): the drawing is parsed, and only listed elements and attributes pass. So a
+// new way to write an address is refused because nobody listed it, not because somebody thought of it. Style sheets and
+// every attribute go through the CSS reader, where an address may only be `#id`. Receivers sanitise again before drawing
+// (receiver rule R7).
 import { policy } from '../spec.ts';
+import { cssRules } from './css.ts';
+import { cssText, walkCss } from './css-read.ts';
+import { readXml, XmlError, type XmlElement } from './xml.ts';
 
-const cp = (n: number) => String.fromCodePoint(n > 0 && n <= 0x10ffff && (n < 0xd800 || n > 0xdfff) ? n : 0xfffd);
-const decodeEntities = (s: string) => s
-  .replace(/&#x0*([0-9a-f]{1,8});?/gi, (_, h) => cp(parseInt(h, 16)))
-  .replace(/&#0*(\d{1,10});?/g, (_, d) => cp(Number(d)))
-  .replace(/&(colon|tab|newline|lpar|rpar|sol|period|quot|apos);/gi, (_, n) => ({ colon: ':', tab: '\t', newline: '\n', lpar: '(', rpar: ')', sol: '/', period: '.', quot: '"', apos: "'" } as Record<string, string>)[n.toLowerCase()]);
-const decodeCssEscapes = (s: string) => s
-  .replace(/\\([0-9a-f]{1,6})[ \t\r\n\f]?/gi, (_, h) => cp(parseInt(h, 16)))
-  .replace(/\\([^\n0-9a-f])/gi, '$1');
-
-/**
- * The start of every url()'s target, whether it is closed or not: CSS closes an open one at the end of the value, so
- * `fill="url(https://…"` is an address too. Enough of it to see whether it points inside the file, and to say what it is.
- */
-function urlTargets(s: string): string[] {
-  return [...s.matchAll(/url\(\s*/gi)].map((u) => {
-    const from = u.index! + u[0].length, q = s[from], quoted = q === '"' || q === "'";
-    const rest = s.slice(quoted ? from + 1 : from, from + 82), end = quoted ? rest.indexOf(q) : rest.search(/["'\s)]/);
-    return (end < 0 ? rest : rest.slice(0, end)).trim().slice(0, 80);
-  });
-}
+const SVG_NS = 'http://www.w3.org/2000/svg', XLINK_NS = 'http://www.w3.org/1999/xlink';
+/** What a drawing may declare. No element may use a prefix, but Inkscape writes the second one. */
+const NAMESPACES: Record<string, string> = { xmlns: SVG_NS, 'xmlns:svg': SVG_NS, 'xmlns:xlink': XLINK_NS };
+/** Attributes that are no drawing's property, so no animation may set them. */
+const NOT_ANIMATED = /^(?:href|xlink:href|style|id|class|data-name|lang|role|type|media|version|baseProfile|focusable|attribute.*|xml.*|aria-.*)$/;
 
 /** An SVG's proportions, from its root's `viewBox`, else its `width` and `height`; null when it gives neither. */
 export function svgSize(src: string): { width: number; height: number } | null {
@@ -35,6 +23,22 @@ export function svgSize(src: string): { width: number; height: number } | null {
   return width > 0 && height > 0 ? { width, height } : null;
 }
 
+/** A text file of a pack; null when it isn't UTF-8. A byte-order mark stays. */
+export function utf8Text(bytes: Uint8Array): string | null {
+  try { return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes); } catch { return null; }
+}
+
+/** Whether a picture starts as its media type does (R7): a decoder that looks at the content could take it for an SVG that nobody checked. */
+export function isPicture(media: string, b: Uint8Array): boolean {
+  const at = (from: number, ...bytes: number[]) => bytes.every((x, i) => b[from + i] === x);
+  switch (media) {
+    case 'image/png': return at(0, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
+    case 'image/jpeg': return at(0, 0xff, 0xd8, 0xff);
+    case 'image/webp': return at(0, 0x52, 0x49, 0x46, 0x46) && at(8, 0x57, 0x45, 0x42, 0x50);
+    default: return false;
+  }
+}
+
 /** A PNG's pixel size, from its header; null when it isn't a PNG. */
 export function pngSize(buf: Uint8Array): { width: number; height: number } | null {
   const b = Buffer.from(buf.buffer, buf.byteOffset, buf.byteLength);
@@ -43,21 +47,35 @@ export function pngSize(buf: Uint8Array): { width: number; height: number } | nu
 }
 
 export function svgProblems(src: string): string[] {
-  if (Buffer.byteLength(src) > policy.svg.maxBytes) return [`larger than ${policy.svg.maxBytes} bytes; not read further`];
-  const out: string[] = [];
-  const s = decodeCssEscapes(decodeEntities(src));
-  const flat = s.replace(/[\u0000- \u007f- ​-‍﻿]/g, ''); // what browsers drop inside URLs
-  const forbidden = (policy.svg.forbiddenElements as string[]).join('|');
-  for (const m of s.matchAll(new RegExp(`<\\s*(?:[a-z][\\w.-]{0,40}:)?(${forbidden})\\b`, 'gi'))) out.push(`<${m[1]}> not allowed`);
-  if (/[\s/"']on[a-z]{1,40}\s*=/i.test(s)) out.push('event attribute (on…)');
-  for (const h of s.matchAll(/(?:xlink:)?href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)) {
-    const v = (h[1] ?? h[2] ?? h[3] ?? '').trim();
-    if (!v.startsWith('#')) out.push(`external reference ${v.slice(0, 80)}`);
+  const { elements, attributes, maxBytes, maxDepth } = policy.svg;
+  if (Buffer.byteLength(src) > maxBytes) return [`larger than ${maxBytes} bytes; not read further`];
+  const out = new Set<string>(), allowed = new Set<string>(elements), listed = new Set<string>(attributes), plain = new Set<string>(policy.svg.plainText);
+  let all: XmlElement[];
+  try { all = readXml(src, ['style'], maxDepth); } catch (e) { if (e instanceof XmlError) return [`not XML that every parser reads alike: ${e.message}`]; throw e; }
+  const rules = { ...cssRules('svg'), add: (m: string) => { out.add(m); }, address: (v: string) => { if (!inside(v)) out.add(`url(${v.trim().slice(0, 80)}) is not in the drawing; only #id is`); } };
+  const css = (text: string) => walkCss(cssText(text), rules);
+
+  if (all[0].name !== 'svg' || !all[0].attributes.some(([n, v]) => n === 'xmlns' && v === SVG_NS)) out.add(`the root is not <svg xmlns="${SVG_NS}">`);
+  const xlink = new Set<XmlElement>(); // where the prefix is declared
+  for (const el of all) {
+    if (!allowed.has(el.name)) out.add(`<${el.name.slice(0, 80)}> not allowed`);
+    if (el.parent && policy.svg.textOnly.includes(el.parent.name)) out.add(`<${el.name.slice(0, 80)}> inside <${el.parent.name}>`);
+    if ((el.parent && xlink.has(el.parent)) || el.attributes.some(([n]) => n === 'xmlns:xlink')) xlink.add(el);
+    for (const [name, xml, html] of el.attributes) for (const value of new Set([xml, html])) {
+      if (Object.hasOwn(NAMESPACES, name)) { if (value !== NAMESPACES[name]) out.add(`namespace ${value.slice(0, 80)} not allowed`); continue; }
+      if (!listed.has(name)) { out.add(`attribute ${name.slice(0, 80)} not allowed`); continue; }
+      if (name === 'xlink:href' && !xlink.has(el)) out.add('xlink:href without its namespace');
+      if (name === 'href' || name === 'xlink:href') { if (!inside(value)) out.add(`external reference ${value.trim().slice(0, 80)}`); } else if (name === 'attributeName') {
+        if (!listed.has(value) || NOT_ANIMATED.test(value)) out.add(`animation that sets ${value.trim().slice(0, 80)}`);
+      } else if (name === 'type' && el.name === 'style') { if (value !== 'text/css') out.add('a style sheet that is not CSS'); } else if (!plain.has(name)) {
+        // an animation's values are read one by one; no address without a bracket, no escape without a backslash, no property without a colon
+        for (const one of name === 'values' ? value.split(';') : [value]) if (/[(\\:]/.test(one)) css(one);
+      }
+    }
+    if (el.name === 'style') { if (el.text.includes('<')) out.add('`<` in a style sheet'); css(el.text); }
   }
-  if (/attributeName\s*=\s*(?:["']\s*)?(?:xlink:)?href\b/i.test(s)) out.push('animation that sets href');
-  for (const v of urlTargets(s)) if (!v.startsWith('#')) out.push(`url(${v})`);
-  if (/@import/i.test(s)) out.push('@import in a stylesheet');
-  if (/<!DOCTYPE|<!ENTITY|<\?xml-stylesheet/i.test(s)) out.push('DTD, entity or XML stylesheet');
-  if (/javascript:|vbscript:|data:text\/html/i.test(flat)) out.push('script URL');
-  return [...new Set(out)];
+  return [...out];
 }
+
+/** Whether an address points into the drawing itself; spaces and line ends around it don't count. */
+const inside = (address: string) => /^[ \t\n]*#[^\u0000- ]+[ \t\n]*$/.test(address);

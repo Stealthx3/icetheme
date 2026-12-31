@@ -22,6 +22,7 @@ One suite, run against all three receivers. **A spec item counts as done only wh
 | **Profile cases** (0.2): app profiles a receiver must accept (`ok-*`) or refuse. The web's cover CSS in a name, condition, media query, scope or selector, one target written twice, scopes that can't tell contexts apart, and full motion fixed; QML and Compose have a few each | `spec/conformance/profile/` | in place (0.2) |
 | **Length cases** (0.2, web): a pack, a profile and the text the web receiver writes into each dimension target: a relative length as given, `relative: false` on a target, and `relative: false` under a pin | `spec/conformance/lengths/`, `expect.json` `{receiver, checks: [{contexts, pin?, lengths}], why}` | in place (0.2) |
 | **Colour cases** (0.2, every receiver): a pack and the colours drawn for some of its tokens: variants found by their set of contexts, the receiver's own overlay, components drawn instead of `hex`, and colours outside sRGB (QML and Compose) | `spec/conformance/colors/`, `expect.json` `{checks: [{receiver?, contexts, colors}], why}` | in place (0.2) |
+| **Sanitizing cases** (0.2, SVG for every receiver, CSS for the web): packs with many small drawings, pictures or style sheets, each wrong in one way or in none, and which of them are declined | `spec/conformance/sanitize/`, `expect.json` `{files: {<path>: {declines, why}}, why}` | in place (0.2) |
 | The suite's version and the SHA-256 of every file in it | `spec/conformance/suite.json` | in place (0.2) |
 | Expected applied values per receiver | per sample, per receiver | Phase 4 |
 | Expected fit reports per receiver and test profile | per sample, per receiver | Phase 4 |
@@ -92,6 +93,7 @@ Every receiver ships a **harness**: a command that loads compiled packs the way 
 | `{"id", "op": "profile", "profile": "<absolute path to profile.json>"}` | As for `load`: `accepted` when the profile may be used, else `refused`. A receiver whose app checks its profile at build time answers with that check (`icetheme profile-check`) |
 | `{"id", "op": "lengths", "receiver": "web", "compiled": "<path>", "profile": "<path>", "contexts": {"scheme": "light"}, "pin"?: 0}` | `{"id", "lengths": {"--card": "50%", …}}`: the text the receiver writes into each target of a `dimension` token for these contexts, or, with `pin` (an index into the profile's `pins`), inside that pin. Web only, **provisional** |
 | `{"id", "op": "colors", "receiver": "qml", "compiled": "<path>", "contexts": {"scheme": "light"}, "tokens": ["color.background", …]}` | `{"id", "colors": {"color.background": "#0033ff", …}}`: what the receiver draws for each of these tokens in these contexts, as lowercase `#rrggbb` in sRGB. Every receiver, **provisional**. `receiver`, here and in `lengths`, is the one whose values are meant. It is always the harness's own, except for the reference harness, which stands for all three |
+| `{"id", "op": "sanitize", "compiled": "<path>", "trust": "untrusted"}` | `{"id", "declined": ["assets/a2.svg", …]}`: the paths of the pack's SVGs, other pictures and web style sheets that R7 declines, whether or not the app would use them. The harness answers by the policy, not by stricter rules of its own (`stricter` in the declaration): one that declines more fails the good files. Every receiver, **provisional** |
 
 A `load` reads the file's bytes itself, the way the receiver would (assets sit beside `compiled.json`), and runs R2. A case passes when:
 
@@ -99,6 +101,7 @@ A `load` reads the file's bytes itself, the way the receiver would (assets sit b
 - `refuses` cases come back `refused`, and `refusals` holds the expected rule id. Another one fails the case, since each pack has one fault (receiver standard R2 says which check names which rule), unless `allows` names it;
 - every vector's `canonical` matches, and the runner checks its SHA-256; a vector to refuse comes back with `refused` and its reason;
 - `lengths` come back exactly as expected, no target more or less;
+- `sanitize` declines a file where the case says so and no other; each file is a result of its own, and so is "no others";
 - `colors` name the tokens asked for, no more or fewer, each channel within one step (of 255) of the expected value.
 
 **What `lengths` holds.** The targets of the profile's roles and app tokens that take a `dimension` value from the pack or from the profile's fallback. Numbers are written as RFC 8785 writes them, with the unit right after (`0.5em`). It leaves out:
@@ -109,7 +112,7 @@ A `load` reads the file's bytes itself, the way the receiver would (assets sit b
 
 **How `colors` is written.** As receiver standard R4 says for a receiver that draws in sRGB: convert the components to gamma-encoded sRGB, limit each channel to 0–1, multiply by 255 and round to the nearest whole number. One step of difference is allowed. Every colour in the cases is opaque. The case with colours outside sRGB (`outside-srgb`) is for QML and Compose only, since a browser may use its own mapping; the web receiver isn't asked.
 
-**`lengths` and `colors` are provisional in protocol 1.** One operation for all applied values, on every receiver, may replace them in protocol 2. The cases stay.
+**`lengths`, `colors` and `sanitize` are provisional in protocol 1.** One operation for all applied values, on every receiver, may replace them in protocol 2. The cases stay.
 
 **Each case runs in a folder of its own** whose name says nothing, without its `expect.json`, so a harness can't tell what is expected. The runner makes there what doesn't belong in a repository: `make` in `expect.json` copies a file, once or many times, and pads it with spaces to a size, and `link` replaces an asset with a symbolic link.
 

@@ -20,7 +20,7 @@ The main screen as the pack lays it out: navigation, shelves or grid, cards, the
 | --- | --- |
 | One static, self-contained SVG | passes the SVG sanitizer |
 | Required | a `viewBox`, a `<title>`, a `<desc>` |
-| Forbidden | `<image>` (no embedded bitmaps), `<text>` (convert text to paths), `<animate>`, `<set>` and CSS animation, and everything the SVG sanitizer forbids (`<script>`, `on*` attributes, `<foreignObject>`, external references) |
+| Forbidden | `<image>` (no embedded bitmaps), `<text>` (convert text to paths), `<animate>`, `<set>` and CSS animation, and everything the SVG sanitizer forbids (every element and attribute the policy doesn't list, and external references) |
 | Size | ≤ 256 KiB |
 | `viewBox` | at least 320 × 180 |
 | Aspect | 16:9 recommended; 9:16 and 4:3 accepted |
