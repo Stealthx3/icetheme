@@ -11,7 +11,7 @@ import { aliasesIn, aliasTarget, roleById, type Resolution, type Resolved } from
 import { contrast, composite, luminance, srgbColor, toSrgb, type Color } from '../color.ts';
 import { fromWoff2, readSfnt } from '../fonts.ts';
 import { apps, policy, roles, vocabulary, ruleById, capabilitiesOf, type State, type Trust } from '../spec.ts';
-import { familiesUsed } from '../families.ts';
+import { familiesUsed, minTrust } from '../families.ts';
 import { ANIMATION, EFFECT, durationMs, motionDifferences, type Mode } from '../motion.ts';
 import { cssProblems } from './css.ts';
 import { pictureProblem, movesIn, svgProblems, svgSize, pngSize, utf8Text } from './svg.ts';
@@ -386,7 +386,11 @@ export function flashesPerSecond(kf: any[], dur: number | null, iterations: unkn
 // ---------------------------------------------------------------- trust
 function checkTrust(model: PackModel, trust: Trust, add: Add) {
   const caps = capabilitiesOf(trust);
-  for (const [fam, why] of familiesUsed(model)) if (!caps.has(fam)) add('trust', `${why.slice(0, 3).join(', ')} needs ${fam}, not allowed for ${trust} packs`, 'theme.json');
+  for (const [fam, why] of familiesUsed(model)) {
+    if (caps.has(fam)) continue;
+    const needs = minTrust([fam]), who = needs === 'built-in' ? 'in a pack that doesn\'t ship with an app' : 'for users whose administrator hasn\'t trusted this pack';
+    add('trust', `capability ${fam} needs a ${needs} pack (${why.slice(0, 3).join(', ')}${why.length > 3 ? ', …' : ''}); ${who}, ${fam === 'effects' ? 'each effect gives way to its fallback' : 'it is left out'}`, 'theme.json');
+  }
 }
 
 // ---------------------------------------------------------------- actions: reserved, way-back, refs, limits
