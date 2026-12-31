@@ -151,6 +151,8 @@ A receiver **MUST** build the values it applies in this order, each layer overri
 
 The plan's wording "base, receiver overlay, active contexts" is the same order: the compiler has already folded the pack's contexts into its variants, so the receiver picks the variant first.
 
+**0.2: relative lengths.** A `dimension` with `relative` is written on the web as that length (`1.1em`, `50%`), and its `value` is ignored. Every other receiver uses `value` and reports the length as `adapted`.
+
 ### R5. Registry fallbacks
 
 - When a pack uses a family the receiver does not declare, or a version higher than it declares, the receiver **MUST** apply that family's `fallback` from the registry.

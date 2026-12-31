@@ -18,7 +18,7 @@ A pack's values are **Design Tokens Community Group format 2025.10** token files
 | `$type` | Value form |
 | --- | --- |
 | `color` | `{colorSpace, components[3], alpha?, hex?}`. `colorSpace` is one of the 14 the DTCG colour module lists (`srgb`, `srgb-linear`, `hsl`, `hwb`, `lab`, `lch`, `oklab`, `oklch`, `display-p3`, `a98-rgb`, `prophoto-rgb`, `rec2020`, `xyz-d65`, `xyz-d50`); a component may be `"none"`; `hex` is 6-digit `#rrggbb` only. Confirmed against the 2025.10 colour module on 17 Dec 2026 |
-| `dimension` | `{value, unit}`, unit `px` or `rem` |
+| `dimension` | `{value, unit}`, unit `px` or `rem`; an `em` or `%` length goes beside it, in `org.icesuite.relative` (below) |
 | `duration` | `{value, unit}`, unit `ms` or `s`, value ≥ 0 |
 | `cubicBezier` | `[x1, y1, x2, y2]`, x in 0–1 |
 | `number` | a number |
@@ -27,7 +27,7 @@ A pack's values are **Design Tokens Community Group format 2025.10** token files
 | `shadow` | one layer or a list; **an empty list means no shadow** (IceTheme convention) |
 | `transition` | `{duration, delay, timingFunction}` |
 | `typography` | `{fontFamily, fontSize, fontWeight, letterSpacing, lineHeight}` |
-| `strokeStyle`, `border`, `gradient` | as DTCG 2025.10 (no extra IceTheme rules yet) |
+| `strokeStyle`, `border`, `gradient` | as DTCG 2025.10; a gradient has at least two stops, and its direction is the app's ([app profiles](app-profiles.md#targets)) |
 
 ## The 40 shared roles
 
@@ -43,7 +43,15 @@ Tokens only one app reads go under `app.<app>.*` (`app.icerom.color.favorite`), 
 
 ## `$extensions`
 
-IceTheme defines `org.icesuite.animation` ([motion](motion.md)) and `org.icesuite.effect` (engine effects). Every other `org.icesuite.*` key is reserved and refused (rule `schema`); other vendors' keys are kept and ignored.
+IceTheme defines `org.icesuite.animation` ([motion](motion.md)) and `org.icesuite.effect` (engine effects), and from 0.2 `org.icesuite.relative`. Every other `org.icesuite.*` key is reserved and refused (rule `schema`); other vendors' keys are kept and ignored.
+
+**Relative lengths (0.2).** `org.icesuite.relative` goes on a `dimension` token: `{"value": 1.1, "unit": "em"}`, or `%`. It gives a length relative to the element that uses it, which a DTCG dimension can't: `em` is the element's font size, and `%` is what CSS takes the percentage of (for a corner radius, the element's own box). IceFin Player's round buttons are written:
+
+```json
+"button-radius": { "$type": "dimension", "$value": { "value": 9999, "unit": "px" }, "$extensions": { "org.icesuite.relative": { "value": 50, "unit": "%" } } }
+```
+
+The web receiver draws the relative length. Every other receiver draws `$value`, and its fit report says `adapted`, so choose a `$value` that looks right alone. A token that refers to this one takes both. Inside a `typography`, `shadow` or `border` value only `$value` counts.
 
 ## Checker rules and families
 

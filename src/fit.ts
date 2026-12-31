@@ -210,6 +210,11 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
     const prefix = profile?.targetPrefix ?? '--ice-';
     const aliased = new Set(Object.values<string>(profile?.aliases ?? {}).map((to) => roles.roles.find((r) => `${prefix}${r.id.replace(/\./g, '-')}` === to)?.id).filter(Boolean));
     const drawn = (id: string) => !profile || (profile.readsPrefix && rid === 'web') || aliased.has(id) || (profile.roles?.[id] ?? []).some((t: any) => !kept.has(targetName(t)));
+    // exchange row 9: only the web draws a length relative to its element; elsewhere the token's own value stands in
+    const relatives = (paths: string[]) => {
+      const list = rid === 'web' ? [] : paths.filter((p) => Object.values<any>(doc.variants ?? {}).some((v) => v[p]?.relative));
+      return list.length ? { how: `the fixed length for ${list.join(', ')}`, why: `the ${rid} receiver draws no em or % lengths` } : null;
+    };
     for (const g of groups) push('role-group', g, GROUP_FAMILY[g], () => {
       const inGroup = roles.roles.filter((r) => r.group === g);
       const missing = inGroup.filter((r) => !drawn(r.id)).map((r) => r.id);
@@ -221,6 +226,8 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
         const none = missing.filter((id) => !keptHere.includes(id));
         whys.push([none.length ? `${app} has no target for ${none.join(', ')}` : '', keptHere.length ? `${app} keeps its own values for ${keptHere.join(', ')}` : ''].filter(Boolean).join('; '));
       }
+      const rel = relatives(inGroup.map((r) => r.id).filter(drawn));
+      if (rel) { hows.push(rel.how); whys.push(rel.why); }
       const wide = inGroup.filter((r) => base[r.id]?.type === 'color' && base[r.id].value?.colorSpace && base[r.id].value.colorSpace !== 'srgb');
       if (rid !== 'web' && wide.length) { hows.push(`${wide.map((r) => r.id).join(', ')} converted to sRGB`); whys.push(`the ${rid} receiver draws in sRGB`); }
       // ruling 10: a target taking one part of a shadow gets the first layer of a list
@@ -259,7 +266,10 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
     }
     // app namespaces: only this app's (other apps' tokens are for other apps, not declined here)
     const apps = new Set(Object.keys(base).filter((p) => p.startsWith('app.')).map((p) => p.split('.')[1]));
-    for (const a of apps) if (a === app) items.push({ kind: 'app-namespace', id: `app.${a}`, status: 'applied' });
+    for (const a of apps) if (a === app) {
+      const rel = relatives(Object.keys(base).filter((p) => p.startsWith(`app.${a}.`)));
+      items.push(rel ? { kind: 'app-namespace', id: `app.${a}`, status: 'adapted', ...rel } : { kind: 'app-namespace', id: `app.${a}`, status: 'applied' });
+    }
     // slots and sounds
     for (const k of Object.keys(doc.slots ?? {})) push('slot', k, SLOT_FAMILY(k), () => (profile && !(profile.slots ?? []).includes(k) ? { kind: 'slot', id: k, status: 'declined', why: `${app} has no ${k} slot`, family: SLOT_FAMILY(k) } : null));
     // slots the app uses that the pack leaves empty (G13). What the app covers well is information (`applied`

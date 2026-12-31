@@ -160,3 +160,32 @@ test('row 8: license-files warns in a draft and fails once submitted, unless the
   assert.deepEqual(font(), ['error']); assert.deepEqual(font('assets/license.txt'), []);
   assert.equal(findings('packs/icerom-default', 'license-files').length, read('packs/icerom-default/theme.json').licenseFiles ? 0 : 1);
 });
+
+// ---- row 9: relative lengths ----
+
+test('row 9: a relative length rides beside a DTCG dimension, for the web only, and makes the pack 0.2', () => {
+  const relative = { value: 50, unit: '%' };
+  const { compiled } = sample(() => {}, {}, (t) => {
+    t.shape = { round: { $type: 'dimension', $value: { value: 9999, unit: 'px' }, $extensions: { 'org.icesuite.relative': relative } }, pill: { $type: 'dimension', $value: '{shape.round}' } };
+    t.radius = { ...t.radius, $type: 'dimension', medium: { $value: '{shape.round}' } };
+    delete t.radius.card; // falls back to a copy of radius.medium
+  }).compile();
+  const base = compiled.variants.default;
+  for (const p of ['shape.round', 'shape.pill', 'radius.medium', 'radius.card']) assert.deepEqual(base[p], { type: 'dimension', value: { value: 9999, unit: 'px' }, relative }, p);
+  assert.deepEqual(compiled.overlays.compose.default['radius.medium'], { type: 'dimension', value: { value: 9999, unit: 'dp' } });
+  assert.ok(!('relative' in compiled.overlays.qml.default['radius.medium']));
+  assert.equal(compiled.spec, '0.2.0-draft');
+  assert.deepEqual(verifyCompiled(compiled), []);
+  const shape = (rid: string) => fitReport(compiled, read(`spec/examples/receiver.${rid}.json`), { trust: 'untrusted' }).items.find((i: any) => i.id === 'shape');
+  assert.equal(shape('web').status, 'applied');
+  assert.deepEqual([shape('compose').status, /fixed length for .*radius\.medium/.test(shape('compose').how)], ['adapted', true]);
+});
+
+test('row 9: only em and %, and only on a dimension', () => {
+  const token = ($type: string, $value: unknown, relative: unknown) => sample(() => {}, {}, (t) => { t.x = { y: { $type, $value, $extensions: { 'org.icesuite.relative': relative } } }; }).check().filter((f) => f.severity === 'error').map((f) => f.message).join('\n');
+  const px = { value: 4, unit: 'px' };
+  assert.equal(token('dimension', px, { value: 1.1, unit: 'em' }), '');
+  assert.notEqual(token('dimension', px, { value: 1.1, unit: 'vw' }), '');
+  assert.notEqual(token('dimension', px, { value: '1em;}x{', unit: 'em' }), '');
+  assert.match(token('number', 4, { value: 1.1, unit: 'em' }), /goes on a dimension, not a number/);
+});

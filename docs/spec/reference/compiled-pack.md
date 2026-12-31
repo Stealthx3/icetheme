@@ -11,7 +11,7 @@ The compiler resolves every reference, fallback, derivation and context in a pac
 | Field | Meaning |
 | --- | --- |
 | `format` | `icetheme-compiled` |
-| `spec` | The lowest spec version the pack needs: `0.1.0-draft` unless it uses something new in 0.2 (today only licence files, the pack's or a font's), then `0.2.0-draft`. Recompiling a 0.1 pack therefore keeps 0.1 receivers able to load it. A receiver that declares only an older minor refuses a newer pack under R2, on purpose. A 0.2 receiver declares both minors and checks every pack against the 0.2 schema, the stricter one; `spec/schema/frozen/` keeps 0.1's, with the token and fit-report schemas it refers to |
+| `spec` | The lowest spec version the pack needs: `0.1.0-draft` unless it uses something new in 0.2 (today only licence files, the pack's or a font's, and relative lengths), then `0.2.0-draft`. Recompiling a 0.1 pack therefore keeps 0.1 receivers able to load it. A receiver that declares only an older minor refuses a newer pack under R2, on purpose. A 0.2 receiver declares both minors and checks every pack against the 0.2 schema, the stricter one; `spec/schema/frozen/` keeps 0.1's, with the token and fit-report schemas it refers to |
 | `compiler` | `{name, version}` that made it |
 | `pack` | `{id, name, version, author?, license?, extends?}`; `extends` names the parent already merged in |
 | `hash` | `sha256:<64 hex>` (below) |
@@ -31,7 +31,7 @@ The compiler resolves every reference, fallback, derivation and context in a pac
 
 ## Token maps
 
-A token map goes from a dotted path (with `$root` dropped: `color.text`) to `{type, value}`. Colours keep the DTCG object; dimensions and durations keep `{value, unit}`. The `compose` overlay gives `dp` and `sp`; the `qml` overlay gives `px` at 1×.
+A token map goes from a dotted path (with `$root` dropped: `color.text`) to `{type, value}`. 0.2: a `dimension` may also have `relative` (`{value, unit}` with `em` or `%`), which only the web receiver draws; the `qml` and `compose` overlays leave it out. Colours keep the DTCG object; dimensions and durations keep `{value, unit}`. The `compose` overlay gives `dp` and `sp`; the `qml` overlay gives `px` at 1×.
 
 ## The hash
 

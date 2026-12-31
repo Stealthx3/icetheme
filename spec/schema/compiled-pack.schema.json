@@ -153,9 +153,11 @@
       "description": "A resolved token: no references left, and (spec 0.2) a value of the shape its type has. Units include the overlays' dp, sp and px",
       "properties": {
         "type": { "$ref": "tokens.schema.json#/$defs/typeName" },
-        "value": true
+        "value": true,
+        "relative": { "$ref": "tokens.schema.json#/$defs/relative" }
       },
       "allOf": [
+        { "if": { "required": ["relative"] }, "then": { "properties": { "type": { "const": "dimension" } } } },
         { "if": { "properties": { "type": { "const": "color" } } }, "then": { "properties": { "value": { "$ref": "tokens.schema.json#/$defs/color" } } } },
         { "if": { "properties": { "type": { "const": "dimension" } } }, "then": { "properties": { "value": { "$ref": "#/$defs/rDimension" } } } },
         { "if": { "properties": { "type": { "const": "duration" } } }, "then": { "properties": { "value": { "$ref": "tokens.schema.json#/$defs/duration" } } } },

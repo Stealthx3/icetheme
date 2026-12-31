@@ -144,15 +144,21 @@
       },
       "additionalProperties": false }, { "$ref": "#/$defs/alias" } ] },
 
+    "relative": {
+      "type": "object", "required": ["value", "unit"], "additionalProperties": false,
+      "description": "Spec 0.2, on a `dimension` token: the length relative to the element that uses it, which DTCG dimensions can't say. The web receiver draws it; every other receiver uses the token's own `$value`",
+      "properties": { "value": { "type": "number" }, "unit": { "enum": ["em", "%"], "description": "`em`: the element's font size; `%`: what CSS takes the percentage of (for a corner radius, the element's own box)" } }
+    },
     "extensions": {
       "type": "object",
       "properties": {
         "org.icesuite.animation": { "$ref": "#/$defs/animation" },
-        "org.icesuite.effect": { "$ref": "#/$defs/effect" }
+        "org.icesuite.effect": { "$ref": "#/$defs/effect" },
+        "org.icesuite.relative": { "$ref": "#/$defs/relative" }
       },
-      "propertyNames": { "not": { "pattern": "^org\\.icesuite\\.(?!animation$|effect$)" } },
+      "propertyNames": { "not": { "pattern": "^org\\.icesuite\\.(?!animation$|effect$|relative$)" } },
       "additionalProperties": true,
-      "description": "Vendor data. IceTheme defines the two keys below; other `org.icesuite.*` keys are reserved for later specs. Data under other vendors' keys is kept and ignored."
+      "description": "Vendor data. IceTheme defines the three keys above; other `org.icesuite.*` keys are reserved for later specs. Data under other vendors' keys is kept and ignored."
     },
 
     "animation": {
