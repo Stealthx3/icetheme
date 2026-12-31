@@ -35,14 +35,14 @@
       "src": "assets/fonts/dejavu-sans.ttf",
       "weight": 400,
       "style": "normal",
-      "license": "Bitstream-Vera"
+      "license": "LicenseRef-DejaVu"
     },
     {
       "family": "DejaVu Sans",
       "src": "assets/fonts/dejavu-sans-bold.ttf",
       "weight": 700,
       "style": "normal",
-      "license": "Bitstream-Vera"
+      "license": "LicenseRef-DejaVu"
     }
   ],
   "options": {
