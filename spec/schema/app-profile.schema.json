@@ -54,7 +54,8 @@
         "additionalProperties": false
       }
     },
-    "slots": { "type": "array", "items": { "type": "string" } },
+    "slots": { "type": "array", "items": { "type": "string", "pattern": "^([a-z]+(\\.[a-z]+)*|app\\.[a-z0-9-]+\\.[a-z0-9.-]+)$" } },
+    "neutralArt": { "type": "array", "items": { "type": "string", "pattern": "^([a-z]+(\\.[a-z]+)*|app\\.[a-z0-9-]+\\.[a-z0-9.-]+)$" }, "description": "Spec 0.2: slots for which the app can draw neutral art in the pack's colours (backgrounds, sign-in art) when a pack leaves them empty, instead of its own brand art. The app's logo (`brand.logo`, `brand.mark`) always stays unless the pack supplies one" },
     "soundEvents": { "type": "array", "items": { "type": "string" } },
     "options": {
       "type": "object",
@@ -114,7 +115,7 @@
       "type": "object",
       "description": "Web only (spec 0.2): where the receiver writes its values",
       "properties": {
-        "scopes": { "type": "array", "minItems": 1, "items": { "oneOf": [{ "$ref": "#/$defs/scopeTemplate" }, { "type": "object", "required": ["template", "for"], "properties": { "template": { "$ref": "#/$defs/scopeTemplate" }, "for": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/modifierName" }, "description": "The modifiers this scope follows: variants that vary any other modifier are not written to it, and `&` takes only these modifiers' conditions" } }, "additionalProperties": false }] }, "description": "Selector templates for the receiver's blocks. `&` marks where the active contexts' conditions go; `{name}` becomes the active context of modifier `name` (`.v-theme--{scheme}` → `.v-theme--dark`). Each template has at least one of the two. Default `[\":root&\"]` A template may be an object `{template, for}` naming the modifiers it follows" }
+        "scopes": { "type": "array", "minItems": 1, "items": { "oneOf": [{ "$ref": "#/$defs/scopeTemplate" }, { "type": "object", "required": ["template", "for"], "properties": { "template": { "$ref": "#/$defs/scopeTemplate" }, "for": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/modifierName" }, "description": "The modifiers whose conditions the app's page shows at this scope: `&` takes only these. Every other modifier still reaches the scope, through the receiver's attribute on the root element" } }, "additionalProperties": false }] }, "description": "Selector templates for the receiver's blocks, each starting with `:root`. `&` marks where the active contexts' conditions go; `{name}` becomes the active context of modifier `name` (`.v-theme--{scheme}` → `.v-theme--dark`). Each template has at least one of the two. Default `[\":root&\"]` A template may be an object `{template, for}` naming the modifiers it follows" }
       },
       "additionalProperties": false
     },

@@ -32,6 +32,7 @@ An **app profile** describes one app as **data only**: which shared roles and ap
 | `keepAppValues` | 0.2: modifier → targets the app varies by that modifier itself. The receiver writes them only when the pack varies the modifier too |
 | `fixedPairs` | 0.2: roles drawn against one of the app's own fixed colours, which rule `contrast-app` checks |
 | `partial` | 0.2: parts of the app a pack reaches only partly, reported as `adapted: partial`. With `when` (`{layout}` or `{option: {id: value}}`), only when the pack picks that layout preset or option value, such as an IceFin Player theme not yet converted. Without `when`, always |
+| `neutralArt` | 0.2: slots for which the app can draw neutral art in the pack's colours when a pack leaves them empty. Not `brand.logo` or `brand.mark`: the app's logo always stays unless the pack supplies one |
 
 ## Targets
 
@@ -49,7 +50,7 @@ A target is a name: a CSS variable, a QML property or a Compose slot. From 0.2 i
 - context names, and the `condition`, `media`, `scopes` and pin `selector` patterns;
 - in the compiled pack, modifier names and contexts.
 
-No braces, semicolons, at-signs, slashes, backslashes or apostrophes get through. A `condition` is a compound selector of classes, ids, attribute tests and argument-free pseudo-classes. A `media` query names only `prefers-contrast`, `forced-colors`, `prefers-color-scheme`, `prefers-reduced-motion` or `prefers-reduced-transparency`. Receivers still escape or refuse on their own (R7).
+No braces, semicolons, at-signs, slashes, backslashes or apostrophes get through. A `condition` is a compound selector of classes, ids, attribute tests and argument-free pseudo-classes. A `media` query names only `prefers-contrast`, `forced-colors`, `prefers-color-scheme`, `prefers-reduced-motion` or `prefers-reduced-transparency`. Receivers refuse a pack or profile that breaks these patterns and never try to escape or repair it (R4). Font family names are the one free text that reaches CSS, and a receiver writes them as serialised CSS strings.
 
 ## Contexts
 
@@ -67,22 +68,21 @@ A modifier left out is picked on a pack preferences page when the app has one. O
 **On the web**, an `app` or `platform` context gives each context value a `condition`, a `media` query or both:
 
 - A `condition` is a compound-selector fragment the app puts on its root element, such as `.r-v2-dark`. It replaces `&` in each of `web.scopes`.
-- A `{name}` in a scope becomes the active context of modifier `name`, so `.v-theme--{scheme}` becomes `.v-theme--dark`.
+- A `{name}` in a scope stands for the page's own state for modifier `name`, so `.v-theme--{scheme}` becomes `.v-theme--dark`. A block for no particular context of `name` takes the app's fixed value or every listed one, whatever the pack has.
+- Every scope starts with `:root`, where the receiver marks the active contexts.
 - A `media` value is one query, or a list of queries any of which selects the context: `["(prefers-contrast: more)", "(forced-colors: active)"]` selects a `high-contrast` preset. A query joins features with `and` only; commas are refused, because joining `A, B` with another condition would change its meaning. Each modifier's media wraps the block in its own nested `@media`.
-- A scope may be an object `{template, for}`. It then follows only the modifiers in `for`: variants that vary another modifier aren't written to it, and its `&` takes only those modifiers' conditions. IceRom's Vuetify scope follows `scheme` and `preset` with no `&`, because RomM's v1 interface sets `.v-theme--dark`/`--light` but not v2's `.r-v2-dark`/`-light`.
+- A scope may be an object `{template, for}`. The page's own conditions then work there only for the modifiers in `for`. Every other modifier still reaches the scope, through the receiver's attribute (below), so reduced motion is never missed there. IceRom's Vuetify scope follows `scheme` and `preset` with no `&`, because RomM's v1 interface sets `.v-theme--dark`/`--light` but not v2's `.r-v2-dark`/`-light`.
 
 **What the web receiver writes:**
 
-1. **An unconditional default block**, always, for the pack's `default` variant. In it, each `{name}` placeholder expands to every value the profile lists for that modifier. So a pack with no `scheme` still covers `.v-theme--dark` and `.v-theme--light`, and a pack never disappears under a context it doesn't define (`prefers-contrast: less`, or light mode for a dark-only pack).
-2. **One block per variant whose contexts the app can select**, overriding the default. That way the app's own switch picks Glacier's matching variant with no script.
+1. **The base block**, unconditional, always: the pack's `default` variant with every `fixed` context applied. In it, each `{name}` placeholder expands to the fixed context, or else to every value the profile lists for that modifier. So a pack with no `scheme` still covers `.v-theme--dark` and `.v-theme--light`; a pack never disappears under a context it doesn't define (`prefers-contrast: less`, or light mode for a dark-only pack); and an app fixed at light is drawn light.
+2. **One block per variant the app can select**, overriding the base. That way the app's own switch picks Glacier's matching variant with no script. A context the profile gives no page condition (a preset picked on a pack preferences page, reduced motion under R6, a platform setting the receiver reads in script) is selected by `[data-ice-context-<modifier>="<context>"]`, an attribute the receiver itself sets on the root element. So is a context whose condition a scope can't carry. Every scope gets every variant. Reduced motion chosen by `media` is written under the attribute as well, for the app's own switch.
+3. **The user's overrides**, under the selectors and media of every block before them, so no context block is more specific.
+4. **The pins.**
 
-**Write order and specificity.** The web receiver writes:
+**Write order and specificity.** The base block comes first. The variant blocks follow, from fewer contexts that differ from the base to more, with ties in the pack's modifier order (`scheme=light`, then `preset=high-contrast`, then `scheme=light,preset=high-contrast`). Then come the user's overrides, then the pins.
 
-1. the default block;
-2. the variant blocks, from fewer non-default contexts to more, with ties in the pack's modifier order (`scheme=light`, then `preset=high-contrast`, then `scheme=light,preset=high-contrast`);
-3. the pins.
-
-Every variant block's selectors have at least the specificity of the default block's selector from the same scope, because conditions only add to a template. So when two blocks match with equal specificity, the one written later wins. `blockPlan()` in `src/webplan.ts` computes the plan, and `test/webplan.test.ts` checks the order and the specificity on packs with and without a scheme.
+Every block's selectors have at least the specificity of the base block's selector from the same scope, because conditions only add to a template. So when two blocks match with equal specificity, the one written later wins. `blockPlan()` in `src/webplan.ts` computes the plan, and `test/webplan.test.ts` checks which block wins in every scope, for fixed, pinned and selected contexts.
 
 On the web every `app` or `platform` context needs `values`. A pack context with no entry in `values` is never selected, and the fit report says `adapted` and names it. Every scope must tell apart the values of every modifier selected on the page, through `&`, a `{name}` placeholder or `media`, so that no two variants land on one selector. QML and Compose apps give the receiver the active contexts instead, so they need no `values`.
 
@@ -91,9 +91,9 @@ On the web every `app` or `platform` context needs `values`. A pack context with
 1. **The app's kept values** (`keepAppValues`): the receiver doesn't write those targets while the pack doesn't vary their modifier.
 2. **Pins.**
 3. **The active contexts' blocks.**
-4. **The default block.**
+4. **The base block.**
 
-**Pins** are written last, under their selector, for each of the default block's roots. A pin sets values on the pinned element itself. If the app's own stylesheet sets the same variables on that element with higher specificity (a scoped style on its sign-in page, say), the app's value wins there; profile authors check that. **Pins** keep a screen on fixed contexts. On QML and Compose the app applies the pin to its `screen`. On the web a pin needs a `selector`, since a screen id is nothing a page can select. IceRom's sign-in screen is always dark, so its pin is `{"screen": "login", "selector": ".r-v2-auth", "contexts": {"scheme": "dark"}}`. `targets` narrows a pin to some of the targets the profile writes.
+**Pins** are written last, under their selector. A pin fixes only the modifiers it names, and the others follow the active contexts: so high contrast still reaches IceRom's always-dark sign-in screen. A pin sets values on the pinned element itself. If the app's own stylesheet sets the same variables on that element with higher specificity (a scoped style on its sign-in page, say), the app's value wins there; profile authors check that. **Pins** keep a screen on fixed contexts. On QML and Compose the app applies the pin to its `screen`. On the web a pin needs a `selector`, since a screen id is nothing a page can select. IceRom's sign-in screen is always dark, so its pin is `{"screen": "login", "selector": ".r-v2-auth", "contexts": {"scheme": "dark"}}`. `targets` narrows a pin to some of the targets the profile writes.
 
 ## Fixed pairs
 

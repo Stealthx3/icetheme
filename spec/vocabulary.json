@@ -110,7 +110,7 @@
         "qml-webengine": { "reads": "undocumented", "when": "Qt WebEngine's documentation does not say whether a page's `prefers-contrast` follows the system; the QML side reads the setting and passes the context to the page", "sources": ["https://doc.qt.io/qt-6/qtwebengine-index.html"] },
         "compose": { "reads": "conditional", "when": "Android API 34 or later: `UiModeManager.getContrast()`. Undocumented for the JVM desktop, Linux included", "sources": ["https://developer.android.com/reference/android/app/UiModeManager#getContrast()", "https://docs.oracle.com/en/java/javase/21/docs/api/java.desktop/java/awt/doc-files/DesktopProperties.html"] }
       },
-      "notDocumented": ["Steam Deck Game Mode (gamescope): no contrast setting exposed to apps"]
+      "notDocumented": ["Steam Deck Game Mode (gamescope): not documented in the gamescope repository"]
     },
     {
       "id": "reduced-motion", "modifier": "motion", "selects": ["reduced"], "meaning": "The system's reduce-motion setting; selects `motion: reduced` (receiver rule R6)", "checked": "2026-12-31",

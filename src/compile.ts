@@ -10,7 +10,7 @@ import { aliasTarget, roleById, type Resolution, type Resolved } from './tokens.
 import { asSrgb, type Color } from './color.ts';
 import { familiesUsed, familyVersion, minTrust } from './families.ts';
 import { sha256, packHash } from './hash.ts';
-import { COMPILER, SPEC_VERSION, roles } from './spec.ts';
+import { COMPILER, SPEC_VERSION, roles, validate } from './spec.ts';
 import { convertFont, type FontFormat } from './fonts.ts';
 
 export type Receiver = 'web' | 'qml' | 'compose';
@@ -31,6 +31,15 @@ const MEDIA: Record<string, string> = {
   woff2: 'font/woff2', ttf: 'font/ttf', otf: 'font/otf', ogg: 'audio/ogg', opus: 'audio/opus', mp3: 'audio/mpeg', wav: 'audio/wav',
   css: 'text/css', qml: 'text/x-qml', qsb: 'application/octet-stream', json: 'application/json',
 };
+
+/**
+ * The lowest spec a compiled pack needs, so recompiling a 0.1 pack never locks out 0.1 receivers (ruling of the
+ * coordinating session, 31 Dec). Only a font's `licenseFile` needs 0.2 today. Its `license` id is 0.2 too, but it
+ * never raises the stamp on its own: it is carried only in a pack that is 0.2 for another reason.
+ */
+export function lowestSpecFor(fonts: any[]): string {
+  return fonts.some((f) => f.licenseFile !== undefined) ? SPEC_VERSION : '0.1.0-draft';
+}
 
 export function compile(source: PackSource, opts: CheckOptions): CompileResult {
   try { return compileChecked(source, opts); } catch (e) {
@@ -114,6 +123,7 @@ function compileChecked(source: PackSource, opts: CheckOptions): CompileResult {
   for (const [k, v] of Object.entries<any>(m.slots ?? {})) slots[k] = Array.isArray(v) ? v.map((p: string) => asset(p)) : asset(v);
   const sounds: Record<string, Asset> = {};
   for (const [k, v] of Object.entries<any>(m.sounds ?? {})) sounds[k] = asset(v);
+  const needs = lowestSpecFor(m.fonts ?? []);
   const fonts = (m.fonts ?? []).map((f: any) => {
     const src = source.read(f.src);
     const files: Record<string, Asset> = {};
@@ -123,7 +133,7 @@ function compileChecked(source: PackSource, opts: CheckOptions): CompileResult {
       const out = conv.format === path.posix.extname(f.src).slice(1).toLowerCase() ? f.src : `${f.src.replace(/\.[a-z0-9]+$/i, '')}.${conv.format}`;
       files[r] = asset(f.src, out, conv.bytes);
     }
-    return { family: f.family, ...(f.weight !== undefined ? { weight: f.weight } : {}), ...(f.style ? { style: f.style } : {}), files };
+    return { family: f.family, ...(f.weight !== undefined ? { weight: f.weight } : {}), ...(f.style ? { style: f.style } : {}), ...(f.license && needs !== '0.1.0-draft' ? { license: f.license } : {}), ...(f.licenseFile ? { licenseFile: asset(f.licenseFile) } : {}), files };
   });
   const extensions: Record<string, Asset[]> = {};
   for (const [k, v] of Object.entries<any>(m.extensions ?? {})) if (Array.isArray(v) && v.length) extensions[k] = v.filter((p: string) => !leavesPack(p)).map((p: string) => asset(p));
@@ -140,7 +150,7 @@ function compileChecked(source: PackSource, opts: CheckOptions): CompileResult {
 
   const compiled: Record<string, any> = {
     format: 'icetheme-compiled',
-    spec: SPEC_VERSION,
+    spec: needs,
     compiler: COMPILER,
     pack: {
       id: m.id, name: m.name, version: m.version,
@@ -166,6 +176,9 @@ function compileChecked(source: PackSource, opts: CheckOptions): CompileResult {
     coverage,
   };
   compiled.hash = packHash(compiled);
+  // never write a pack that receivers would refuse: a value the token schemas can't see (a type set on a group) shows up here
+  const invalid = validate('compiled-pack.schema.json', compiled);
+  if (invalid.length) return { ok: false, findings: [...findings, ...invalid.slice(0, 10).map((e) => ({ rule: 'schema', severity: 'error' as const, message: `the compiled pack would be refused: ${e}`.slice(0, 300), fix: 'Correct the value the message names' }))], files: new Map() };
   return { ok: true, findings, compiled, files };
 }
 

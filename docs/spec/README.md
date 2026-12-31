@@ -1,6 +1,20 @@
-# IceTheme spec 0.1 (draft)
+# IceTheme spec 0.2 (draft)
 
-_17 December 2026. Draft for the owner's "spec 0.1 approved" gate. Schemas are MIT; these documents are CC BY 4.0._
+_Spec 0.1: 17 December 2026, approved by the owner on 18 December. Spec 0.2: from 31 December 2026, the owner's decisions on the Phase 3 gaps (24 December), in parts. Schemas are MIT; these documents are CC BY 4.0._
+
+**What 0.2 changes** (everything adds to 0.1; a 0.1 pack, profile or compiled pack stays valid):
+
+- **App profiles:** target objects, `readsPrefix`, `contexts`, `web.scopes`, `pins`, `keepAppValues`, `fixedPairs`, `partial`, `neutralArt`.
+- **Fit reports:** role coverage, `context` and `region` items, `findings`.
+- **Checker rules:** `contrast-app` and `font-files`.
+- **Receiver standard:**
+  - R2 met by a structural check, or by the host process;
+  - R4's "theme default" for user preferences;
+  - R5's neutral art, with the logo kept;
+  - §5 platform settings.
+- **Receiver declarations:** `systemFonts` and `platformSettings`.
+- **The compiler** writes `0.2.0-draft` and reads packs written for 0.1 or 0.2.
+- **Commands:** `icetheme profile-check`; `fit` validates profiles.
 
 The spec is the pack format, the compiled-pack and fit-report formats, the policy, the capability registry and the receiver standard. Packs are Design Tokens Community Group format 2025.10 files with the Resolver module; IceTheme's additions sit under `org.icesuite.*`.
 
@@ -34,7 +48,7 @@ A spec item counts as done for 1.0 only when its reference page, guide section a
 
 Sample names without a path are under `spec/samples/` (`hostile/` for the refused ones).
 
-## Open before spec 0.1 is approved
+## Open points from spec 0.1 (approved 18 December)
 
 Each reference page ends with its own open points. The ones that need the owner, or affect more than one item:
 

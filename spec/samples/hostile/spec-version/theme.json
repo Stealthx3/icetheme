@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schema/theme.schema.json",
-  "spec": "0.2.0",
+  "spec": "9.0.0",
   "id": "hostile-spec-version",
   "name": "Hostile: spec-version",
   "version": "0.1.0",

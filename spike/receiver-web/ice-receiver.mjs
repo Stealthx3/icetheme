@@ -8,7 +8,7 @@
 // validator small enough for a page), asset hashes, run-time fit reports, reduced motion, sanitizing
 // extension CSS, reserved-command checks.
 
-export const SPEC_MINORS = ['0.1'];
+export const SPEC_MINORS = ['0.1', '0.2'];
 
 /** RFC 8785 canonical JSON, the same rules as src/jcs.ts. */
 export function canonicalize(value) {

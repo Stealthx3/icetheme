@@ -7,7 +7,7 @@
   "required": ["spec", "id", "name", "version", "author", "license", "targets"],
   "properties": {
     "$schema": { "type": "string" },
-    "spec": { "type": "string", "pattern": "^0\\.1\\.\\d+(-[a-z0-9.]+)?$", "description": "The spec version the pack was written for" },
+    "spec": { "type": "string", "pattern": "^0\\.[12]\\.\\d+(-[a-z0-9.]+)?$", "description": "The spec version the pack was written for: 0.1 or 0.2 (0.2 only adds to 0.1)" },
     "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$|^[a-z0-9-]+(\\.[a-z0-9-]+){2,}$", "description": "A short id (`glacier`) or a reverse-domain id (`org.example.glacier`)" },
     "name": { "type": "string", "minLength": 1, "maxLength": 64 },
     "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?$", "description": "Semantic version" },
@@ -57,7 +57,8 @@
           "src": { "$ref": "#/$defs/assetPath" },
           "weight": { "anyOf": [ { "type": "integer", "minimum": 1, "maximum": 1000 }, { "type": "string", "pattern": "^\\d{1,4} \\d{1,4}$" } ] },
           "style": { "enum": ["normal", "italic"] },
-          "license": { "type": "string" }
+          "license": { "type": "string" },
+          "licenseFile": { "allOf": [{ "$ref": "#/$defs/assetPath" }, { "type": "string", "pattern": "\\.txt$" }], "description": "Spec 0.2: the font's licence text, as a plain-text file in the pack. It is copied and hashed into the compiled pack, so every copy of the font carries the notice its licence requires (exchange log row 2)" }
         },
         "additionalProperties": false
       }
@@ -125,7 +126,7 @@
   "additionalProperties": false,
 
   "$defs": {
-    "path": { "type": "string", "pattern": "^(?!/)(?!.*(^|/)\\.)(?!.*//)[a-z0-9][a-z0-9._/-]*$", "maxLength": 200 },
+    "path": { "type": "string", "pattern": "^(?!(.*/)?(con|prn|aux|nul|com[0-9]|lpt[0-9])(\\.|/|$))(?!(.*/)?\\.)(?!.*\\.(/|$))(?!.*//)(?!.*/$)[a-z0-9][a-z0-9._/-]*$", "maxLength": 200 },
     "tokenPath": { "allOf": [ { "$ref": "#/$defs/path" }, { "type": "string", "pattern": "\\.tokens(\\.json)?$" } ] },
     "assetPath": { "allOf": [ { "$ref": "#/$defs/path" }, { "type": "string", "pattern": "^assets/" } ] },
     "packRef": {

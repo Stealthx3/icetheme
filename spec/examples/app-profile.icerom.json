@@ -68,6 +68,7 @@
     { "role": "color.accent", "against": "#ffffff", "layer": "fixed-on-top", "min": 3, "where": "white label text on solid primary buttons (hard-coded)" }
   ],
   "slots": ["brand.logo", "brand.mark", "background.signin", "background.signin.still", "cover.missing", "cover.unmatched", "font.files"],
+  "neutralArt": ["background.signin", "background.signin.still", "cover.missing", "cover.unmatched"],
   "soundEvents": [],
   "options": { "density": ["compact", "normal", "spacious"], "card.title": ["below", "overlay", "hidden"], "focus.effect": ["ring", "outline", "glow"] },
   "layoutPresets": [ { "id": "grid", "screens": ["library"] }, { "id": "shelf", "screens": ["home"] }, { "id": "detail", "screens": ["game"] } ],

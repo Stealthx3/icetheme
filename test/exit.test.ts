@@ -12,11 +12,15 @@ import { ROOT, validate } from '../src/spec.ts';
 const cli = (...args: string[]) => spawnSync(process.execPath, [path.join(ROOT, 'dist/src/cli.js'), ...args], { encoding: 'utf8' });
 const out = fs.mkdtempSync(path.join(os.tmpdir(), 'icetheme-exit-'));
 const glacier = path.join(ROOT, 'packs/glacier');
+/** Whether Glacier ships its DejaVu Sans yet (the theme thread's fix for exchange log row 1). */
+const shipsDejaVu = (JSON.parse(fs.readFileSync(path.join(glacier, 'theme.json'), 'utf8')).fonts ?? []).some((f: any) => f.family === 'DejaVu Sans');
 
 test('Glacier is clean as a published, untrusted pack', () => {
   const r = cli('check', glacier, '--state', 'published', '--trust', 'untrusted', '--json');
   assert.equal(r.status, 0, r.stdout + r.stderr);
-  assert.deepEqual(JSON.parse(r.stdout), []);
+  // Spec 0.2's `font-files` warns while Glacier names DejaVu Sans without shipping it (exchange log row 1, for
+  // the theme thread, which owns packs/); every other finding still fails this test.
+  assert.deepEqual(JSON.parse(r.stdout).filter((f: any) => !(f.rule === 'font-files' && f.severity === 'warning' && !shipsDejaVu)), []);
 });
 
 test('Glacier compiles, with overlays for qml and compose, and verifies', () => {
@@ -40,7 +44,12 @@ for (const rid of ['web', 'qml', 'compose']) {
     const fit = JSON.parse(fs.readFileSync(file, 'utf8'));
     assert.deepEqual(validate('fit-report.schema.json', fit), []);
     assert.notEqual(fit.outcome, 'refused');
-    assert.equal(fit.items.filter((i: any) => i.kind === 'role-group' && i.status !== 'applied').length, 0, 'every role group applies');
+    // Every role group applies, except that the compose receiver (systemFonts: false) can't load DejaVu Sans
+    // by name while Glacier doesn't ship it, and uses the app's font (rule font-files, exchange log row 1).
+    const notApplied = fit.items.filter((i: any) => i.kind === 'role-group' && i.status !== 'applied');
+    const fontAdapted = rid === 'compose' && !shipsDejaVu;
+    assert.deepEqual(notApplied.map((i: any) => `${i.id}:${i.status}`), fontAdapted ? ['type:adapted'] : [], 'every role group applies');
+    if (fontAdapted) assert.match(notApplied[0].how, /system-ui for DejaVu Sans/); // the next generic family in its list
   });
 }
 

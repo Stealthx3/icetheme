@@ -3,7 +3,7 @@
   "format": "icetheme-receiver",
   "id": "web",
   "version": "0.0.0-example",
-  "spec": ["0.1"],
+  "spec": ["0.1", "0.2"],
   "policy": "0.1.0-draft",
   "capabilities": {
     "color": 1, "typography": 1, "fonts": 1, "shape": 1, "density": 1, "elevation": 1,
@@ -12,5 +12,6 @@
     "scripted-actions": 1, "web-css": 1, "preference-pages": 1
   },
   "effects": ["glass", "shimmer"],
+  "platformSettings": { "reduced-motion": "prefers-reduced-motion", "contrast": "prefers-contrast: more (and forced-colors: active)" },
   "stricter": []
 }

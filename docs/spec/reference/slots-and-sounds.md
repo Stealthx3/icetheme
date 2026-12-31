@@ -1,6 +1,6 @@
 # Slots, sounds, music, fonts and haptics
 
-_Spec 0.1 draft · reference · status: started_
+_Spec 0.2 draft · reference · status: started_
 
 **Defined by:** `slots`, `sounds`, `haptics`, `fonts` in [`theme.schema.json`](../../../spec/schema/theme.schema.json); `slots` and `soundEvents` in [`vocabulary.json`](../../../spec/vocabulary.json); `sound` and `archive` in the [policy](../../../policy/icetheme-policy.json) · **Guide:** [Slots and sounds](../guide.md#slots-and-sounds) · **Layer:** 4 of 5
 
@@ -10,19 +10,26 @@ A **slot** is a named place for an asset. The manifest maps slot ids to files un
 
 | Slot | Kind | Formats | Falls back to |
 | --- | --- | --- | --- |
-| `brand.logo` | image | svg, png, webp | the app's own |
+| `brand.logo` | image | svg, png, webp | the app's own logo, which always stays unless the pack supplies one |
 | `brand.mark` | image | svg, png, webp | `brand.logo` |
-| `background.app` | image | svg, png, webp, jpg | `color.background` |
+| `background.app` | image | svg, png, webp, jpg | `color.background`, or the app's neutral art in the pack's colours |
 | `background.signin` | image | svg, png, webp, jpg | `background.app` |
 | `background.signin.still` | image | svg, png, webp, jpg | `background.signin`; used under reduced motion |
-| `cover.missing` | image list (≤8) | svg, png, webp | the app's own |
+| `cover.missing` | image list (≤8) | svg, png, webp | the app's neutral art in the pack's colours, or its own |
 | `cover.unmatched` | image list (≤8) | svg, png, webp | `cover.missing` |
 | `wallpaper` | image | png, webp, jpg | never applied without the user |
-| `font.files` | font list | woff2, ttf, otf | the next family in the `fontFamily` list |
+| `font.files` | font list | woff2, ttf, otf | the rest of the `fontFamily` list, then the app's own font (receiver standard R5) |
 | `music.ambient` | audio | ogg, opus, mp3 | silence |
 | `music.menu` | audio | ogg, opus, mp3 | `music.ambient` |
 
 Apps add their own as `app.<app>.<name>` (`app.icerom.isotype`), declared in their profile. An animated SVG in `background.signin` needs `background.signin.still`.
+
+**Empty slots (0.2, owner, 24 December).** When a pack leaves a slot empty, the receiver follows the slot's fallback slot first. Next comes the app's **neutral art in the pack's colours**, for sign-in art and placeholder covers where the app profile lists the slot in `neutralArt`. Only then does it use the app's own art. That way a pack's colours don't end up around the app's brand art.
+
+- **An empty `background.app`** falls to `color.background`, then neutral art, never to the app's brand art.
+- **The app's logo always stays** unless the pack supplies one.
+
+The fit report lists each empty slot the profile uses, with what it got. The pack's own fallback slot, the app's logo, `color.background` or neutral art are information (`applied` with `how`), so a pack can still be `clean`. The app's own brand art is `adapted`.
 
 ## Fonts
 
