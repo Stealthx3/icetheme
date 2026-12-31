@@ -16,6 +16,7 @@
       "description": "The spec minor versions whose compiled packs it loads, such as `0.1`"
     },
     "policy": { "type": "string", "description": "The policy file version it enforces" },
+    "suite": { "type": "string", "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$", "description": "Spec 0.2: the version of the conformance suite of which this build passed every case that applies to it (`version` in `spec/conformance/suite.json`), and no draft. Left out, the build claims no pass" },
     "capabilities": {
       "type": "object", "minProperties": 1,
       "propertyNames": { "pattern": "^[a-z][a-z-]*$" },

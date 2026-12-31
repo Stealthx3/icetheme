@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // App profiles (spec/schema/app-profile.schema.json): validation beyond the schema, the list of targets a
 // profile writes, and `profile-check` against an app's own catalog of names (spike gaps G3, G8).
-import { validate, roles, registry, vocabulary } from './spec.ts';
+import { apps, validate, roles, registry, vocabulary } from './spec.ts';
 
 export interface ProfileProblem { rule: 'schema' | 'target'; message: string; path?: string }
 export interface Target { name: string; part?: string; format?: string; angle?: number; relative?: false; from: string; path: string; kind: 'role' | 'appToken' | 'derive' | 'alias' }
@@ -64,7 +64,7 @@ export function validateProfile(profile: any): ProfileProblem[] {
     const known = knownContexts(m);
     if (known && !known.has(c)) bad(`unknown context ${c} for ${m} (${[...known].join(', ')})`, path);
   };
-  if (!vocabulary.apps.includes(app)) bad(`unknown app ${app} (vocabulary: ${vocabulary.apps.join(', ')})`, '/app');
+  if (!apps.includes(app)) bad(`unknown app ${app} (spec/apps.json: ${apps.join(', ')})`, '/app');
   for (const role of Object.keys(profile.roles)) if (!roleType.has(role)) bad(`unknown role ${role}`, `/roles/${role}`);
 
   // targets: parts fit their token types; channel formats need colours; one entry per name (ruling 6)

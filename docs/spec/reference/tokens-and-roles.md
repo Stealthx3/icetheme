@@ -39,7 +39,7 @@ A pack's values are **Design Tokens Community Group format 2025.10** token files
 
 ## App namespaces
 
-Tokens only one app reads go under `app.<app>.*` (`app.icerom.color.favorite`), with `<app>` from the vocabulary's `apps`. **App namespaces may reference shared roles, never the other way round** (rule `refs`). An app's profile lists the app tokens it reads and their fallbacks ([app profiles](app-profiles.md)).
+Tokens only one app reads go under `app.<app>.*` (`app.icerom.color.favorite`), with `<app>` from `spec/apps.json`. **App namespaces may reference shared roles, never the other way round** (rule `refs`). An app's profile lists the app tokens it reads and their fallbacks ([app profiles](app-profiles.md)).
 
 ## `$extensions`
 

@@ -41,11 +41,16 @@ const roles = readJson(path.join(ROOT, 'spec/roles.json'));
 const vocab = readJson(path.join(ROOT, 'spec/vocabulary.json'));
 const registry = readJson(path.join(ROOT, 'spec/registry/capabilities.json'));
 const policy = readJson(path.join(ROOT, 'policy/icetheme-policy.json'));
+const { apps } = readJson(path.join(ROOT, 'spec/apps.json'));
 check('roles.schema.json', roles, 'spec/roles.json');
 check('vocabulary.schema.json', vocab, 'spec/vocabulary.json');
 check('registry.schema.json', registry, 'spec/registry/capabilities.json');
 check('policy.schema.json', policy, 'policy/icetheme-policy.json');
 
+{ // the list of apps isn't frozen, so its form is checked here and not by a frozen schema
+  const id = new RegExp(readJson(path.join(schemaDir, 'names.schema.json')).$defs.appId.pattern);
+  if (!Array.isArray(apps) || !apps.length || new Set(apps).size !== apps.length || !apps.every((a) => typeof a === 'string' && id.test(a))) fail('spec/apps.json: `apps` must be a list of app ids, each once'); else ok('spec/apps.json');
+}
 const roleIds = new Set(roles.roles.map((r) => r.id));
 if (roleIds.size !== roles.roles.length) fail('roles: duplicate ids');
 const groups = {}; for (const r of roles.roles) groups[r.group] = (groups[r.group] || 0) + 1;

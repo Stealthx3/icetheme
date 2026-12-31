@@ -8,7 +8,7 @@ The normative text is `spec/receiver-standard.md`; this page is its index.
 
 ## The declaration (§3)
 
-Each receiver build ships `{format: "icetheme-receiver", id, version, spec, policy, capabilities, effects?, systemFonts?, platformSettings?, stricter?}`. `systemFonts` and `platformSettings` are new in 0.2. Rules D1–D5: declare every non-optional family expected of the receiver; never above the registry's version; copy the capabilities into every fit report; behave as declared; let app profiles narrow, never widen.
+Each receiver build ships `{format: "icetheme-receiver", id, version, spec, policy, suite?, capabilities, effects?, systemFonts?, platformSettings?, stricter?}`. `suite`, `systemFonts` and `platformSettings` are new in 0.2; `suite` names the version of the conformance suite the build passed. Rules D1–D5: declare every non-optional family expected of the receiver; never above the registry's version; copy the capabilities into every fit report; behave as declared; let app profiles narrow, never widen.
 
 ## The nine rules (§4)
 
@@ -26,7 +26,29 @@ Each receiver build ships `{format: "icetheme-receiver", id, version, spec, poli
 
 ## Platform settings (§5, 0.2)
 
-Which system settings each receiver reads, recorded from each platform's own documentation. The web reads `prefers-contrast`. Qt 6.10 or later has a contrast API, and Qt 6.8 doesn't. Compose Desktop on Linux and Steam Deck Game Mode document none. The table is in the normative text.
+Which system settings each receiver reads, recorded from each platform's own documentation. The web reads `prefers-contrast`. Qt 6.10 or later has a contrast API, and Qt 6.8 doesn't. Compose Desktop on Linux and Steam Deck Game Mode document none. The normative list is `platformSettings` in [`spec/vocabulary.json`](../../../spec/vocabulary.json); this page explains it. IceRom keeps its separate high-contrast pack until the apps have their own switch (owner, 24 December).
+
+### What each platform documents
+
+Checked on 31 December 2026 against the platforms' own documentation:
+
+| Receiver, platform | Contrast setting | Source |
+| --- | --- | --- |
+| Web, current Chromium, Firefox and WebKit | Yes: `@media (prefers-contrast: more)`, and `@media (forced-colors: active)` for forced colours | W3C Media Queries Level 5, [§ prefers-contrast](https://www.w3.org/TR/mediaqueries-5/#prefers-contrast) and [§ forced-colors](https://www.w3.org/TR/mediaqueries-5/#forced-colors); browser support in MDN's compatibility tables for [prefers-contrast](https://developer.mozilla.org/en-US/docs/Web/CSS/@media/prefers-contrast#browser_compatibility) and [forced-colors](https://developer.mozilla.org/en-US/docs/Web/CSS/@media/forced-colors#browser_compatibility) |
+| QML, Qt 6.10 or later | Yes: `QStyleHints::accessibility()->contrastPreference()`, with `contrastPreferenceChanged`. Qt doesn't document which desktop setting it reads on Linux | [QAccessibilityHints](https://doc.qt.io/qt-6/qaccessibilityhints.html); [QStyleHints::accessibility](https://doc.qt.io/qt-6/qstylehints.html#accessibility-prop) |
+| QML, Qt 6.8 (Debian 13) | No Qt API. The desktop portal's key is readable over D-Bus directly | Absent from [the Qt 6.8 class list](https://doc.qt.io/qt-6.8/classes.html); [xdg-desktop-portal Settings](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Settings.html) |
+| Linux desktop, any toolkit | Yes, where the desktop's portal backend implements it: `org.freedesktop.portal.Settings`, `org.freedesktop.appearance` / `contrast` (0 none, 1 higher). Which desktops implement it is not documented | [xdg-desktop-portal Settings](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Settings.html) |
+| WebEngine inside IceFin Player (Qt WebEngine) | Not documented whether the page's `prefers-contrast` follows the system on Linux. The QML side reads the setting and passes it to the page | No mention in [the Qt WebEngine docs](https://doc.qt.io/qt-6/qtwebengine-index.html) |
+| Compose Desktop (JVM) | Not documented there: Oracle's list of AWT desktop properties names none for contrast on Linux | Not among [AWT's documented desktop properties](https://docs.oracle.com/en/java/javase/21/docs/api/java.desktop/java/awt/doc-files/DesktopProperties.html) |
+| Compose on Android | Yes: `UiModeManager.getContrast()` (−1 to 1), with listeners, from API 34 | [UiModeManager#getContrast()](https://developer.android.com/reference/android/app/UiModeManager#getContrast()) |
+| Steam Deck Game Mode (gamescope) | Not documented there: the gamescope repository's documentation names no contrast setting for apps (environment, portal or X property). Absence in one source isn't proof the setting doesn't exist | [The gamescope repository](https://github.com/ValveSoftware/gamescope) |
+| Windows | Yes: `SystemParametersInfo(SPI_GETHIGHCONTRAST)`; WinRT `AccessibilitySettings.HighContrast` | [High contrast parameter](https://learn.microsoft.com/windows/win32/winauto/high-contrast-parameter); [AccessibilitySettings.HighContrast](https://learn.microsoft.com/uwp/api/windows.ui.viewmanagement.accessibilitysettings.highcontrast) |
+
+**Reduced motion** (R6):
+
+- **Web:** `prefers-reduced-motion`, in current browsers ([MQ5](https://www.w3.org/TR/mediaqueries-5/#prefers-reduced-motion), [compatibility](https://developer.mozilla.org/en-US/docs/Web/CSS/@media/prefers-reduced-motion#browser_compatibility)).
+- **QML:** Qt 6.12's `QStyleHints::accessibility()->motionPreference()` ([QAccessibilityHints](https://doc.qt.io/qt-6/qaccessibilityhints.html)). Earlier Qt versions and Compose (not yet checked) rely on the app's own switch, which R6 requires anyway.
+- **Qt WebEngine pages:** undocumented for both settings.
 
 ## The three receivers
 
@@ -38,7 +60,7 @@ Which system settings each receiver reads, recorded from each platform's own doc
 
 ## Conformance
 
-The conformance suite ([conformance](conformance.md)) has cases for part of the rules, and the standard's §2 lists which; `npm run validate` checks the example declaration against the registry.
+The conformance suite ([conformance](conformance.md)) has cases for part of the rules and [lists which](conformance.md#what-the-suite-covers); `npm run validate` checks the example declaration against the registry.
 
 ## Open
 

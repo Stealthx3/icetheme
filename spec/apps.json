@@ -1,0 +1,5 @@
+{
+  "format": "icetheme-apps",
+  "description": "The apps a pack or an app profile may name (`app.<app>.…`, `targets.apps`, `layout.byApp`). Not frozen: an app joins this list without a new version of the spec. What an app may do is the spec's.",
+  "apps": ["icerom", "icetome", "icefin", "icebreaker", "icetome-reader"]
+}

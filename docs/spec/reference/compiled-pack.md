@@ -31,7 +31,7 @@ The compiler resolves every reference, fallback, derivation and context in a pac
 
 ## Names
 
-`spec/schema/names.schema.json` (0.2) holds one pattern for each kind of name: app id, an app's own name, role, modifier, context, variant key, slot, sound event, option and layout preset. The manifest, the resolver, actions, app profiles and compiled packs all refer to it, so a name one of them takes is taken by all. Names may hold digits after their first letter, and an app's id anywhere. **No schema lists the apps for a compiled pack**, so a new app needs no new spec version; the compiler checks the manifest's `targets.apps` and `layout.byApp` against the vocabulary, and adding an app there is no spec change.
+`spec/schema/names.schema.json` (0.2) holds one pattern for each kind of name: app id, an app's own name, role, modifier, context, variant key, slot, sound event, option and layout preset. The manifest, the resolver, actions, app profiles and compiled packs all refer to it, so a name one of them takes is taken by all. Names may hold digits after their first letter, and an app's id anywhere. **No schema lists the apps for a compiled pack**, so a new app needs no new spec version; the compiler checks the manifest's `targets.apps` and `layout.byApp` against [`spec/apps.json`](../../../spec/apps.json), which isn't frozen, so adding an app there is no spec change.
 
 ## Token maps
 
