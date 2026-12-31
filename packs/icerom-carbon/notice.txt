@@ -1,0 +1,20 @@
+Carbon (icerom-carbon): files copied from IceRom's built-in theme carbon (themeable/packs/carbon)
+
+Source: https://github.com/Stealthx3/romm-themeable (RomM upstream: https://github.com/rommapp/romm), commit e1ca4a7572623332be25acaf98165c9073fdc3f1
+Licence: AGPL-3.0-only (full text in license.txt)
+
+Drawn for IceRom's theme module (romm-themeable), which is part of a fork of RomM and under RomM's licence.
+These files are unmodified.
+
+Files:
+  assets/brand-mark.svg  <-  assets/isotipo.svg
+  assets/brand-logo.svg  <-  assets/logotipo.svg
+  assets/app-icerom-loading-logo.svg  <-  assets/isotipo.svg
+  assets/background-signin.svg  <-  assets/auth_background.svg
+  assets/background-signin-still.svg  <-  assets/auth_background_static.svg
+  assets/cover-missing-1.svg  <-  covers/missing-1.svg
+  assets/cover-missing-2.svg  <-  covers/missing-2.svg
+  assets/cover-missing-3.svg  <-  covers/missing-3.svg
+  assets/cover-unmatched-1.svg  <-  covers/unmatched-1.svg
+  assets/cover-unmatched-2.svg  <-  covers/unmatched-2.svg
+  assets/cover-unmatched-3.svg  <-  covers/unmatched-3.svg
