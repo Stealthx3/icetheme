@@ -47,7 +47,10 @@ test('once the version is no draft, the generator adds cases and changes none', 
   assert.match(generate(tmp), /suite 1\.0\.0: .*\(1 added\)/);
   const now = JSON.parse(fs.readFileSync(at, 'utf8'));
   assert.equal(now.version, '1.0.0');
-  assert.deepEqual(now.files, { ...suite.files, [`conformance/${kept}`]: old.files[`conformance/${kept}`] });
+  // the case that joins is made by today's compiler, so only its names are known
+  const [added, others] = [true, false].map((want) => Object.fromEntries(Object.entries(now.files).filter(([f]) => f.startsWith('conformance/load/reduced-moves/') === want)));
+  assert.deepEqual(others, old.files);
+  assert.deepEqual(Object.keys(added).sort(), Object.keys(suite.files).filter((f) => f.startsWith('conformance/load/reduced-moves/')).sort());
   assert.equal(sha256(fs.readFileSync(path.join(tmp, kept))), `sha256:${now.files[`conformance/${kept}`]}`);
   assert.ok(fs.existsSync(path.join(tmp, 'load/reduced-moves/compiled.json')));
   fs.rmSync(tmp, { recursive: true, force: true });
