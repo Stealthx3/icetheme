@@ -398,9 +398,9 @@ colors('overlay', mutate((d) => {
  * in none (`null` in front), and is a result of its own.
  */
 const MEDIA = { '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
-function sanitize(id, { files, at, place, why, receiver, trust }) {
+function sanitize(id, { files, at, place, why, receiver, trust, stamp = SPEC_VERSION }) {
   const extra = files.map(([, text], i) => [at(i + 1, text), Buffer.from(text, 'utf8')]);
-  const doc = mutate2((d) => place(d, extra.map(([p, buf], i) => ({ path: p, hash: `sha256:${sha(buf)}`, bytes: buf.length, ...(files[i][1].unnamed ? {} : { media: MEDIA[path.extname(p)] }) }))));
+  const doc = (stamp === SPEC_VERSION ? mutate2 : mutate)((d) => place(d, extra.map(([p, buf], i) => ({ path: p, hash: `sha256:${sha(buf)}`, bytes: buf.length, ...(files[i][1].unnamed ? {} : { media: MEDIA[path.extname(p)] }) }))));
   const listed = Object.fromEntries(files.map(([bad, , good], i) => [extra[i][0], { declines: bad !== null, why: bad ?? good }]));
   emit(id, minimal, { doc, extra, dir: path.join(OUT, 'sanitize', id), expect: { ...(receiver ? { receiver } : {}), since: '0.2', ...(trust ? { trust } : {}), files: listed, why } });
 }
@@ -651,6 +651,18 @@ sanitize('pictures', { files: [
   ['A WebP with a chunk of an animation, after one of an odd length', webp(['VP8X', [0, 0, 0, 0]], ['ICCP', [1, 2, 3]], ['ANIM', [0, 0]])],
   ['An SVG without `media`, which its name makes one', Object.assign(as('svg', svg('<script>x()</script>')), { unnamed: true })],
 ], at: (n, data) => `assets/a${n}.${data.kind}`, place: (d, assets) => { d.slots = Object.fromEntries(assets.map((a, i) => [`app.icerom.a${i + 1}`, a])); }, why: 'A picture starts as its type says and does not move' });
+
+// most packs need nothing new and carry 0.1's stamp; a receiver of 0.2 checks their files all the same
+sanitize('stamped-0.1', { stamp: M.spec, files: [
+  [null, as('svg', svg('<path d="M0 0h1v1z"/>')), 'A drawing'],
+  ['A drawing with a script', as('svg', svg('<script>x()</script>'))],
+  ['A drawing that flashes', as('svg', svg('<rect width="9" height="9"><animate attributeName="opacity" values="1;0;1" dur="0.1s" repeatCount="indefinite"/></rect>'))],
+  ['An animated PNG', png('IHDR', 'acTL', 'IDAT')],
+], at: (n, data) => `assets/a${n}.${data.kind}`, place: (d, assets) => { d.slots = Object.fromEntries(assets.map((a, i) => [`app.icerom.a${i + 1}`, a])); }, why: 'A pack stamped 0.1.0-draft is held to the rules marked 0.2 too (receiver standard, section 2)' });
+sanitize('stamped-0.1-css', { stamp: M.spec, receiver: 'web', files: [
+  [null, as('svg', svg('<path d="M0 0h1v1z"/>')), 'A drawing in a slot'],
+  ['A plain style sheet, but nobody trusted the pack', '.card{border-radius:4px}\n'],
+], at: (n, data) => (data.kind ? `assets/a${n}.svg` : `extensions/web/a${n}.css`), place: (d, assets) => { d.slots = { 'app.icerom.a1': assets[0] }; d.extensions = { web: assets.slice(1) }; }, why: 'A style sheet needs nothing new, so most packs with one are stamped 0.1; it needs trust there too' });
 
 // ---------- the suite's version and files ----------
 const list = (dir) => fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.relative(dir, path.join(e.parentPath, e.name)).split(path.sep).join('/')).sort();

@@ -29,6 +29,8 @@ A receiver **conforms** to spec 0.2 (or 0.1) when it publishes a declaration (§
 
 **The suite has its own version**, apart from the spec's (`version` in `spec/conformance/suite.json`). It holds the cases, the [harness protocol](harness-protocol.md) and what counts as a pass. A case that tests a rule already in the spec may be added under the same spec version; a new rule may not. A receiver says in its declaration which version of the suite it passed (`suite`, §3).
 
+**0.2: a rule marked 0.2 binds a receiver that declares 0.2 for every pack it loads**, whatever minor the pack is stamped with, unless the rule says otherwise. Most packs need nothing new and are stamped 0.1, so a receiver that held only the others to these rules would leave out most of its checks.
+
 **0.2: this text decides over the reference code.** Some rules name a function in the compiler as the reference, to show one way to do it. Where the code does something else, the code is wrong and gets a fix. Where the text can't be meant as it stands, the text is corrected in a patch of this standard, which says what a receiver has to change ([versions and corrections](../docs/spec/README.md#versions-and-corrections)).
 
 **0.2: effects and scripted actions are provisional**, until one app uses them. The registry marks both families (`provisional`), and a fit report **MUST** mark each of their items (`provisional: true`).
@@ -262,7 +264,7 @@ The plan's wording "base, receiver overlay, active contexts" is the same order: 
 
 - A receiver **MUST NOT** execute code from a pack: no script, no expression, no dynamically loaded component, no shader compiled from source.
 - Scripted actions run only through the receiver's **policy interpreter**, which accepts only the steps in `actions.schema.json`, enforces the policy's `actions` limits (steps per action, total duration, targets) and requires the pack to be `trusted` or `built-in`.
-- **0.2, extension CSS needs trust:** only a `trusted` or `built-in` pack brings its own style sheets (`web-css`). In an untrusted pack a receiver **MUST** decline each of them with `rule: trust`, however harmless it is, and use the rest of the pack (R3).
+- **0.2, extension CSS needs trust:** only a `trusted` or `built-in` pack brings its own style sheets (`web-css`). In an untrusted pack a receiver that reads them **MUST** decline each of them with `rule: trust`, however harmless it is, and use the rest of the pack (R3).
 - Extension CSS **MUST** be sanitized again on load with the policy's rules for the pack's trust level, and every SVG asset with the SVG rules. A file that fails is declined, never partly applied, and rebuilding it without the bad part counts as partly applying it. The pack still loads: the file counts as missing, and its slot falls back (R5).
 - **0.2, how to read them:** the check **MUST** read each file as the format's own parser does, and never search its text for forbidden words. An escape, a comment or a line end that the check reads in another way than the browser hides an address from it.
   - **Whatever has two readings is declined,** whichever one a standard takes. Browsers don't follow CSS Syntax Level 3 everywhere, and an XML parser and an HTML parser differ too, so a check that follows one of them misses what the other sees.
@@ -364,6 +366,7 @@ The plan's wording "base, receiver overlay, active contexts" is the same order: 
   - It checks the stored report against the fit-report schema before reading it. Without a valid accepted report for that hash, receiver and app, it asks as for a new pack.
   - The accepted report decides only whether to ask. What is applied always comes from the new checks.
   - `fitGotWorse()` in `src/fit.ts` is the reference.
+- **0.2: trust can change while a pack is applied.** When it is withdrawn, the receiver **MUST** at once run R2 step 3 and R7 again with the new level and apply the result, all or nothing as above. It **MUST NOT** keep any result from the higher level: no style sheet, effect, scripted action, shader or QML extension that the new level doesn't allow, and none from a cache. While it asks the user, it draws the pack without what the new checks decline.
 
 ## 5. Platform settings (0.2)
 

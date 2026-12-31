@@ -27,6 +27,7 @@ It has no cases yet for:
 - fallbacks and font lists (R5);
 - reduced motion (R6);
 - what plays in place of an effect (R4, R5, R6): a missing token, low-power mode, too little trust;
+- trust withdrawn while a pack is applied (R9): the protocol has no operation that changes the trust of a loaded pack, so the suite can't see it;
 - the rest of R7, the headers of a pack's files too;
 - reserved commands (R8);
 - keeping the last good pack (R9).
@@ -77,13 +78,13 @@ The suite has a version of its own (`version` in `suite.json`), apart from the s
 
 ## `expect.json` of a sample pack
 
-`{state, trust, fails}`: the pack state the checker judges it in (`draft`, `submitted`, …), the trust level, and the exact list of rule ids that must report an error. A good sample has `fails: []`.
+`{state, trust, fails, warns?}`: the pack state the checker judges it in (`draft`, `submitted`, …), the trust level, and the exact list of rule ids that must report an error. A good sample has `fails: []`. `warns` names rules that must report a warning.
 
 ## `npm run validate` today
 
 1. Every schema compiles (JSON Schema 2020-12, strict).
 2. Roles, vocabulary, registry, policy and examples match their schemas and agree with each other: 40 roles in 9 groups, acyclic fallbacks, option and modifier defaults in range, 25 families, trust levels and `minTrust` agree, examples name only known roles and families, the example receiver declares every non-optional family expected of it.
-3. Every sample pack is checked by the compiler's checker; the errors must equal `fails`.
+3. Every sample pack is checked by the compiler's checker; the errors must equal `fails`, and each rule in `warns` must warn.
 
 `npm test` runs the same sample checks plus the compiled fixtures, compilation, fit reports and the compiler's unit tests. The sample assets are rebuilt by `scripts/make-sample-assets.mjs` (sounds) and `scripts/make-sample-font.py` (the CC0 test font).
 

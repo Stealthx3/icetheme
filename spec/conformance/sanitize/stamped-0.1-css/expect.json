@@ -1,0 +1,1 @@
+{"receiver":"web","since":"0.2","files":{"assets/a1.svg":{"declines":false,"why":"A drawing in a slot"},"extensions/web/a2.css":{"declines":true,"why":"A plain style sheet, but nobody trusted the pack"}},"why":"A style sheet needs nothing new, so most packs with one are stamped 0.1; it needs trust there too"}

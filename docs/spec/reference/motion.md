@@ -1,6 +1,6 @@
 # Motion
 
-_Spec 0.1 draft · reference · status: started_
+_Spec 0.2 draft · reference · status: started_
 
 **Defined by:** `animation` and `effect` in [`spec/schema/tokens.schema.json`](../../../spec/schema/tokens.schema.json), `motion` in [`policy/icetheme-policy.json`](../../../policy/icetheme-policy.json) · **Guide:** [Motion](../guide.md#motion) · plan §4.4
 
