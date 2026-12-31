@@ -1,0 +1,11 @@
+{
+  "$comment": "What IceFin draws in the player for a colour the theme leaves out, word for word from native/icefin/osdLayout.js at this commit. A pack has to say it, because the profile's fallbacks are meant for packs made for any app and differ.",
+  "commit": "d7d0fb449bd2895350e2e4ceb6bd22f997555138",
+  "osd.panelBackground": "rgb(var(--icefin-color-surface-channel) / 0.86)",
+  "osd.buttonBackground": "transparent",
+  "osd.focusFill": "var(--icefin-color-focus)",
+  "osd.focusText": "var(--icefin-color-onFocus)",
+  "osd.focusRing": "transparent",
+  "osd.progress": "var(--icefin-color-accent)",
+  "osd.text": "var(--icefin-color-text)"
+}

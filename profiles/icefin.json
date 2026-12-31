@@ -1,6 +1,6 @@
 {
   "$schema": "../spec/schema/app-profile.schema.json",
-  "$comment": "IceFin Player's real profile (theme thread), for its WebEngine page. Written for icefin-player d7d0fb44, where Tokens.cpp writes every theme token as --icefin-<group>-<name>, and each colour's R G B as …-channel. app.icefin.plaza.* are the colours patches/icefin-player/ names in Plaza's stylesheet; IceFin reads them once it carries that patch. Moves to icesuite-theme-profiles in Phase 6.",
+  "$comment": "IceFin Player's real profile (theme thread), for its WebEngine page. Written for icefin-player d7d0fb44, where Tokens.cpp writes every theme token as --icefin-<group>-<name>, and each colour's R G B as …-channel. app.icefin.plaza.* and app.icefin.almanac.* are the colours patches/icefin-player/ names in those themes' stylesheets; IceFin reads them once it carries the patches. Moves to icesuite-theme-profiles in Phase 6.",
   "format": "icetheme-app-profile",
   "spec": "0.2.0",
   "app": "icefin",
@@ -325,6 +325,37 @@
         }
       ],
       "meaning": "The shade behind the player's header"
+    },
+    {
+      "path": "app.icefin.color.live",
+      "type": "color",
+      "targets": [
+        "--icefin-color-live",
+        {
+          "name": "--icefin-color-live-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "What is on now, in a guide"
+    },
+    {
+      "path": "app.icefin.color.now-line",
+      "type": "color",
+      "targets": [
+        "--icefin-color-nowLine",
+        {
+          "name": "--icefin-color-nowLine-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "The line at the present time in a guide"
+    },
+    {
+      "path": "app.icefin.osd.progress-height",
+      "type": "dimension",
+      "targets": [
+        "--icefin-osd-progressHeight"
+      ]
     },
     {
       "path": "app.icefin.plaza.blackout",
@@ -996,6 +1027,101 @@
           "format": "rgb-channels"
         }
       ]
+    },
+    {
+      "path": "app.icefin.almanac.shadow",
+      "type": "color",
+      "targets": [
+        "--icefin-color-almanacShadow",
+        {
+          "name": "--icefin-color-almanacShadow-channel",
+          "format": "rgb-channels"
+        }
+      ]
+    },
+    {
+      "path": "app.icefin.almanac.shade",
+      "type": "color",
+      "targets": [
+        "--icefin-color-almanacShade",
+        {
+          "name": "--icefin-color-almanacShade-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "Behind a progress line and the skip line, over a picture"
+    },
+    {
+      "path": "app.icefin.almanac.dim",
+      "type": "color",
+      "targets": [
+        "--icefin-color-almanacDim",
+        {
+          "name": "--icefin-color-almanacDim-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "Over the screen behind a panel, and behind a picture's label"
+    },
+    {
+      "path": "app.icefin.almanac.player-shade",
+      "type": "color",
+      "targets": [
+        "--icefin-color-almanacPlayerShade",
+        {
+          "name": "--icefin-color-almanacPlayerShade-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "Behind the player's controls, over the video. The same in both modes, so it isn't the background"
+    },
+    {
+      "path": "app.icefin.almanac.danger",
+      "type": "color",
+      "targets": [
+        "--icefin-color-almanacDanger",
+        {
+          "name": "--icefin-color-almanacDanger-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "The text of an entry that deletes something"
+    },
+    {
+      "path": "app.icefin.almanac.recording-focused",
+      "type": "color",
+      "targets": [
+        "--icefin-color-almanacRecordingFocused",
+        {
+          "name": "--icefin-color-almanacRecordingFocused-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "The recording mark on a focused programme"
+    },
+    {
+      "path": "app.icefin.almanac.knob",
+      "type": "color",
+      "targets": [
+        "--icefin-color-almanacKnob",
+        {
+          "name": "--icefin-color-almanacKnob-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "The knob of a progress line"
+    },
+    {
+      "path": "app.icefin.almanac.on-now",
+      "type": "color",
+      "targets": [
+        "--icefin-color-almanacOnNow",
+        {
+          "name": "--icefin-color-almanacOnNow-channel",
+          "format": "rgb-channels"
+        }
+      ],
+      "meaning": "Text on the colour of what is on now"
     }
   ],
   "contexts": {
@@ -1052,7 +1178,7 @@
     },
     {
       "where": "almanac screens",
-      "why": "IceFin's almanac theme is not converted yet: its stylesheet holds its own colours",
+      "why": "Almanac's stylesheet reads the pack's app.icefin.almanac.* colours, and its text, divider and focus colours in 10 places, only once IceFin carries patches/icefin-player",
       "when": {
         "layout": "app.icefin.layout.almanac"
       }
@@ -1114,7 +1240,8 @@
     "app.icefin.music.books",
     "app.icefin.music.boxsets",
     "app.icefin.music.playlists",
-    "app.icefin.music.folder"
+    "app.icefin.music.folder",
+    "app.icefin.music.goodbye"
   ],
   "soundEvents": [
     "focus",

@@ -14,6 +14,7 @@ A pack leaves draft when three things are done: the checker accepts it as submit
 | IceRom: default, Aurora, Phosphor, Cabinet, Ember, Neon, Carbon | 4 errors each: the light status colours | **IceRom:** stock status colours (B). Then **theme thread:** convert all seven again | 0 errors as submitted; the comparison |
 | IceRom: Handheld | the same 4 errors, lower values | **IceRom:** Handheld's own light colours (C). Then **theme thread:** convert again | 0 errors as submitted, muted text at 4.5:1 and the focus ring at 3:1 on every ground; the comparison |
 | IceFin: Plaza | 5 contrast and 16 loudness errors | **IceFin:** colours (E) and music (F). Then **theme thread:** convert again | 0 errors as submitted, audio included; the comparison |
+| IceFin: Almanac | 2 loudness errors; 4 contrast pairs the checker can't see | **IceFin:** colours (E2) and music (F). Then **theme thread:** convert again | 0 errors as submitted, audio included, and the four pairs in E2 measured again; the comparison |
 | IceBreaker: default | 4 contrast errors | **IceBreaker:** colours (G), after its v3.5.0 merge. Then **theme thread:** convert again | 0 errors as submitted; the comparison on desktop and Android |
 
 The owner also sees the new colours of B, C, E and G before they ship (last section). After every new conversion, `npm test` compares the pack with the app's values at the new commit.
@@ -57,9 +58,18 @@ Phosphor's surface sets the limit. These are a starting point, not a design. Sig
 | Secondary text on surface, light (not tested by the checker) | 3.90 | 4.5 |
 | Strong accent on surface, light / dark (not tested by the checker) | 3.53 / 3.92 | 4.5 |
 
-**F. Plaza's music** (row 10). 13 of 14 pieces are −10.5 to −14.0 LUFS, and three also peak above −1 dBTP. IceFin renders them again at −16 LUFS and −1 dBTP. Its default volume changes only together with that, after every theme's music is measured.
+**E2. Almanac's colours** (row 22). The checker passes it, since these pairs are in its stylesheet and not in shared roles:
 
-**The named-colours patch.** `patches/icefin-player/plaza-named-colours.patch` has to be in IceFin before a pack can change all of Plaza's colours. The default look doesn't need it.
+| Pair | Place | Today, light / dark | Needs |
+| --- | --- | --- | --- |
+| White on the "now" colour `#ff5a3c` | `themes/almanac/styles.css` line 241 | 3.10 / 3.10 | 4.5; its own dark text `#0a1a33` would give 5.61 |
+| Lyrics not yet sung | line 203 | 4.06 / 4.14 | 4.5; a strength of 0.5 instead of 0.45 would give 4.71 / 4.88 |
+| Second line of a song already played | lines 213 and 214 | 2.88 / 3.11 | 4.5 |
+| Now line and recording dot on `live` | lines 410 and 411 | 2.68 / 4.20 | 3 |
+
+**F. Almanac's and Plaza's music** (rows 10 and 22). Almanac's start piece is −11.7 LUFS and its goodbye −14.1; its background piece passes. For Plaza, 13 of 14 pieces are −10.5 to −14.0 LUFS, and three also peak above −1 dBTP. IceFin renders them again at −16 LUFS and −1 dBTP. Its default volume changes only together with that, after every theme's music is measured.
+
+**The named-colours patches.** `patches/icefin-player/` has one each for Plaza and Almanac. They have to be in IceFin before a pack can change all of those themes' colours. The default looks don't need them.
 
 **Before Tide and Media Center are converted** (row 14): the time-of-day palette switches off while a pack is active, and the native backdrop takes the pack's colours.
 

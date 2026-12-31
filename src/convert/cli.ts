@@ -21,11 +21,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { directorySource } from '../source.ts';
+import { ROOT } from '../spec.ts';
 import { loadModel } from '../model.ts';
 import { drawPreview } from '../preview.ts';
 import { convertIceBreaker } from './icebreaker.ts';
-import { convertIceFin, type IceFinTheme } from './icefin.ts';
-import { addTokens, rewriteLiterals, type NamedLiteral } from './icefin-literals.ts';
+import { convertIceFin, resolveTheme, type IceFinTheme } from './icefin.ts';
+import { addTokens, rewriteLiterals, type ColourTable, type NamedLiteral } from './icefin-literals.ts';
 import { convertIceRom, type IceRomStock, type IceRomTheme, type Scheme } from './icerom.ts';
 
 function parse(argv: string[]) {
@@ -78,13 +79,25 @@ export const ICEFIN_CREDIT = 'IceFin Player is free software under the GNU Gener
 export const iceFinRecipe = (theme: string) => (rel: string) => (rel.startsWith('sounds/') ? 'scripts/icefin/theme-sounds.py' : `scripts/icefin/theme_music/${theme}.py with synth.py, rendered by scripts/icefin/theme-music.py`);
 const fullCommit = (repo: string, ref: string) => execFileSync('git', ['-C', repo, 'rev-parse', '--verify', `${ref}^{commit}`], { encoding: 'utf8' }).trim();
 
+const colours = (file: string) => JSON.parse(fs.readFileSync(path.join(ROOT, 'src/convert/icefin-colours', file), 'utf8'));
+/** The table that says what a theme's hard-coded colours become. */
+export function iceFinColours(id: string): ColourTable {
+  if (!fs.existsSync(path.join(ROOT, 'src/convert/icefin-colours', `${id}.json`))) throw new Error(`${id} has no colour table yet: see src/convert/icefin-colours/README.md`);
+  return colours(`${id}.json`);
+}
+
 /** A theme of IceFin Player at a commit, with the colours its stylesheet hard-codes given names. */
 export function iceFinTheme(repo: string, ref: string, id: string): { theme: IceFinTheme; colours: NamedLiteral[]; before: Record<string, string>; after: Record<string, string> } {
   const dir = `themes/${id}`, text = (f: string) => gitShow(repo, ref, `${dir}/${f}`).toString('utf8');
   const before = { [`${dir}/styles.css`]: text('styles.css'), [`${dir}/tokens.json`]: text('tokens.json') };
-  const r = rewriteLiterals(before[`${dir}/styles.css`]);
+  const manifest = JSON.parse(text('theme.json')), tokens = JSON.parse(before[`${dir}/tokens.json`]);
+  const modes = [null, ...Object.keys(manifest.schemes ?? {})].map((s) => resolveTheme({ manifest, tokens }, s));
+  const r = rewriteLiterals(before[`${dir}/styles.css`], iceFinColours(id), modes);
   const after = { [`${dir}/styles.css`]: r.css, [`${dir}/tokens.json`]: addTokens(before[`${dir}/tokens.json`], r.tokens) };
-  return { theme: { manifest: JSON.parse(text('theme.json')), tokens: JSON.parse(before[`${dir}/tokens.json`]), extra: Object.fromEntries(r.tokens.map((t) => [t.name, t.value])) }, colours: r.tokens, before, after };
+  // the theme's own files and IceFin's are all that can read a token
+  const reads = (token: string) => spawnSync('git', ['-C', repo, 'grep', '-qwF', '-e', `--icefin-${token.replace('.', '-')}`, '-e', `--icefin-${token.replace('.', '-')}-channel`, ref, '--', dir, 'native', 'src']).status === 0;
+  const { $comment: _, commit: __, ...unset } = colours('unset.json');
+  return { theme: { manifest, tokens, unset, reads, extra: Object.fromEntries(r.tokens.map((t) => [t.name, t.value])) }, colours: r.tokens, before, after };
 }
 
 /** The unified diff from `before` to `after`, with a header saying what it applies to. */
@@ -122,18 +135,19 @@ function mainIceFin(flags: Record<string, string>): number {
     console.error('usage: icetheme-convert icefin --repo <dir> --ref <commit> --theme <id> --profile <profile.json> --out <dir> --license <spdx> [--license-file <repo path>] [--expected <file>] [--patch <file>]');
     return 2;
   }
-  const { repo, ref, theme: id } = flags, commit = fullCommit(repo, ref);
+  const { repo, ref, theme: id } = flags, commit = fullCommit(repo, ref), table = iceFinColours(id);
   const src = iceFinTheme(repo, ref, id);
   const r = convertIceFin(src.theme, JSON.parse(fs.readFileSync(flags.profile, 'utf8')), (rel) => gitShow(repo, ref, `themes/${id}/${rel}`), {
     license: flags.license, ...(flags['license-file'] ? { licenseText: gitShow(repo, ref, flags['license-file']) } : {}),
-    source: { repository: 'https://github.com/Stealthx3/icefin-player', ref: commit, path: `themes/${id}`, credit: ICEFIN_CREDIT }, recipe: iceFinRecipe(id),
+    source: { repository: 'https://github.com/Stealthx3/icefin-player', ref: commit, path: `themes/${id}`, credit: ICEFIN_CREDIT }, recipe: iceFinRecipe(id), ...(table.description ? { description: table.description } : {}),
   });
   for (const p of r.pending) console.log(`pending ${p.target}: ${p.value} (${p.why}); now: ${p.now}`);
   for (const p of r.problems) console.log(`problem ${p}`);
+  if (r.unread.length) console.log(`left out, since this theme never reads them: ${r.unread.join(', ')}`);
   writeFiles(flags.out, r.files);
-  // the generator draws shared layouts only: Plaza's home is a grid of wide channels over a bottom bar
+  // the generator draws shared layouts only, so the table names the nearest one
   const model = loadModel(directorySource(path.resolve(flags.out)));
-  model.manifest = { ...model.manifest, layout: { preset: 'grid', parameters: { columns: '4', sidebar: false } }, options: { 'navigation.position': 'bottom', 'card.shape': 'landscape' } };
+  model.manifest = { ...model.manifest, ...table.preview };
   writeFiles(flags.out, new Map([['preview/layout.svg', drawPreview(model)]]));
   if (flags.expected) fs.writeFileSync(flags.expected, `${JSON.stringify({ app: 'icefin', repository: 'icefin-player', ref, theme: id, pending: r.pending, targets: r.expected }, null, 1)}\n`);
   if (flags.patch) { fs.mkdirSync(path.dirname(path.resolve(flags.patch)), { recursive: true }); fs.writeFileSync(flags.patch, iceFinPatch(commit, id, src.before, src.after)); }

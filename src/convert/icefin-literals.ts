@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-// Plaza's hard-coded colours → named IceFin tokens (G1, option (a)). IceFin's screens stay IceFin's code, so
-// the change to its stylesheet is written as a patch kept here (patches/icefin-player/), pinned to the commit
-// it applies to, and never applied to IceFin's repository from icetheme. The names are the ones IceFin should
-// keep. IceFin's engine writes each `color.<name>` token as `--icefin-color-<name>` and `…-channel` (R G B),
+// A theme's hard-coded colours → named IceFin tokens (G1, option (a)). Which colour becomes which token is data: one
+// table per theme in src/convert/icefin-colours/. IceFin's screens stay IceFin's code, so the change to its stylesheet
+// is written as a patch kept here (patches/icefin-player/), pinned to the commit it applies to, and never applied to
+// IceFin's repository from icetheme. The names are the ones IceFin should keep. IceFin's engine writes each `color.<name>` token as `--icefin-color-<name>` and `…-channel` (R G B),
 // so a translucent literal keeps its own strength in the stylesheet: rgb(var(--…-channel) / 0.25).
 
 export interface NamedLiteral { name: string; value: string; uses: number }
@@ -25,7 +25,7 @@ export function colourLiterals(css: string): Literal[] {
   return out;
 }
 
-function parseLiteral(text: string): { rgb: string; alpha: string | null } {
+export function parseLiteral(text: string): { rgb: string; alpha: string | null } {
   let m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(text);
   if (m) { const h = m[1].toLowerCase(); return { rgb: `#${h.length === 3 ? [...h].map((c) => c + c).join('') : h}`, alpha: null }; }
   m = /^rgba?\(\s*(\d{1,3})[\s,]+(\d{1,3})[\s,]+(\d{1,3})\s*(?:[,/]\s*([\d.]+)\s*)?\)$/.exec(text);
@@ -33,46 +33,53 @@ function parseLiteral(text: string): { rgb: string; alpha: string | null } {
   return { rgb: `#${[m[1], m[2], m[3]].map((v) => Number(v).toString(16).padStart(2, '0')).join('')}`, alpha: m[4] ?? null };
 }
 
-const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
-/** What a colour that serves one purpose in Plaza is called. */
-const BY_COLOUR: Record<string, string> = {
-  '#ffd166': 'recordLabel', '#2b1d4f': 'record', '#4a3880': 'recordGroove', '#120c22': 'recordDark', '#171025': 'recordEdge',
-  '#3b2d63': 'recordRingLight', '#2c2244': 'recordRing', '#e0514a': 'recording',
-  '#f2f4f7': 'discShine', '#c9d3da': 'discMid', '#b9c4cc': 'discDark', '#eef2f5': 'discLight', '#c3ced6': 'discSoft', '#7a8ea0': 'discLabel', '#3d4b58': 'discLabelDeep',
-  '#282e36': 'dim', '#0b0c0e': 'blackout', '#2a3a4a': 'tvScreen', '#5a1430': 'stackCardDeep', '#111111': 'favouriteFrame',
-  '#a3b8c8': 'initials', '#6f8798': 'initialsDeep', '#ff8787': 'dangerLight', '#e03131': 'serverDown', '#2f9e44': 'success',
-  '#7ed957': 'channelTvshows', '#b388ff': 'channelMusic', '#5cc8f5': 'channelLivetv', '#1b8fd6': 'channelLivetvDeep',
-};
-
-/** The token a literal becomes: by where it is used first, then by its colour. */
-export function nameLiteral(l: Literal): string {
-  const pair = /^--pz-ch-([ab])$/.exec(l.prop);
-  if (pair) {
-    const deep = pair[1] === 'b' ? 'Deep' : '';
-    const kind = /\.pz-k-([a-z]+)$/.exec(l.selector)?.[1];
-    if (kind) return `channel${cap(kind)}${deep}`;
-    if (l.selector.includes('.pz-nowplaying')) return `channelMusic${deep}`;
-    if (l.selector.includes('.pz-si-face')) return `signInOther${deep}`;
-    if (/\[data-pz\]$/.test(l.selector)) return `channelDefault${deep}`;
-  }
-  if (l.rgb === '#000000') return /shadow|filter|--pz-lift/.test(l.prop) ? 'shadow' : 'artShade';
-  if (l.rgb === '#ffffff') return /^(color|--pz-ink-on)$/.test(l.prop) ? 'onArt' : 'gloss';
-  const name = BY_COLOUR[l.rgb];
-  if (!name) throw new Error(`styles.css:${l.line}: ${l.text} (${l.prop} of ${l.selector.slice(-60)}) has no name yet`);
-  return name;
+/** One line of a theme's colour table: which literal it stands for, and what that becomes. The first line that fits counts. */
+export interface ColourRow {
+  colour: string;    // #rrggbb, whatever way the stylesheet writes it
+  prop?: string;     // only in properties matching this expression
+  in?: string;       // only under selectors matching this expression
+  token?: string;    // a colour the theme already has, `color.text`
+  name?: string;     // or a new one, named after the table's prefix
+  meaning?: string;
 }
+/** A theme's table, in src/convert/icefin-colours/. */
+export interface ColourTable { theme: string; commit: string; prefix: string; description?: string; preview: { layout: object; options: object }; 'styles.css': ColourRow[] }
 
-/** The stylesheet with every colour literal read from a token, and the tokens with today's values. */
-export function rewriteLiterals(css: string): { css: string; tokens: NamedLiteral[] } {
+const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+/** What IceFin calls a new colour: the table's prefix keeps two themes' names apart, since a profile gives each name one token. */
+export const newName = (table: Pick<ColourTable, 'prefix'>, name: string) => (table.prefix ? table.prefix + cap(name) : name);
+
+/**
+ * The stylesheet with every colour literal read from a token, and the new tokens with today's values. `own` gives the
+ * theme's own colours in each of its modes: a literal may become one only if it is that colour in every mode.
+ */
+export function rewriteLiterals(css: string, table: Pick<ColourTable, 'prefix' | 'styles.css'>, own: Record<string, string>[] = []): { css: string; tokens: NamedLiteral[] } {
+  const rows = table['styles.css'].map((r) => ({ ...r, prop: r.prop && new RegExp(r.prop), in: r.in && new RegExp(r.in), used: 0 }));
   const tokens = new Map<string, NamedLiteral>();
   let out = '', from = 0;
   for (const l of colourLiterals(css)) {
-    const name = nameLiteral(l), t = tokens.get(name);
-    if (t && t.value !== l.rgb) throw new Error(`${name} would hold both ${t.value} and ${l.rgb} (styles.css:${l.line})`);
-    if (t) t.uses++; else tokens.set(name, { name, value: l.rgb, uses: 1 });
-    out += css.slice(from, l.start) + (l.alpha === null ? `var(--icefin-color-${name})` : `rgb(var(--icefin-color-${name}-channel) / ${l.alpha})`);
+    const at = `styles.css:${l.line}: ${l.text} (${l.prop} of ${l.selector.slice(-60)})`;
+    const row = rows.find((r) => r.colour === l.rgb && (!r.prop || r.prop.test(l.prop)) && (!r.in || r.in.test(l.selector)));
+    if (!row) throw new Error(`${at} is not in the theme's colour table`);
+    row.used++;
+    let name: string, whole = true;
+    if (row.token) {
+      name = row.token.replace(/^color\./, '');
+      const now = own.map((m) => (m[row.token!] === undefined ? null : parseLiteral(m[row.token!])));
+      if (!now.length || now.some((c) => c?.rgb !== l.rgb)) throw new Error(`${at} is not ${row.token} in every mode`);
+      whole = now.every((c) => c!.alpha === null); // a translucent token, read whole, would bring its own strength
+    } else {
+      name = newName(table, row.name!);
+      const t = tokens.get(name);
+      if (own.some((m) => `color.${name}` in m)) throw new Error(`the theme already has color.${name}`);
+      if (t && t.value !== l.rgb) throw new Error(`${name} would hold both ${t.value} and ${l.rgb} (styles.css:${l.line})`);
+      if (t) t.uses++; else tokens.set(name, { name, value: l.rgb, uses: 1 });
+    }
+    out += css.slice(from, l.start) + (l.alpha !== null ? `rgb(var(--icefin-color-${name}-channel) / ${l.alpha})` : whole ? `var(--icefin-color-${name})` : `rgb(var(--icefin-color-${name}-channel))`);
     from = l.end;
   }
+  const idle = rows.filter((r) => !r.used);
+  if (idle.length) throw new Error(`the colour table has lines nothing uses: ${idle.map((r) => `${r.colour} ${r.token ?? r.name}`).join(', ')}`);
   return { css: out + css.slice(from), tokens: [...tokens.values()].sort((a, b) => (a.name < b.name ? -1 : 1)) };
 }
 
@@ -87,11 +94,13 @@ export function expandTokens(css: string, tokens: Record<string, string>): strin
 /** Colour literals in one normal form, so `#fff` and `#ffffff`, or comma and space forms, compare equal. */
 export const normalizeColours = (css: string) => css.replace(/#[0-9a-fA-F]{3}\b(?![0-9a-fA-F])|#[0-9a-fA-F]{6}\b|rgba?\(\s*\d[^()]*\)/g, (t) => { const { rgb, alpha } = parseLiteral(t); return alpha === null ? rgb : `${rgb}/${Number(alpha)}`; });
 
-/** Plaza's tokens.json with the new colours added after its last colour, its own formatting kept. */
+/** A theme's tokens.json with the new colours added after its last colour, its own formatting kept. */
 export function addTokens(json: string, tokens: NamedLiteral[]): string {
-  const anchor = /("tileEmpty": "#[0-9a-f]{6}")(\n)/;
-  if (!anchor.test(json)) throw new Error('tokens.json: color.tileEmpty is not where the patch expects it');
-  const own = JSON.parse(json).color;
+  if (!tokens.length) return json;
+  const own = JSON.parse(json).color ?? {}, last = Object.keys(own).at(-1);
+  const block = json.indexOf('"color": {'), line = last === undefined || block < 0 ? null : new RegExp(`^ {4}"${last}": .*[^,\\n]$`, 'm').exec(json.slice(block));
+  if (!line) throw new Error('tokens.json: its colours are not where the patch expects them');
   for (const t of tokens) if (t.name in own) throw new Error(`tokens.json already has color.${t.name}`);
-  return json.replace(anchor, (_, a, nl) => `${a},${nl}${tokens.map((t) => `    "${t.name}": "${t.value}"`).join(',\n')}${nl}`);
+  const end = block + line.index + line[0].length;
+  return `${json.slice(0, end)},\n${tokens.map((t) => `    "${t.name}": "${t.value}"`).join(',\n')}${json.slice(end)}`;
 }
