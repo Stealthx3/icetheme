@@ -7,7 +7,7 @@ import { openSource } from './archive.ts';
 import { loadModel } from './model.ts';
 import { check, type CheckFinding } from './check/index.ts';
 import { compile, compiledBytes } from './compile.ts';
-import { fitReport, limitProblems, verifyCompiledBytes } from './fit.ts';
+import { untrustedView, fitReport, limitProblems, verifyCompiledBytes } from './fit.ts';
 import { validateProfile, profileCheck, readCatalog } from './profile.ts';
 import { drawPreview } from './preview.ts';
 import { generateTypes } from './typegen.ts';
@@ -91,6 +91,8 @@ export function main(argv: string[]): number {
         fs.mkdirSync(out, { recursive: true });
         fs.writeFileSync(path.join(out, 'compiled.json'), compiledBytes(r.compiled));
         console.log(`compiled ${r.compiled!.pack.id} ${r.compiled!.pack.version}: ${Object.keys(r.compiled!.variants).length} variant(s), overlays for ${Object.keys(r.compiled!.overlays).join(', ') || 'none'}; ${r.compiled!.hash}`);
+        const view = trust === 'built-in' ? null : untrustedView(r.compiled);
+        if (view) console.log(view);
         return 0;
       }
       case 'resolve': {
@@ -123,6 +125,8 @@ export function main(argv: string[]): number {
         }
         const fit = fitReport(docIn, receiver, { profile, trust, state, assetsDir: path.dirname(compiledFile) });
         if (typeof flags.out === 'string') writeJson(flags.out, fit); else process.stdout.write(`${JSON.stringify(fit, null, 2)}\n`);
+        const view = trust !== 'trusted' || fit.outcome === 'refused' ? null : untrustedView(docIn); // an untrusted report says it itself
+        if (view) console.error(view);
         for (const f of (fit.findings ?? []) as CheckFinding[]) console.error(`${f.severity.padEnd(7)} ${f.rule.padEnd(14)} ${f.message}`);
         return fit.outcome === 'refused' || (fit.findings ?? []).some((f: CheckFinding) => f.severity === 'error') ? 1 : 0;
       }

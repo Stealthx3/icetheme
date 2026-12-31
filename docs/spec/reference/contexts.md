@@ -28,7 +28,7 @@ A **source** is `{"$ref": …}` naming a pack-relative token file (`tokens/dark.
 | `motion` | `full`, `reduced`, `low` | `full` | `reduced` follows the system; `low` is a receiver's low-power mode (receiver rule R6) |
 | `time` | `day`, `dusk`, `night`, `dawn` | `day` | |
 | `receiver` | `web`, `qml`, `compose` | `web` | Becomes the compiled pack's **overlays**, not variants |
-| `app.<app>.<name>` | the app's own | | Declared by the app's profile |
+| `app.<app>.<name>` | the app's own | | Declared by the app's profile. `<app>` is one of the vocabulary's apps; other apps stay at the default |
 
 A pack uses only the modifiers it needs; a modifier it leaves out stays at its default.
 
