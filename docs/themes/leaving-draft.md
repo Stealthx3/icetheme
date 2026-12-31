@@ -82,6 +82,8 @@ White is hard-coded in many places, so it goes with the G14 work after the v3.5.
 
 Every pack was compared by values, against the app's source. No one has yet seen one drawn. That needs, in this order:
 
+The recipe and the tools for Signal and Plaza are ready: `docs/themes/screen-comparison.md`.
+
 1. **Receiver thread and the apps:** the web receiver for IceRom and Plaza, the Compose receiver for IceBreaker, and a test build of each app that uses it.
 2. **Coordinating session:** a slot for one lab guest per app.
 3. **Theme thread:** each app's main screens side by side, app theme against pack, in both modes. It's done when the pictures match, or each difference is a row in `docs/exchange/LOG.md`. For IceRom also sign-in in light mode and the classic screens; for IceBreaker a picked accent, and Android, where the computed colours may round differently.

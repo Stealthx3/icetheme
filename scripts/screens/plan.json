@@ -1,0 +1,46 @@
+{
+  "comment": "What the screen comparison shoots. docs/themes/screen-comparison.md says why. {names} are filled in from the test library.",
+  "rule": { "tolerance": 2, "control": 0.01 },
+  "apps": {
+    "icerom": {
+      "pack": "icerom-signal", "theme": "signal", "profile": "profiles/icerom.json", "fixture": "test/fixtures/icerom-signal-e1ca4a757.json",
+      "modes": ["dark", "light"],
+      "sizes": { "desktop": [1280, 800], "phone": [390, 844] },
+      "roots": ["html", ".r-v2", ".r-v2-auth", ".v-theme--{mode}"],
+      "local": { "settings.widgetRandomPick": "false", "settings.widgetAnniversaries": "false" },
+      "screens": [
+        { "id": "login", "path": "/login", "signedOut": true, "sizes": ["desktop", "phone"] },
+        { "id": "home", "path": "/", "sizes": ["desktop", "phone"] },
+        { "id": "home-keyboard", "path": "/", "steps": [{ "key": "Tab", "times": 6 }] },
+        { "id": "platform", "path": "/platform/{platform}" },
+        { "id": "game", "path": "/rom/{rom}", "sizes": ["desktop", "phone"] },
+        { "id": "search", "path": "/search" },
+        { "id": "settings", "path": "/user-interface" },
+        { "id": "classic-home", "ui": "v1", "path": "/" },
+        { "id": "classic-platform", "ui": "v1", "path": "/platform/{platform}" },
+        { "id": "classic-game", "ui": "v1", "path": "/rom/{rom}" }
+      ]
+    },
+    "icefin": {
+      "pack": "icefin-plaza", "theme": "plaza", "profile": "profiles/icefin.json", "fixture": "test/fixtures/icefin-plaza-d7d0fb44.json",
+      "modes": ["light", "dark"],
+      "sizes": { "tv": [1920, 1080], "small": [1280, 720] },
+      "roots": ["html"],
+      "screens": [
+        { "id": "home", "path": "#/home", "sizes": ["tv", "small"] },
+        { "id": "search", "path": "#/search" },
+        { "id": "movies", "path": "#/movies?topParentId={view:movies}&collectionType=movies&serverId={server}", "sizes": ["tv", "small"] },
+        { "id": "movies-sort", "path": "#/movies?topParentId={view:movies}&collectionType=movies&serverId={server}", "steps": [{ "click": ".pz-tab-sort" }] },
+        { "id": "shows", "path": "#/tv?topParentId={view:tvshows}&collectionType=tvshows&serverId={server}" },
+        { "id": "music", "path": "#/music?topParentId={view:music}&collectionType=music&serverId={server}" },
+        { "id": "movie", "path": "#/details?id={item:Movie}&serverId={server}", "sizes": ["tv", "small"] },
+        { "id": "movie-menu", "path": "#/details?id={item:Movie}&serverId={server}", "steps": [{ "click": "[data-action=\"more\"]" }] },
+        { "id": "series", "path": "#/details?id={item:Series}&serverId={server}" },
+        { "id": "album", "path": "#/details?id={item:MusicAlbum}&serverId={server}" },
+        { "id": "settings", "path": "#/mypreferencesdisplay?userId={user}" },
+        { "id": "signin", "path": "#/login?serverid={server}" },
+        { "id": "player", "path": "#/home", "steps": [{ "play": "{item:Movie}" }], "hover": true }
+      ]
+    }
+  }
+}
