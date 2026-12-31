@@ -64,6 +64,13 @@ test('once the version is no draft, the generator adds cases and changes none', 
   assert.equal(sha256(fs.readFileSync(path.join(tmp, kept))), `sha256:${now.files[`conformance/${kept}`]}`);
   assert.ok(fs.existsSync(path.join(tmp, 'load/reduced-moves/compiled.json')));
   assert.match(generate(tmp), /suite 1\.1\.0: .*\(0 added\)/, 'a second run finds nothing to add');
+  // a sample that joins raises the version too
+  const known = JSON.parse(fs.readFileSync(at, 'utf8')), joined = Object.keys(known.files).filter((f) => f.startsWith('samples/compiled/hash-mismatch/'));
+  assert.ok(joined.length > 0);
+  for (const f of joined) delete known.files[f];
+  fs.writeFileSync(at, JSON.stringify(known));
+  assert.match(generate(tmp), /suite 1\.2\.0: /);
+  assert.ok(joined.every((f) => JSON.parse(fs.readFileSync(at, 'utf8')).files[f]));
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 
@@ -96,7 +103,7 @@ test("the cases without `since` are settled by 0.1's own schema, the hash or an 
     assert.equal(accepts01(dir), expect.accepts === true, id);
     assert.ok(!expect.make && !expect.link, `${id}: a limit or a link is a rule of 0.2`);
   }
-  assert.ok(asked >= 27);
+  assert.ok(asked >= 26);
 });
 
 test('the reference harness passes the whole core suite', () => {
@@ -173,6 +180,7 @@ test('each refusal case fails a receiver that lacks just the check it names', ()
   assert.deepEqual(lacks(/add up to/, 'load/asset'), ['assets-total-one-file', 'assets-total-too-large']);
   assert.deepEqual(lacks(/assets, over the limit/, 'load/asset'), ['assets-too-many', 'assets-too-many-one-file']);
   assert.deepEqual(lacks(/must NOT have more than/, 'load/cap-'), ['cap-animations', 'cap-coverage-given', 'cap-effects', 'cap-modifiers', 'cap-variants']);
+  assert.deepEqual(lacks(/size\.focus\.width|radius\.card/, 'load/r'), ['radius-negative', 'radius-negative-relative', 'relative-percent-focus']);
   assert.deepEqual(lacks(/symbolic link/, 'load/asset'), ['asset-folder-linked', 'asset-linked']);
   assert.deepEqual(lacks(/^compiled pack: (?!\/).*(is not one of|moves|circle|variant)/, 'load/'),
     ['action-animation-missing', 'default-not-a-context', 'fallback-circular', 'fallback-circular-later', 'fallback-circular-shared-id', 'fallback-missing', 'overlay-without-variant', 'reduced-missing', 'reduced-moves', 'reduced-moves-down', 'reduced-moves-scaled', 'reduced-moves-turned', 'variant-default-spelled-out', 'variant-extra', 'variant-missing', 'variant-order-mixed']);
@@ -185,6 +193,9 @@ test('what a lenient reader makes of the malformed documents is a good pack, so 
   assert.deepEqual(verifyCompiled(lenient), []);
   assert.deepEqual(verifyCompiled(JSON.parse(read('duplicate-name').toString('utf8'))), []);
   assert.deepEqual(verifyCompiled(JSON.parse(read('byte-order-mark').subarray(3).toString('utf8'))), []);
+  const tooLarge = JSON.parse(read('number-too-large').toString('utf8'));
+  assert.equal(tooLarge.variants.default['app.icerom.x'].value, Infinity);
+  assert.equal(packHash(JSON.parse(JSON.stringify(tooLarge))), tooLarge.hash, 'the hash is right for a reader that writes infinity as null, as JavaScript does');
   // a pattern whose `$` lets a final line feed through finds nothing wrong with these
   for (const id of ['newline-pack-id', 'newline-token-path', 'newline-context-name', 'newline-asset-path']) { const d = JSON.parse(read(id).toString('utf8')); assert.equal(packHash(d), d.hash, id); assert.match(JSON.stringify(d), /\\n"/); }
 });
@@ -199,7 +210,7 @@ test('the runner fails a harness that answers beside the question', () => {
   const both = altered("if (o.refusals?.length) o.refusals = ['integrity', 'schema']", 'load/'), all = fs.readdirSync(path.join(SUITE, 'load')).filter((d) => !d.startsWith('ok-'));
   const passes = all.filter((d) => !failed(both).includes(d)), allowed = all.filter((d) => JSON.parse(fs.readFileSync(path.join(SUITE, 'load', d, 'expect.json'), 'utf8')).allows);
   assert.deepEqual(passes, allowed);
-  assert.deepEqual(allowed, ['asset-path-absolute', 'asset-path-url', 'asset-traversal', 'hash-malformed', 'lone-surrogate', 'missing-hash', 'newline-hash', 'spec-unsupported', 'too-deep']);
+  assert.deepEqual(allowed, ['array-root', 'asset-path-absolute', 'asset-path-dot-segment', 'asset-path-url', 'asset-traversal', 'hash-malformed', 'lone-surrogate', 'missing-hash', 'newline-hash', 'number-too-large', 'spec-unsupported', 'too-deep']);
   // the harness never sees which case it has, nor what is expected
   const seen = altered("if (q?.compiled) { const d = q.compiled.replace(/compiled\\.json$/, ''); if (/ok|minimal|load/.test(d.split('/').at(-2)) || fs.existsSync(d + 'expect.json')) o = { id: o.id, error: 'told ' + d } }", 'load/ok-');
   assert.equal(seen.status, 0, JSON.stringify(seen.results));
@@ -280,8 +291,16 @@ test("the runner tests nothing with a suite whose files aren't the ones it lists
   for (const d of ['spec/conformance', 'spec/samples/compiled']) fs.cpSync(path.join(ROOT, d), at(d), { recursive: true });
   fs.mkdirSync(at('scripts'));
   for (const f of ['conformance.mjs', 'lines.mjs']) fs.copyFileSync(path.join(ROOT, 'scripts', f), at('scripts', f));
-  const run = () => spawnSync(process.execPath, [at('scripts/conformance.mjs'), '--harness', `"${process.execPath}" "${path.join(ROOT, 'scripts/harness-reference.mjs')}"`, '--only', 'load/ok-minimal'], { encoding: 'utf8' });
+  const run = (only = 'load/ok-minimal') => spawnSync(process.execPath, [at('scripts/conformance.mjs'), '--harness', `"${process.execPath}" "${path.join(ROOT, 'scripts/harness-reference.mjs')}"`, '--only', only], { encoding: 'utf8' });
   assert.equal(run().status, 0);
+  // a case whose files can't be written here, as on Windows, fails, and the run goes on
+  const listAt = at('spec/conformance/suite.json'), kept = fs.readFileSync(listAt), caseAt = at('spec/conformance/load/ok-minimal/expect.json'), was = fs.readFileSync(caseAt);
+  const odd = JSON.stringify({ ...JSON.parse(String(was)), make: [{ from: 'compiled.json', to: 'compiled.json/x' }] }), list = JSON.parse(String(kept));
+  list.files['conformance/load/ok-minimal/expect.json'] = sha256(Buffer.from(odd)).slice(7);
+  fs.writeFileSync(caseAt, odd); fs.writeFileSync(listAt, JSON.stringify(list));
+  assert.equal(run('load/ok-m').status, 1);
+  assert.match(run('load/ok-m').stdout, /FAIL load +spec\/conformance\/load\/ok-minimal: the runner couldn't write this case's files here[^]*\b2\/3 pass/);
+  fs.writeFileSync(caseAt, was); fs.writeFileSync(listAt, kept);
   const file = at('spec/conformance/load/not-json/expect.json');
   fs.appendFileSync(file, ' ');
   assert.deepEqual([run().status, run().stdout], [2, '']);

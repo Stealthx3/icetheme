@@ -33,7 +33,8 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
   - **Messages:** a schema error starts at the mistake and lists the allowed values, a missing `cost` says what to write, and music that can't be measured without ffmpeg is no longer called too loud.
 - What the review of the suite itself found (icetheme#28), before its version stops being a draft:
   - **Fixed: `rec2020` colours** follow CSS Color 4 as it stands (draft of 17 December 2026): gamma 2.40 instead of BT.2020's camera curve. The receiver standard names that draft for every conversion. No pack or profile uses the space.
-  - **Effects and scripted actions are provisional** until an app uses them. The standard says which part of them is frozen; the registry and the fit report mark them (`provisional`).
+  - **Effects and scripted actions are provisional** until an app uses them. The standard says which part of them is frozen; the registry and the fit report mark them (`provisional`). A receiver draws them only in the version the pack uses, and otherwise applies the fallback.
+  - **Numbers:** every number becomes the nearest double, one too small becomes 0, and one that would round to infinity refuses the pack. The guide warns QML receivers about Qt's own JSON parser.
   - **Motion is the same in every mode** is now in the standard (R4), as rule `motion-modes` checks it.
   - **Rule ids count:** a refusal must name exactly the rule that fits, unless the case allows another and says why. The right file now lies at each forbidden asset path, so only the path rule refuses it.
   - **`since` is written by hand,** so a receiver that declares only 0.1 isn't asked about strict JSON, sizes or links.

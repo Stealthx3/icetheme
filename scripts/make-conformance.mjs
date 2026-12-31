@@ -38,11 +38,13 @@ const numberBits = ['0000000000000000', '8000000000000000', '0000000000000001', 
   '41b3de4355555554', '41b3de4355555555', '41b3de4355555556', '41b3de4355555557', 'becbf647612f3696', '43143ff3c1cb0959'];
 const extraNumbers = [0.1, 0.2, 0.30000000000000004, 1, 10, 100, 1e20, 1e21, 1.5e-6, 1e-6, 1e-7, 123456789.125, 0.1765, 0.8431, 220, -0.5, 2 ** 53, 2 ** 53 + 2, 4.35, 0.07];
 const vectors = [];
-const add = (id, json, note) => { const v = JSON.parse(json); const c = canonicalize(v); vectors.push({ id, json, canonical: c, sha256: sha(c), ...(note ? { note } : {}) }); };
+const add = (id, json, note, since) => { const v = JSON.parse(json); const c = canonicalize(v); vectors.push({ id, json, canonical: c, sha256: sha(c), ...(since ? { since } : {}), ...(note ? { note } : {}) }); };
 numberBits.forEach((b) => { const x = f64(b); add(`number-${b}`, Object.is(x, -0) ? '-0.0' : x.toPrecision(17), 'RFC 8785 Appendix B; the input has 17 significant digits, the output is the shortest form'); });
 extraNumbers.forEach((x, i) => add(`number-extra-${i + 1}`, x.toPrecision(17)));
 vectors.push({ id: 'number-too-large', json: '1e400', refuse: true, note: 'RFC 8785 §3.2.2.3: a number no double can hold has no canonical form' });
 add('number-beyond-2-53', '9007199254740993', 'Numbers are doubles, so an integer above 2^53 becomes the nearest one; a reader that keeps 64-bit integers gets another hash');
+add('number-too-small', '[1e-400, -1e-400]', 'A number too small for a double is 0, as in most parsers; some refuse it (receiver standard R2)', '0.2');
+add('number-many-digits', '[1.00000000000000011102230246251565404236316680908203125, 1.00000000000000011102230246251565404236316680908203126]', 'Every digit counts: the first lies exactly half way between two doubles and goes to the even one, the second just above it; a reader that stops after 17 or so digits gets 1 for both (receiver standard R2)', '0.2');
 add('number-exponent-forms', '[1E2, 1e+2, 1.0e2, 100.00, 0.01e4]');
 add('string-escapes', '"\\u20ac$\\u000F\\u000aA\'\\u0042\\u0022\\u005c\\\\\\"\\/"', 'RFC 8785 §3.2.2.2');
 add('string-controls', JSON.stringify(Array.from({ length: 32 }, (_, i) => String.fromCharCode(i)).join('') + '\u007f\u0080\u2028\u2029'));
@@ -69,7 +71,7 @@ const write = (dir, rel, data) => { const f = path.join(dir, ...rel.split('/'));
  * Strict JSON, the sizes and numbers of assets, links, and every rule of 0.2 are for receivers that declare 0.2.
  */
 const SETTLED_BY_0_1 = new Set(['ok-minimal', 'ok-full', 'not-json', 'array-root', 'wrong-format', 'missing-hash', 'missing-variants', 'no-variants', 'bad-variant-key', 'unknown-property', 'hash-malformed', 'newline-hash',
-  'spec-unsupported', 'hash-mismatch', 'asset-missing', 'asset-changed', 'css-modifier-name', 'css-context-name', 'css-relative-unit', 'css-token-path', 'newline-token-path', 'newline-context-name',
+  'hash-mismatch', 'asset-missing', 'asset-changed', 'css-modifier-name', 'css-context-name', 'css-relative-unit', 'css-token-path', 'newline-token-path', 'newline-context-name',
   'token-untyped', 'token-unknown-type', 'token-extra-member', 'relative-on-number', 'coverage-given-in-0.1']);
 const caseDir = (id) => path.join(OUT, 'load', id);
 function emit(id, base, { doc, text, bytes, expect, rehash = true, compact = false, assets = true, extra = [], dir = caseDir(id) }) {
@@ -105,7 +107,7 @@ emit('not-json', minimal, { text: good.slice(0, good.length / 2), expect: refuse
   emit('not-utf8', minimal, { bytes: Buffer.concat([Buffer.from(before), Buffer.from([0xff]), Buffer.from(after)]), expect: refuses('schema', "A byte in the pack's name that is not UTF-8 (the hash is right for a reader that replaces it)") });
 }
 emit('byte-order-mark', minimal, { bytes: Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(good)]), expect: refuses('schema', 'Starts with a UTF-8 byte-order mark') });
-emit('array-root', minimal, { text: `[${good}]`, expect: refuses('schema', 'The document is an array, not an object') });
+emit('array-root', minimal, { text: `[${good}]`, expect: refuses('schema', 'The document is an array, not an object', { integrity: 'an array has no `hash` and no `spec`, and a receiver may compare its own with none' }) });
 emit('wrong-format', minimal, { doc: mutate((d) => { d.format = 'icetheme-pack'; }), expect: refuses('schema', '`format` is not icetheme-compiled (hash recomputed)') });
 emit('missing-hash', minimal, { doc: mutate((d) => {}), rehash: false, text: JSON.stringify((({ hash, ...r }) => r)(M)), expect: refuses('schema', 'No `hash`', { integrity: 'a receiver that goes on compares its own hash with none' }) });
 emit('missing-variants', minimal, { doc: mutate((d) => { delete d.variants; }), expect: refuses('schema', 'No `variants` (hash recomputed)') });
@@ -153,6 +155,10 @@ bad('token-unknown-type', withToken({ type: 'script', value: 'x' }), 'A token ty
 bad('token-extra-member', withToken({ type: 'number', value: 1, note: 'x' }), 'A token with a member the schema does not have');
 bad('token-reference', withToken({ type: 'color', value: '{color.text}' }), 'A reference the compiler should have resolved');
 bad('relative-on-number', withToken({ type: 'number', value: 1, relative: { value: 1, unit: 'em' } }), 'A relative length on a token that is not a dimension');
+{ // the hash is one a reader would find that takes the number for infinity and writes it as JavaScript does, `null`
+  const d = withToken({ type: 'number', value: null }), text = JSON.stringify({ ...d, hash: packHash(d) }).replace('"value":null', '"value":1e400');
+  emit('number-too-large', minimal, { text, expect: refuses('schema', 'A token whose number no double can hold', { integrity: 'no hash can be right for it' }) });
+}
 bad('gradient-one-stop', withToken({ type: 'gradient', value: [{ color: black, position: 0 }] }), 'A gradient with a single stop');
 // asset paths and sizes
 const layout = (fn) => mutate((d) => fn(d.preview.layout));
@@ -166,7 +172,7 @@ badPath('asset-path-url', 'https://example.com/layout.svg', 'An asset path that 
 badPath('asset-path-backslash', 'preview\\layout.svg', 'An asset path with a backslash');
 badPath('asset-path-device-name', 'preview/con.svg', 'An asset path that is a Windows device name');
 badPath('asset-path-uppercase', 'preview/Layout.svg', 'An asset path with a capital, which some file systems do not tell apart');
-bad('asset-path-dot-segment', layout((a) => { a.path = 'preview/./layout.svg'; }), 'An asset path with a dot segment');
+bad('asset-path-dot-segment', layout((a) => { a.path = 'preview/./layout.svg'; }), 'An asset path with a dot segment', 'schema', { allows: OUTSIDE });
 bad('asset-size-wrong', layout((a) => { a.bytes += 1; }), 'An asset whose size is not the one its entry gives', 'integrity');
 // Every file is there with the size and hash its entry gives, so only the limit can refuse the pack. The runner makes
 // the files: `make` copies `from` to `to` (n from 1 to `count` in place of `{n}`), padded with spaces to `padTo` bytes.
@@ -264,9 +270,9 @@ bad('coverage-given-in-0.1', mutate((d) => { d.coverage.given = { web: [], qml: 
 bad('asset-media-wrong', layout((a) => { a.media = 'text/css'; }), 'An SVG whose entry calls it a style sheet');
 bad('role-wrong-type', mutate((d) => { d.variants.default['color.text'] = { type: 'number', value: 1 }; }), 'A shared colour role that holds a number');
 const percent = (value) => ({ type: 'dimension', value: px(8), relative: { value, unit: '%' } });
-bad('relative-percent-focus', mutate((d) => { d.variants.default['size.focus.width'] = percent(50); }), 'A percentage on a length that is neither a radius nor one of an app', 'schema', { since: '0.2' });
+bad('relative-percent-focus', mutate2((d) => { d.variants.default['size.focus.width'] = percent(50); }), 'A percentage on a length that is neither a radius nor one of an app', 'schema', { since: '0.2' });
 bad('radius-negative', mutate((d) => { d.variants.default['radius.card'] = { type: 'dimension', value: px(-1) }; }), 'A negative radius', 'schema', { since: '0.2' });
-bad('radius-negative-relative', mutate((d) => { d.variants.default['radius.card'] = percent(-50); }), 'A negative relative radius', 'schema', { since: '0.2' });
+bad('radius-negative-relative', mutate2((d) => { d.variants.default['radius.card'] = percent(-50); }), 'A negative relative radius', 'schema', { since: '0.2' });
 bad('option-unknown-value', mutate((d) => { d.options = { density: 'huge' }; }), "A shared option with a value the vocabulary doesn't have");
 
 // ---------- app profiles ----------
@@ -368,7 +374,7 @@ colors('components-decide', mutate((d) => { for (const [k, [value]] of Object.en
   [{ contexts: {}, colors: Object.fromEntries(Object.entries(DRAWN).map(([k, [, hex]]) => [`app.icerom.${k}`, hex])) }],
   "A colour's components are drawn, never its `hex`, which here names another colour or is missing; a component of `none` is 0");
 // converted, a channel of each is far outside 0 to 1, and a mapping that keeps the hue would move the others too
-const WIDE = { a: [{ colorSpace: 'display-p3', components: [0.2, 0.9, 0.3] }, '#00ea24'], b: [{ colorSpace: 'a98-rgb', components: [0.1, 0.8, 0.4] }, '#00cd5e'], c: [{ colorSpace: 'oklch', components: [0.7, 0.3, 150] }, '#00cb00'] };
+const WIDE = { a: [{ colorSpace: 'display-p3', components: [0.2, 0.9, 0.3] }, '#00ea24'], b: [{ colorSpace: 'a98-rgb', components: [0.1, 0.8, 0.4] }, '#00cd5e'], c: [{ colorSpace: 'oklch', components: [0.7, 0.3, 150] }, '#00cb00'], d: [{ colorSpace: 'prophoto-rgb', components: [0.2, 0.6, 0.3] }, '#00b84c'] };
 colors('outside-srgb', mutate((d) => { for (const [k, [value]] of Object.entries(WIDE)) d.variants.default[`app.icerom.${k}`] = color(value); }),
   [{ contexts: {}, colors: Object.fromEntries(Object.entries(WIDE).map(([k, [, hex]]) => [`app.icerom.${k}`, hex])) }],
   'A colour outside sRGB is converted, then each channel is limited to 0 to 1 on its own', { receiver: ['qml', 'compose'] });
@@ -392,12 +398,13 @@ const previous = fs.existsSync(suiteAt) ? JSON.parse(fs.readFileSync(suiteAt, 'u
 let { version } = previous ?? JSON.parse(fs.readFileSync(committed, 'utf8'));
 const fixed = previous && !version.includes('-') ? previous.files : {};
 const caseOf = (f) => f.split('/').slice(0, 3).join('/');
+const samples = path.join(ROOT, 'spec/samples/compiled');
 const taken = new Set(Object.keys(fixed).map(caseOf));
 const frozen = Object.keys(fixed).length > 0;
 if (frozen) { // what joins a frozen suite raises its version, and new vectors get a file of their own
   const known = new Set(Object.keys(fixed).filter((f) => /^conformance\/jcs-[^/]*\.json$/.test(f)).flatMap((f) => JSON.parse(fs.readFileSync(path.join(TARGET, f.slice('conformance/'.length)), 'utf8')).vectors.map((v) => v.id)));
   const fresh = vectors.filter((v) => !known.has(v.id)), [major, minor] = version.split('.');
-  if (fresh.length || list(OUT).some((f) => !taken.has(caseOf(`conformance/${f}`)))) version = `${major}.${Number(minor) + 1}.0`;
+  if (fresh.length || list(OUT).some((f) => !taken.has(caseOf(`conformance/${f}`))) || list(samples).some((f) => !fixed[`samples/compiled/${f}`])) version = `${major}.${Number(minor) + 1}.0`;
   if (fresh.length) writeVectors(`jcs-vectors-${version}.json`, fresh);
 } else {
   writeVectors('jcs-vectors.json', vectors);
@@ -407,7 +414,6 @@ if (frozen) { // what joins a frozen suite raises its version, and new vectors g
 }
 const made = list(OUT).filter((f) => !taken.has(caseOf(`conformance/${f}`)));
 for (const f of made) { fs.mkdirSync(path.dirname(path.join(TARGET, f)), { recursive: true }); fs.copyFileSync(path.join(OUT, f), path.join(TARGET, f)); }
-const samples = path.join(ROOT, 'spec/samples/compiled');
 const hashes = { ...Object.fromEntries([...made.map((f) => [`conformance/${f}`, path.join(TARGET, f)]), ...list(samples).map((f) => [`samples/compiled/${f}`, path.join(samples, f)])].map(([f, at]) => [f, sha(fs.readFileSync(at))])), ...fixed };
 write(TARGET, 'suite.json', `${JSON.stringify({ format: 'icetheme-conformance-suite', version, spec: '0.2', protocol: 1, note: 'The version is the suite\'s own. `files` holds the SHA-256 of every file, by its path in spec/; once the version is no draft, none of them changes, and cases that are added raise it. A case found wrong is named in `withdrawn` with the reason, and nobody is asked it any more.', ...(previous?.withdrawn ? { withdrawn: previous.withdrawn } : {}), files: Object.fromEntries(Object.entries(hashes).sort(([a], [b]) => (a < b ? -1 : 1))) }, null, 1)}\n`);
 fs.rmSync(OUT, { recursive: true, force: true });

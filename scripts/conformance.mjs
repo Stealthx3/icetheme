@@ -169,7 +169,8 @@ for (const f of files.filter((x) => x.endsWith('/expect.json'))) {
   if (!wanted(id)) continue;
   const expect = JSON.parse(read(f)), reason = Object.hasOwn(withdrawn, at) ? `withdrawn: ${withdrawn[at]}` : skipReason(expect);
   const inCopy = (put) => async () => {
-    const dir = neutral(path.join(SPEC, at), expect);
+    let dir;
+    try { dir = neutral(path.join(SPEC, at), expect); } catch (e) { return `the runner couldn't write this case's files here, so it wasn't asked (${e.message}); some need file names that Windows forbids`; }
     try { return await put({ compiled: path.join(dir, 'compiled.json'), profile: path.join(dir, 'profile.json') }); } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   };
   if (reason || kind === 'load') consider(kind, id, reason, inCopy(async ({ compiled }) => verdict(await ask({ op: 'load', compiled, trust: 'untrusted' }), expect)));

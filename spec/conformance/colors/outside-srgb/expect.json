@@ -1,1 +1,1 @@
-{"receiver":["qml","compose"],"since":"0.2","checks":[{"contexts":{},"colors":{"app.icerom.a":"#00ea24","app.icerom.b":"#00cd5e","app.icerom.c":"#00cb00"}}],"why":"A colour outside sRGB is converted, then each channel is limited to 0 to 1 on its own"}
+{"receiver":["qml","compose"],"since":"0.2","checks":[{"contexts":{},"colors":{"app.icerom.a":"#00ea24","app.icerom.b":"#00cd5e","app.icerom.c":"#00cb00","app.icerom.d":"#00b84c"}}],"why":"A colour outside sRGB is converted, then each channel is limited to 0 to 1 on its own"}

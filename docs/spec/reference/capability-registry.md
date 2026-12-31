@@ -8,7 +8,7 @@ The registry lists **25 capability families**. A pack uses families; a receiver 
 
 ## Entry
 
-`{id, version, minTrust, covers, fallback, expected, optional?, optionalFor?}`: `expected` lists the receivers that should support it; `optional` marks families a conforming receiver may leave out; `optionalFor` (0.2) lists other receivers that may support it too. A receiver declares no family outside those lists.
+`{id, version, minTrust, covers, fallback, expected, optional?, optionalFor?, provisional?}`: `expected` lists the receivers that should support it; `optional` marks families a conforming receiver may leave out; `optionalFor` (0.2) lists other receivers that may support it too; `provisional` (0.2) marks a family whose meaning may still change ([receiver standard](../../../spec/receiver-standard.md#2-conformance) §2). A receiver declares no family outside those lists.
 
 ## The 25 families
 
@@ -43,6 +43,8 @@ The registry lists **25 capability families**. A pack uses families; a receiver 
 ## Versioning
 
 Every family starts at version 1. A family's version rises when what it covers grows in a way an older receiver can't read; the older receiver then falls back for that family only. A receiver never declares a version above the registry's.
+
+**The exception is a provisional family** (`effects`, `scripted-actions`). Its version also rises when what it covers *changes*, so an older version isn't part of a newer one. A receiver draws it only when the pack uses the very version the receiver declares, and otherwise applies the fallback.
 
 ## Conformance
 

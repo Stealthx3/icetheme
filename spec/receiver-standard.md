@@ -36,11 +36,12 @@ A receiver **conforms** to spec 0.2 (or 0.1) when it publishes a declaration (§
 
 It has no cases yet for what else overlays carry (R4: the lengths converted for QML and Compose, an overlay for another variant than the default), the order of blocks and overrides (R4), fallbacks and font lists (R5), reduced motion (R6), what plays in place of an effect (R4, R5, R6: a missing token, low-power mode, too little trust), sanitizing on load (R7), reserved commands (R8) or keeping the last good pack (R9). For reduced motion and effects, the harness protocol has no operation yet. **The suite has its own version**, apart from the spec's. A case that tests a rule already in the spec may be added under the same spec version; a new rule may not. A receiver says which version of the suite it passed (`version` in `spec/conformance/suite.json`).
 
-**0.2: effects and scripted actions are provisional**, until one app uses them. The registry marks both families (`provisional`), and a fit report marks each of their items.
+**0.2: effects and scripted actions are provisional**, until one app uses them. The registry marks both families (`provisional`), and a fit report **MUST** mark each of their items (`provisional: true`).
 
 - **Frozen like the rest, also for packs that hold them:** what the schema accepts, the caps and references in R2, the trust they need, fallbacks and reduced motion (R4 to R6), and that a receiver may decline them. A receiver never has to draw an effect or run an action.
 - **Provisional:** which effects exist and what parameters they take; what `intensity` does; where and when an effect, or the animation it falls back to, shows; whether an action's steps run together or one after another; and what `play-music` and `hold-music` do over time.
 - The provisional parts **MAY** change in a later 0.x without counting as a break. Such a change raises the family's version in the registry. A receiver that uses them **MUST** therefore declare the family version it follows (`capabilities`, §3), and its fit reports copy it (D3).
+- **Which version a pack uses** is in its `coverage.families`. For a provisional family that **MUST** be the version the receiver declares. For any other version, higher or lower, the receiver applies the family's fallback (R5), since the same name may mean something else there.
 - Animations are not provisional.
 
 An app that bundles a conforming receiver conforms when its app profile validates against `app-profile.schema.json` and names only roles, slots, sound events, options, presets and families that exist in the spec.
@@ -87,7 +88,7 @@ _Why:_ the hard work (references, modes, conversion, checks) stays in one place,
 Before using any part of a compiled pack, a receiver **MUST**, in this order:
 
 1. refuse a pack written for a spec minor it doesn't declare. Then refuse every document that the compiled-pack schema of the newest minor it declares refuses. **0.2:**
-   - The bytes must be strict JSON: UTF-8 with no byte-order mark, no member name twice in one object, no lone surrogate, no number too large for a double (`1e400`), nesting no deeper than 32. Numbers are doubles, as RFC 8785 has them, so an integer above 2^53 becomes the nearest one. The document's own object is at depth 0 and each object or array inside another is one deeper, so 33 may be open at once, and a 34th refuses the pack. Strings, numbers and literals don't count.
+   - The bytes must be strict JSON: UTF-8 with no byte-order mark, no member name twice in one object, no lone surrogate, no number too large for a double (`1e400`), nesting no deeper than 32. Numbers are doubles, as RFC 8785 has them: every number becomes the nearest double, however many digits it has. One too small becomes 0. One that would round to infinity refuses the pack. The document's own object is at depth 0 and each object or array inside another is one deeper, so 33 may be open at once, and a 34th refuses the pack. Strings, numbers and literals don't count.
    - The document must be no larger than the policy's `receiver.maxCompiledBytes`.
    - The receiver may use schema validation or its own checks. Either way it refuses whatever the schema refuses; the conformance suite's malformed packs test this.
    - **These references lead somewhere.** The receiver refuses a pack in which any of them fails, though the schema can't see it:
@@ -221,7 +222,7 @@ The plan's wording "base, receiver overlay, active contexts" is the same order: 
 **0.2: colours.** A colour's `components`, in its `colorSpace` and with its `alpha`, decide what is drawn. A component of `none` counts as 0, and a missing `alpha` as 1. `hex` is there for people who read the file: a receiver **MUST NOT** draw it, since it may be missing, rounded, or for a wide-gamut colour only near, and the checker measures contrast on the components.
 
 - **A colour outside sRGB:** a receiver that draws in sRGB converts the components to gamma-encoded sRGB and then **MUST** limit each channel to 0–1 on its own, with no other mapping. That includes a colour given in `srgb` whose components lie outside 0–1. The compiler converts and limits colours of every other space for QML and Compose, in their overlays, but passes an `srgb` one that has a `hex` on as it is.
-- **Wider screens:** the web receiver **MAY** draw a colour wider than sRGB and leave the mapping to the browser. A QML or Compose receiver can't, since its overlay already holds the sRGB colour.
+- **Wider screens:** the web receiver **MAY** draw a colour wider than sRGB and leave the mapping to the browser. A QML or Compose receiver draws in sRGB, and where its overlay holds a colour, that is the sRGB one already. An overlay may lack a colour. The receiver converts whatever its overlay doesn't hold.
 - **How colours are converted:** as [CSS Color 4, the W3C draft of 17 December 2026](https://www.w3.org/TR/2026/CRD-css-color-4-20261217/), has it, for every colour space. The date matters: `rec2020` is gamma 2.40 there and had another curve in older drafts. A browser may follow another draft.
 - **Rounding:** a receiver that needs whole numbers multiplies a channel by 255 and rounds to the nearest. A difference of one step in a channel is allowed, since conversions differ by a hair. `toSrgb()` in `src/color.ts` is the reference for both.
 
@@ -236,7 +237,7 @@ The plan's wording "base, receiver overlay, active contexts" is the same order: 
 
 ### R5. Registry fallbacks
 
-- When a pack uses a family the receiver does not declare, or a version higher than it declares, the receiver **MUST** apply that family's `fallback` from the registry.
+- When a pack uses a family the receiver does not declare, or a version higher than it declares (for a provisional family, any version but the one it declares, §2), the receiver **MUST** apply that family's `fallback` from the registry.
 - It **MUST** report the family in the fit report (`kind: capability`, status `adapted` with the fallback as `how`, or `declined` when the fallback is to do nothing).
 - **0.2, effects:** when a receiver can't draw an effect, it follows `fallback` from effect to effect to the first one it can draw, to an animation, which it plays, or to `none`. It can't draw any effect of a pack without the trust for `effects`, without that family itself, in an app that doesn't use it, or when the user switched effects off. An animation it can't play counts as `none`. The report says `adapted` when something else plays and `declined` when nothing does, and names the `rule` (`trust`) in both cases. `standInFor()` in `src/compiled.ts` is the reference, here and in R6.
 - Slot fallbacks follow the vocabulary (`brand.mark` → `brand.logo`, `cover.unmatched` → `cover.missing`, …).

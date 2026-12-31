@@ -274,3 +274,9 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
 - **2026-12-31** · decision · Effects and scripted actions are provisional in 0.2, until one app uses them (coordinating session, on the example pack's points 6 to 10; the owner's veto is open). Frozen all the same: the schema's caps, R2's references, trust, fallbacks and reduced motion, and that a receiver may decline them. Animations are frozen, with the rule that they are the same in every mode. A receiver says which version it follows with the family version it already declares, which a change to a provisional part raises, so no new field was needed (by claude).
 
   — _why:_ no app draws or runs them yet, so nobody has tried where an effect shows or how steps follow each other
+- **2026-12-31** · decision · After the review of icetheme#35 (coordinating session; the owner's veto is open):
+  - **A provisional family is drawn only in the version the pack uses.** For any other, higher or lower, a receiver applies the fallback, because the same name may mean something else there. _By claude:_ "one the receiver implements" became "the version the receiver declares", since a declaration holds one version for each family and a fit report can only be judged against that.
+  - **Every number becomes the nearest double:** one too small becomes 0, and one that would round to infinity refuses the pack.
+  - **An overlay may lack a colour,** and the receiver converts it itself.
+  - **`spec-unsupported` is asked only from 0.2 on,** because 0.1's standard names no rule ids and stays as it is.
+  - **The runner needs Linux or macOS.** A case whose files can't be written fails instead of ending the run.

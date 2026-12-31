@@ -247,6 +247,8 @@ Reference: [receiver standard](reference/receiver-standard.md).
 
 **For receiver authors.** Your receiver conforms when it follows the receiver standard and passes every case of the suite that applies to it. The suite covers only part of the standard so far ([§2](../../spec/receiver-standard.md) lists what), so a pass doesn't replace reading it. Start with the core: write a small harness that speaks the protocol (one JSON request per line in, one response per line out: `hello`, `canonicalize`, `load`, `profile`, `colors` and, on the web, `lengths`). Then run `node scripts/conformance.mjs --harness "<your command>" --receiver <web, qml or compose>`. The core covers RFC 8785 number formatting, which is where implementations differ, and most of the reasons for which a compiled pack must be refused. Run `npm run validate` after any change to the spec files.
 
+**For authors of a QML receiver.** Don't read a compiled pack with Qt's own JSON parser alone. It refuses a number too small for a double (`1e-400`), which must become 0, and it doesn't report a name that stands twice in one object, which must refuse the pack. Use a strict reader of your own; the suite's vectors and load cases test both.
+
 Reference: [conformance](reference/conformance.md).
 
 ---

@@ -17,7 +17,7 @@ One suite, run against all three receivers. **A spec item counts as done only wh
 | The spec's own data checked against its schemas and against itself | `npm run validate` | in place |
 | Compiled packs made from the samples | `icetheme compile` (the tests compile `minimal` and `full`; compiled packs are not committed, they are rebuilt) | in place |
 | Compiled-pack fixtures receivers must refuse (`hash-mismatch`, `asset-mismatch`) | `spec/samples/compiled/*` with `expect.json` `{refuses}` | in place |
-| **Canonical-JSON vectors** (G17): RFC 8785's number examples and more, string escapes, member order, a compiled pack's hash input, the deepest nesting allowed, and what must be refused: lone surrogates, a number too large for a double, deeper nesting; each with its canonical form and SHA-256 | `spec/conformance/jcs-vectors.json` | in place (0.2) |
+| **Canonical-JSON vectors** (G17): RFC 8785's number examples and more, string escapes, member order, a compiled pack's hash input, the deepest nesting allowed, and what must be refused: lone surrogates, a number too large for a double, deeper nesting; numbers too small, or with more digits than a double holds; each with its canonical form and SHA-256 | `spec/conformance/jcs-vectors.json` | in place (0.2) |
 | **Load cases** (G10): compiled packs a receiver must accept (`ok-*`) or refuse | `spec/conformance/load/` | in place (0.2) |
 | **Profile cases** (0.2): app profiles a receiver must accept (`ok-*`) or refuse. The web's cover CSS in a name, condition, media query, scope or selector, one target written twice, scopes that can't tell contexts apart, and full motion fixed; QML and Compose have a few each | `spec/conformance/profile/` | in place (0.2) |
 | **Length cases** (0.2, web): a pack, a profile and the text the web receiver writes into each dimension target: a relative length as given, `relative: false` on a target, and `relative: false` under a pin | `spec/conformance/lengths/`, `expect.json` `{receiver, checks: [{contexts, pin?, lengths}], why}` | in place (0.2) |
@@ -29,7 +29,7 @@ One suite, run against all three receivers. **A spec item counts as done only wh
 
 The load cases that must be refused cover:
 
-- **The bytes:** a document cut short, not UTF-8, with a byte-order mark, over the size limit, with a name twice (plain and escaped), with a lone surrogate, or nested thousands of levels deep.
+- **The bytes:** a document cut short, not UTF-8, with a byte-order mark, over the size limit, with a name twice (plain and escaped), with a lone surrogate, with a number too large for a double, or nested thousands of levels deep.
 - **The shape:** the wrong root or format, a percentage or a negative length where none may be, a missing hash or variants, a malformed hash or variant key, an unknown member, tokens of the wrong shape or type, a reference left in, an unknown option value, `coverage.given` missing from a 0.2 pack or present in a 0.1 one.
 - **Text that would reach CSS** (`css-*`) in each place a receiver might write it, and five strings that end in a line feed (`newline-*`), which `$` in some regular expressions lets through.
 - **Names that lead nowhere** (receiver standard R2): `reduced` (missing, or moving in any of the four ways), `fallback` (missing, or in a circle, at the start, later, or through an id that an animation has too), an action's animation, a modifier's default, an overlay's key, an animation or effect called `none`, and variants missing, too many, with their pairs in mixed order or with a context at its default spelled out. Packs that must be accepted show where the list ends: an animation named in braces, a sound, a music slot or a preference's modifier the pack doesn't have, an alternative at rest, a fallback that moves.
@@ -37,7 +37,7 @@ The load cases that must be refused cover:
 - **The spec version and the hash.**
 - **Assets:** a path that leaves the pack or breaks the path rule, a wrong `media`, and a file that is missing, linked (itself or its folder), of another size, or of the right size with one byte changed. In the cases for the three limits (one asset, all together, their number, the last two also with one file named again and again), every file is there with the size and hash its entry gives, so only the limit can refuse the pack.
 
-Each has one fault, with its hash made right again where that is possible. For a path that breaks the rule, the right file lies where a receiver without the rule would look. So a receiver that lacks the check accepts the pack, except for a document that no reader can finish or whose hash can't be made right (`allows` in `expect.json` marks most of these).
+Each has one fault, with its hash made right again where that is possible. For a path that breaks the rule, the right file lies where a receiver would look that joins the path to the pack's folder. So a receiver that lacks the check accepts the pack, except for a document that no reader can finish or whose hash can't be made right (`allows` in `expect.json` marks most of these).
 
 ## The suite's version
 
@@ -127,6 +127,7 @@ A harness can't skip: an answer without the result fails.
 **What fails, and what stops the run:**
 
 - No answer within 30 seconds (`--timeout`), a crash, a line that isn't JSON or the wrong `id` fails that case. The harness is started again for the next one. If it doesn't start again, every case left fails.
+- **The runner needs Linux or macOS.** Some cases have file names that Windows forbids. A case whose files can't be written fails and says so.
 - `hello` has three minutes, since a browser or a JVM may have to start. Without a valid `hello` nothing is tested, and the runner ends with exit code 2. It does the same for an argument it doesn't know or one without a value, so `--harness "$UNSET"` never tests the reference harness by mistake, and for a suite whose files aren't the ones `suite.json` lists: a changed copy shows nothing about the version it names. `--receiver qml` also checks that the harness says it is that receiver.
 - When the cases are done, the runner closes the harness's input, waits ten seconds and stops what is still running. It notes a harness that had to be stopped or ended with an error.
 

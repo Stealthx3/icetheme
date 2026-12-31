@@ -1,6 +1,6 @@
 {
  "format": "icetheme-compiled",
- "spec": "0.1.0-draft",
+ "spec": "0.2.0",
  "compiler": {
   "name": "icetheme",
   "version": "0.2.0"
@@ -12,7 +12,7 @@
   "author": "IceSuite",
   "license": "CC0-1.0"
  },
- "hash": "sha256:40619836b909e4725384087a380a7c0d3a4b7aaa24f178080fd30884de93e4b6",
+ "hash": "sha256:b62a410c34accc6913db57a5d0fa6a0e760e4eba6b5d7975f0f94675cf91887c",
  "modifiers": {},
  "variants": {
   "default": {
@@ -630,6 +630,23 @@
   "families": {
    "color": 1
   },
-  "minTrust": "untrusted"
+  "minTrust": "untrusted",
+  "given": {
+   "web": [
+    "color.background",
+    "color.text",
+    "color.accent"
+   ],
+   "qml": [
+    "color.background",
+    "color.text",
+    "color.accent"
+   ],
+   "compose": [
+    "color.background",
+    "color.text",
+    "color.accent"
+   ]
+  }
  }
 }
