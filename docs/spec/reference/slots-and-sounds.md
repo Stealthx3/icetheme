@@ -24,7 +24,12 @@ A **slot** is a named place for an asset. The manifest maps slot ids to files un
 
 Apps add their own as `app.<app>.<name>` (`app.icerom.isotype`), declared in their profile. An animated SVG in `background.signin` needs `background.signin.still`.
 
-**Empty slots (0.2, owner, 24 December).** When a pack leaves a slot empty, the receiver follows the slot's fallback slot first. For backgrounds, sign-in art and placeholder covers it then uses the app's **neutral art in the pack's colours**, where the app profile lists the slot in `neutralArt`, and only then the app's own art. That way a pack's colours don't end up around the app's brand art. **The app's logo always stays** unless the pack supplies one. The fit report marks each empty slot `adapted` with what it got.
+**Empty slots (0.2, owner, 24 December).** When a pack leaves a slot empty, the receiver follows the slot's fallback slot first. Next comes the app's **neutral art in the pack's colours**, for sign-in art and placeholder covers where the app profile lists the slot in `neutralArt`. Only then does it use the app's own art. That way a pack's colours don't end up around the app's brand art.
+
+- **An empty `background.app`** falls to `color.background`, then neutral art, never to the app's brand art.
+- **The app's logo always stays** unless the pack supplies one.
+
+The fit report lists each empty slot the profile uses, with what it got. The pack's own fallback slot, the app's logo, `color.background` or neutral art are information (`applied` with `how`), so a pack can still be `clean`. The app's own brand art is `adapted`.
 
 ## Fonts
 

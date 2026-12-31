@@ -140,7 +140,7 @@ export function validateProfile(profile: any): ProfileProblem[] {
     if (!t.includes('&') && !names.length) bad(`web scope ${t} has neither & nor a {modifier} placeholder, so every variant would land on it`, at);
     for (const m of names) {
       if (!modifierOk(m)) bad(`web scope ${t} names unknown modifier {${m}}`, at);
-      else if (!profile.contexts?.[m]?.values) bad(`web scope ${t} uses {${m}}, but contexts.${m} lists no values to expand it to`, at);
+      else if (!profile.contexts?.[m]?.values && profile.contexts?.[m]?.source !== 'fixed') bad(`web scope ${t} uses {${m}}, but contexts.${m} lists no values (or fixed value) to expand it to`, at);
     }
     for (const m of follows ?? []) if (!modifierOk(m)) bad(`web scope ${t} follows unknown modifier ${m}`, at);
     for (const [m, c] of Object.entries<any>(profile.contexts ?? {})) {

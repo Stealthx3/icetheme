@@ -49,7 +49,7 @@ for (const rid of ['web', 'qml', 'compose']) {
     const notApplied = fit.items.filter((i: any) => i.kind === 'role-group' && i.status !== 'applied');
     const fontAdapted = rid === 'compose' && !shipsDejaVu;
     assert.deepEqual(notApplied.map((i: any) => `${i.id}:${i.status}`), fontAdapted ? ['type:adapted'] : [], 'every role group applies');
-    if (fontAdapted) assert.match(notApplied[0].how, /own font for DejaVu Sans/);
+    if (fontAdapted) assert.match(notApplied[0].how, /system-ui for DejaVu Sans/); // the next generic family in its list
   });
 }
 

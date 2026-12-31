@@ -57,7 +57,8 @@
           "src": { "$ref": "#/$defs/assetPath" },
           "weight": { "anyOf": [ { "type": "integer", "minimum": 1, "maximum": 1000 }, { "type": "string", "pattern": "^\\d{1,4} \\d{1,4}$" } ] },
           "style": { "enum": ["normal", "italic"] },
-          "license": { "type": "string" }
+          "license": { "type": "string" },
+          "licenseFile": { "allOf": [{ "$ref": "#/$defs/assetPath" }, { "type": "string", "pattern": "\\.txt$" }], "description": "Spec 0.2: the font's licence text, as a plain-text file in the pack. It is copied and hashed into the compiled pack, so every copy of the font carries the notice its licence requires (exchange log row 2)" }
         },
         "additionalProperties": false
       }

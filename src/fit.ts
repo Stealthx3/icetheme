@@ -5,10 +5,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { packHash, sha256 } from './hash.ts';
-import { validate, SPEC_VERSION, SPEC_MINORS, roles, registry, vocabulary, trustAtLeast, capabilitiesOf, policy, ruleById, type Trust, type State } from './spec.ts';
+import { validate, compiledSchemaFor, SPEC_VERSION, SPEC_MINORS, roles, registry, vocabulary, trustAtLeast, capabilitiesOf, policy, ruleById, type Trust, type State } from './spec.ts';
 import { contrast, composite, type Color } from './color.ts';
 import { PLATFORM_SETTINGS } from './profile.ts';
-import { GENERIC_FAMILIES } from './check/index.ts';
+import { fontListsIn, faceFor, isGeneric } from './check/index.ts';
+import { strictJsonBytes } from './json.ts';
 
 export interface Problem { rule: string; message: string }
 type Status = 'applied' | 'adapted' | 'declined';
@@ -21,7 +22,10 @@ export function assetsOf(doc: any): { where: string; asset: any }[] {
   const out: { where: string; asset: any }[] = [];
   for (const [k, v] of Object.entries<any>(doc.slots ?? {})) for (const a of [v].flat()) out.push({ where: `slots.${k}`, asset: a });
   for (const [k, v] of Object.entries<any>(doc.sounds ?? {})) out.push({ where: `sounds.${k}`, asset: v });
-  for (const f of doc.fonts ?? []) for (const [r, a] of Object.entries<any>(f.files ?? {})) out.push({ where: `fonts.${f.family}.${r}`, asset: a });
+  for (const f of doc.fonts ?? []) {
+    for (const [r, a] of Object.entries<any>(f.files ?? {})) out.push({ where: `fonts.${f.family}.${r}`, asset: a });
+    if (f.licenseFile) out.push({ where: `fonts.${f.family}.licenseFile`, asset: f.licenseFile });
+  }
   for (const [k, v] of Object.entries<any>(doc.extensions ?? {})) for (const a of v) out.push({ where: `extensions.${k}`, asset: a });
   if (doc.preview?.layout) out.push({ where: 'preview.layout', asset: doc.preview.layout });
   for (const [r, a] of Object.entries<any>(doc.preview?.layoutByReceiver ?? {})) out.push({ where: `preview.layoutByReceiver.${r}`, asset: a });
@@ -31,7 +35,9 @@ export function assetsOf(doc: any): { where: string; asset: any }[] {
 /** Schema, spec version, hash, and (with `assetsDir`) every asset's own hash. Empty when the pack may be used. */
 export function verifyCompiled(doc: any, assetsDir?: string, specs: string[] = SPEC_MINORS): Problem[] {
   const out: Problem[] = [];
-  const errors = validate('compiled-pack.schema.json', doc);
+  // the version first: a pack for a minor this receiver doesn't declare is refused for that, plainly
+  if (doc && typeof doc === 'object' && typeof doc.spec === 'string' && !specs.includes(minor(doc.spec))) return [{ rule: 'integrity', message: `spec ${doc.spec} is not supported (supported: ${specs.join(', ')})` }];
+  const errors = validate(compiledSchemaFor(specs), doc);
   for (const e of errors.slice(0, 10)) out.push({ rule: 'schema', message: `compiled pack: ${e}` });
   if (errors.length) return out;
   if (!specs.includes(minor(doc.spec))) out.push({ rule: 'integrity', message: `spec ${doc.spec} is not supported (supported: ${specs.join(', ')})` });
@@ -40,10 +46,22 @@ export function verifyCompiled(doc: any, assetsDir?: string, specs: string[] = S
     const rel = String(asset.path);
     if (rel.split('/').includes('..') || path.isAbsolute(rel)) { out.push({ rule: 'integrity', message: `${where}: ${rel} leaves the pack` }); continue; }
     const f = path.join(assetsDir, ...rel.split('/'));
-    if (!fs.existsSync(f)) { out.push({ rule: 'integrity', message: `${where}: ${rel} is missing` }); continue; }
+    const st = fs.existsSync(f) ? fs.lstatSync(f) : null;
+    if (!st || !st.isFile()) { out.push({ rule: 'integrity', message: `${where}: ${rel} is missing` }); continue; }
+    // the size first, so an oversized or wrong file is refused before it is read
+    if (st.size > policy.receiver.maxAssetBytes) { out.push({ rule: 'integrity', message: `${where}: ${rel} is ${st.size} bytes, over the ${policy.receiver.maxAssetBytes}-byte limit` }); continue; }
+    if (st.size !== asset.bytes) { out.push({ rule: 'integrity', message: `${where}: ${rel} is ${st.size} bytes, not the ${asset.bytes} its entry says` }); continue; }
     if (sha256(fs.readFileSync(f)) !== asset.hash) out.push({ rule: 'integrity', message: `${where}: ${rel} does not match its hash` });
   }
   return out;
+}
+
+/** R2 from the file's bytes: strict JSON (UTF-8, no duplicate names, no lone surrogates), then verifyCompiled. */
+export function verifyCompiledBytes(buf: Uint8Array, assetsDir?: string, specs: string[] = SPEC_MINORS): { doc: any; problems: Problem[] } {
+  if (buf.length > policy.receiver.maxCompiledBytes) return { doc: null, problems: [{ rule: 'schema', message: `compiled pack: ${buf.length} bytes, over the ${policy.receiver.maxCompiledBytes}-byte limit` }] };
+  const r = strictJsonBytes(buf);
+  if (!r.ok) return { doc: null, problems: [{ rule: 'schema', message: `compiled pack: ${r.problem}` }] };
+  return { doc: r.value, problems: verifyCompiled(r.value, assetsDir, specs) };
 }
 
 const GROUP_FAMILY: Record<string, string> = { surfaces: 'color', text: 'color', accent: 'color', 'lines-focus-states': 'color', status: 'color', shape: 'shape', type: 'typography', elevation: 'elevation', motion: 'motion-basics' };
@@ -55,8 +73,12 @@ export interface FitOptions { profile?: any; trust: Trust; assetsDir?: string; s
 export interface FitFinding { rule: string; severity: 'error' | 'warning'; message: string; path?: string; fix?: string }
 
 /** How a receiver reads a platform setting (vocabulary `platformSettings`): yes, conditional, no or unchecked. */
+/** A receiver: its declaration, or just its id (then it reads no platform setting). */
+export type ReceiverLike = string | { id: string; platformSettings?: Record<string, string> };
+const decl = (r: ReceiverLike) => (typeof r === 'string' ? { id: r } as { id: string; platformSettings?: Record<string, string> } : r);
+
 export function platformReads(setting: string, receiver: string, declared?: Record<string, string>): string {
-  if (declared && !(setting in declared)) return 'no'; // this receiver build doesn't read it, whatever the platform allows
+  if (!declared || !(setting in declared)) return 'no'; // only what this receiver build declares it reads (review of #7)
   return PLATFORM_SETTINGS.find((s) => s.id === setting)?.receivers?.[receiver]?.reads ?? 'no';
 }
 
@@ -64,7 +86,8 @@ export function platformReads(setting: string, receiver: string, declared?: Reco
  * The contexts the app can select for each of the pack's modifiers, through this profile on this receiver.
  * The pack's default is always selectable: the receiver writes an unconditional default block (R4.1).
  */
-export function selectableContexts(doc: any, profile: any, receiver: string, declared?: Record<string, string>): Record<string, string[]> {
+export function selectableContexts(doc: any, profile: any, receiverLike: ReceiverLike): Record<string, string[]> {
+  const { id: receiver, platformSettings: declared } = decl(receiverLike);
   const out: Record<string, string[]> = {};
   for (const [m, def] of Object.entries<any>(doc.modifiers ?? {})) {
     const all: string[] = def.contexts, c = profile?.contexts?.[m];
@@ -96,7 +119,7 @@ const keyOf = (doc: any, ctx: Record<string, string>) => {
  * the pack defines, the named context if the app can select it, else the pack's default (R4.1's fallback);
  * a modifier the pack doesn't define changes nothing; an app fixed at another context is never there.
  */
-export function variantsWhen(doc: any, profile: any, receiver: string, when: Record<string, string> = {}): string[] {
+export function variantsWhen(doc: any, profile: any, receiver: ReceiverLike, when: Record<string, string> = {}): string[] {
   const sel = selectableContexts(doc, profile, receiver);
   for (const [m, c] of Object.entries(when)) {
     const fixed = profile?.contexts?.[m];
@@ -109,13 +132,14 @@ export function variantsWhen(doc: any, profile: any, receiver: string, when: Rec
 }
 
 /** Rule `contrast-app`: each fixed pair the profile declares, in every variant the app can show then (G15). */
-export function fixedPairFindings(doc: any, receiver: string, profile: any, state: State = 'draft'): FitFinding[] {
+export function fixedPairFindings(doc: any, receiverLike: ReceiverLike, profile: any, state: State = 'draft'): FitFinding[] {
+  const receiver = decl(receiverLike).id;
   const out: FitFinding[] = [];
   const rule = ruleById('contrast-app');
   const hex = (h: string): Color => ({ colorSpace: 'srgb', components: [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as [number, number, number] });
   (profile?.fixedPairs ?? []).forEach((pair: any, i: number) => {
     const min = pair.min ?? 4.5, fixed = hex(pair.against);
-    for (const key of variantsWhen(doc, profile, receiver, pair.when)) {
+    for (const key of variantsWhen(doc, profile, receiverLike, pair.when)) {
       const tokens = { ...doc.variants[key], ...(doc.overlays?.[receiver]?.[key] ?? {}) };
       const tok = tokens[pair.role];
       if (tok?.type !== 'color') continue;
@@ -193,14 +217,16 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
         whys.push(`${app} takes one part of ${r.id}, a list of ${v.length} shadow layers`);
       }
       if (g === 'type' && receiver.systemFonts === false) { // G16: a named system font this receiver can't load
-        const shipped = new Set((doc.fonts ?? []).map((f: any) => f.family));
-        const named = [...new Set(['font.body', 'font.display'].map((id) => [base[id]?.value].flat()[0]).filter((f): f is string => typeof f === 'string' && !GENERIC_FAMILIES.has(f) && !shipped.has(f)))];
-        if (named.length) { hows.push(`${app}'s own font for ${named.join(', ')}`); whys.push(`the ${rid} receiver can't load system fonts by name, and the pack doesn't ship ${named.join(', ')}`); }
+        const shipped = new Set<string>((doc.fonts ?? []).map((f: any) => f.family));
+        const lists = Object.keys(doc.variants ?? {}).flatMap((k) => fontListsIn(Object.entries<any>({ ...doc.variants[k], ...(doc.overlays?.[rid]?.[k] ?? {}) })));
+        const swaps = new Map<string, string>();
+        for (const [, list] of lists) if (!shipped.has(list[0]) && !isGeneric(list[0])) swaps.set(list[0], faceFor(list, shipped) ?? `${app}'s own font`);
+        if (swaps.size) { hows.push([...swaps].map(([f, to]) => `${to} for ${f}`).join(', ')); whys.push(`the ${rid} receiver can't load system fonts by name, and the pack doesn't ship ${[...swaps.keys()].join(', ')}`); }
       }
       return hows.length ? { kind: 'role-group', id: g, status: 'adapted', how: hows.join('; '), why: whys.join('; '), family: GROUP_FAMILY[g] } : null;
     });
     // contexts: how the app picks each of the pack's modifiers (G4, G5)
-    const selectable = profile ? selectableContexts(doc, profile, rid, receiver.platformSettings) : {};
+    const selectable = profile ? selectableContexts(doc, profile, receiver) : {};
     if (profile) for (const [m, def] of Object.entries<any>(doc.modifiers ?? {})) {
       const c = profile.contexts?.[m], sel = selectable[m];
       const never = def.contexts.filter((x: string) => !sel.includes(x));
@@ -222,15 +248,18 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
     for (const a of apps) if (a === app) items.push({ kind: 'app-namespace', id: `app.${a}`, status: 'applied' });
     // slots and sounds
     for (const k of Object.keys(doc.slots ?? {})) push('slot', k, SLOT_FAMILY(k), () => (profile && !(profile.slots ?? []).includes(k) ? { kind: 'slot', id: k, status: 'declined', why: `${app} has no ${k} slot`, family: SLOT_FAMILY(k) } : null));
-    // slots the app has that the pack leaves empty (G13): neutral art in the pack's colours, or the app's own art
+    // slots the app uses that the pack leaves empty (G13). What the app covers well is information (`applied`
+    // with `how`), so a pack can still be clean; only the app's own brand art in a pack's colours is `adapted`.
     if (profile) for (const k of profile.slots ?? []) {
       const v = vocabulary.slots.find((x: any) => x.id === k);
-      if (!v || !['image', 'image-list'].includes(v.kind) || k in (doc.slots ?? {}) || k === 'brand.logo' || k === 'brand.mark') continue;
+      if (!v || !['image', 'image-list'].includes(v.kind) || k in (doc.slots ?? {})) continue;
+      const fam = SLOT_FAMILY(k);
       let fb = v.fallback; while (fb && !(fb in (doc.slots ?? {}))) fb = vocabulary.slots.find((x: any) => x.id === fb)?.fallback;
-      if (fb) { items.push({ kind: 'slot', id: k, status: 'adapted', how: `the pack's ${fb}`, why: `the pack has no ${k}`, family: SLOT_FAMILY(k) }); continue; }
-      items.push((profile.neutralArt ?? []).includes(k)
-        ? { kind: 'slot', id: k, status: 'adapted', how: 'neutral art in the pack\'s colours', why: `the pack has no ${k}`, family: SLOT_FAMILY(k) }
-        : { kind: 'slot', id: k, status: 'adapted', how: `${app}'s own art`, why: `the pack has no ${k}, and ${app} has no neutral art for it`, family: SLOT_FAMILY(k) });
+      if (fb) items.push({ kind: 'slot', id: k, status: 'applied', how: `the pack's ${fb}`, family: fam });
+      else if (k === 'brand.logo' || k === 'brand.mark') items.push({ kind: 'slot', id: k, status: 'applied', how: `${app}'s own logo`, family: fam });
+      else if (k === 'background.app') items.push({ kind: 'slot', id: k, status: 'applied', how: (profile.neutralArt ?? []).includes(k) ? "color.background, then neutral art in the pack's colours" : 'color.background', family: fam });
+      else if ((profile.neutralArt ?? []).includes(k)) items.push({ kind: 'slot', id: k, status: 'applied', how: "neutral art in the pack's colours", family: fam });
+      else items.push({ kind: 'slot', id: k, status: 'adapted', how: `${app}'s own art`, why: `the pack has no ${k}, and ${app} has no neutral art for it`, family: fam });
     }
     for (const k of Object.keys(doc.sounds ?? {})) push('sound', k, 'sounds', () => (profile && !(profile.soundEvents ?? []).includes(k) ? { kind: 'sound', id: k, status: 'declined', why: `${app} plays no ${k} sound`, family: 'sounds' } : null));
     for (const f of doc.fonts ?? []) push('font', f.family, 'fonts', () => (f.files?.[rid] ? null : { kind: 'font', id: f.family, status: 'adapted', how: 'the next family in the fontFamily list', why: `no ${rid} file for this font`, family: 'fonts' }));
@@ -290,7 +319,7 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
     }
   }
 
-  const findings = !problems.length && profile ? fixedPairFindings(doc, rid, profile, opts.state ?? 'draft') : [];
+  const findings = !problems.length && profile ? fixedPairFindings(doc, receiver, profile, opts.state ?? 'draft') : [];
   const count = (s: Status) => items.filter((i) => i.status === s).length;
   const outcome = problems.length ? 'refused' : count('adapted') + count('declined') + findings.length ? 'needs-review' : 'clean';
   const severityOf = (rule: string) => policy.checker.rules.find((r: any) => r.id === rule)?.severity?.published ?? 'error';

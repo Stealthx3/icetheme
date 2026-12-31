@@ -141,3 +141,29 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
   - §5's Qt rows use `QStyleHints::accessibility()`, drop the Linux claim Qt doesn't document, and add reduced motion: Qt 6.12 `motionPreference`, the web's `prefers-reduced-motion`, and Qt WebEngine undocumented.
 
   — _by claude_, on the coordinating session's review; veto open
+- **2026-12-31** · decision · Review of #7 (spec 0.2 part 2). The coordinating session's rulings, written into the receiver standard as MUST rules; owner's veto open:
+  - **Host and page:** a page refuses by default and takes only host-verified bytes, never a refetch; the host does R2 steps 1–3 against the receiver's own `spec` list.
+  - **Refuse, don't escape:** a pattern-breaking string refuses the whole pack.
+  - **Order:** base, variants, user overrides, pins; the app's kept values are never written.
+  - **Pins** fix only the modifiers they name.
+  - **An empty `background.app`** falls to `color.background`, then neutral art, never brand art.
+  - **Fonts** end at the next shipped family, then the generic one, then the app's font.
+  - **Live changes:** contrast and reduced-motion changes are followed while running, with no new report.
+  - **Assets:** every asset is hashed at load, a mismatch refuses, and an undecodable asset is declined and reported.
+  - **Refusal:** the last good pack is kept across restarts, and the user is told which pack and why.
+  - **G12:** the migration runs once, with a stored marker.
+  - **Schemas and stamps:** one compiled-pack schema per declared minor (`spec/schema/frozen/` keeps 0.1's), and a compiled pack is stamped with the lowest minor it needs.
+  - **Platform settings:** only settings in the vocabulary may be read.
+  - **Security:** pack text is plain text (QML `Text.PlainText`); pack fonts are namespaced; the policy gains `receiver` limits (a 4 MiB document, 16 MiB assets checked against `bytes`, 16 Mpx and 8192 px for decoded images).
+  - **Wording:** browser claims cite MDN's tables, and an absence in one source is "not documented there".
+
+  The blocking fixes, by claude:
+  - **The block plan** covers every selectable context: `fixed` contexts form the base, and the receiver sets `data-ice-<modifier>="<context>"` for contexts with no page condition (pack preference pages, reduced motion, script-read settings).
+  - **Assets:** paths are relative and inside the pack only, and sizes are compared with `bytes` and the limit before hashing.
+  - **R2 step 1** gets its bar from #5's schema half (strict JSON, typed token values, `verifyCompiledBytes`), brought into this PR.
+  - **Platform settings:** a declaration without `platformSettings` reads nothing, and the declaration is threaded through every fit computation.
+  - **Slots:** empty slots the app covers are `applied` with `how`.
+  - **font-files** reads every variant and `type.*`, with case-insensitive generic names.
+  - **Fonts:** `fonts[].licenseFile` (exchange row 2, proposed by the theme thread) is carried as compiled `fonts[].licenseFile`, beside the licence id as `fonts[].license`.
+
+  — _why:_ the coordinating session's review of #7, 31 Dec

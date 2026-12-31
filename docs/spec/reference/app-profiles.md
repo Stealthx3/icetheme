@@ -74,16 +74,14 @@ A modifier left out is picked on a pack preferences page when the app has one. O
 
 **What the web receiver writes:**
 
-1. **An unconditional default block**, always, for the pack's `default` variant. In it, each `{name}` placeholder expands to every value the profile lists for that modifier. So a pack with no `scheme` still covers `.v-theme--dark` and `.v-theme--light`, and a pack never disappears under a context it doesn't define (`prefers-contrast: less`, or light mode for a dark-only pack).
-2. **One block per variant whose contexts the app can select**, overriding the default. That way the app's own switch picks Glacier's matching variant with no script.
+1. **The base block**, unconditional, always: the pack's `default` variant with every `fixed` context applied. In it, each `{name}` placeholder expands to the fixed context, or else to every value the profile lists for that modifier. So a pack with no `scheme` still covers `.v-theme--dark` and `.v-theme--light`; a pack never disappears under a context it doesn't define (`prefers-contrast: less`, or light mode for a dark-only pack); and an app fixed at light is drawn light.
+2. **One block per variant the app can select**, overriding the base. That way the app's own switch picks Glacier's matching variant with no script. A context the profile gives no page condition (a preset picked on a pack preferences page, reduced motion under R6, a platform setting the receiver reads in script) is selected by `[data-ice-<modifier>="<context>"]`, an attribute the receiver itself sets on the root element.
+3. **The user's overrides.**
+4. **The pins.**
 
-**Write order and specificity.** The web receiver writes:
+**Write order and specificity.** The base block comes first. The variant blocks follow, from fewer contexts that differ from the base to more, with ties in the pack's modifier order (`scheme=light`, then `preset=high-contrast`, then `scheme=light,preset=high-contrast`). Then come the user's overrides, then the pins.
 
-1. the default block;
-2. the variant blocks, from fewer non-default contexts to more, with ties in the pack's modifier order (`scheme=light`, then `preset=high-contrast`, then `scheme=light,preset=high-contrast`);
-3. the pins.
-
-Every variant block's selectors have at least the specificity of the default block's selector from the same scope, because conditions only add to a template. So when two blocks match with equal specificity, the one written later wins. `blockPlan()` in `src/webplan.ts` computes the plan, and `test/webplan.test.ts` checks the order and the specificity on packs with and without a scheme.
+Every block's selectors have at least the specificity of the base block's selector from the same scope, because conditions only add to a template. So when two blocks match with equal specificity, the one written later wins. `blockPlan()` in `src/webplan.ts` computes the plan, and `test/webplan.test.ts` checks the order and the specificity on packs with and without a scheme.
 
 On the web every `app` or `platform` context needs `values`. A pack context with no entry in `values` is never selected, and the fit report says `adapted` and names it. Every scope must tell apart the values of every modifier selected on the page, through `&`, a `{name}` placeholder or `media`, so that no two variants land on one selector. QML and Compose apps give the receiver the active contexts instead, so they need no `values`.
 
@@ -92,9 +90,9 @@ On the web every `app` or `platform` context needs `values`. A pack context with
 1. **The app's kept values** (`keepAppValues`): the receiver doesn't write those targets while the pack doesn't vary their modifier.
 2. **Pins.**
 3. **The active contexts' blocks.**
-4. **The default block.**
+4. **The base block.**
 
-**Pins** are written last, under their selector, for each of the default block's roots. A pin sets values on the pinned element itself. If the app's own stylesheet sets the same variables on that element with higher specificity (a scoped style on its sign-in page, say), the app's value wins there; profile authors check that. **Pins** keep a screen on fixed contexts. On QML and Compose the app applies the pin to its `screen`. On the web a pin needs a `selector`, since a screen id is nothing a page can select. IceRom's sign-in screen is always dark, so its pin is `{"screen": "login", "selector": ".r-v2-auth", "contexts": {"scheme": "dark"}}`. `targets` narrows a pin to some of the targets the profile writes.
+**Pins** are written last, under their selector. A pin fixes only the modifiers it names, and the others follow the active contexts: so high contrast still reaches IceRom's always-dark sign-in screen. A pin sets values on the pinned element itself. If the app's own stylesheet sets the same variables on that element with higher specificity (a scoped style on its sign-in page, say), the app's value wins there; profile authors check that. **Pins** keep a screen on fixed contexts. On QML and Compose the app applies the pin to its `screen`. On the web a pin needs a `selector`, since a screen id is nothing a page can select. IceRom's sign-in screen is always dark, so its pin is `{"screen": "login", "selector": ".r-v2-auth", "contexts": {"scheme": "dark"}}`. `targets` narrows a pin to some of the targets the profile writes.
 
 ## Fixed pairs
 

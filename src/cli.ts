@@ -7,7 +7,7 @@ import { openSource } from './archive.ts';
 import { loadModel } from './model.ts';
 import { check, type CheckFinding } from './check/index.ts';
 import { compile } from './compile.ts';
-import { fitReport, verifyCompiled } from './fit.ts';
+import { fitReport, verifyCompiledBytes } from './fit.ts';
 import { validateProfile, profileCheck, readCatalog } from './profile.ts';
 import { drawPreview } from './preview.ts';
 import { generateTypes } from './typegen.ts';
@@ -134,7 +134,7 @@ export function main(argv: string[]): number {
       }
       case 'verify': {
         need(1);
-        const problems = verifyCompiled(JSON.parse(fs.readFileSync(args[0], 'utf8')), path.dirname(args[0]));
+        const { problems } = verifyCompiledBytes(fs.readFileSync(args[0]), path.dirname(args[0]));
         for (const p of problems) console.log(`error   ${p.rule.padEnd(14)} ${p.message}`);
         console.log(problems.length ? `${problems.length} problem(s)` : 'compiled pack verified');
         return problems.length ? 1 : 0;

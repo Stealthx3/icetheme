@@ -85,6 +85,8 @@
         "type": "object", "required": ["family", "files"],
         "properties": {
           "family": { "type": "string" }, "weight": { "type": ["integer", "string"] }, "style": { "type": "string" },
+          "license": { "type": "string", "description": "Spec 0.2: the font's licence id, as the manifest gives it" },
+          "licenseFile": { "$ref": "#/$defs/asset", "description": "Spec 0.2: the font's licence text (plain text); receivers show it with the pack's details" },
           "files": { "type": "object", "propertyNames": { "enum": ["web", "qml", "compose"] }, "additionalProperties": { "$ref": "#/$defs/asset" }, "description": "The font converted for each receiver" }
         },
         "additionalProperties": false
@@ -130,7 +132,8 @@
     "sha256": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
     "asset": {
       "type": "object", "required": ["path", "hash", "bytes"],
-      "properties": { "path": { "type": "string" }, "hash": { "$ref": "#/$defs/sha256" }, "bytes": { "type": "integer", "minimum": 0 }, "media": { "type": "string" } },
+      "description": "A file of the compiled pack, read only from beside `compiled.json`. Spec 0.2: the path is relative with no scheme, no leading slash and no segment starting with `.` (so no `..`), and `bytes` must equal the file's size before its hash is checked",
+      "properties": { "path": { "type": "string", "maxLength": 200, "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$" }, "hash": { "$ref": "#/$defs/sha256" }, "bytes": { "type": "integer", "minimum": 0 }, "media": { "type": "string" } },
       "additionalProperties": false
     },
     "tokenMap": {
@@ -141,10 +144,41 @@
     },
     "resolved": {
       "type": "object", "required": ["type", "value"],
+      "description": "A resolved token: no references left, and (spec 0.2) a value of the shape its type has. Units include the overlays' dp, sp and px",
       "properties": {
         "type": { "$ref": "tokens.schema.json#/$defs/typeName" },
         "value": true
       },
+      "allOf": [
+        { "if": { "properties": { "type": { "const": "color" } } }, "then": { "properties": { "value": { "$ref": "tokens.schema.json#/$defs/color" } } } },
+        { "if": { "properties": { "type": { "const": "dimension" } } }, "then": { "properties": { "value": { "$ref": "#/$defs/rDimension" } } } },
+        { "if": { "properties": { "type": { "const": "duration" } } }, "then": { "properties": { "value": { "$ref": "tokens.schema.json#/$defs/duration" } } } },
+        { "if": { "properties": { "type": { "const": "cubicBezier" } } }, "then": { "properties": { "value": { "$ref": "tokens.schema.json#/$defs/cubicBezier" } } } },
+        { "if": { "properties": { "type": { "const": "number" } } }, "then": { "properties": { "value": { "type": "number" } } } },
+        { "if": { "properties": { "type": { "const": "fontFamily" } } }, "then": { "properties": { "value": { "$ref": "#/$defs/rFontFamily" } } } },
+        { "if": { "properties": { "type": { "const": "fontWeight" } } }, "then": { "properties": { "value": { "$ref": "#/$defs/rFontWeight" } } } },
+        { "if": { "properties": { "type": { "const": "shadow" } } }, "then": { "properties": { "value": { "anyOf": [{ "$ref": "#/$defs/rShadowLayer" }, { "type": "array", "items": { "$ref": "#/$defs/rShadowLayer" } }] } } } },
+        { "if": { "properties": { "type": { "const": "transition" } } }, "then": { "properties": { "value": { "$ref": "#/$defs/rTransition" } } } },
+        { "if": { "properties": { "type": { "const": "typography" } } }, "then": { "properties": { "value": { "$ref": "#/$defs/rTypography" } } } }
+      ],
+      "additionalProperties": false
+    },
+    "rDimension": { "type": "object", "required": ["value", "unit"], "properties": { "value": { "type": "number" }, "unit": { "enum": ["px", "rem", "dp", "sp"] } }, "additionalProperties": false },
+    "rFontFamily": { "anyOf": [{ "type": "string", "minLength": 1, "not": { "pattern": "^\\{.*\\}$" } }, { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }] },
+    "rFontWeight": { "anyOf": [{ "type": "number", "minimum": 1, "maximum": 1000 }, { "enum": ["thin", "hairline", "extra-light", "ultra-light", "light", "normal", "regular", "book", "medium", "semi-bold", "demi-bold", "bold", "extra-bold", "ultra-bold", "black", "heavy", "extra-black", "ultra-black"] }] },
+    "rShadowLayer": {
+      "type": "object", "required": ["color", "offsetX", "offsetY", "blur", "spread"],
+      "properties": { "color": { "$ref": "tokens.schema.json#/$defs/color" }, "offsetX": { "$ref": "#/$defs/rDimension" }, "offsetY": { "$ref": "#/$defs/rDimension" }, "blur": { "$ref": "#/$defs/rDimension" }, "spread": { "$ref": "#/$defs/rDimension" }, "inset": { "type": "boolean" } },
+      "additionalProperties": false
+    },
+    "rTransition": {
+      "type": "object", "required": ["duration", "delay", "timingFunction"],
+      "properties": { "duration": { "$ref": "tokens.schema.json#/$defs/duration" }, "delay": { "$ref": "tokens.schema.json#/$defs/duration" }, "timingFunction": { "$ref": "tokens.schema.json#/$defs/cubicBezier" } },
+      "additionalProperties": false
+    },
+    "rTypography": {
+      "type": "object", "required": ["fontFamily", "fontSize", "fontWeight"],
+      "properties": { "fontFamily": { "$ref": "#/$defs/rFontFamily" }, "fontSize": { "$ref": "#/$defs/rDimension" }, "fontWeight": { "$ref": "#/$defs/rFontWeight" }, "letterSpacing": { "$ref": "#/$defs/rDimension" }, "lineHeight": { "type": "number", "exclusiveMinimum": 0 } },
       "additionalProperties": false
     }
   }

@@ -20,6 +20,7 @@ Each level allows everything the levels before it allow. The policy and the regi
 
 | Section | Holds |
 | --- | --- |
+| `receiver` | 0.2: limits for loading a compiled pack. The document is ≤4 MiB. Each asset is ≤16 MiB, and its size must equal its `bytes` before it is hashed. A decoded image is ≤16 Mpx and ≤8192 px on a side |
 | `archive` | `.icetheme` (zip); ≤20 MiB packed, ≤60 MiB unpacked, compression ratio ≤20, ≤500 files, paths ≤200 characters matching `^[a-z0-9][a-z0-9._/-]*$`; no absolute paths, `..`, symlinks, hidden files or case-only duplicates; allowed extensions; per-kind file size caps |
 | `ids` | Pack and token id patterns; reverse-domain ids allowed |
 | `css` | `strict` and `extended` sanitizer rules ([extensions](extensions.md)) |

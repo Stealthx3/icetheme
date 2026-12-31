@@ -25,6 +25,7 @@ const ajv = new Ajv2020({ strict: true, allErrors: true, allowUnionTypes: true, 
 addFormats(ajv);
 const schemaDir = path.join(ROOT, 'spec/schema');
 for (const f of fs.readdirSync(schemaDir).filter((f) => f.endsWith('.json'))) ajv.addSchema(readJson(path.join(schemaDir, f)));
+for (const f of fs.readdirSync(path.join(schemaDir, 'frozen')).filter((f) => f.endsWith('.json'))) ajv.addSchema(readJson(path.join(schemaDir, 'frozen', f)));
 const validator = (name) => ajv.getSchema(BASE + name);
 console.log('schemas');
 for (const f of fs.readdirSync(schemaDir).filter((f) => f.endsWith('.json'))) {

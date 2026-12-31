@@ -7,6 +7,7 @@
   "properties": {
     "$schema": { "type": "string" }, "policy": { "type": "string" }, "spec": { "type": "string" }, "description": { "type": "string" },
     "trustLevels": { "type": "object", "required": ["untrusted", "trusted", "built-in"], "additionalProperties": false, "patternProperties": { ".*": { "type": "object", "required": ["meaning", "capabilities", "css"], "properties": { "meaning": { "type": "string" }, "capabilities": { "type": "array", "items": { "type": "string" } }, "css": { "enum": ["strict", "extended"] } }, "additionalProperties": false } } },
+    "receiver": { "type": "object", "required": ["maxCompiledBytes", "maxAssetBytes", "maxImagePixels", "maxImageSide"], "description": "Spec 0.2: limits for loading a compiled pack: the document, each asset (its `bytes` compared with the file before hashing) and each decoded image" },
     "archive": { "type": "object", "required": ["maxBytes", "maxUncompressedBytes", "maxCompressionRatio", "maxFiles", "pathPattern", "allowedExtensions"] },
     "ids": { "type": "object" },
     "css": { "type": "object", "required": ["strict", "extended"] },

@@ -293,6 +293,6 @@ test('review 2, nits: shared media can\'t tell contexts apart; placeholders need
 
 test('review 2, nit: a platform setting selects only the contexts it stands for', () => {
   const oled = changed(glacier, (d) => { d.modifiers.preset.contexts.push('oled'); d.variants['preset=oled'] = d.variants['preset=high-contrast']; });
-  const sel = selectableContexts(oled, minimalProfile({ contexts: { preset: { source: 'platform', platform: 'contrast' } } }), 'compose');
+  const sel = selectableContexts(oled, minimalProfile({ contexts: { preset: { source: 'platform', platform: 'contrast' } } }), compose);
   assert.deepEqual(sel.preset.sort(), ['default', 'high-contrast']);
 });

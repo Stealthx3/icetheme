@@ -379,19 +379,36 @@ export type { Resolved };
 
 /** CSS generic families: always available, so a pack may name one first without shipping a file. */
 export const GENERIC_FAMILIES = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui', 'ui-serif', 'ui-sans-serif', 'ui-monospace', 'ui-rounded', 'math', 'emoji', 'fangsong']);
+/** CSS generic family names are matched without regard to case. */
+export const isGeneric = (f: string) => GENERIC_FAMILIES.has(f.toLowerCase());
+
+/** Every font-family list a set of resolved tokens names: `fontFamily` tokens and each `typography`'s family. */
+export function fontListsIn(tokens: Iterable<[string, { type: string; value: any } | undefined]>): [string, string[]][] {
+  const out: [string, string[]][] = [];
+  for (const [p, r] of tokens) {
+    const fam = r?.type === 'fontFamily' ? r.value : r?.type === 'typography' ? r.value?.fontFamily : undefined;
+    const list = [fam].flat().filter((x: unknown): x is string => typeof x === 'string');
+    if (list.length) out.push([p, list]);
+  }
+  return out;
+}
+
+/** The face a font list ends at (review of #7): the first family the pack ships, then the first generic family, then null (the app's own font). */
+export function faceFor(list: string[], shipped: Set<string>, systemFonts = false): string | null {
+  return list.find((f) => shipped.has(f)) ?? (systemFonts ? list[0] : list.find((f) => isGeneric(f))) ?? null;
+}
 
 /** Rule `font-files` (spike gap G16): a family named first is generic or shipped in the pack. */
 function checkFontFiles(model: PackModel, add: Add) {
-  const shipped = new Set((Array.isArray(model.manifest?.fonts) ? model.manifest.fonts : []).map((f: any) => f?.family).filter((x: unknown) => typeof x === 'string'));
-  const v = model.variants[0];
-  if (!v) return;
+  const shipped = new Set<string>((Array.isArray(model.manifest?.fonts) ? model.manifest.fonts : []).map((f: any) => f?.family).filter((x: unknown): x is string => typeof x === "string"));
   const seen = new Set<string>();
-  for (const p of v.resolution.defs.keys()) {
-    const r = v.resolution.get(p);
-    const fam = r?.type === 'fontFamily' ? r.value : r?.type === 'typography' ? (r.value as any)?.fontFamily : undefined;
-    const first = Array.isArray(fam) ? fam[0] : fam;
-    if (typeof first !== 'string' || GENERIC_FAMILIES.has(first) || shipped.has(first) || seen.has(first)) continue;
-    seen.add(first);
-    add('font-files', `${p} names "${first}" first, but the pack doesn't ship it; where it isn't installed, or on a receiver that can't load system fonts by name, the app's own font is used`, 'tokens');
+  for (const v of model.variants) { // every variant, and every typography token's family as well as fontFamily tokens
+    for (const [p, list] of fontListsIn([...v.resolution.defs.keys()].map((k) => [k, v.resolution.get(k)] as [string, any]))) {
+      const first = list[0];
+      if (isGeneric(first) || shipped.has(first) || seen.has(first)) continue;
+      seen.add(first);
+      const face = faceFor(list, shipped);
+      add('font-files', `${p}${v.key === 'default' ? '' : ` (variant ${v.key})`} names "${first}" first, but the pack doesn't ship it; where it isn't installed, or on a receiver that can't load system fonts by name, ${face ? `"${face}"` : "the app's own font"} is used`, 'tokens');
+    }
   }
 }

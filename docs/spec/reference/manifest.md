@@ -23,7 +23,7 @@ The manifest says who made a pack, what it targets, and where its other layers a
 | `imports` | no | ≤8 `{id, version?}` | Motion libraries, referenced as `{<pack id>.<animation>}` ([motion](motion.md)) |
 | `tokens` | no | token-file paths | Merged in order when the pack has no resolver; default `tokens/base.tokens.json` |
 | `resolver` | no | path `*.resolver.json` | The pack's contexts ([contexts](contexts.md)) |
-| `slots`, `sounds`, `haptics`, `fonts` | no | | See [slots and sounds](slots-and-sounds.md) |
+| `slots`, `sounds`, `haptics`, `fonts` | no | | See [slots and sounds](slots-and-sounds.md). 0.2: a font may name `licenseFile`, its licence text (a `.txt` file under `assets/`), which the compiled pack carries and hashes |
 | `options`, `layout`, `preferences` | no | | See [options and layout presets](options-and-layout.md) |
 | `actions` | no | path `*.actions.json` | See [scripted actions](scripted-actions.md) |
 | `extensions` | no | `{web, qml, compose, shaders}` | See [extensions](extensions.md) |

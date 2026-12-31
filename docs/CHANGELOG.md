@@ -47,6 +47,16 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
   - **Profiles:** `neutralArt`, and fit-report slot items for empty art slots.
   - **Rule `font-files`.**
   - **Versions:** the compiler writes spec `0.2.0-draft` and reads packs written for 0.1 or 0.2.
+  - **The review of #7 (blockers fixed; the coordinating session's rulings as MUST rules):**
+    - the block plan covers every selectable context: a fixed context becomes the base, the receiver sets `data-ice-<modifier>` for contexts with no page condition, the user's overrides come before pins, and pins fix only the modifiers they name;
+    - compiled asset paths must be relative and inside the pack, sizes are checked against `bytes`, and the policy gains `receiver` limits;
+    - strict JSON and typed token values come from #5;
+    - a declaration that omits `platformSettings` reads nothing;
+    - empty slots the app covers are information, so packs can be clean;
+    - font-files reads every variant and `type.*`, and generic names ignore case;
+    - fonts gain `licenseFile`, carried as `fonts[].license` and `fonts[].licenseFile` (exchange row 2);
+    - compiled packs are stamped with the lowest minor they need, with 0.1's schema kept frozen;
+    - the receiver standard adds host-verified bytes only, refuse-don't-escape, live setting changes, every asset hashed, the last good pack kept across restarts, plain text from packs, namespaced pack fonts and the G12 marker.
   - **After #3's second review:** R4 gives the full web write order and specificity rule; §5 corrects the Qt accessor and adds reduced motion.
   - **Adapted to the rulings on #3:** declarations claim only platform settings the vocabulary backs; R4 states the precedence and the web default block; §5 cites a source page per claim; a 0.1-only receiver refuses a 0.2 pack on purpose.
 - The Phase 3 spike (`spike/`), the Phase 0 baselines and the gap list; GitHub CI.

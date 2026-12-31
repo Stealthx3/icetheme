@@ -5,13 +5,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { directorySource } from '../src/source.ts';
 import { loadModel } from '../src/model.ts';
 import { check } from '../src/check/index.ts';
 import { compile } from '../src/compile.ts';
 import { fitReport, verifyCompiled } from '../src/fit.ts';
 import { validateProfile } from '../src/profile.ts';
-import { SPEC_VERSION, SPEC_MINORS, ROOT } from '../src/spec.ts';
+import { SPEC_VERSION, SPEC_MINORS, ROOT, validate } from '../src/spec.ts';
 import { samples } from './helpers.ts';
 
 const read = (rel: string) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
@@ -42,17 +43,19 @@ test('G16: a receiver without system fonts adapts typography for an unshipped fa
   const type = (doc: any, rec: any) => doc && fitReport(doc, rec, { profile, trust: 'untrusted' }).items.find((i: any) => i.id === 'type');
   const c = type(full, compose);
   assert.equal(c.status, 'adapted');
-  assert.match(c.how, /own font for Inter$/); // the shipped display face is not named
+  assert.match(c.how, /^system-ui for Inter$/); // the next family in the list; the shipped display face is not named
   assert.equal(type(full, { ...compose, systemFonts: true }).status, 'applied');
 });
 
-test('G13: empty art slots get neutral art where the profile lists it, else the app\'s art; the logo is never reported', () => {
+test('G13, review of #7: empty slots the app covers are information; only the app\'s brand art is adapted', () => {
   const p = read('spec/examples/app-profile.icerom.json');
   const slots = Object.fromEntries(fitReport(glacier, web, { profile: p, trust: 'untrusted' }).items.filter((i: any) => i.kind === 'slot').map((i: any) => [i.id, i]));
-  assert.equal(slots['background.signin'].how, "neutral art in the pack's colours");
-  assert.equal(slots['cover.unmatched'].status, 'adapted');
-  assert.equal(slots['brand.logo'], undefined);
-  assert.equal(slots['brand.mark'], undefined);
+  assert.deepEqual([slots['background.signin'].status, slots['background.signin'].how], ['applied', "neutral art in the pack's colours"]);
+  assert.deepEqual([slots['cover.unmatched'].status, slots['cover.unmatched'].how], ['applied', "neutral art in the pack's colours"]);
+  assert.deepEqual([slots['brand.logo'].status, slots['brand.logo'].how], ['applied', "icerom's own logo"]); // the logo always stays
+  assert.equal(slots['brand.mark'].how, "icerom's own logo");
+  const bg = fitReport(glacier, web, { profile: { ...p, slots: [...p.slots, 'background.app'] }, trust: 'untrusted' }).items.find((i: any) => i.id === 'background.app');
+  assert.deepEqual([bg.status, bg.how], ['applied', 'color.background']); // never the app's brand art
   const own = Object.fromEntries(fitReport(glacier, web, { profile: { ...p, neutralArt: [] }, trust: 'untrusted' }).items.filter((i: any) => i.kind === 'slot').map((i: any) => [i.id, i]));
   assert.equal(own['background.signin'].how, "icerom's own art");
   assert.match(own['background.signin'].why, /no neutral art for it/);
@@ -65,22 +68,42 @@ test('G13: neutral art may not cover the logo, and must name slots the app has',
   assert.match(msgs, /neutral art for wallpaper, which is not in slots/);
 });
 
-test('version step: the compiler writes spec 0.2 and still reads packs and compiled packs written for 0.1', () => {
+/** The full sample copied with a licence file for its font: a pack that needs spec 0.2. */
+const licensed = (() => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ice-licensed-'));
+  fs.cpSync(path.join(samples, 'full'), dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'assets/fonts/sample-sans-license.txt'), 'CC0 1.0 Universal: the sample font is dedicated to the public domain.\n');
+  const m = JSON.parse(fs.readFileSync(path.join(dir, 'theme.json'), 'utf8'));
+  m.fonts[0].licenseFile = 'assets/fonts/sample-sans-license.txt';
+  fs.writeFileSync(path.join(dir, 'theme.json'), JSON.stringify(m, null, 2));
+  const r = compile(directorySource(dir), { state: 'draft', trust: 'untrusted', audio: false });
+  assert.ok(r.ok, r.findings.map((f) => f.message).join('\n'));
+  return { dir, compiled: r.compiled as any, files: r.files };
+})();
+
+test('version step: a compiled pack is stamped with the lowest minor it needs', () => {
   assert.equal(SPEC_VERSION, '0.2.0-draft');
   assert.deepEqual(SPEC_MINORS, ['0.1', '0.2']);
-  assert.equal(glacier.spec, '0.2.0-draft'); // Glacier's theme.json still says 0.1.0-draft
-  assert.equal(read('packs/glacier/theme.json').spec, '0.1.0-draft');
-  assert.deepEqual(verifyCompiled(read('spec/examples/compiled.minimal.json')), []); // a 0.1 compiled pack
-  assert.deepEqual(verifyCompiled(glacier), []);
-  assert.ok(verifyCompiled({ ...glacier, spec: '9.0.0' }).some((p) => /not supported/.test(p.message)));
+  const minimal = compiled(path.join(samples, 'minimal'));
+  assert.equal(minimal.spec, '0.1.0-draft'); // nothing 0.2 in it: 0.1 receivers keep loading it
+  assert.equal(licensed.compiled.spec, '0.2.0-draft'); // fonts[].licenseFile is 0.2
+  assert.deepEqual(validate('frozen/compiled-pack.0.1.schema.json', minimal), [], 'a 0.1-stamped pack meets the frozen 0.1 schema');
+  assert.deepEqual(verifyCompiled(read('spec/examples/compiled.minimal.json')), []); // written by the 0.1 compiler
+  assert.ok(verifyCompiled({ ...minimal, spec: '9.0.0' }).some((p) => /not supported/.test(p.message)));
 });
 
-test('version step: a receiver that declares only 0.1 refuses a 0.2 compiled pack on purpose (R2)', () => {
+test('licenseFile: the font\'s licence text is copied and hashed into the compiled pack', () => {
+  const f = licensed.compiled.fonts[0];
+  assert.equal(f.licenseFile.path, 'assets/fonts/sample-sans-license.txt');
+  assert.ok(licensed.files.has('assets/fonts/sample-sans-license.txt'));
+  assert.equal(f.license, 'CC0-1.0');
+});
+
+test('version step: a receiver that declares only 0.1 refuses a 0.2 pack on purpose, and loads a 0.1-stamped one', () => {
   const only01 = { ...web, spec: ['0.1'] };
-  const fit = fitReport(glacier, only01, { trust: 'untrusted' });
+  const fit = fitReport(licensed.compiled, only01, { trust: 'untrusted' });
   assert.equal(fit.outcome, 'refused');
-  assert.deepEqual(fit.refusals.map((r: any) => r.rule), ['integrity']);
-  assert.match(fit.refusals[0].message, /spec 0.2.0-draft is not supported \(supported: 0.1\)/);
-  // and a 0.2 receiver still loads a pack a 0.1 compiler wrote
+  assert.match(fit.refusals.map((r: any) => r.message).join('\n'), /spec 0.2.0-draft is not supported \(supported: 0.1\)/);
+  assert.notEqual(fitReport(compiled(path.join(samples, 'minimal')), only01, { trust: 'untrusted' }).outcome, 'refused');
   assert.notEqual(fitReport(read('spec/examples/compiled.minimal.json'), web, { trust: 'untrusted' }).outcome, 'refused');
 });

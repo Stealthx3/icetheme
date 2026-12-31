@@ -11,7 +11,7 @@ The compiler resolves every reference, fallback, derivation and context in a pac
 | Field | Meaning |
 | --- | --- |
 | `format` | `icetheme-compiled` |
-| `spec` | The spec version of the compiler that wrote it (`0.2.0-draft` now). A 0.2 compiled pack fits 0.1's shape, and 0.2 only adds restrictions (typed token values, restricted modifier names). Even so, a receiver that declares only `"0.1"` refuses a 0.2 pack under R2, on purpose: it can't know what 0.2 added. A 0.2 receiver declares both minors (`"spec": ["0.1", "0.2"]`) and loads packs from either |
+| `spec` | The lowest spec version the pack needs: `0.1.0-draft` unless it uses something new in 0.2 (today only fonts' `license` and `licenseFile`), then `0.2.0-draft`. Recompiling a 0.1 pack therefore keeps 0.1 receivers able to load it. A receiver that declares only an older minor refuses a newer pack under R2, on purpose. A 0.2 receiver declares both minors and checks every pack against the 0.2 schema, the stricter one; `spec/schema/frozen/` keeps 0.1's |
 | `compiler` | `{name, version}` that made it |
 | `pack` | `{id, name, version, author?, license?, extends?}`; `extends` names the parent already merged in |
 | `hash` | `sha256:<64 hex>` (below) |
@@ -19,7 +19,7 @@ The compiler resolves every reference, fallback, derivation and context in a pac
 | `variants` | 1–64 full token maps (every pack token and all 40 roles), keyed `default` or by the contexts that differ from their defaults, `modifier=context,…` in resolution order |
 | `overlays` | Per receiver (`web`, `qml`, `compose`), per variant key: the tokens whose value differs for that receiver |
 | `animations`, `effects` | Flattened motion ([motion](motion.md)) |
-| `slots`, `sounds`, `fonts` | Assets, each `{path, hash, bytes, media?}`; fonts have one file per receiver |
+| `slots`, `sounds`, `fonts` | Assets, each `{path, hash, bytes, media?}`. 0.2: an asset's `path` is relative, inside the pack, with no scheme and no segment starting with `.`, and its file is read only from beside `compiled.json`. Fonts have one file per receiver; from 0.2 also `license` (the licence id) and `licenseFile` (the licence text, an asset) |
 | `haptics` | Sound event → cue name |
 | `options`, `layout`, `preferences` | As the manifest gave them, checked |
 | `actions` | Checked scripted actions; receivers decline them below trusted |
