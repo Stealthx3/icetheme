@@ -244,6 +244,7 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
     - an app's id has the shape of a context's name, also inside other names;
     - a failed apply has its own rule, `apply`: a receiver's own failure must not look like a bad pack;
     - the policy and the package are version 0.2.0. The compiler's version is part of every compiled pack, so every hash changes once. Trust is bound to the hash, but no receiver exists yet that could have stored one.
+  - **`compiler.version` stays in the hash:** outside it, anyone could change it unnoticed, and each receiver would need a second exception. A version of the output instead is a refinement (`docs/REFINEMENTS.md`, 2).
   - **`relative: false` on an alias** isn't added: listing the variable as an ordinary target of the role does the same, so it would be a second way to say one thing (by claude).
 
   — _why:_ a Qt or Kotlin receiver could have read each of these differently, and a frozen spec can't settle them later
