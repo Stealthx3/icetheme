@@ -37,24 +37,29 @@ const isIdentity = (k: string, v: any) => (k === 'translateX' || k === 'translat
 /** Whether an animation moves, scales or turns something, so that it can't stand in under reduced motion (R6). */
 export const moves = (animation: any): boolean => (animation?.keyframes ?? []).some((k: any) => TRANSFORMS.some((p) => p in k && !isIdentity(p, k[p])));
 
+/** The user's motion setting, `low` for the receiver's low-power mode, and `lost` when the caller already knows which effects lack a token. */
+export interface PlayOptions { reduced?: boolean; low?: boolean; lost?: (effect: any) => boolean }
+
 /**
  * What a receiver plays for an effect (R5, R6): the effect itself or the first one down its fallbacks that `draws`
- * accepts, or the animation they end at; null for nothing. An effect whose parameter names a token the pack lacks
- * plays nothing (R4), and ends the walk. With `reduced`, no effect plays, and the animation's own alternative does.
+ * accepts, or the animation they end at; null for nothing. `draws` says whether the receiver may and can draw an
+ * effect: it refuses all of them when the pack's trust, the receiver's capabilities or the user rule effects out.
+ * An effect whose parameter names a token the pack lacks plays nothing and ends the walk, in every mode (R4).
+ * With `reduced` no effect plays, with `low` no heavy one, and an animation they rule out gives way to its own alternative.
  */
-export function standInFor(doc: any, id: string, receiver: string, draws: (use: string) => boolean, reduced = false): { effect: string } | { animation: string } | null {
+export function standInFor(doc: any, id: string, receiver: string, draws: (effect: any) => boolean, { reduced = false, low = false, lost = (e) => lostParameters(doc, e, receiver).length > 0 }: PlayOptions = {}): { effect: string } | { animation: string } | null {
   let at = id;
-  for (let e = own<any>(doc.effects, at); e; e = own<any>(doc.effects, at)) {
-    if (lostParameters(doc, e, receiver).length) return null;
-    if (!reduced && draws(e.use)) return { effect: at };
+  for (let e = own<any>(doc.effects, at); e && at !== 'none'; e = own<any>(doc.effects, at)) {
+    if (lost(e)) return null;
+    if (!reduced && !(low && e.cost === 'heavy') && draws(e)) return { effect: at };
     at = e.fallback;
   }
-  const a = own<any>(doc.animations, at), plays = a && reduced ? a.reduced : at;
+  const a = at === 'none' ? undefined : own<any>(doc.animations, at), plays = a && (reduced || (low && a.cost === 'heavy')) ? a.reduced : at;
   return a && plays !== 'none' ? { animation: plays } : null;
 }
 /** The tokens an effect's parameters name that some variant lacks for this receiver (R4). */
 export const lostParameters = (doc: any, effect: any, receiver: string): string[] => Object.values<any>(effect.parameters ?? {})
-  .filter((x) => typeof x === 'string' && Object.keys(doc.variants).some((v) => !(x in doc.variants[v]) && !(x in (doc.overlays?.[receiver]?.[v] ?? {}))));
+  .filter((x) => typeof x === 'string' && Object.keys(doc.variants).some((v) => !own(doc.variants[v], x) && !own(own<any>(doc.overlays?.[receiver], v), x)));
 
 /**
  * What the schema can't see (R2, spec 0.2): the references in a compiled pack that must lead somewhere, so no receiver

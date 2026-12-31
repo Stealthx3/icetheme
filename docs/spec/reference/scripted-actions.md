@@ -17,8 +17,8 @@ Packs never carry executable scripts. A **scripted action** is a short list of d
 | Step | Parameters |
 | --- | --- |
 | `play-animation` | `animation` (a reference to an animation token), `target` (a region or slot) |
-| `play-sound` | `event` (a sound event) |
-| `play-music` | `slot` (`music.*` or `app.<app>.music.*`) |
+| `play-sound` | `event` (a sound event); without a sound for it in the pack, the app's own plays |
+| `play-music` | `slot` (`music.*` or `app.<app>.music.*`); without a file for it in the pack, the app's own music plays |
 | `hold-music` | none |
 | `set-state` | `name`, `value` (a state the profile declares) |
 | `move-focus` | `target` (a region, or `first`, `last`, `previous`) |

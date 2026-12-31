@@ -157,6 +157,8 @@ test('G4, G5: context items follow what the app and the receiver can select; cov
   const w = fitReport(glacier, web, { profile: example(), trust: 'untrusted' });
   assert.deepEqual(items(w, 'context').map((i: any) => `${i.id}:${i.status}`), ['scheme:applied', 'preset:applied']);
   assert.deepEqual(items(w, 'preference').map((i: any) => `${i.id}:${i.status}`), ['scheme:applied', 'contrast:applied']);
+  const moving = { modifiers: { motion: { contexts: ['full', 'reduced', 'low'], default: 'full' } }, variants: {} };
+  assert.deepEqual(selectableContexts(moving, { ...example(), contexts: { motion: { source: 'app', values: { full: { condition: '.f' }, low: { condition: '.l' } } } } }, 'web').motion, ['full', 'reduced', 'low'], 'reduced keeps its place in `contexts`');
   assert.deepEqual(selectableContexts(glacier, { ...example(), contexts: { scheme: { source: 'app', values: { dark: { condition: '.d' } } } } }, 'web').scheme, ['dark']);
 });
 

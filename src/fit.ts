@@ -133,7 +133,7 @@ export function selectableContexts(doc: any, profile: any, receiverLike: Receive
       sel = (c.values ? all.filter((x) => x in c.values) : receiver === 'web' ? [] : all).filter((x) => !selects || selects.includes(x));
     }
     // R6: the app's own switch selects reduced motion whatever the profile's source for `motion` can't show
-    if (m === 'motion' && profile && c?.source !== 'fixed' && all.includes('reduced')) sel = [...new Set([...sel, 'reduced'])];
+    if (m === 'motion' && profile && c?.source !== 'fixed' && all.includes('reduced')) sel = all.filter((x) => x === 'reduced' || sel.includes(x));
     // A fixed context is the only one the app ever shows; otherwise the default block (R4.1) is always there too.
     out[m] = c?.source === 'fixed' ? sel : [...new Set([def.default, ...sel])];
   }
@@ -361,15 +361,21 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
     }
     // motion
     for (const [k, a] of Object.entries<any>(doc.animations ?? {})) push('animation', k, 'animations', () => (profile && a.trigger && !(profile.animationHooks ?? []).includes(a.trigger) ? { kind: 'animation', id: k, status: 'declined', why: `${app} has no ${a.trigger} hook`, family: 'animations' } : null));
-    for (const [k, e] of Object.entries<any>(doc.effects ?? {})) push('effect', k, 'effects', () => {
-      const known: string[] = [...(receiver.effects ?? []), ...(profile?.effects ?? [])];
-      // a parameter that names a token some variant lacks has no value to give the effect
-      const lost = lostParameters(doc, e, rid);
-      if (lost.length) return { kind: 'effect', id: k, status: 'declined', why: `the pack has no ${lost.join(', ')}, which the effect needs`, family: 'effects' };
-      if (known.includes(e.use)) return null;
-      const to = standInFor(doc, k, rid, (use) => known.includes(use));
-      return { kind: 'effect', id: k, status: to ? 'adapted' : 'declined', ...(to ? { how: `fallback ${'effect' in to ? to.effect : to.animation}` } : {}), why: `the ${rid} receiver has no ${e.use} effect`, family: 'effects' } as FitItem;
-    });
+    // an effect this receiver may not or can't draw gives way to its fallback, whatever the reason (R5)
+    const effects = Object.entries<any>(doc.effects ?? {});
+    if (effects.length) {
+      const b = blocked('effects'), known: string[] = [...(receiver.effects ?? []), ...(profile?.effects ?? [])];
+      const draws = (e: any) => !b && known.includes(e.use);
+      const lacks = new Map(effects.map(([, e]) => [e, lostParameters(doc, e, rid)])); // once each: a long chain asks again and again
+      for (const [k, e] of effects) {
+        const gone = lacks.get(e)!, to = standInFor(doc, k, rid, draws, { lost: (x) => lacks.get(x)!.length > 0 });
+        if (to && 'effect' in to && to.effect === k) { items.push({ kind: 'effect', id: k, status: 'applied', family: 'effects' }); continue; }
+        const plays = to && ('effect' in to ? to.effect : blocked('animations') ? null : to.animation);
+        // a parameter that names a token some variant lacks has no value to give the effect
+        const why = b?.why ?? (gone.length ? `the pack has no ${gone.join(', ')}, which the effect needs` : `the ${rid} receiver has no ${e.use} effect`);
+        items.push({ kind: 'effect', id: k, status: plays ? 'adapted' : 'declined', ...(plays ? { how: `fallback ${plays}` } : {}), why, family: 'effects', ...(b?.rule ? { rule: b.rule } : {}) });
+      }
+    }
     // scripted actions (targets: regions and slots the profile declares; reserved commands never)
     for (const a of doc.actions ?? []) push('action', a.id, 'scripted-actions', () => {
       if (!profile) return null;

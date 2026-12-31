@@ -231,6 +231,7 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
   - **After the review of the pull request** (rulings of the same session):
     - caps in the 0.2 schema of 64 modifiers, 1024 effects and 1024 animations. Variants stay at the 64 that 0.1 had, and one modifier has at most 64 contexts, since more could never have their variants (both by claude);
     - `reduced` is followed once; an effect's `fallback` is followed to the first effect the receiver can draw, an animation or `none`, and under reduced motion past every effect, so a moving animation may be a fallback;
+    - an effect that lacks a token ends that walk with nothing, in every mode. In low-power mode `heavy` effects are passed over, a `heavy` animation gives way to its `reduced`, and a missing `cost` is light. Too little trust, no `effects` family or the user's own switch all count as "can't draw it", so the `fallback` plays; the report is `adapted` with the rule. No animation or effect may be called `none`;
     - the list of references in R2 is complete. A preference that controls something the pack doesn't have is ignored and reported;
     - an app's id has the shape of a context's name, also inside other names;
     - a failed apply has its own rule, `apply`: a receiver's own failure must not look like a bad pack;

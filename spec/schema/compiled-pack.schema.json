@@ -51,7 +51,7 @@
     "animations": {
       "type": "object", "maxProperties": 1024,
       "description": "Every animation, flattened: timing from its transition token, keyframes with references resolved, and its reduced alternative's id or `none`. An id is a token path, since a receiver may write it into CSS (`@keyframes`)",
-      "propertyNames": { "$ref": "#/$defs/tokenPath" },
+      "propertyNames": { "$ref": "#/$defs/tokenPath", "not": { "const": "none" } },
       "additionalProperties": {
         "type": "object", "required": ["duration", "delay", "timingFunction", "keyframes", "cost", "reduced"],
         "properties": {
@@ -71,7 +71,7 @@
     },
     "effects": {
       "type": "object", "maxProperties": 1024,
-      "propertyNames": { "$ref": "#/$defs/tokenPath" },
+      "propertyNames": { "$ref": "#/$defs/tokenPath", "not": { "const": "none" } },
       "additionalProperties": {
         "type": "object", "required": ["use", "intensity", "fallback"],
         "properties": { "use": { "$ref": "#/$defs/tokenPath" }, "intensity": { "type": "number" }, "parameters": { "type": "object", "maxProperties": 16, "propertyNames": { "pattern": "^[A-Za-z][A-Za-z0-9-]*$" }, "additionalProperties": { "anyOf": [ { "type": ["number", "boolean"] }, { "$ref": "tokens.schema.json#/$defs/color" }, { "$ref": "#/$defs/tokenPath" } ] }, "description": "A string is the path of a token, whose value the receiver takes from the active variant" }, "fallback": { "$ref": "#/$defs/tokenPath" }, "cost": { "enum": ["light", "heavy"] } },

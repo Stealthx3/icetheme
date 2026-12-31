@@ -183,8 +183,8 @@ test('a pack at its caps is checked in little time, and the walk itself doesn\'t
 
 test('an effect\'s fallbacks are followed to the first the receiver can draw, and under reduced motion past every effect', () => {
   const doc = { variants: { default: { 'color.text': {} } }, overlays: {}, animations: { rise: animation('fade', true), fade: animation('none'), still: animation('none', true) },
-    effects: { a: effect('glass', 'b'), b: effect('crt', 'c'), c: effect('shimmer', 'rise'), d: effect('glass', 'none'), e: effect('glass', 'still'), f: effect('glass', 'g'), g: effect('crt', 'rise', { parameters: { tint: 'color.gone' } }) } };
-  const plays = (id: string, can: string[], reduced = false) => standInFor(doc, id, 'web', (use) => can.includes(use), reduced);
+    effects: { a: effect('glass', 'b'), b: effect('crt', 'c'), c: effect('shimmer', 'rise'), d: effect('glass', 'none'), e: effect('glass', 'still'), f: effect('glass', 'g'), g: effect('crt', 'rise', { parameters: { tint: 'color.gone' } }), h: effect('glass', 'rise', { parameters: { tint: 'color.gone' } }), i: effect('glass', 'rise', { parameters: { tint: 'constructor' } }) } };
+  const plays = (id: string, can: string[], reduced = false) => standInFor(doc, id, 'web', (e) => can.includes(e.use), { reduced });
   assert.deepEqual(plays('a', ['glass', 'crt']), { effect: 'a' });
   assert.deepEqual(plays('a', ['shimmer']), { effect: 'c' });
   assert.deepEqual(plays('a', []), { animation: 'rise' }, 'an animation that moves is played as it is');
@@ -192,6 +192,10 @@ test('an effect\'s fallbacks are followed to the first the receiver can draw, an
   assert.deepEqual(plays('a', ['glass', 'crt', 'shimmer'], true), { animation: 'fade' }, 'no effect plays under reduced motion, and of the animation its alternative does');
   assert.equal(plays('e', ['glass'], true), null, 'an alternative of `none` plays nothing');
   assert.equal(plays('f', ['crt']), null, 'an effect that lacks a token plays nothing, reached through a fallback too');
+  // R4 ends the walk under reduced motion too, though the fallback has an alternative
+  assert.equal(plays('h', ['glass'], true), null);
+  assert.equal(plays('h', []), null);
+  assert.equal(plays('i', ['glass']), null, 'no variant has a token called `constructor`');
   // the pack above is one R2 accepts, and the fit report names what is drawn
   const d = structuredClone(full); Object.assign(d, { animations: doc.animations, effects: { a: doc.effects.a, b: doc.effects.b, c: doc.effects.c, d: doc.effects.d }, actions: [] }); d.hash = packHash(d);
   assert.deepEqual(verifyCompiled(d), []);
@@ -201,16 +205,61 @@ test('an effect\'s fallbacks are followed to the first the receiver can draw, an
   assert.equal(item('d', [])!.status, 'declined');
 });
 
+test('in low-power mode heavy effects are passed over, and a heavy animation gives way to its alternative', () => {
+  const heavy = { cost: 'heavy' }, doc = { variants: { default: {} }, animations: { rise: { ...animation('fade', true), ...heavy }, fade: animation('none'), blur: { ...animation('none'), ...heavy } },
+    effects: { a: effect('glass', 'b', heavy), b: effect('glass', 'fade'), c: effect('glass', 'rise', heavy), d: effect('glass', 'fade', heavy), e: effect('glass', 'blur', heavy), f: effect('glass', 'rise', { ...heavy, parameters: { tint: 'color.gone' } }) } };
+  const plays = (id: string, options = {}) => standInFor(doc, id, 'web', () => true, options);
+  assert.deepEqual(plays('a'), { effect: 'a' });
+  assert.deepEqual(plays('a', { low: true }), { effect: 'b' }, 'an effect without `cost` is light');
+  assert.deepEqual(plays('c', { low: true }), { animation: 'fade' }, 'the heavy animation plays its alternative');
+  assert.deepEqual(plays('d', { low: true }), { animation: 'fade' }, 'a light one is played as it is');
+  assert.equal(plays('e', { low: true }), null);
+  assert.equal(plays('f', { low: true }), null, 'a missing token ends the walk here too');
+  assert.deepEqual(plays('b', { low: true, reduced: true }), null, 'reduced motion still rules every effect out, and `fade` has no alternative');
+});
+
+test('an effect the receiver may not draw gives way to its fallback, and the report keeps the rule', () => {
+  const d = structuredClone(full);
+  Object.assign(d, { animations: { rise: animation('fade', true), fade: animation('none') }, effects: { a: effect('glass', 'b'), b: effect('glass', 'rise'), c: effect('glass', 'none'), d: effect('glass', 'rise', { parameters: { tint: 'color.gone' } }) }, actions: [] }); d.hash = packHash(d);
+  assert.deepEqual(verifyCompiled(d), []);
+  const report = (trust: 'trusted' | 'untrusted', capabilities: any) => fitReport(d, { ...web, effects: ['glass'], capabilities }, { trust });
+  const items = (r: any) => r.items.filter((i: any) => i.kind === 'effect').map((i: any) => [i.id, i.status, i.how, i.rule]);
+  const all = { ...web.capabilities, effects: 1, animations: 1 }, without = (f: string) => { const { [f]: _, ...rest } = all as any; return rest; };
+  const untrusted = report('untrusted', all);
+  assert.deepEqual(validate('fit-report.schema.json', untrusted), []);
+  assert.deepEqual(items(untrusted), [['a', 'adapted', 'fallback rise', 'trust'], ['b', 'adapted', 'fallback rise', 'trust'], ['c', 'declined', undefined, 'trust'], ['d', 'declined', undefined, 'trust']]);
+  assert.deepEqual(items(report('trusted', without('effects'))), [['a', 'adapted', 'fallback rise', undefined], ['b', 'adapted', 'fallback rise', undefined], ['c', 'declined', undefined, undefined], ['d', 'declined', undefined, undefined]]);
+  assert.deepEqual(items(report('trusted', all)).map((i: any) => i[1]), ['applied', 'applied', 'applied', 'declined']);
+  const { effects: _e, animations: _a, ...neither } = all as any;
+  assert.deepEqual(items(report('trusted', neither)).map((i: any) => i[1]), ['declined', 'declined', 'declined', 'declined'], 'an animation it can\'t play is nothing');
+});
+
+test('nothing in a pack is called `none`, and the report on the longest chain is quick', () => {
+  for (const kind of ['animations', 'effects']) assert.match(refused((d) => { d.animations = {}; d.effects = {}; d.actions = []; d[kind] = { none: kind === 'effects' ? effect('glass', 'none') : animation('none') }; }), /^schema/, kind);
+  const d = structuredClone(full), n = 1024;
+  const parameters = Object.fromEntries(Array.from({ length: 16 }, (_, i) => [`p${i}`, 'color.text']));
+  d.modifiers = { m: { contexts: Array.from({ length: 64 }, (_, i) => `c${i}`), default: 'c0' } }; d.overlays = {}; d.animations = {}; d.actions = []; d.preferences = [];
+  d.variants = Object.fromEntries(d.modifiers.m.contexts.map((c: string, i: number) => [i ? `m=${c}` : 'default', { 'color.text': d.variants.default['color.text'] }]));
+  d.effects = Object.fromEntries(Array.from({ length: n }, (_, i) => [`x${i}`, effect('crt', i + 1 < n ? `x${i + 1}` : 'none', { parameters })]));
+  d.hash = packHash(d);
+  assert.deepEqual(verifyCompiled(d), []);
+  const from = Date.now(), r = fitReport(d, { ...web, effects: [], capabilities: { ...web.capabilities, effects: 1 } }, { trust: 'trusted' });
+  assert.equal(r.items.filter((i: any) => i.kind === 'effect' && i.status === 'declined').length, n);
+  assert.ok(Date.now() - from < 20000, `${Date.now() - from} ms`);
+});
+
 test('any other name the pack lacks is ignored and reported, not refused', () => {
   const d = structuredClone(full);
   d.preferences = [{ id: 'x', label: 'X', controls: { modifier: 'time' } }, { id: 'y', label: 'Y', controls: { option: 'card.shape' } }];
   delete d.options['card.shape'];
-  d.actions = [{ id: 'hello', on: { trigger: 'screen.open' }, steps: [{ 'play-sound': { event: 'app.icerom.sound.none' } }] }];
+  d.actions = [{ id: 'hello', on: { trigger: 'screen.open' }, steps: [{ 'play-sound': { event: 'app.icerom.sound.none' } }, { 'play-music': { slot: 'music.menu' } }] }];
+  assert.ok(!d.slots?.['music.menu']);
   d.hash = packHash(d);
   assert.deepEqual(verifyCompiled(d), []);
   const items = fitReport(d, web, { profile, trust: 'trusted' }).items.filter((i: any) => i.kind === 'preference');
   assert.deepEqual(items.map((i: any) => [i.id, i.status]), [['x', 'declined'], ['y', 'declined']]);
   assert.match(items[0].why!, /controls modifier time, which the pack does not have/);
+  assert.deepEqual(fitReport(d, { ...web, capabilities: { ...web.capabilities, 'scripted-actions': 1 } }, { trust: 'trusted' }).items.filter((i: any) => i.kind === 'action').map((i: any) => i.status), ['applied'], 'the app\'s own sound and music play');
 });
 
 test('a pack is stamped 0.1 only when 0.1\'s own schema takes it', () => {

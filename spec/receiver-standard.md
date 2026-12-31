@@ -127,8 +127,8 @@ A refusal is reported as a fit report with `outcome: refused` and at least one e
 - A receiver **MUST** ignore, without failing, every part of a valid compiled pack it can't use: a family it does not declare, another app's namespace, another receiver's extensions, a slot, sound, option value or preset its app profile does not list.
 - It **MUST** report each such part in the fit report as `declined` with `why`, and each part it uses in a changed form as `adapted` with `how` and `why`. Where the vocabulary or registry names a nearer value (an option value such as `surface.material: glass` → `translucent` → `solid`, a fallback slot), the receiver **SHOULD** adapt to it rather than decline.
 - It **MUST NOT** decline the whole pack for a part it can't use. One pack may target all three receivers without failing in any.
-- **0.2:** a preference that controls a modifier or an option the pack doesn't have is `declined`: there is nothing to choose. An action may play a sound event the pack has no sound for; that isn't a missing name, and the app's own sound plays where it has one.
-- A part above the pack's trust level (for example an engine effect in an untrusted pack) is `declined` with `rule: trust`; the rest of the pack still applies.
+- **0.2:** a preference that controls a modifier or an option the pack doesn't have is `declined`: there is nothing to choose. An action may play a sound event or a music slot the pack has no file for; that isn't a missing name, and the app's own sound or music plays where it has one.
+- A part above the pack's trust level (for example an extension in an untrusted pack) is `declined` with `rule: trust`, but an effect gives way to its `fallback` (R5); the rest of the pack still applies.
 
 ### R4. One layer order
 
@@ -205,7 +205,7 @@ A receiver **MUST** build the values it applies in this order, each layer overri
 
 The plan's wording "base, receiver overlay, active contexts" is the same order: the compiler has already folded the pack's contexts into its variants, so the receiver picks the variant first.
 
-**0.2: effect parameters.** A parameter that is a string names a token, whose value comes from the active variant and the receiver's overlay. If any variant lacks that token, the receiver **MUST** decline the effect and play nothing for it, its fallback included. The same holds when it reaches such an effect through another's `fallback`.
+**0.2: effect parameters.** A parameter that is a string names a token, whose value comes from the active variant and the receiver's overlay. If any variant lacks that token, the receiver **MUST** decline the effect and play nothing for it, its fallback included. The same holds when it reaches such an effect through another's `fallback`, and under reduced motion and in low-power mode (R6): the walk ends there.
 
 **0.2: colours.** A colour's `components`, in its `colorSpace` and with its `alpha`, decide what is drawn. A component of `none` counts as 0, and a missing `alpha` as 1. `hex` is there for people who read the file: a receiver **MUST NOT** draw it, since it may be missing, rounded, or for a wide-gamut colour only near, and the checker measures contrast on the components.
 
@@ -221,7 +221,7 @@ The plan's wording "base, receiver overlay, active contexts" is the same order: 
 
 - When a pack uses a family the receiver does not declare, or a version higher than it declares, the receiver **MUST** apply that family's `fallback` from the registry.
 - It **MUST** report the family in the fit report (`kind: capability`, status `adapted` with the fallback as `how`, or `declined` when the fallback is to do nothing).
-- **0.2, effects:** when a receiver can't draw an effect, it follows `fallback` from effect to effect to the first one it can draw, to an animation, which it plays, or to `none`. `standInFor()` in `src/compiled.ts` is the reference, here and in R6.
+- **0.2, effects:** when a receiver can't draw an effect, it follows `fallback` from effect to effect to the first one it can draw, to an animation, which it plays, or to `none`. It can't draw any effect of a pack without the trust for `effects`, without that family itself, in an app that doesn't use it, or when the user switched effects off. An animation it can't play counts as `none`. The report says `adapted` when something else plays and `declined` when nothing does, and names the `rule` (`trust`) in both cases. `standInFor()` in `src/compiled.ts` is the reference, here and in R6.
 - Slot fallbacks follow the vocabulary (`brand.mark` → `brand.logo`, `cover.unmatched` → `cover.missing`, …).
 - **0.2:** next, for sign-in art and placeholder covers, comes the app's **neutral art in the pack's colours**, where the app profile lists the slot in `neutralArt`. Only then comes the app's own art.
 - **An empty `background.app`** **MUST** fall to `color.background`, then to neutral art; never to the app's brand art.
@@ -240,8 +240,8 @@ The plan's wording "base, receiver overlay, active contexts" is the same order: 
 - **0.2: the app's own switch always counts.** Turning reduced motion on in the app **MUST** reduce motion even where the profile chooses the context by `media` and the system asks for full motion. Either one is enough. So a profile **MUST NOT** fix or pin `motion` at anything but `reduced`.
 - **0.2, live changes:** a change to the contrast or reduced-motion setting while the app runs **MUST** be followed at once, with no new fit report.
 - **0.2:** a receiver **MUST** read only the settings in the vocabulary's `platformSettings` that it declares. A source not in the vocabulary (the desktop portal for Qt 6.8, say) may be added there with its documentation; until then the app's own switch stands in.
-- Under reduced motion it **MUST** pick the `motion=reduced` variant when the pack has one, play each animation's `reduced` alternative instead of the animation (or nothing for `none`), and use each engine effect's `fallback`. **0.2:** `reduced` is followed once, never again from the alternative. No effect plays: the receiver follows `fallback` past every effect to `none` or an animation, and of that animation it plays the `reduced` alternative. So a fallback may be an animation that moves.
-- In its own low-power mode (`motion=low`) it **SHOULD** play `heavy` animations' reduced alternatives and `heavy` effects' fallbacks. **0.2:** it finds a fallback as in R5, passing over `heavy` effects.
+- Under reduced motion it **MUST** pick the `motion=reduced` variant when the pack has one, play each animation's `reduced` alternative instead of the animation (or nothing for `none`), and use each engine effect's `fallback`. **0.2:** `reduced` is followed once, never again from the alternative. No effect plays: the receiver follows `fallback` past every effect to `none` or an animation (or to an effect that lacks a token, which ends the walk with nothing, R4), and of that animation it plays the `reduced` alternative. So a fallback may be an animation that moves.
+- In its own low-power mode (`motion=low`) it **SHOULD** play `heavy` animations' reduced alternatives and `heavy` effects' fallbacks. **0.2:** it finds a fallback as in R5, passing over `heavy` effects, and of a `heavy` animation it ends at it plays the `reduced` alternative. An effect without `cost` is `light`.
 - It **MUST NOT** play an animation whose `reduced` is missing; the checker refuses such packs before they are compiled, so meeting one means the compiled pack is invalid. **0.2:** R2 refuses such a pack, and one whose `reduced` names no animation or one that moves.
 
 ### R7. No pack code

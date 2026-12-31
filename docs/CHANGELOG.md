@@ -16,7 +16,7 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
   - **Colours:** the components decide, and `hex` is never drawn.
   - **Versions:** packs that need 0.2 are stamped `0.2.0`, and 0.2's schemas have addresses of their own. Packs stamped `0.1.0-draft` or `0.2.0-draft` still load.
   - **Caps** keep a small hostile pack from holding a receiver up: 64 modifiers with 64 contexts each, 1024 animations and 1024 effects.
-  - **Fallback chains:** `reduced` is followed once. An effect's `fallback` leads to the first effect the receiver can draw, an animation or `none`, and under reduced motion past every effect (`standInFor()`).
+  - **Fallback chains:** `reduced` is followed once. An effect's `fallback` leads to the first effect the receiver can draw, an animation or `none`, and under reduced motion past every effect (`standInFor()`). An effect the pack isn't trusted for gives way to its `fallback` too, and one that lacks a token ends the walk with nothing. No animation or effect may be called `none`.
   - **Stamp:** a pack that 0.1's own schema refuses is stamped 0.2, even when it uses nothing else from 0.2.
   - **A failed apply** has its own rule, `apply`. The policy is version 0.2.0, and so is the compiler.
   - **The receiver standard** lists what the conformance suite covers, which rule each refusal names, how depth counts and how numbers are written.
