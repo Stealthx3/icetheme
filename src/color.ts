@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Colour maths for DTCG 2025.10 colour objects: conversion of the 14 colour spaces to sRGB,
 // WCAG contrast, and the role derivations in spec/roles.json (copy, alpha, over, mix, contrast-pick).
-// Matrices and transfer functions follow CSS Color 4's sample code; OKLab follows its published definition.
+// Matrices and transfer functions follow the sample code of CSS Color 4 (W3C Candidate Recommendation Draft, 17 December
+// 2026), the draft receiver standard R4 names; OKLab follows its published definition.
 
 export interface Color {
   colorSpace: string;
@@ -60,10 +61,7 @@ const srgbToLinear = (x: number) => { const a = Math.abs(x); return a <= 0.04045
 const linearToSrgb = (x: number) => { const a = Math.abs(x); return a <= 0.0031308 ? x * 12.92 : Math.sign(x) * (1.055 * a ** (1 / 2.4) - 0.055); };
 const a98ToLinear = (x: number) => Math.sign(x) * Math.abs(x) ** (563 / 256);
 const prophotoToLinear = (x: number) => (Math.abs(x) <= 16 / 512 ? x / 16 : Math.sign(x) * Math.abs(x) ** 1.8);
-const rec2020ToLinear = (x: number) => {
-  const alpha = 1.09929682680944, beta = 0.018053968510807, a = Math.abs(x);
-  return a < beta * 4.5 ? x / 4.5 : Math.sign(x) * ((a + alpha - 1) / alpha) ** (1 / 0.45);
-};
+const rec2020ToLinear = (x: number) => Math.sign(x) * Math.abs(x) ** 2.4; // §10.8: gamma 2.40 (BT.1886); older drafts had BT.2020's camera curve
 
 function labToXyzD50([l, a, b]: Vec3): Vec3 {
   const k = 24389 / 27, e = 216 / 24389;

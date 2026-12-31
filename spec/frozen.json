@@ -1,0 +1,6 @@
+{
+ "format": "icetheme-frozen",
+ "note": "The SHA-256 of every file of a frozen version of the spec and the policy, written by scripts/freeze.mjs --record. A recorded version never changes. The conformance suite keeps its own list in conformance/suite.json. docs/spec/README.md says how a mistake is corrected.",
+ "spec": {},
+ "policy": {}
+}

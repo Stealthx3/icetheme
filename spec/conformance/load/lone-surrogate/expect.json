@@ -1,1 +1,1 @@
-{"refuses":["schema"],"why":"A lone surrogate, which no canonical hash can hold"}
+{"refuses":["schema"],"allows":{"integrity":"no hash can be right for it"},"why":"A lone surrogate, which no canonical hash can hold","since":"0.2"}

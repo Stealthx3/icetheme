@@ -4,6 +4,8 @@ _Spec 0.1 draft · reference · status: started_
 
 **Defined by:** [`spec/schema/actions.schema.json`](../../../spec/schema/actions.schema.json), `actionSteps` and `actionTriggers` in [`vocabulary.json`](../../../spec/vocabulary.json), `actions` in the [policy](../../../policy/icetheme-policy.json) · **Guide:** [Scripted actions](../guide.md#scripted-actions)
 
+> **Provisional in 0.2:** whether steps run together or one after another, and what `play-music` and `hold-music` do over time. No app uses scripted actions yet, and a receiver may decline them. The steps, their limits and the trust they need are frozen (receiver standard §2).
+
 Packs never carry executable scripts. A **scripted action** is a short list of declarative steps that the receiver's policy interpreter runs when the app reaches a trigger. The manifest names the file in `actions` (`*.actions.json`). **Trusted and above only** (family `scripted-actions`).
 
 ## Document

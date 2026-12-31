@@ -1,1 +1,1 @@
-{"refuses":["schema"],"why":"A byte in the pack's name that is not UTF-8 (the hash is right for a reader that replaces it)"}
+{"refuses":["schema"],"why":"A byte in the pack's name that is not UTF-8 (the hash is right for a reader that replaces it)","since":"0.2"}

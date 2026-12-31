@@ -1,1 +1,1 @@
-{"refuses":["integrity"],"why":"Nine assets, none over its own limit, that add up to more than 128 MiB (hash recomputed)","make":[{"from":"preview/layout.svg","to":"assets/a{n}.svg","count":8,"padTo":16777216}]}
+{"refuses":["integrity"],"why":"Nine assets, none over its own limit, that add up to more than 128 MiB (hash recomputed)","make":[{"from":"preview/layout.svg","to":"assets/a{n}.svg","count":8,"padTo":16777216}],"since":"0.2"}

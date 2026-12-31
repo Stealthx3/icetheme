@@ -1,1 +1,1 @@
-{"refuses":["schema"],"why":"No `hash`"}
+{"refuses":["schema"],"allows":{"integrity":"a receiver that goes on compares its own hash with none"},"why":"No `hash`"}
