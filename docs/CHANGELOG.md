@@ -5,6 +5,10 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
 ## [Unreleased]
 
 ### Added
+- **Fixed in the checker:**
+  - An SVG with an outside address in an open `url(`, such as `fill="url(https://…"`, passed. CSS closes it at the end of the value, so a browser may load it. It is refused now, and R7 says so.
+  - A small CSS file with deeply nested functions or blocks could keep the checker busy for minutes. Every scan of CSS and SVG is linear now.
+  - The tests compare the processor time for one size and for four times that, instead of a limit in seconds, so a busy machine doesn't fail them.
 - Values and names settled before the 0.2 freeze:
   - **Compiled packs:** an asset's `media` is the one its extension means; a shared role keeps its own type, in the checker too; shared options, layout presets and their parameters take only the vocabulary's values, and an app's own take plain names. `npm run validate` checks that the schema agrees with the roles and the vocabulary.
   - **App profiles:** a target can say `relative: false`, where the property it feeds takes no `em` or `%`. A `condition` and a scope take classes, ids and attribute tests, and no pseudo-class.

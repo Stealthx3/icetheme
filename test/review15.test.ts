@@ -9,7 +9,7 @@ import { verifyCompiled, limitProblems, fitReport, fitGotWorse } from '../src/fi
 import { MEDIA } from '../src/compile.ts';
 import { ROOT, policy, validate, vocabulary } from '../src/spec.ts';
 import { packHash } from '../src/hash.ts';
-import { sample } from './helpers.ts';
+import { growsLinearly, sample } from './helpers.ts';
 import { validateProfile } from '../src/profile.ts';
 import { documentValues } from '../src/webplan.ts';
 import { worstContrast } from '../src/check/index.ts';
@@ -55,9 +55,7 @@ test('2: a pin wins on a scope\'s element however the two selectors interleave, 
   assert.match(problems('.a, .b'), /must match pattern/);
   for (const ok of ['main', '*', '#a.b', 'main.a > .b + #c ~ [d]', '.a  .b', '.a>.b', '[data-x="1 .y"].z', '[a=b]', '[a~="b"]', '.--x', '.-x', ':root:focus-within .a', ':first-child']) assert.equal(problems(ok), '', ok);
   for (const bad of ['> .a', '.a >', '.a > + .b', '.1x', '..a', '[=]', '.a #', '.a.', '.-1x', '#1', '[a', '[a=]', '[a="b]', '[1a]', '.a[', '.a:', '.a::before', '.a:before', '.a:first-line', 'a*', '.ab*', ' .a', '.a ', '1', '-', '']) assert.match(problems(bad), /must match pattern/, bad);
-  const start = Date.now();
-  for (const part of ['a-', '.a', '[a="', ' ', ' >', ':a-']) problems(part.repeat(20000) + '!');
-  assert.ok(Date.now() - start < 2000, 'a long bad selector is refused quickly');
+  for (const part of ['a-', '.a', '[a="', ' ', ' >', ':a-']) growsLinearly(`a long bad selector of ${part}`, 5000, (n) => problems(part.repeat(n) + '!'));
 });
 
 test('3: the user\'s choice wins inside a pin, and the pin keeps everything else', () => {
