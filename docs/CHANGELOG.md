@@ -31,6 +31,7 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
   - **Another app's modifiers, slots and sounds** are left out of the fit report, as its tokens were, so they no longer make a pack `needs-review` in the apps they aren't for. A modifier for an app that doesn't exist is refused.
   - **Test:** every pack and profile here goes through the conformance suite's reference harness, which the suite itself never does.
   - **Messages:** a schema error starts at the mistake and lists the allowed values, a missing `cost` says what to write, and music that can't be measured without ffmpeg is no longer called too loud.
+- **Freezing** (`scripts/freeze.mjs`, `spec/frozen.json`): the SHA-256 of every file of a frozen spec and policy. CI compares them, the record itself and the suite's list with the commit before. `docs/spec/README.md` says how a mistake is corrected, and the suite can withdraw a case.
 - The conformance suite's core (G10, G17), with a version of its own (`spec/conformance/suite.json`).
   - **Canonical-JSON vectors** (`spec/conformance/jcs-vectors.json`).
   - **Load and profile cases** that receivers must accept or refuse (`load/`, `profile/`): malformed documents and CSS text, names that lead nowhere, asset paths, sizes, limits and hashes. Each refused pack is wrong in one way only.

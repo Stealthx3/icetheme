@@ -144,14 +144,17 @@ const first = await start(), hello = first.hello;
 if (!hello) stop(first.problem);
 
 const suite = JSON.parse(fs.readFileSync(path.join(SPEC, 'conformance/suite.json'), 'utf8'));
-const files = Object.keys(suite.files);
+const files = Object.keys(suite.files), withdrawn = suite.withdrawn ?? {}; // a case found wrong stays in place, and nobody is asked it any more
 for (const f of files.filter((x) => /^conformance\/jcs-[^/]*\.json$/.test(x))) {
-  for (const v of JSON.parse(fs.readFileSync(path.join(SPEC, f), 'utf8')).vectors.filter((x) => wanted(`jcs/${x.id}`))) record('jcs', v.id, vectorVerdict(await ask({ op: 'canonicalize', json: v.json }), v));
+  for (const v of JSON.parse(fs.readFileSync(path.join(SPEC, f), 'utf8')).vectors.filter((x) => wanted(`jcs/${x.id}`))) {
+    if (Object.hasOwn(withdrawn, `jcs/${v.id}`)) skipped.push({ kind: 'jcs', id: v.id, reason: `withdrawn: ${withdrawn[`jcs/${v.id}`]}` });
+    else record('jcs', v.id, vectorVerdict(await ask({ op: 'canonicalize', json: v.json }), v));
+  }
 }
 for (const f of files.filter((x) => x.endsWith('/expect.json'))) {
   const at = path.posix.dirname(f), kind = f.startsWith('samples/') ? 'load' : f.split('/')[1], id = `spec/${at}`;
   if (!wanted(id)) continue;
-  const expect = JSON.parse(fs.readFileSync(path.join(SPEC, f), 'utf8')), reason = skipReason(expect);
+  const expect = JSON.parse(fs.readFileSync(path.join(SPEC, f), 'utf8')), reason = Object.hasOwn(withdrawn, at) ? `withdrawn: ${withdrawn[at]}` : skipReason(expect);
   if (reason) { skipped.push({ kind, id, reason }); continue; }
   const dir = neutral(path.join(SPEC, at), expect), compiled = path.join(dir, 'compiled.json'), profile = path.join(dir, 'profile.json');
   if (kind === 'load') record(kind, id, verdict(await ask({ op: 'load', compiled, trust: 'untrusted' }), expect));

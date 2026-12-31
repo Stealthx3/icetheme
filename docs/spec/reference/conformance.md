@@ -39,7 +39,7 @@ Each is wrong in one way only, with its hash made right again where that is poss
 
 ## The suite's version
 
-The suite has a version of its own (`version` in `suite.json`), apart from the spec's. While it is a draft, `scripts/make-conformance.mjs` rebuilds the cases from the current compiler, and a test checks that the committed copy matches. **Once it is no draft, no file in the suite changes**: a test checks every file against its SHA-256 in `suite.json`, and the generator only adds cases it doesn't hold yet. A case that tests a rule already in the spec may be added, with a new suite version, under the same spec version (receiver standard §2).
+The suite has a version of its own (`version` in `suite.json`), apart from the spec's. While it is a draft, `scripts/make-conformance.mjs` rebuilds the cases from the current compiler, and a test checks that the committed copy matches. **Once it is no draft, no file in the suite changes**: a test checks every file against its SHA-256 in `suite.json`, and the generator only adds cases it doesn't hold yet. CI also compares the list with the commit before. A case found wrong stays in place: `withdrawn` in `suite.json` maps it to the reason (`conformance/load/<case>`, or `jcs/<id>` for a vector), and the corrected case gets a new name ([versions and corrections](../README.md#versions-and-corrections)). A case that tests a rule already in the spec may be added, with a new suite version, under the same spec version (receiver standard §2).
 
 ## `expect.json` of a sample pack
 
@@ -88,11 +88,12 @@ A `load` reads the file's bytes itself, the way the receiver would (assets sit b
 
 **Each case runs in a folder of its own** whose name says nothing, without its `expect.json`, so a harness can't tell what is expected. The runner makes there what doesn't belong in a repository: `make` in `expect.json` copies a file, once or many times, and pads it with spaces to a size, and `link` replaces an asset with a symbolic link.
 
-**Only the runner skips a case, and it always says why.** It prints each skipped case with its reason and counts them beside the passes. There are three reasons:
+**Only the runner skips a case, and it always says why.** It prints each skipped case with its reason and counts them beside the passes. There are four reasons:
 
 - `receiver` in `expect.json`: the case is for another receiver, or for those in a list. The reference harness answers for all of them;
 - `since`: the case tests a rule of 0.2, and the harness declares only 0.1;
-- `link`: the harness says `files: false`.
+- `link`: the harness says `files: false`;
+- `withdrawn` in `suite.json`: the case was found wrong, so nobody is asked it.
 
 A harness can't skip: an answer without the result fails.
 
