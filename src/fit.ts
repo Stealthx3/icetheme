@@ -213,6 +213,22 @@ export function fixedPairFindings(doc: any, receiverLike: ReceiverLike, profile:
   return out.filter((f, i) => out.findIndex((x) => x.message === f.message && x.path === f.path) === i); // on a pinned screen several variants draw the same
 }
 
+/**
+ * What someone who adds this pack gets while nobody has trusted it, in one line; null when trust changes nothing.
+ * It comes from the fit reports of a receiver that can do everything, so only trust is left to hold something back.
+ */
+export function untrustedView(doc: any): string | null {
+  const capabilities = Object.fromEntries(registry.families.map((f) => [f.id, f.version]));
+  const effects = [...new Set(Object.values<any>(doc.effects ?? {}).map((x) => x.use))];
+  const held = new Map<string, FitItem>();
+  for (const id of ['web', 'qml', 'compose']) for (const i of fitReport(doc, { id, version: '0', spec: SPEC_MINORS, capabilities, effects }, { trust: 'untrusted' }).items as FitItem[]) if (i.rule === 'trust') held.set(`${i.kind} ${i.id}`, i);
+  const n = (kind: string, status?: string) => [...held.values()].filter((i) => i.kind === kind && (!status || i.status === status)).length;
+  const s = (count: number, one: string, many = `${one}s`) => (count ? [`${count} ${count > 1 ? many : one}`] : []);
+  const off = [...s(n('effect', 'declined'), 'effect'), ...s(n('action'), 'scripted action'), ...s(n('extension'), 'extension file'), ...[...held.values()].filter((i) => i.kind === 'capability').map((i) => i.id)];
+  const said = [...s(n('effect', 'adapted'), 'effect gives way to its fallback', 'effects give way to their fallback'), ...(off.length ? [`off: ${off.join(', ')}`] : [])];
+  return said.length ? `until an administrator trusts this pack, users get it as untrusted: ${said.join('; ')}` : null;
+}
+
 export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<string, any> {
   const rid: string = receiver.id, profile = opts.profile, app: string = profile?.app ?? 'any';
   const items: FitItem[] = [];
@@ -303,7 +319,10 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
     });
     // contexts: how the app picks each of the pack's modifiers (G4, G5)
     const selectable = profile ? selectableContexts(doc, profile, receiver) : {};
+    // what a pack brings for another app by name is for that app: nothing is missing here
+    const foreign = (id: string) => !!profile && id.startsWith('app.') && !id.startsWith(`app.${app}.`);
     if (profile) for (const [m, def] of modifiersOf(doc)) {
+      if (foreign(m)) continue;
       const c = profile.contexts?.[m], sel = selectable[m];
       const never = def.contexts.filter((x: string) => !sel.includes(x));
       const via = !c ? (m === 'motion' ? 'the reduced-motion setting (R6)' : 'a pack preferences page') : c.source === 'app' ? `${app}'s own switch` : c.source === 'platform' ? `the platform's ${c.platform} setting` : c.source === 'preference' ? 'a pack preferences page' : `${app}'s fixed ${m}`;
@@ -326,7 +345,7 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
       items.push(rel ? { kind: 'app-namespace', id: `app.${a}`, status: 'adapted', ...rel } : { kind: 'app-namespace', id: `app.${a}`, status: 'applied' });
     }
     // slots and sounds
-    for (const k of Object.keys(doc.slots ?? {})) push('slot', k, SLOT_FAMILY(k), () => (profile && !(profile.slots ?? []).includes(k) ? { kind: 'slot', id: k, status: 'declined', why: `${app} has no ${k} slot`, family: SLOT_FAMILY(k) } : null));
+    for (const k of Object.keys(doc.slots ?? {})) if (foreign(k)) familiesSeen.add(SLOT_FAMILY(k)); else push('slot', k, SLOT_FAMILY(k), () => (profile && !(profile.slots ?? []).includes(k) ? { kind: 'slot', id: k, status: 'declined', why: `${app} has no ${k} slot`, family: SLOT_FAMILY(k) } : null));
     // slots the app uses that the pack leaves empty (G13). What the app covers well is information (`applied`
     // with `how`), so a pack can still be clean; only the app's own brand art in a pack's colours is `adapted`.
     if (profile) for (const k of profile.slots ?? []) {
@@ -342,7 +361,7 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
       else if ((profile.neutralArt ?? []).includes(k)) items.push({ kind: 'slot', id: k, status: 'applied', how: "neutral art in the pack's colours", family: fam });
       else items.push({ kind: 'slot', id: k, status: 'adapted', how: `${app}'s own art`, why: `the pack has no ${k}, and ${app} has no neutral art for it`, family: fam });
     }
-    for (const k of Object.keys(doc.sounds ?? {})) push('sound', k, 'sounds', () => (profile && !(profile.soundEvents ?? []).includes(k) ? { kind: 'sound', id: k, status: 'declined', why: `${app} plays no ${k} sound`, family: 'sounds' } : null));
+    for (const k of Object.keys(doc.sounds ?? {})) if (foreign(k)) familiesSeen.add('sounds'); else push('sound', k, 'sounds', () => (profile && !(profile.soundEvents ?? []).includes(k) ? { kind: 'sound', id: k, status: 'declined', why: `${app} plays no ${k} sound`, family: 'sounds' } : null));
     for (const f of doc.fonts ?? []) push('font', f.family, 'fonts', () => (f.files?.[rid] ? null : { kind: 'font', id: f.family, status: 'adapted', how: 'the next family in the fontFamily list', why: `no ${rid} file for this font`, missing: [f.family], family: 'fonts' }));
     // options
     for (const [k, v] of Object.entries<any>(doc.options ?? {})) push('option', k, OPTION_FAMILY(k), () => {

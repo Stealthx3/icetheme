@@ -227,7 +227,8 @@ function checkVocabulary(model: PackModel, add: Add) {
   // sounds and music are what their names say, before any player opens them (R7)
   for (const { path: p, field } of manifestPaths(m)) if (/^(sounds|slots)\./.test(field) && ['ogg', 'opus', 'mp3', 'wav'].includes(path.posix.extname(p).slice(1).toLowerCase()) && !leavesPack(p) && model.source.has(p) && !isAudio(path.posix.extname(p).slice(1), model.source.read(p))) add('schema', `${p} is not the audio its name says`, `theme.json#${field}`);
   for (const mod of [...model.plan.modifiers, ...(model.plan.receiver ? [model.plan.receiver] : [])]) {
-    const v = vocabulary.modifiers[mod.name];
+    const v = vocabulary.modifiers[mod.name], app = isApp(mod.name) ? mod.name.split('.')[1] : null;
+    if (app !== null && !vocabulary.apps.includes(app)) add('schema', `modifier ${mod.name}: ${app} is not one of the vocabulary's apps (${vocabulary.apps.join(', ')})`, m.resolver);
     if (!v || v.open) continue;
     for (const c of mod.contexts) if (!v.contexts.includes(c)) add('schema', `modifier ${mod.name} has no context ${c} (allowed: ${v.contexts.join(', ')})`, m.resolver);
   }
