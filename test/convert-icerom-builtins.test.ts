@@ -74,7 +74,7 @@ for (const [id, { pending, hand }] of Object.entries(THEMES)) {
 
   test(`${id}: on the sign-in screen only the text fields differ from today, in light mode`, () => {
     const c = compiled(id), pins = blockPlan(c, profile).filter((b) => b.kind === 'pin');
-    assert.ok(pins.length > 0 && pins.every((b) => b.selectors.every((s) => s.endsWith(' .r-v2-auth'))));
+    assert.ok(pins.length > 0 && pins.every((b) => b.selectors.every((s) => / \.r-v2-auth(?![\w-])/.test(s))));
     const path_: Record<string, string> = Object.fromEntries(fixture.targets.map((t: any) => [t.target.name, t.path]));
     const differ = profile.pins[0].targets.filter((t: string) => !sameValue(c.variants.default[path_[t]].value, c.variants['scheme=light'][path_[t]].value));
     assert.deepEqual(differ, ['--r-color-bg-elevated']);

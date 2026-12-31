@@ -2,7 +2,7 @@
 
 **Worktree:** `icetheme-wt-themes`, beside the main checkout (never the receiver thread's checkout). One fresh branch from `main` per PR.
 
-**PRs:** #8 to #14 are merged. IceRom's first three built-in themes are `feat/icerom-builtins-1`. H1 is #15 (the receiver thread's).
+**PRs:** #8 to #14 are merged. IceRom's first three built-in themes are `feat/icerom-builtins`. H1 is #15 (the receiver thread's).
 
 **Exchange rows sent:** 2 and 8 (licence files, `licenseFiles` ruled by the coordinator), 3 (contrast on translucent surfaces, a receiver fault), and 5–7 (icons, browser-bar colour, gradient angle; the coordinator agrees with the proposals, pending the receiver thread). Row 4: IceRom's light status colours, an app limit. Coordinator's ruling: fixed in IceRom in R1, then reconvert; the pack stays a draft.
 
