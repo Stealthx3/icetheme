@@ -100,9 +100,16 @@ export function svgProblems(src: string): string[] {
   return [...out];
 }
 
-/** Whether an SVG is animated; one that is no XML is declined for that. */
+/** Whether an SVG is animated; one that is too large or no XML is declined for that. */
 export function movesByItself(src: string): boolean {
+  if (Buffer.byteLength(src) > policy.svg.maxBytes) return false;
   try { return isAnimated(readXml(src, ['style'], policy.svg.maxDepth)); } catch (e) { if (e instanceof XmlError) return false; throw e; }
+}
+
+/** Which SVGs of a pack are animated. Each is read once, however many style sheets name it. @param read an SVG's text, by its path */
+export function movesIn(read: (path: string) => string): (path: string) => boolean {
+  const known = new Map<string, boolean>();
+  return (path) => { if (!known.has(path)) known.set(path, movesByItself(read(path))); return known.get(path)!; };
 }
 
 /** Whether an address points into the drawing itself; spaces and line ends around it don't count. */

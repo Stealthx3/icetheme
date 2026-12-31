@@ -16,7 +16,7 @@ import { directorySource, memorySource } from '../src/source.ts';
 import { ROOT } from '../src/spec.ts';
 
 const PACK = ['assets/a.png', 'assets/f.woff2'];
-const css = (src: string, mode: 'strict' | 'extended' = 'strict') => cssProblems(src, 'extensions/web/pack.css', mode, (p) => PACK.includes(p), ['assets/f.woff2'], () => '').map((p) => p.message);
+const css = (src: string, mode: 'strict' | 'extended' = 'strict') => cssProblems(src, 'extensions/web/pack.css', mode, (p) => PACK.includes(p), ['assets/f.woff2'], () => false).map((p) => p.message);
 const OUT = 'https://evil.invalid/x', LF = '\n', CR = '\r', FF = '\f', NS = 'xmlns="http://www.w3.org/2000/svg"', XL = 'xmlns:xlink="http://www.w3.org/1999/xlink"';
 const DATA = 'data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%3E';
 const svg = (body: string, more = '') => `<svg ${NS} viewBox="0 0 9 9"${more ? ` ${more}` : ''}>${body}</svg>`;
@@ -197,7 +197,7 @@ test('a picture is what its type says, and a file that is no UTF-8 is declined b
   const unnamed = (path: string, data: Buffer) => declinedFiles({ pack: { id: 'glacier' }, slots: { 'app.icerom.a': { path } } }, () => data, 'untrusted').map((f) => f.rule);
   assert.deepEqual([unnamed('a.svg', Buffer.from(svg('<script/>'))), unnamed('a.png', png('acTL')), unnamed('a.svg', Buffer.from(svg('<rect/>'))), unnamed('a.txt', Buffer.alloc(0))], [['sanitize-svg'], ['schema'], [], []]);
   // and extension CSS shows only files that were checked as pictures
-  for (const [name, ok] of Object.entries({ 'x.gif': false, 'x.avif': false, 'x.txt': false, x: false, 'x.png': true, 'x.svg': true })) assert.equal(cssProblems(`a{background:url(${name})}`, 'a.css', 'strict', () => true, [], () => '').length, ok ? 0 : 1, name);
+  for (const [name, ok] of Object.entries({ 'x.gif': false, 'x.avif': false, 'x.txt': false, x: false, 'x.png': true, 'x.svg': true })) assert.equal(cssProblems(`a{background:url(${name})}`, 'a.css', 'strict', () => true, [], () => false).length, ok ? 0 : 1, name);
 
   const files = (more: Record<string, Buffer>) => { const s = directorySource(path.join(ROOT, 'spec/samples/minimal')); return { ...Object.fromEntries(s.files.map((f) => [f.rel, s.read(f.rel)])), ...more }; };
   const rules = (more: Record<string, Buffer>) => check(loadModel(memorySource(files(more))), { state: 'draft', trust: 'untrusted', audio: false }).filter((f) => f.severity === 'error').map((f) => f.rule);

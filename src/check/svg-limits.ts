@@ -51,6 +51,7 @@ function readSheet(text: string, sheet: Sheet, element?: XmlElement): void {
       while (piece[c]?.type === 'space') c++;
       if (!is(piece[c], ':')) continue;
       const raw = piece[k].value.toLowerCase(), name = raw.replace(/^-[a-z]+-/, ''), value = solid(piece.slice(c + 1));
+      if (value.at(-1)?.type === 'ident' && /^important$/i.test(value.at(-1)!.value) && is(value.at(-2), '!')) value.length -= 2; // no part of the value
       declarations.push({ raw, name, value, under: element ?? block?.rule ?? bare, framed: block?.at ? block.name : null, at: piece[k].at });
       if (block?.at && block.frames) {
         const angles = TURNS.test(name) ? anglesOf(name, value) : NONE, all = block.frames.angles, list = all.get(raw) ?? [];
@@ -165,12 +166,17 @@ function anglesOf(name: string, value: Token[], plain = false): Angles {
 }
 const NONE: Angles = { list: [], open: false };
 const degrees = (m: RegExpExecArray) => Number(m[1]) * DEGREES[m[2].toLowerCase()];
-/** How far a value of a property could turn something by the angles written in it, in degrees; what stands around them doesn't count. */
+/**
+ * How far a value of a property could turn something by the angles written in it, in degrees; what stands around them
+ * doesn't count. A custom property (`initial-value` of `@property` is one's too) may hold a list for something else, so
+ * there the largest decides, unless a function that turns stands in it.
+ */
 export function writtenTurn(name: string, value: Token[]): number {
-  if (!TURNS.test(name)) return 0;
-  const open: string[] = [];
+  const custom = /^(?:--.*|initial-value)$/.test(name);
+  if (!custom && !TURNS.test(name)) return 0;
+  const open: string[] = [], apart = custom && !value.some((t) => t.type === 'function' && TURNING.test(t.value));
   let sum = 0, still = 0;
-  for (const t of value) if (closes(t)) { if (STILL.test(open.pop() ?? '')) still--; } else if (opens(t)) { open.push(t.value); if (STILL.test(t.value)) still++; } else if (t.type === 'number' && !still) { const m = ANGLE.exec(t.value); if (m) sum += Math.abs(degrees(m)); else if (t.value.includes('\\')) sum = Infinity; } // an escape hides the unit
+  for (const t of value) if (closes(t)) { if (STILL.test(open.pop() ?? '')) still--; } else if (opens(t)) { open.push(t.value); if (STILL.test(t.value)) still++; } else if (t.type === 'number' && !still) { const m = ANGLE.exec(t.value); if (m) sum = apart ? Math.max(sum, Math.abs(degrees(m))) : sum + Math.abs(degrees(m)); else if (t.value.includes('\\')) sum = Infinity; } // an escape hides the unit
   return sum;
 }
 const sumOf = (list: number[]) => list.reduce((n, x) => n + Math.abs(x), 0);
@@ -226,7 +232,7 @@ function cssUses({ declarations, keyframes }: Sheet, base: Map<string, number>):
     if (turn) base.set(as, Math.max(base.get(as) ?? 0, turn));
   }
   for (const { name, value, under } of declarations) {
-    if (!/^(?:animation|transition)(?:-|$)/.test(name)) continue;
+    if (!/^animation(?:-|$)/.test(name)) continue; // nothing in an image starts a transition again and again
     if (name === 'animation-timeline' && !value.every((t) => t.type === 'ident' && /^auto$/i.test(t.value))) throw new Unknown('animation-timeline, which follows the scrolling');
     const items: { names: string[]; times: number[]; cycles: number }[] = [{ names: [], times: [], cycles: 1 }];
     for (let k = 0; k < value.length; k++) {
@@ -236,7 +242,7 @@ function cssUses({ declarations, keyframes }: Sheet, base: Map<string, number>):
         while (end < value.length && !is(value[end], ')')) end++;
         const args = value.slice(k + 1, end);
         // every other easing (`linear()`) may swing as often as it likes, and any other function hides a value
-        if (/^cubic-bezier$/i.test(t.value)) { const n = args.filter((x) => x.type === 'number').map((x) => Number(x.value)); if (args.some((x) => x.type === 'function') || n.length !== 4 || n.some(Number.isNaN)) throw new Unknown('a cubic-bezier() without four numbers'); if ([n[1], n[3]].some((y) => y < 0 || y > 1)) { if (name.startsWith('transition')) throw new Unknown('a transition with a curve that leaves 0 to 1'); overshoots = true; travel = Math.max(travel, Math.abs(n[1]) + Math.abs(n[3] - n[1]) + Math.abs(1 - n[3])); } } else if (!/^steps$/i.test(t.value) || args.some((x) => x.type === 'function')) throw new Unknown(`${t.value.slice(0, 40)}() in ${name}`);
+        if (/^cubic-bezier$/i.test(t.value)) { const n = args.filter((x) => x.type === 'number').map((x) => Number(x.value)); if (args.some((x) => x.type === 'function') || n.length !== 4 || n.some(Number.isNaN)) throw new Unknown('a cubic-bezier() without four numbers'); if ([n[1], n[3]].some((y) => y < 0 || y > 1)) { overshoots = true; travel = Math.max(travel, Math.abs(n[1]) + Math.abs(n[3] - n[1]) + Math.abs(1 - n[3])); } } else if (!/^steps$/i.test(t.value) || args.some((x) => x.type === 'function')) throw new Unknown(`${t.value.slice(0, 40)}() in ${name}`);
         k += args.length + 1;
       } else if (is(t, ',')) items.push({ names: [], times: [], cycles: 1 });
       else if (t.type === 'number') {
@@ -459,8 +465,8 @@ function drawing(all: XmlElement[], way: Reading): Node | null {
   const holder = (under: Rule | XmlElement) => { const key = 'base' in under ? under.base : under, to = rules.get(key) ?? ('base' in key ? node() : nodes.get(key)!); rules.set(key, to); return to; };
   const framesOf = (name: string) => { const to = frames.get(name) ?? node(); frames.set(name, to); return to; };
   for (const { name, value } of sheet.declarations) if (name === 'd') {
-    const v = value.filter((t, i) => !(is(t, '!') || is(value[i - 1], '!'))), inside = v.slice(1, -1);
-    if (!(v.length === 1 && /^none$/i.test(v[0].value)) && !(v[0]?.type === 'function' && /^path$/i.test(v[0].value) && is(v.at(-1), ')') && inside.every((t) => t.type === 'string' || t.type === 'ident' || is(t, ',')))) throw new Unknown('write it as `path("…")`', "a path in CSS whose points can't be counted");
+    const [first] = value, inside = value.slice(1, -1);
+    if (!(value.length === 1 && /^none$/i.test(first.value)) && !(first?.type === 'function' && /^path$/i.test(first.value) && is(value.at(-1), ')') && inside.every((t) => t.type === 'string' || t.type === 'ident' || is(t, ',')))) throw new Unknown('write it as `path("…")`', "a path in CSS whose points can't be counted");
   }
   for (const d of sheet.declarations) if (d.name === 'd' || d.value.some((t) => t.type === 'url' || t.type === 'string')) refer(d.framed === null ? holder(d.under) : framesOf(d.framed), d.name, d.value);
   const hot = new Map<Node, number>(), linked = new Map<Node, Set<string>>();

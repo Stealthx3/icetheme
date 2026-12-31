@@ -12,7 +12,7 @@
   "author": "IceSuite",
   "license": "CC0-1.0"
  },
- "hash": "sha256:064cd576abef6ba8be47dcecdcb77f1ea60dcf9b78024d24e2197c86d42d7d8e",
+ "hash": "sha256:74352d24d5409e4010ca583fb453a28580d9172cb8b717d8787d7bc3b9c273ed",
  "modifiers": {},
  "variants": {
   "default": {
@@ -651,14 +651,20 @@
    "hash": "sha256:799d79dbf0852ae6a7dc5176dd51f7b14b9b435239e274c38916106ca4af61dd",
    "bytes": 161,
    "media": "image/svg+xml"
+  },
+  "app.icerom.a2": {
+   "path": "assets/a20.svg",
+   "hash": "sha256:2eb0e4e9c5215294effbb677708e2b1ded68a07935a226390ac55f2aeedfe2ca",
+   "bytes": 49,
+   "media": "image/svg+xml"
   }
  },
  "extensions": {
   "web": [
    {
     "path": "extensions/web/a2.css",
-    "hash": "sha256:a91c19373baa4394aef253719ef1399841a1434e9326b03e867286a6e85c2711",
-    "bytes": 279,
+    "hash": "sha256:2e45ea2c278b5c56aa58e1aaf6d36b559fafbf5e72876254ff30ec7aa98e7018",
+    "bytes": 412,
     "media": "text/css"
    },
    {
@@ -735,8 +741,8 @@
    },
    {
     "path": "extensions/web/a15.css",
-    "hash": "sha256:eefba4016882e9599495c4efc2fac6ac207c110a888f277be3d12da3081d954e",
-    "bytes": 35,
+    "hash": "sha256:5ce11f68a27246390354638f1a4c7bd0024815a9a2b5c104ca8a3d169223aba4",
+    "bytes": 20,
     "media": "text/css"
    },
    {
@@ -761,6 +767,12 @@
     "path": "extensions/web/a19.css",
     "hash": "sha256:21195569392a5c913c1f46472749d1fbfbcb4174cf43db491aab81fd8f29709c",
     "bytes": 26,
+    "media": "text/css"
+   },
+   {
+    "path": "extensions/web/a21.css",
+    "hash": "sha256:e9ca506beac448282d5eaa548f17848fc11dfd569006bcc304dfb9dbd078eeef",
+    "bytes": 40,
     "media": "text/css"
    }
   ]

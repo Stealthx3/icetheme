@@ -98,7 +98,7 @@ Reference: [contexts](reference/contexts.md).
 }
 ```
 
-Mark anything that animates blur or shadows `heavy`. Never flash more than three times a second. **Extension CSS has no animations in 0.2:** write them here, as data, where every app can count and reduce them. A style sheet may only end one (`animation: none`), and an SVG that it names must stand still. Transitions are fine, with plain curves (`cubic-bezier()`, `steps()`) and turns of at most 360°. Engine effects (`glass`, `crt`, …) need a trusted pack and always name a fallback.
+Mark anything that animates blur or shadows `heavy`. Never flash more than three times a second. **Extension CSS has no animations in 0.2:** write them here, as data, where every app can count and reduce them. A style sheet may only end one (`animation: none`), and an SVG that it names must stand still. Transitions are fine, with your own duration and easing tokens too, but without `linear()` and with turns of at most 360°. Engine effects (`glass`, `crt`, …) need a trusted pack and always name a fallback.
 
 **For receiver authors.** Play animations with your platform's animation API from the compiled `animations` block. Under the system's reduced-motion setting, play `reduced` instead; in low-power mode, also replace `heavy` ones (rule R6).
 

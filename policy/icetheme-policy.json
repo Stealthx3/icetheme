@@ -86,7 +86,7 @@
       },
       "maxBytes": 262144,
       "reservedHide": "No rule may hide, cover or move the elements receivers mark as reserved commands (`display:none`, `visibility:hidden`, `opacity:0`, zero size, off-screen transforms, `pointer-events:none`); receivers mark them and re-assert their visibility after the pack's CSS",
-      "animation": "No animations: no `@keyframes`, and `animation` and `animation-name` only with one of `animationEnds`; `all` takes these and `revert-layer`. Transitions stay, with no function but `cubic-bezier()` and `steps()`. No easing of `forbiddenEasings` anywhere, custom properties included, and no value whose written angles add up to more than `maxTurn` degrees. An SVG that a sheet names stands still (receiver rule R7)"
+      "animation": "No animations: no `@keyframes`, and `animation` and `animation-name` only with one of `animationEnds`; `all` takes the same. Transitions stay. No easing of `forbiddenEasings` anywhere, custom properties included, and no value whose written angles add up to more than `maxTurn` degrees; in a custom property without a function that turns, none that is larger. An SVG that a sheet names stands still (receiver rule R7)"
     },
     "extended": {
       "inherits": "strict",

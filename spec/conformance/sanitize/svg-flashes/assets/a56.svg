@@ -1,1 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><style>@keyframes a{50%{opacity:0}}.a{animation:a .5s infinite}</style><filter id="f"><feFlood class="a"/><feFlood class="a"/></filter><rect filter="url(#f)"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><style>@keyframes a{50%{opacity:0}}.a{animation:a .5s infinite}</style><linearGradient id="g"><stop class="a"/></linearGradient><rect class="a" fill="url(#g)"/></svg>

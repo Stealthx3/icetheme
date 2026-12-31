@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { cssProblems } from '../src/check/css.ts';
 import { svgProblems } from '../src/check/svg.ts';
 
-const css = (src: string, mode: 'strict' | 'extended' = 'strict') => cssProblems(src, 'extensions/web/pack.css', mode, (p) => p === 'assets/a.png' || p === 'assets/f.woff2', ['assets/f.woff2'], () => '').map((p) => `${p.rule}: ${p.message}`);
+const css = (src: string, mode: 'strict' | 'extended' = 'strict') => cssProblems(src, 'extensions/web/pack.css', mode, (p) => p === 'assets/a.png' || p === 'assets/f.woff2', ['assets/f.woff2'], () => false).map((p) => `${p.rule}: ${p.message}`);
 const BS = String.fromCodePoint(92);
 
 test('CSS escapes and comments do not hide forbidden at-rules', () => {

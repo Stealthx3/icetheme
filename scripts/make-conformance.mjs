@@ -508,10 +508,11 @@ drawings('svg-flashes', [
   ['Three turns a second in space, each edge-on twice', moves('.a{animation:a 1s linear infinite alternate}', '@keyframes a{from{transform:rotateY(0deg)}to{transform:rotateY(1080deg)}}')],
   ['The same with `rotate` and an axis', moves('.a{animation:a 1s linear infinite alternate}', '@keyframes a{from{rotate:y 0deg}to{rotate:y 1080deg}}')],
   ['An angle behind `calc()` in a keyframe', moves('.a{animation:a 5s infinite}', '@keyframes a{to{transform:rotate(calc(1deg * 9))}}')],
-  [null, moves('.a{transform:rotate(calc(360deg / 7));transition:transform .2s ease-out}.a:hover{transform:rotate(99turn)}', ''), 'Without keyframes no angle counts, and a transition counts nothing'],
+  [null, moves('.a{transform:rotate(calc(360deg / 7));transition:transform .2s cubic-bezier(.34,1.56,.64,1)}.a:hover{transform:rotate(99turn)}', ''), 'Without keyframes no angle counts, and a transition counts nothing'],
   ['Many turns back to where the shape stands', moves('.a{transform:rotate(36000deg);animation:a 5s linear infinite}', '@keyframes a{to{transform:none}}')],
   ['A small angle, and a curve that goes a thousand times as far', moves('.a{animation:a 5s cubic-bezier(.5,999,.5,1) infinite}', '@keyframes a{to{transform:rotate(9deg)}}')],
-  ['A transition with a curve that leaves 0 to 1', moves('.a{transition:opacity 1s cubic-bezier(.5,-9,.5,9)}', '')],
+  [null, moves('.a{transform:rotate(190deg);animation:a 1s linear infinite alternate}', '@keyframes a{from{transform:rotate(0deg) skewX(0deg) rotate(0deg) skewX(0deg)}to{transform:rotate(190deg) skewX(190deg) rotate(190deg) skewX(190deg)}}'), 'Four angles that change by 760 degrees together: five half turns, not two for each'],
+  ['Two turns in space, which count twice, back to where the shape stands', moves('.a{transform:rotateY(720deg);animation:a 1s linear infinite}', '@keyframes a{to{transform:none}}')],
   ['`offset-distance`, which goes round without an angle', moves('.a{offset-path:circle(9px);animation:a 5s linear infinite}', '@keyframes a{to{offset-distance:36000%}}')],
   [null, angles(100), 'Ten thousand angles in keyframes, as many as may be'],
   ['Ten thousand and one hundred', angles(101)],
@@ -602,7 +603,7 @@ inCss('css-edges', [
 // extension CSS has no animations in 0.2; beside the sheets stands a drawing that moves, in a slot, where it may
 sanitize('css-animations', { files: [
   [null, Object.assign(Buffer.from(smil('<animate attributeName="opacity" values="1;0;1" dur="4s" repeatCount="indefinite"/>')), { kind: 'svg' }), 'A drawing that moves, in a slot'],
-  [null, `.a{animation:none!important;-webkit-animation:unset}.b{animation-name:none;transition:opacity .15s cubic-bezier(.34,1.56,.64,1)}.c{all:revert}.d{transform:rotate(var(--tilt)) rotate(calc(360deg / 7))}.d:hover{transform:rotate(360deg)}.e{background:conic-gradient(red 9turn,blue)}`, 'What only ends an animation, a transition, and angles up to one turn'],
+  [null, `.a{animation:none!important;-webkit-animation:unset}.b{animation-name:none!important;transition:opacity .15s cubic-bezier(.34,1.56,.64,1),color var(--ice-motion-fast) var(--e)}.b:hover{transition-duration:calc(1s / 9)}.c{all:revert}.d{transform:rotate(var(--tilt)) rotate(calc(360deg / 7))}.d:hover{transform:rotate(360deg)}.e{--stops:red 0deg 180deg,blue 180deg 360deg;background:conic-gradient(red 9turn,blue)}`, 'What only ends an animation, transitions with `var()` and `calc()`, angles up to one turn, and a list of them for a gradient'],
   ['`@keyframes`, though nothing uses them', '@keyframes pack-minimal__a{50%{opacity:0}}'],
   ['The same with an escape and a prefix', '@-webkit-\\6b eyframes a{50%{opacity:0}}'],
   ["An animation of the app's", '.a{animation:spin 2s infinite}'],
@@ -615,12 +616,14 @@ sanitize('css-animations', { files: [
   ['An animated SVG in a `data:` address', `.a{background:url("data:image/svg+xml,${encodeURIComponent(moves('.a{animation:a 4s infinite}').trim())}")}`],
   ['`linear()` in a transition, which swings as often as it likes', '.a{transition:opacity 5s linear(0,1,0,1,0,1,0,1,0)}'],
   ['`linear()` in a custom property, from which the app may take its easing', ':root{--ease:linear(0,1,0,1,0,1,0,1,0)}'],
-  ['Maths in a transition', '.a{transition:opacity calc(1s / 9)}'],
+  ['`all: revert-layer`, which can undo what the app sets for reduced motion', '.a{all:revert-layer}'],
   ['More than one turn, which a transition plays in a moment', '.a:hover{transform:rotate(361deg)}'],
   ['The same in two parts', '.a:hover{transform:rotate(200deg) rotate(200deg)}'],
   ['The same in a custom property', ':root{--tilt:720deg}'],
   ['`offset-distance`, which goes round without an angle', '.a{offset-distance:36000%}'],
-], why: 'Extension CSS moves nothing by itself in 0.2', receiver: 'web', at: (n, data) => (data.kind ? `assets/a${n}.svg` : `extensions/web/a${n}.css`), place: (d, assets) => { d.slots = { 'app.icerom.a1': assets[0] }; d.extensions = { web: assets.slice(1) }; } });
+  ['An SVG that is no XML', Object.assign(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><animate>'), { kind: 'svg' })],
+  [null, '.a{background:url(../../assets/a20.svg)}', 'Names the SVG that is no XML: only that one is declined'],
+], why: 'Extension CSS moves nothing by itself in 0.2', receiver: 'web', at: (n, data) => (data.kind ? `assets/a${n}.svg` : `extensions/web/a${n}.css`), place: (d, assets) => { const svgs = assets.filter((a) => a.path.endsWith('.svg')); d.slots = Object.fromEntries(svgs.map((a, i) => [`app.icerom.a${i + 1}`, a])); d.extensions = { web: assets.filter((a) => !svgs.includes(a)) }; } });
 const START = { png: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13], jpg: [0xff, 0xd8, 0xff, 0xe0], webp: [...Buffer.from('RIFF\0\0\0\0WEBP')] };
 /** Only the first bytes: whether a receiver can decode the rest is not asked here. */
 const picture = (kind) => Object.assign(Buffer.from(START[kind]), { kind });

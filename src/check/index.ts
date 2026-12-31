@@ -14,7 +14,7 @@ import { policy, roles, vocabulary, ruleById, capabilitiesOf, type State, type T
 import { familiesUsed } from '../families.ts';
 import { ANIMATION, EFFECT, durationMs, motionDifferences, type Mode } from '../motion.ts';
 import { cssProblems } from './css.ts';
-import { pictureProblem, svgProblems, svgSize, pngSize, utf8Text } from './svg.ts';
+import { pictureProblem, movesIn, svgProblems, svgSize, pngSize, utf8Text } from './svg.ts';
 import { isAudio, parseWav, measurePcm, measureWithFfmpeg, type Loudness } from '../audio.ts';
 import { MAX_VARIANTS } from '../resolver.ts';
 
@@ -71,11 +71,12 @@ export function check(model: PackModel, opts: CheckOptions): CheckFinding[] {
   guard('reserved', () => checkActions(model, add));
   guard('way-back', () => checkLayout(model, add));
 
+  const moves = movesIn((x) => source.read(x).toString('utf8'));
   const fontFiles = list((Array.isArray(m.fonts) ? m.fonts : []).map((f: any) => f?.src));
   for (const f of [...new Set(list(m.extensions?.web))].filter((f) => !leavesPack(f) && source.has(f))) guard('sanitize-css', () => {
     const src = utf8Text(source.read(f));
     if (src === null) { add('sanitize-css', 'not UTF-8', f); return; }
-    for (const p of cssProblems(src, f, policy.trustLevels[opts.trust].css, (x) => source.has(x), fontFiles, (x) => source.read(x).toString('utf8'))) add(p.rule, p.message, p.line ? `${f}:${p.line}` : f);
+    for (const p of cssProblems(src, f, policy.trustLevels[opts.trust].css, (x) => source.has(x), fontFiles, moves)) add(p.rule, p.message, p.line ? `${f}:${p.line}` : f);
   }, f);
   for (const f of source.files.filter((x) => x.rel.toLowerCase().endsWith('.svg') && source.has(x.rel))) guard('sanitize-svg', () => {
     if (f.bytes > policy.svg.maxBytes) { add('sanitize-svg', `larger than ${policy.svg.maxBytes} bytes`, f.rel); return; }
