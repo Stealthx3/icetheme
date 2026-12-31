@@ -16,6 +16,7 @@
     "exit-test": "tsc -p . && node --test dist/test/exit.test.js dist/test/samples.test.js",
     "spike-test": "tsc -p . && node --test spike/receiver-web/*.test.mjs",
     "browser-test": "tsc -p . && node scripts/browser-pins.mjs",
+    "screens-test": "tsc -p . && node scripts/screens/selftest.mjs",
     "convert": "node dist/src/convert/cli.js"
   },
   "devDependencies": {
