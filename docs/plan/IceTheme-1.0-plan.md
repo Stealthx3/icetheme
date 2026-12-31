@@ -230,6 +230,13 @@ Anything the shared tokens can't express stays in that receiver's extensions, so
 
 Eight phases, each closed by a gate. **The phase gates are the owner's.** Dates follow the master plan's Phase 3e (weeks 3–9) with 1.0 around **22 January 2027**.
 
+**Since the Phase 3 gate (owner, 24 December).** Dates are forecasts, not promises: work starts when what it depends on is ready (the suite's rules of 24 December). Phase 4 started on 31 December, and 1.0 is forecast around **13 January 2027**. No test is cut to meet that date. From Phase 4 two threads share this repository, which is an exception to one session per repository:
+
+- the **receiver thread** (`feat/receivers`) owns spec 0.2, the compiler, the checker, the receivers and the conformance suite;
+- the **theme thread** (`feat/themes`, its own worktree) owns the converters, `packs/` and the app profiles.
+
+They work as a loop (below). The dates in the table are the original forecast, kept for the record.
+
 **The slip.** Phase 0 was due in week 3 (7–13 December) and starts on 17 December, in week 4, because this plan wasn't on disk. Weeks 4–9 below absorb that week: Phase 1 is shortened by drafting the spec against the role list as soon as it is approved, and the receivers' parallel-worktree proposal (master plan Chapter 6, not yet approved) would give the week back. If it isn't approved, 1.0 is at risk of moving to about 29 January; this is flagged in the sitting queue with Phase 0's gate. **Phase 1 starts the day after the owner's role-list gate, whenever that lands;** its planned week (21–27 December) falls over Christmas, and every later date moves with the gate.
 
 | Phase | Weeks (dates) | Goal and deliverables | Exit test | Gate |
@@ -237,15 +244,26 @@ Eight phases, each closed by a gate. **The phase gates are the owner's.** Dates 
 | **0. Decide and inventory** | 4 (17–20 Dec) | The plan (this file) and decision log; a read-only inventory of IceRom, IceTome, IceFin Player and IceBreaker; the **shared-role list** (30 to 40 roles) with each app's mapping; candidate extension types, receiver commands, scripted-action steps, the combined sound-event list and layout presets; the repository. Baselines for IceBreaker's start time and IceFin Player's theme load time in a lab guest | Every app's themable values are accounted for: mapped to a shared role, an app namespace or an extension | **The owner approves the shared-role list;** every decision in `DECISIONS.md` confirmed or left to veto |
 | **1. Spec draft** | 4–5 (from the day after the role-list gate; planned 21–27 Dec, over Christmas) | JSON Schemas for pack, compiled pack and fit report; the policy file; the capability registry; the receiver standard; connectors (app profiles as data) | The sample packs validate; the policy rejects the hostile samples; every spec item has its reference page and guide section started | **Spec 0.1 approved** |
 | **2. Compiler and CLI** | 5–6 (to 31 Dec) | `icetheme check`, `resolve`, `compile`, `convert`, `preview`; base-plus-overlay output; Kotlin and C++ type generation; checker rules with IDs | **The Glacier pack compiles for all three receivers**; the hostile samples fail with the right rule IDs | Compiler gate |
-| **3. End-to-end spike** | 6 (28 Dec – 3 Jan) | One pack applied in IceRom, IceFin Player's web layer and IceBreaker's testbed, each with its fit report | The pack applies in all three; every gap is listed with options | **The owner decides how each gap is resolved;** spec 0.2 |
-| **4. Receivers** | 7–8 (4–17 Jan) | The web, QML/WebEngine and Compose receivers; the conformance suite | **Every receiver passes the conformance suite** | Receivers gate |
+| **3. End-to-end spike** | 6 (28 Dec – 3 Jan); done 18 Dec | One pack applied in IceRom, IceFin Player's web layer and IceBreaker's testbed, each with its fit report | The pack applies in all three; every gap is listed with options | **The owner decides how each gap is resolved;** spec 0.2. _Decided 24 Dec (row 64); the decisions are in `DECISIONS.md`_ |
+| **4. Receivers** | 7–8 (4–17 Jan); started 31 Dec | Spec 0.2 from the gap decisions. Then the conformance suite's core, then the receivers in order: web, QML/WebEngine (which contains the web one), Compose. Each is handed to the theme thread once it loads a pack safely and passes the core suite. The loop completes it | **Every receiver passes the conformance suite, with one converted proof theme each** (below); an unanchored review | Receivers gate |
 | **5. Web app** | 7–8, interleaved with Phase 4, in this session | The container: check, live preview per receiver, compile and download, OIDC sign-in, update notices; signed amd64 and arm64 images | **One image compiles the same bytes as CI** | Web-app gate |
-| **6. IceSuite test integrations** | 8 (11–17 Jan) | The three converters with no-visible-change tests; test builds of IceRom and IceBreaker; `icesuite-theme-profiles`, the Glacier pack and the IceSuite Motion pack | **No visible change in IceRom; IceBreaker's start time within its baseline;** converted IceFin Player themes pass their clone tests | Integration gate |
+| **6. IceSuite test integrations** | 8 (11–17 Jan) | The three converters with no-visible-change tests; test builds of IceRom and IceBreaker; `icesuite-theme-profiles`, the Glacier pack and the IceSuite Motion pack | **One converted theme per receiver passes:** IceRom's default pack (web) with no visible change, Plaza (QML and WebEngine) with its clone test, and IceBreaker's default pack (Compose) with IceBreaker's start time within its baseline. IceFin Player's other themes are converted one at a time afterwards and hold up no release | Integration gate |
 | **7. Release 1.0** | 9 (18–24 Jan) | Spec 1.0 frozen; packages and the container published after the owner's approval; the Theme Pack Standard proposed | Every release criterion met (below) | **Exit gate of Phase 3**; the owner approves publishing |
 
-**Release criteria for 1.0:** spec 1.0 with every item's reference page, guide section and conformance tests; all three receivers pass conformance; IceRom's test build runs unchanged on IceTheme; converted themes pass the no-visible-change test; the web app's image reproduces CI's bytes; the PII scan is clean; the repository is public on the owner's say-so.
+**Release criteria for 1.0:** spec 1.0 with every item's reference page, guide section and conformance tests; all three receivers pass conformance; IceRom's test build runs unchanged on IceTheme; the three proof themes (IceRom's default pack, Plaza, IceBreaker's default pack) pass their no-visible-change or clone tests; the web app's image reproduces CI's bytes; the PII scan is clean. (The repository went public on 31 December.)
 
-**Where the work runs.** One session per repository: every phase runs in this session, and the web app stays in this repository (binding decision 8). Phase 5 is interleaved with Phase 4. Two proposals would add parallelism, and both are the owner's to approve: the master plan's second session for the web app, and Phase 4's three receivers as parallel worktrees after the compiler gate; until approved, neither happens. **Test integrations never change another project's repository from here.** This session hands its converters, compiled packs and integration notes to the coordinating session, which routes each change to the session that owns IceRom or IceBreaker, or to a new one. Everything that runs an app runs in lab guests (VM Lab Standard, pool `VMDisks`).
+**After 1.0, before the apps (owner, 24 December).** IceTheme 1.0 goes through the suite's refinement pass R1 with the other foundational projects before IceFin Player, IceBreaker or IceRom build it in. The Phase 6 test builds don't wait, because they test IceTheme and ship nothing. Tick-Tock isn't an IceSuite project: it may start once the receivers gate passes, with a short integration note naming the format version it may rely on. Any later breaking change is announced before it is made.
+
+**Where the work runs.** The web app stays in this repository (binding decision 8). Phases 0 to 3 ran in one session. From Phase 4 the receiver thread and the theme thread share the repository (owner, 24 December), replacing the earlier proposal of three receivers built side by side. Phase 5 stays in the receiver thread, interleaved with Phase 4. The web app's own session is still not approved. Work goes up as pull requests to `Stealthx3/icetheme`, and the coordinating session reviews and merges them.
+
+**The loop (Phases 4 and 6).**
+
+- Each theme conversion shows what the receiver or the format lacks. The receiver thread extends it, and the theme thread carries on with the new version.
+- Each discovery is a numbered row in `docs/exchange/LOG.md`. It is one of three kinds: a receiver fault (fixed), a format gap (the format is extended) or an app limit (it goes in the app's profile and to the coordinating session).
+- Nothing is added that only makes one theme work.
+- Every change comes with a conformance test that fails without it. After each change, every theme converted so far is checked again.
+- The changes from one theme are batched into one numbered handover.
+- Additions go ahead on the receiver thread's recommendation. Anything that breaks a converted theme or the approved format waits for the owner. **Test integrations never change another project's repository from here.** This session hands its converters, compiled packs and integration notes to the coordinating session, which routes each change to the session that owns IceRom or IceBreaker, or to a new one. Everything that runs an app runs in lab guests (VM Lab Standard, pool `VMDisks`).
 
 **What the owner sees:** the shared-role list (end of Phase 0), spec 0.1 (Phase 1), the spike's gaps (Phase 3), the release (Phase 7), plus the repository's creation and publishing, which are always the owner's.
 
@@ -257,12 +275,12 @@ Scheduled by the master plan, not by this one: IceRom 3.0.0 and IceTome's theme 
 
 | Risk | Likelihood | Effect | How the plan absorbs it |
 | --- | --- | --- | --- |
-| Phase 0 starts a week late | Already true | 1.0 slips toward 29 January | A short Phase 1; the receivers' parallel worktrees if approved; flagged with the role-list gate |
+| Phase 0 starts a week late | Already true; absorbed | 1.0 slips toward 29 January | A short Phase 1; Phase 4 started on 31 December with two threads (owner, 24 Dec); flagged with the role-list gate |
 | Theme formats keep drifting while IceTheme is built | Medium | Converters chase moving targets | The inventory pins each source's commit; converters are tested against the adopters' current packs at Phase 6 |
 | Converted themes don't match their originals | Medium | Visible changes in the 2.0s | A no-visible-change test per converter; clone timing within 10%; anything the shared tokens can't express stays in extensions |
 | Loading at run time slows IceBreaker | Medium | Slower start on handhelds | Built-in defaults stay generated at build time; compiled packs are flat values; measured against the Phase 0 baseline |
 | The shared roles are too few or too many | Medium | Packs don't port, or creators drown | 30 to 40 roles chosen from what all four apps already have; app namespaces for the rest; the owner approves the list |
-| Screen scripts don't fit scripted actions | High (Phase 0 found them to be whole screen implementations, about 42,000 lines) | IceFin Player themes lose behaviour, or packs carry code | Recommended for the spec: each theme's screens stay app code in IceFin Player, selected by the pack's layout preset; packs carry tokens, CSS, sounds, music and backdrops; only sounds, focus moves and animation triggers become scripted actions (`docs/inventory/comparison.md` §4) |
+| Screen scripts don't fit scripted actions | High (Phase 0 found them to be whole screen implementations, about 42,000 lines) | IceFin Player themes lose behaviour, or packs carry code | Recommended for the spec: each theme's screens stay app code in IceFin Player, selected by the pack's layout preset; packs carry tokens, CSS, sounds, music and backdrops; only sounds, focus moves and animation triggers become scripted actions (`docs/inventory/comparison.md` §4). Confirmed by the spike (G1): the theme thread converts the themes one at a time, and until a theme is converted, the fit report says "adapted: partial" over it |
 | Custom animations are misused | Low to medium | Flashing, dropped frames | The flash check; cost marks under the frame-rate safeguard; a required reduced alternative; no executable scripts |
 | A receiver drifts from the spec | Medium | The same pack looks different per app | One conformance suite for all three; compiled packs carry flat values; receivers never resolve |
 | The layout preview is a burden on creators | Low | Fewer packs submitted | `icetheme preview` draws a first version; the rule warns while writing and errors only on submission |
@@ -278,8 +296,8 @@ Each is reversible and proceeds on the recommendation unless the owner vetoes it
 3. **Trust-level names and boundaries** (§5.2) [reconstructed]: settle in Phase 1.
 4. **The 25 capability families** (§6.3) [reconstructed]: settle in Phase 1.
 5. **The preview size limit** of 256 KB and the `preview.layoutByReceiver` field [assumption].
-6. **The parallel receivers and the web app's own session:** both put a second session on this repository, so both are the owner's; until approved, Phases 4 and 5 run in this session.
-7. **The Phase 0 baselines** (IceBreaker start time, IceFin Player theme load time) need lab guests; they run once a slot is free and before the spike, not before the role-list gate.
+6. **The parallel receivers and the web app's own session:** settled by the owner on 24 December. Two threads share the repository (receivers, themes) in place of three receivers side by side; the web app's own session is still not approved, so Phase 5 stays in the receiver thread.
+7. **The Phase 0 baselines** (IceBreaker start time, IceFin Player theme load time): measured on 18 December before the spike, in `spike/README.md`.
 8. **Should the owner export the first edition after all,** this edition is reconciled against it and differences are logged.
 
 ## 13. Assumptions in one place

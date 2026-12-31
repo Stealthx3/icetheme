@@ -1,4 +1,4 @@
-# PII Redaction Standard (v1)
+# PII Redaction Standard (v1.2)
 
 > **Instruction to Claude:** If this file is in a project, nothing in the project may identify the user
 > or their test environment: no personal names, postal or email addresses, phone numbers, usernames or
@@ -54,7 +54,9 @@ VM Lab Standard §1.
 Excluded automatically: documentation and reserved values (192.0.2.0/24, 198.51.100.0/24,
 203.0.113.0/24, 2001:db8::/32, 00:00:5e:00:53:xx, 555-01xx numbers, `example.com/.net/.org`),
 loopback, `0.0.0.0`, netmasks, no-reply and GitHub no-reply addresses, generic usernames (`user`, `root`,
-`runner`…), the public identity and allow-list, lines containing `pii-scan: allow`, the ai-assets
+`runner`…), identity entries that are common words (`and`, `the`…) or under 3 characters (they would match
+everywhere; `scan` and `history` warn about each one left in the identity file, and `init` no longer records
+them), the public identity and allow-list, lines containing `pii-scan: allow`, the ai-assets
 `*-STANDARD.md` files and the scanner itself. Output shows values **masked** (`d******p`), so a scan
 never repeats the PII into the conversation or a log.
 
@@ -192,11 +194,17 @@ When this standard is present, it wins over anything another standard would writ
 Node ≥18, no dependencies. Run from the repo root. The private identity folder honors
 `XDG_CONFIG_HOME`.
 
+**v1.2 (30 Dec 2026):** `scan` and `fix` with named paths read each path where it is. Before, every
+named path was joined onto the repository root and anything that wasn't a file there was dropped
+silently, so a folder, an absolute path or a release package outside the repository reported
+`CLEAN` without being read. A folder is now scanned whole, and a path that doesn't exist or holds
+nothing scannable exits 2. Projects re-copy this section.
+
 ```js
 #!/usr/bin/env node
-// pii-scan.mjs — PII Redaction Standard v1. Node >=18, no dependencies. Run from the repo root.
+// pii-scan.mjs — PII Redaction Standard v1.2. Node >=18, no dependencies. Run from the repo root.
 //   node scripts/pii-scan.mjs init                      discover this machine's identifying values into the private identity file (outside the repo)
-//   node scripts/pii-scan.mjs scan [paths…]             scan the working tree (or given files) for PII; exit 1 on findings
+//   node scripts/pii-scan.mjs scan [paths…]             scan the working tree (or given files/folders, anywhere) for PII; exit 1 on findings
 //   node scripts/pii-scan.mjs scan --staged             scan what is staged for commit (used by the pre-commit hook)
 //   node scripts/pii-scan.mjs scan --message <file>     scan a commit message (used by the commit-msg hook)
 //   node scripts/pii-scan.mjs fix [paths…] [--apply]    replace PII with placeholders and strip image metadata (dry run without --apply)
@@ -208,13 +216,17 @@ import os from 'node:os';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 
-const VERSION = 'v1';
+const VERSION = 'v1.2';
 const ROOT = process.cwd();
 const CONF_DIR = path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'pii-redaction');
 const IDENTITY = path.join(CONF_DIR, 'identity.json');
 const KINDS = ['names', 'emails', 'phones', 'addresses', 'usernames', 'hostnames', 'domains', 'ips', 'macs', 'paths', 'machine', 'other'];
 const GENERIC_USERS = new Set(['root', 'user', 'users', 'admin', 'ubuntu', 'debian', 'fedora', 'runner', 'node', 'app', 'www-data', 'nobody', 'vscode', 'codespace', 'claude', 'lab', 'docker', 'git', 'test', 'build', 'ci', 'guest', 'shared', 'public', 'default', 'home']);
 
+// Words that match everywhere: an identity entry equal to one of these (or under 3 characters) is never a useful literal.
+const COMMON_WORDS = new Set(['and', 'the', 'for', 'not', 'but', 'with', 'from', 'this', 'that', 'you', 'your', 'our', 'are', 'was', 'were', 'has', 'have', 'had', 'his', 'her', 'its', 'all', 'any', 'can', 'may', 'one', 'two', 'new', 'old', 'out', 'off', 'into', 'over', 'than', 'then', 'them', 'they', 'there', 'when', 'what', 'who', 'how', 'why', 'yes', 'none', 'null', 'true', 'false', 'name', 'unknown', 'local', 'host', 'mail', 'email', 'admin', 'user', 'root', 'test']);
+const LITERAL_KINDS = ['names', 'emails', 'phones', 'addresses', 'usernames', 'hostnames', 'domains', 'other'];
+const commonEntry = (v) => { v = String(v).trim(); return v.length < 3 || COMMON_WORDS.has(v.toLowerCase()) || /^\d{1,3}$/.test(v); };
 function readJSON(f) { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } }
 const PROJECT = { publicIdentity: {}, allow: [], skip: [], ...(readJSON(path.join(ROOT, '.pii-redaction.json')) || {}) };
 const git = (...a) => { const r = spawnSync('git', a, { cwd: ROOT, encoding: 'utf8', maxBuffer: 256 << 20 }); return r.status === 0 ? r.stdout : null; };
@@ -242,21 +254,37 @@ function discover() {
   try { for (const l of fs.readFileSync('/proc/mounts', 'utf8').split('\n')) { const mp = (l.split(' ')[1] || '').replace(/\\040/g, ' '); if (/^\/(mnt|media|run\/media)\/[^/]+/.test(mp)) d.paths.push(mp.split('/').slice(0, mp.startsWith('/run/media') ? 5 : 3).join('/')); } } catch {}
   const gn = (git('config', '--global', 'user.name') || '').trim(), ge = (git('config', '--global', 'user.email') || '').trim();
   if (gn) d.names.push(gn); if (ge) d.emails.push(ge);
+  for (const k of LITERAL_KINDS) d[k] = d[k].filter((v) => !commonEntry(v));
   return d;
 }
 function identity() {
   const file = readJSON(IDENTITY) || {};
   const live = discover();
+  const common = [];
+  for (const k of LITERAL_KINDS) {
+    for (const v of file[k] || []) if (typeof v === 'string' && commonEntry(v)) common.push({ where: k, kind: k, value: v });
+    for (const v of (file.discovered || {})[k] || []) if (typeof v === 'string' && commonEntry(v)) common.push({ where: `discovered.${k}`, kind: k, value: v });
+  }
   const id = Object.fromEntries(KINDS.map((k) => [k, [...new Set([...(file[k] || []), ...((file.discovered || {})[k] || []), ...live[k]])].filter(Boolean)]));
   const allow = new Set([...(PROJECT.allow || []), PROJECT.publicIdentity.name, PROJECT.publicIdentity.email, PROJECT.publicIdentity.handle].filter(Boolean).map((s) => s.toLowerCase()));
   for (const k of KINDS) id[k] = id[k].filter((v) => !allow.has(v.toLowerCase()));
+  for (const k of LITERAL_KINDS) id[k] = id[k].filter((v) => !commonEntry(v));
   id.emails = id.emails.filter((e) => !PATTERNS[0].skip(e));
   id.usernames = id.usernames.filter((u) => u.length >= 4 && !GENERIC_USERS.has(u.toLowerCase()));
   id.hostnames = id.hostnames.filter((v) => v.length >= 4 && !/^(localhost|ubuntu|debian|fedora|runner)$/i.test(v));
   id.paths = id.paths.filter((p) => !/^\/(root|home|Users|mnt|media)?\/?$/.test(p));
   id.machine = id.machine.filter((v) => v.length >= 6);
   id.ips = id.ips.filter((ip) => !docIP(ip) && !/^(127\.|0\.0\.0\.0$|::1$)/.test(ip));
-  return { id, allow, fromFile: !!readJSON(IDENTITY) };
+  return { id, allow, fromFile: !!readJSON(IDENTITY), common };
+}
+// One warn finding per common entry in the identity file; the scan ignores them either way.
+function commonFindings(common) {
+  const file = IDENTITY.replace(os.homedir(), '~');
+  return common.map((c) => {
+    const shown = COMMON_WORDS.has(c.value.trim().toLowerCase()) ? `"${c.value}"` : mask(c.value);
+    const how = c.where.startsWith('discovered.') ? 'run init again to rediscover (it keeps the lists you added)' : `delete it from the "${c.kind}" list in ${file}`;
+    return { file: 'identity file', kind: c.kind, level: 'warn', value: c.value, note: `${c.where} holds ${shown}, a common word or under 3 characters that would match everywhere; ignored. To remove it, ${how}` };
+  });
 }
 
 // ---------- replacements ----------
@@ -348,17 +376,40 @@ function replaceIn(text, rules) {
 
 // ---------- files ----------
 const IMG = /\.(png|jpe?g|webp|gif|tiff?|heic)$/i;
-function projectFiles(paths) {
-  let files = paths.length ? paths : isRepo() ? (git('ls-files', '--cached', '--others', '--exclude-standard') || '').split('\n').filter(Boolean) : walk('.');
+// Files to scan as { name, abs }. With no paths: the repo's files (git's list, or a walk outside git). Named paths are
+// read where they are, inside the repository or not; a directory is scanned whole (git's list for one inside the
+// repository). A path that does not exist, or names nothing that can be scanned, stops with exit 2: never a silent pass.
+function keepFile(f, skip = true) {
   const skipRe = (PROJECT.skip || []).map((g) => new RegExp('^' + g.split('**').map((s) => s.split('*').map(reEsc).join('[^/]*')).join('.*') + '$'));
-  return files.filter((f) => fs.existsSync(path.join(ROOT, f)) && fs.statSync(path.join(ROOT, f)).isFile()
-    && !/(^|\/)(node_modules|\.git)\//.test(f) && !/(^|\/)[A-Z0-9-]+-STANDARD\.md$/.test(f) && !/(^|\/)scripts\/pii-scan\.mjs$/.test(f) && !skipRe.some((re) => re.test(f)));
+  return !/(^|\/)(node_modules|\.git)\//.test(f) && !/(^|\/)[A-Z0-9-]+-STANDARD\.md$/.test(f) && !/(^|\/)scripts\/pii-scan\.mjs$/.test(f) && !(skip && skipRe.some((re) => re.test(f)));
 }
-function walk(dir, out = []) {
-  for (const e of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
+const isFile = (p) => { try { return fs.statSync(p).isFile(); } catch { return false; } };
+function projectFiles(paths, cmd = 'scan') {
+  if (!paths.length) {
+    const files = isRepo() ? (git('ls-files', '--cached', '--others', '--exclude-standard') || '').split('\n').filter(Boolean) : walk('.');
+    return files.filter((f) => isFile(path.join(ROOT, f)) && keepFile(f)).map((f) => ({ name: f, abs: path.join(ROOT, f) }));
+  }
+  const out = [], seen = new Set();
+  const add = (name, abs, inRepo) => { if (!seen.has(abs) && isFile(abs) && keepFile(name, inRepo)) { seen.add(abs); out.push({ name, abs }); } };
+  for (const p of paths) {
+    const abs = path.resolve(ROOT, p), rel = path.relative(ROOT, abs).split(path.sep).join('/');
+    const inRepo = rel === '' || (!rel.startsWith('../') && rel !== '..' && !path.isAbsolute(rel));
+    const shown = (sub) => inRepo ? path.posix.join(rel || '.', sub).replace(/^\.\//, '') : path.join(abs, sub).replace(os.homedir(), '~');
+    let st; try { st = fs.statSync(abs); } catch { console.error(`${cmd}: ${p}: no such file or directory`); process.exit(2); }
+    if (st.isDirectory()) {
+      const list = inRepo && isRepo() ? (git('ls-files', '--cached', '--others', '--exclude-standard', '--', rel || '.') || '').split('\n').filter(Boolean).map((f) => path.posix.relative(rel || '.', f))
+        : walk('.', [], abs);
+      for (const f of list) add(shown(f), path.join(abs, f), inRepo);
+    } else add(shown(''), abs, inRepo);
+  }
+  if (!out.length) { console.error(`${cmd}: nothing to scan in ${paths.join(' ')} (no files, or every file is skipped)`); process.exit(2); }
+  return out;
+}
+function walk(dir, out = [], base = ROOT) {
+  for (const e of fs.readdirSync(path.join(base, dir), { withFileTypes: true })) {
     if (['.git', 'node_modules'].includes(e.name)) continue;
     const p = path.posix.join(dir, e.name).replace(/^\.\//, '');
-    if (e.isDirectory()) walk(p, out); else out.push(p);
+    if (e.isDirectory()) walk(p, out, base); else out.push(p);
   }
   return out;
 }
@@ -393,7 +444,7 @@ function gitIdentityFindings(id) {
   return out;
 }
 function cmdScan(args) {
-  const { id, allow, fromFile } = identity(); const rules = literalRules(id); const findings = [];
+  const { id, allow, fromFile, common } = identity(); const rules = literalRules(id); const findings = [];
   if (args.includes('--message')) {
     const f = args[args.indexOf('--message') + 1]; const text = fs.readFileSync(f, 'utf8').split('\n').filter((l) => !l.startsWith('#')).join('\n');
     for (const x of findInText(text, rules, allow)) findings.push({ ...x, file: 'commit message' });
@@ -401,9 +452,10 @@ function cmdScan(args) {
   }
   const staged = args.includes('--staged');
   const paths = args.filter((a) => !a.startsWith('--'));
-  const files = staged ? (git('diff', '--cached', '--name-only', '--diff-filter=ACMR') || '').split('\n').filter(Boolean).filter((f) => projectFiles([f]).length || !fs.existsSync(path.join(ROOT, f))) : projectFiles(paths);
-  for (const f of files) {
-    const buf = staged ? spawnSync('git', ['show', `:${f}`], { cwd: ROOT, maxBuffer: 256 << 20 }).stdout : fs.readFileSync(path.join(ROOT, f));
+  const files = staged ? (git('diff', '--cached', '--name-only', '--diff-filter=ACMR') || '').split('\n').filter(Boolean).filter((f) => keepFile(f) && (isFile(path.join(ROOT, f)) || !fs.existsSync(path.join(ROOT, f)))).map((f) => ({ name: f }))
+    : projectFiles(paths);
+  for (const { name: f, abs } of files) {
+    const buf = staged ? spawnSync('git', ['show', `:${f}`], { cwd: ROOT, maxBuffer: 256 << 20 }).stdout : fs.readFileSync(abs);
     if (!buf) continue;
     if (IMG.test(f)) { const m = imageMeta(buf, f); if (m) findings.push({ file: f, kind: 'machine', level: 'fail', value: '', note: `${m}: run fix --apply` }); findings.push({ file: f, kind: 'image', level: 'warn', value: '', note: 'image: check visually for usernames, hostnames, IPs, paths, faces, addresses' }); continue; }
     if (isBinary(buf)) { if (/\.(pdf|docx?|odt|xlsx?|pptx?|zip|tar|gz)$/i.test(f)) findings.push({ file: f, kind: 'binary', level: 'warn', value: '', note: 'binary document: review its text and metadata manually' }); continue; }
@@ -411,6 +463,7 @@ function cmdScan(args) {
     for (const x of findInText(buf.toString('utf8'), rules, allow)) findings.push({ ...x, file: f });
   }
   findings.push(...gitIdentityFindings(id));
+  if (!staged) findings.push(...commonFindings(common));
   if (!fromFile && !staged) console.log(`  info no identity file at ${IDENTITY.replace(os.homedir(), '~')}: using live discovery only (run init, then add names/addresses/phones)`);
   process.exit(report(findings, staged ? 'staged' : paths.length ? 'files' : 'tree') ? 1 : 0);
 }
@@ -418,9 +471,9 @@ const findInText = (text, rules, allow) => findIn(text, rules, allow);
 
 function cmdFix(args) {
   const apply = args.includes('--apply'); const { id } = identity(); const rules = literalRules(id);
-  const files = projectFiles(args.filter((a) => !a.startsWith('--'))); let total = 0, changed = 0;
-  for (const f of files) {
-    const p = path.join(ROOT, f); const buf = fs.readFileSync(p);
+  const files = projectFiles(args.filter((a) => !a.startsWith('--')), 'fix'); let total = 0, changed = 0;
+  for (const { name: f, abs: p } of files) {
+    const buf = fs.readFileSync(p);
     if (IMG.test(f)) { if (imageMeta(buf, f)) { changed++; console.log(`  ${apply ? 'fixed' : 'would fix'} ${f}: strip image metadata`); if (apply) fs.writeFileSync(p, stripMeta(buf, f)); } continue; }
     if (isBinary(buf) || buf.length > 5 * 1024 * 1024) continue;
     const { text, n } = replaceIn(buf.toString('utf8'), rules);
@@ -431,7 +484,7 @@ function cmdFix(args) {
 
 function cmdHistory(args) {
   if (!isRepo()) { console.error('history: not a git repository'); process.exit(2); }
-  const { id, allow } = identity(); const rules = literalRules(id); const findings = [];
+  const { id, allow, common } = identity(); const rules = literalRules(id); const findings = [...commonFindings(common)];
   const people = new Set((git('log', '--all', '--format=%an%x09%ae%n%cn%x09%ce') || '').split('\n').filter(Boolean));
   const flagged = new Set();
   for (const p of people) for (const x of findIn(p.replace('\t', ' <') + '>', rules, allow, { patterns: false })) { flagged.add(p); findings.push({ ...x, file: 'author/committer', line: 0 }); }
@@ -494,7 +547,7 @@ else { console.log(fs.readFileSync(new URL(import.meta.url), 'utf8').split('\n')
 | Command | Does | Output |
 |---|---|---|
 | `init` | Writes discovered values into the private identity file (mode 600) | Counts per category, masked examples |
-| `scan [paths…]` | Scans the tree, or given files; checks the repo's git author identity | Masked findings, then `CLEAN` or `PII FOUND` (exit 1) |
+| `scan [paths…]` | Scans the tree, or given files and folders wherever they are (inside the repository or not); checks the repo's git author identity. A path that doesn't exist or holds nothing to scan exits 2, never `CLEAN` | Masked findings, then `CLEAN` or `PII FOUND` (exit 1) |
 | `scan --staged` / `scan --message <file>` | What the hooks run | Same |
 | `fix [paths…] [--apply]` | Replaces PII with §5 placeholders; strips JPEG EXIF/XMP and PNG text metadata. Dry run by default | Files and replacement counts |
 | `history [--write-rewrite-files]` | Scans all branches' history; optionally writes `git filter-repo` inputs outside the repo | Masked findings, and the rewrite command |
