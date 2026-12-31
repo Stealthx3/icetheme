@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: MIT
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
 import zlib from 'node:zlib';
 import path from 'node:path';
 import { ROOT } from '../src/spec.ts';
+import { directorySource } from '../src/source.ts';
+import { loadModel } from '../src/model.ts';
+import { check } from '../src/check/index.ts';
+import { compile } from '../src/compile.ts';
 
 export const samples = path.join(ROOT, 'spec/samples');
 
@@ -44,3 +51,19 @@ export function wav(channels: Float64Array[], rate: number): Buffer {
   return Buffer.concat([h, data]);
 }
 export const sine = (freq: number, amp: number, seconds: number, rate: number) => Float64Array.from({ length: Math.round(seconds * rate) }, (_, i) => amp * Math.sin((2 * Math.PI * freq * i) / rate));
+
+/** A copy of the full sample (or `from`, a pack's folder) with its manifest, files and base tokens changed. */
+export function sample(change: (manifest: any) => void, files: Record<string, string | Buffer> = {}, tokens?: (t: any) => void, from = 'spec/samples/full') {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ice-h1-'));
+  fs.cpSync(path.join(ROOT, from), dir, { recursive: true });
+  const edit = (rel: string, fn: (d: any) => void) => { const f = path.join(dir, rel), d = JSON.parse(fs.readFileSync(f, 'utf8')); fn(d); fs.writeFileSync(f, JSON.stringify(d)); };
+  edit('theme.json', change);
+  if (tokens) edit('tokens/base.tokens.json', tokens);
+  for (const [rel, data] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); fs.writeFileSync(path.join(dir, rel), data); }
+  return {
+    check: (state: 'draft' | 'submitted' = 'draft') => check(loadModel(directorySource(dir)), { state, trust: 'untrusted', audio: false }),
+    /** Compile with limits of its own, whatever the result. */
+    compileWith: (receiverLimits: Record<string, number>) => compile(directorySource(dir), { state: 'draft', trust: 'untrusted', audio: false, receiverLimits }),
+    compile: () => { const r = compile(directorySource(dir), { state: 'draft', trust: 'untrusted', audio: false }); assert.ok(r.ok, r.findings.map((f) => f.message).join('\n')); return r as typeof r & { compiled: any }; },
+  };
+}

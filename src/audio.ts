@@ -7,6 +7,32 @@ import { spawnSync } from 'node:child_process';
 export interface Pcm { sampleRate: number; channels: Float64Array[] }
 export interface Loudness { integratedLufs: number; truePeakDbtp: number; seconds: number; method: 'native' | 'ffmpeg' }
 
+/**
+ * Whether a file starts as the audio format its extension says (R7). Players look at the content, not the name: a
+ * playlist saved as `.ogg` could send one to an address outside the pack.
+ */
+export function isAudio(ext: string, buf: Uint8Array): boolean {
+  const at = (from: number, s: string) => [...s].every((ch, i) => buf[from + i] === ch.charCodeAt(0));
+  switch (ext.toLowerCase()) {
+    case 'ogg': case 'opus': return at(0, 'OggS');
+    case 'wav': return at(0, 'RIFF') && at(8, 'WAVE');
+    case 'mp3': return isLayer3(buf, afterId3(buf));
+    default: return false;
+  }
+}
+
+/** Where the audio of an MP3 starts: past an ID3v2 tag (10 bytes and its syncsafe size, 10 more with a footer) and zero padding; -1 for a broken tag. */
+function afterId3(buf: Uint8Array): number {
+  if (buf[0] !== 0x49 || buf[1] !== 0x44 || buf[2] !== 0x33) return 0;
+  const size = buf.subarray(6, 10);
+  if (size.length < 4 || size.some((b) => b > 0x7f)) return -1;
+  let at = 10 + size.reduce((n, b) => n * 128 + b, 0) + (buf[5] & 0x10 ? 10 : 0);
+  while (buf[at] === 0) at++;
+  return at;
+}
+/** An MPEG audio frame header: 11 sync bits, a known version, Layer III (UTF-16 text starts FF FE, which would read as Layer I), and no reserved bit rate or sample rate. */
+const isLayer3 = (buf: Uint8Array, at: number) => at >= 0 && at + 4 <= buf.length && buf[at] === 0xff && (buf[at + 1] & 0xe0) === 0xe0 && (buf[at + 1] & 0x18) !== 0x08 && (buf[at + 1] & 0x06) === 0x02 && (buf[at + 2] & 0xf0) !== 0xf0 && (buf[at + 2] & 0x0c) !== 0x0c;
+
 export function parseWav(buf: Buffer): Pcm {
   if (buf.length < 12 || buf.toString('ascii', 0, 4) !== 'RIFF' || buf.toString('ascii', 8, 12) !== 'WAVE') throw new Error('not a RIFF/WAVE file');
   let fmt: { format: number; channels: number; rate: number; bits: number } | null = null;

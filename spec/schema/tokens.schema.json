@@ -144,15 +144,21 @@
       },
       "additionalProperties": false }, { "$ref": "#/$defs/alias" } ] },
 
+    "relative": {
+      "type": "object", "required": ["value", "unit"], "additionalProperties": false,
+      "description": "Spec 0.2, on a `dimension` token: the length relative to the element that uses it, which DTCG dimensions can't say. The web receiver draws it; every other receiver uses the token's own `$value`. `%` is only for `radius.*` and `app.*` tokens, and a radius or `size.focus.width` can't be negative (the checker says so)",
+      "properties": { "value": { "type": "number" }, "unit": { "enum": ["em", "%"], "description": "`em`: the element's font size; `%`: what CSS takes the percentage of (for a corner radius, the element's own box)" } }
+    },
     "extensions": {
       "type": "object",
       "properties": {
         "org.icesuite.animation": { "$ref": "#/$defs/animation" },
-        "org.icesuite.effect": { "$ref": "#/$defs/effect" }
+        "org.icesuite.effect": { "$ref": "#/$defs/effect" },
+        "org.icesuite.relative": { "$ref": "#/$defs/relative" }
       },
-      "propertyNames": { "not": { "pattern": "^org\\.icesuite\\.(?!animation$|effect$)" } },
+      "propertyNames": { "not": { "pattern": "^org\\.icesuite\\.(?!animation$|effect$|relative$)" } },
       "additionalProperties": true,
-      "description": "Vendor data. IceTheme defines the two keys below; other `org.icesuite.*` keys are reserved for later specs. Data under other vendors' keys is kept and ignored."
+      "description": "Vendor data. IceTheme defines the three keys above; other `org.icesuite.*` keys are reserved for later specs. Data under other vendors' keys is kept and ignored."
     },
 
     "animation": {
@@ -188,7 +194,7 @@
         "fill": { "enum": ["none", "forwards", "backwards", "both"] },
         "cost": { "enum": ["light", "heavy"] },
         "reduced": { "anyOf": [ { "const": "none" }, { "$ref": "#/$defs/alias" } ], "description": "`none`, or a reference to another animation token used under `motion: reduced`" },
-        "trigger": { "type": "string", "description": "When the app plays it, from the profile's animation hooks (for example `focus.enter`, `screen.enter`)" }
+        "trigger": { "type": "string", "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)*$", "description": "When the app plays it, from the profile's animation hooks (for example `focus.enter`, `screen.enter`)" }
       },
       "additionalProperties": false
     },
@@ -199,7 +205,7 @@
       "required": ["use", "fallback"],
       "properties": {
         "use": { "type": "string", "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9-]+)*$", "description": "A registered effect name, such as `glass`, `crt`, `shimmer` or `parallax`; app-only effects are `app.<app>.<name>`" },
-        "parameters": { "type": "object", "additionalProperties": { "type": ["number", "string", "boolean"] } },
+        "parameters": { "type": "object", "maxProperties": 16, "propertyNames": { "pattern": "^[A-Za-z][A-Za-z0-9-]*$" }, "additionalProperties": { "anyOf": [ { "type": ["number", "boolean"] }, { "$ref": "#/$defs/colorOrRef" } ] }, "description": "Numbers, booleans, colours, or a reference to a `color`, `number`, `dimension` or `duration` token. No free text" },
         "fallback": { "anyOf": [ { "const": "none" }, { "$ref": "#/$defs/alias" } ], "description": "Another effect token, an animation token, or `none`" },
         "cost": { "enum": ["light", "heavy"] }
       },

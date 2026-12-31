@@ -5,8 +5,9 @@
 //
 // Order: the base block (the pack's default, with every `fixed` context applied); then one block per variant
 // the app can select, from fewer contexts that differ from the base to more, ties in the pack's modifier
-// order; then the user's overrides, under every selector so far; then pins, which fix only the modifiers they name. Every block's selectors
-// have at least the specificity of the base block's selector from the same scope, so the later block wins.
+// order; then pins, which fix only the modifiers they name, later pins over earlier ones; then the user's overrides,
+// under every selector so far. Every block's selectors have at least the specificity of the base block's selector from
+// the same scope, so the later block wins.
 //
 // A context is selected on the page by the profile's `condition` or `media` for it, or by the attribute
 // `data-ice-context-<modifier>="<context>"` the receiver itself sets on the root: where the profile gives
@@ -14,6 +15,8 @@
 // and in a scope that can't carry the page's condition. So every scope gets every variant.
 import { selectableContexts, type ReceiverLike } from './fit.ts';
 import { isGeneric } from './check/index.ts';
+import { targetsOf, isDocumentTarget } from './profile.ts';
+import { composite, derive, srgbColor, toSrgb, type Color } from './color.ts';
 
 export interface Block {
   kind: 'base' | 'variant' | 'user' | 'pin';
@@ -22,6 +25,7 @@ export interface Block {
   scopes: number[];           // for each selector, the index of the scope it came from
   media: string[][];          // nested @media: one group per modifier, any query in a group matches
   targets?: string[];         // a pin's targets, when it names some; the user's overridden targets
+  values?: Record<string, string>; // a pin's: target → the app token that gives its value here, instead of its usual source (exchange row 17)
 }
 export interface Scope { template: string; for?: string[] }
 type Part = [string, string];
@@ -36,13 +40,24 @@ export const receiverCondition = (m: string, c: string) => `[data-ice-context-${
  * placeholder is the page's state, not the pack's: it expands to `bound[name]`, else to every value the app may show.
  */
 function expand(template: string, conditions: string, attributes: string, bound: Record<string, string>, shown: Record<string, string[]>): string[] {
-  let out = [template.replace('&', conditions).replace(/^:root/, `:root${attributes}`)];
+  let out = [template.replace('&', () => conditions).replace(/^:root/, () => `:root${attributes}`)];
   for (const name of new Set((template.match(/\{([a-z.0-9-]+)\}/g) ?? []).map((x) => x.slice(1, -1)))) {
     const values = bound[name] !== undefined ? [bound[name]] : shown[name] ?? [];
     out = out.flatMap((sel) => values.map((v) => sel.replaceAll(`{${name}}`, v)));
   }
   return out;
 }
+
+/** The selector, made at least as specific as `floor` by conditions the root element always meets. */
+function raise(selector: string, floor: [number, number, number]): string {
+  let s = selector;
+  while (specificity(s)[0] < floor[0]) s = s.replace(/^:root/, ':root:not(#ice-none)');
+  while (!atLeast(specificity(s), floor)) s = s.replace(/^:root/, ':root:root');
+  return s;
+}
+
+/** The highest specificity among the blocks' selectors. */
+const strongest = (blocks: Block[]) => blocks.flatMap((b) => b.selectors.map(specificity)).reduce((a, b) => (atLeast(a, b) ? a : b));
 
 type Placed = Pick<Block, 'selectors' | 'scopes' | 'media'>;
 
@@ -89,7 +104,45 @@ export function blockPlan(doc: any, profile: any, receiver: ReceiverLike = 'web'
     .filter((v) => keyOf(v.ctx) in (doc.variants ?? {}))
     .sort((a, b) => a.parts.length - b.parts.length || cmp(a.parts.map(([m]) => order.get(m)!), b.parts.map(([m]) => order.get(m)!)));
   for (const v of variants) for (const p of places(v.parts)) blocks.push({ kind: 'variant', key: keyOf(v.ctx), ...p });
-  // 3. the user's overrides, over every variant (R4.5): under the selectors of every block so far, so none is more specific
+  // 3. pins: fix only the modifiers they name; the others follow the active contexts (high contrast still reaches a pinned screen).
+  // The page around a pinned element still shows the app's own state, so placeholders of pinned modifiers stay unbound.
+  // A scope's own element that is inside the pinned one (a Vuetify theme element on the sign-in screen), or is it, gets its
+  // values straight from the blocks above, not from the pinned element. `<scope>:is(<pin>, <pin> *)` is exactly those,
+  // however the two selectors interleave, and is made at least as specific as anything above it. The pinned element itself
+  // gets `<scope> :is(<pin>)`: without `:is()`, what the pin names above it would have to be inside the scope's element too.
+  // When no scope names that element, it meets only other pins, so its selector is raised from the second pin on: a later pin wins.
+  for (const pin of profile?.pins ?? []) {
+    if (!pin.selector) continue;
+    const floor = strongest(blocks), again = blocks.some((b) => b.kind === 'pin');
+    const under = (p: Placed): Placed => ({
+      ...p,
+      selectors: p.selectors.flatMap((r) => [again ? raise(`${r} :is(${pin.selector})`, floor) : `${r} :is(${pin.selector})`, raise(`${r}:is(${pin.selector}, ${pin.selector} *)`, floor)]),
+      scopes: p.scopes.flatMap((i) => [i, i]),
+    });
+    const pinned = (m: string) => pin.contexts?.[m] !== undefined;
+    const fixed = Object.fromEntries(mods.filter(([m]) => pinned(m)).map(([m, def]) => [m, def.contexts.includes(pin.contexts[m]) ? pin.contexts[m] : def.default]));
+    const all = [{ parts: [] as Part[] }, ...variants];
+    const keysOf = (v: { parts: Part[] }) => { const ctx = { ...base, ...Object.fromEntries(v.parts) }; return { active: keyOf(ctx), pinnedKey: keyOf({ ...ctx, ...fixed }) }; };
+    const sets = (key: string, token: string) => token in (doc.variants?.[key] ?? {}) || token in (doc.overlays?.web?.[key] ?? {});
+    // targets that take an app token here, when the pack sets it anywhere the app can be: they follow the active contexts
+    const own = Object.entries<string>(pin.values ?? {}).filter(([, token]) => all.some((v) => sets(keysOf(v).active, token)));
+    const targets: string[] | undefined = pin.targets?.filter((t: string) => !own.some(([o]) => o === t));
+    if (!targets || targets.length) for (const v of all.filter((x) => !x.parts.some(([m]) => pinned(m)))) {
+      const { pinnedKey: key } = keysOf(v);
+      if (!(key in (doc.variants ?? {}))) continue;
+      for (const p of places(v.parts)) blocks.push({ kind: 'pin', key, ...under(p), ...(targets ? { targets } : {}) });
+    }
+    for (const v of own.length ? all : []) {
+      const { active, pinnedKey } = keysOf(v);
+      const has = own.filter(([, token]) => sets(active, token)), not = own.filter(([, token]) => !sets(active, token)).map(([t]) => t);
+      for (const p of places(v.parts)) {
+        if (has.length) blocks.push({ kind: 'pin', key: active, ...under(p), targets: has.map(([t]) => t), values: Object.fromEntries(has) });
+        if (not.length && pinnedKey in (doc.variants ?? {})) blocks.push({ kind: 'pin', key: pinnedKey, ...under(p), targets: not });
+      }
+    }
+  }
+  // 4. the user's overrides, over everything (R4.5): a pin fixes contexts, not the user's choices. They go under the
+  // selectors and media of every block above, the pins' included, so none is more specific
   if (userTargets?.length) {
     const groups = new Map<string, Placed>();
     for (const b of blocks) {
@@ -99,23 +152,16 @@ export function blockPlan(doc: any, profile: any, receiver: ReceiverLike = 'web'
     }
     for (const g of groups.values()) blocks.push({ kind: 'user', key: '', ...g, targets: userTargets });
   }
-  // 4. pins: fix only the modifiers they name; the others follow the active contexts (high contrast still reaches a pinned screen).
-  // The page around a pinned element still shows the app's own state, so placeholders of pinned modifiers stay unbound.
-  for (const pin of profile?.pins ?? []) {
-    if (!pin.selector) continue;
-    const pinned = (m: string) => pin.contexts?.[m] !== undefined;
-    const fixed = Object.fromEntries(mods.filter(([m]) => pinned(m)).map(([m, def]) => [m, def.contexts.includes(pin.contexts[m]) ? pin.contexts[m] : def.default]));
-    for (const v of [{ parts: [] as Part[] }, ...variants.filter((x) => !x.parts.some(([m]) => pinned(m)))]) {
-      const key = keyOf({ ...base, ...Object.fromEntries(v.parts), ...fixed });
-      if (!(key in (doc.variants ?? {}))) continue;
-      for (const p of places(v.parts)) blocks.push({ kind: 'pin', key, ...p, selectors: p.selectors.map((r) => `${r} ${pin.selector}`), ...(pin.targets ? { targets: pin.targets } : {}) });
-    }
-  }
   return blocks;
 }
 
 /** CSSOM's "serialize a string": the only way a family name, the one free text that reaches CSS, is written. */
 export const cssString = (s: string) => `"${s.replace(/[\u0000-\u001f\u007f"\\]/g, (c) => (c === '\0' ? '\ufffd' : c === '"' || c === '\\' ? `\\${c}` : `\\${c.charCodeAt(0).toString(16)} `))}"`;
+/**
+ * The CSS name of a pack's animation or effect (R4): `ice-<pack>__<id>`, dots as `_`. Neither a pack id nor a token
+ * path may hold a `_`, so two different ones never get the same name.
+ */
+export const cssName = (packId: string, id: string) => `ice-${packId.replace(/\./g, '_')}__${id.replace(/\./g, '_')}`;
 const SYSTEM_NAMES = new Set(['-apple-system', 'blinkmacsystemfont']);
 
 /**
@@ -129,16 +175,61 @@ export function fontStack(list: string[], registered: Record<string, string> = {
   return [...list.map((f) => (names.has(f.toLowerCase()) ? cssString(names.get(f.toLowerCase())!) : own(f))), ...appList.map(own)].join(', ');
 }
 
+/** A profile's fallback or derivation as a colour, from one variant's tokens; null when it gives none. */
+function fallbackColor(f: any, col: (id: string) => Color | null): Color | null {
+  if (!f) return null;
+  if (f.role) return col(f.role);
+  if (f.value) return typeof f.value === 'object' && f.value.colorSpace ? f.value : null;
+  const of = f.of ? col(f.of) : null, other = (id?: string) => (id ? col(id) : null);
+  switch (f.derive) {
+    case 'copy': return of;
+    case 'alpha': return of && derive.alpha(of, f.amount ?? 1);
+    case 'over': { const base = other(f.base); return of && base && derive.over(of, base, f.amount ?? 1); }
+    case 'mix': { const toward = other(f.toward); return of && toward && derive.mix(of, toward, f.amount ?? 0); }
+    case 'contrast-pick': { const against = other(f.against); return against && f.candidates?.length ? derive.contrastPick(against, f.candidates) : null; }
+    default: return null;
+  }
+}
+
+/**
+ * The document targets' values for the active contexts (exchange row 6): `meta:theme-color` is one opaque `#rrggbb`.
+ * They aren't in any block, since they aren't CSS: the receiver sets them by script and again whenever a context
+ * changes. A context the profile fixes counts as active whatever `active` says. A translucent colour is drawn over the
+ * same variant's `color.background`, whose own alpha is ignored. The hex is made from the components: a colour's own
+ * `hex` is only a hint for people, and may not match them.
+ */
+export function documentValues(doc: any, profile: any, chosen: Record<string, string> = {}): Record<string, string> {
+  const active = { ...chosen, ...Object.fromEntries(Object.entries<any>(profile?.contexts ?? {}).filter(([, c]) => c.source === 'fixed').map(([m, c]) => [m, c.value])) };
+  const key = Object.entries<any>(doc.modifiers ?? {}).map(([m, d]) => [m, d.contexts.includes(active[m]) ? active[m] : d.default, d.default]).filter(([, c, d]) => c !== d).map(([m, c]) => `${m}=${c}`).join(',') || 'default';
+  const tokens = { ...(doc.variants?.[key] ?? doc.variants?.default), ...(doc.overlays?.web?.[key] ?? {}) };
+  const col = (id: string): Color | null => (tokens[id]?.type === 'color' ? tokens[id].value : null);
+  const out: Record<string, string> = {};
+  for (const t of targetsOf(profile).filter((x) => isDocumentTarget(x.name))) {
+    const at = t.path.split('/');
+    const value = (t.kind === 'derive' ? null : col(t.from)) ?? fallbackColor(t.kind === 'derive' ? profile.derive[at[2]].from : t.kind === 'appToken' ? profile.appTokens[at[2]].fallback : null, col);
+    const under = col('color.background');
+    if (value) out[t.name] = srgbColor((value.alpha ?? 1) < 1 && under ? composite(value, under) : toSrgb(value)).hex!;
+  }
+  return out;
+}
+
 function cmp(a: number[], b: number[]): number {
   for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return a[i] - b[i];
   return a.length - b.length;
 }
 
-/** CSS specificity (ids, classes/attributes/pseudo-classes, types) of a selector from the profile patterns. */
+/** CSS specificity (ids, classes/attributes/pseudo-classes, types) of a selector from the profile patterns, `:is()` included: it counts as its strongest argument. */
 export function specificity(selector: string): [number, number, number] {
   const s = selector.replace(/"[^"]*"/g, '""');
+  const at = s.indexOf(':is(');
+  if (at >= 0) {
+    let end = at + 4;
+    for (let depth = 1; depth && end < s.length; end++) depth += s[end] === '(' ? 1 : s[end] === ')' ? -1 : 0;
+    const best = s.slice(at + 4, end - 1).split(',').map(specificity).reduce((a, b) => (atLeast(a, b) ? a : b));
+    return specificity(s.slice(0, at) + s.slice(end)).map((n, i) => n + best[i]) as [number, number, number];
+  }
   const ids = (s.match(/#[A-Za-z_-][A-Za-z0-9_-]*/g) ?? []).length;
-  const classes = (s.match(/\.[A-Za-z_-][A-Za-z0-9_-]*|\[[^\]]*\]|:(?!:)[a-z-]+/g) ?? []).length;
+  const classes = (s.match(/\.[A-Za-z_-][A-Za-z0-9_-]*|\[[^\]]*\]|:(?!:|not\()[a-z-]+/g) ?? []).length;
   const types = (s.replace(/[.#:][A-Za-z_-][A-Za-z0-9_-]*|\[[^\]]*\]/g, ' ').match(/(^|[\s>+~])[A-Za-z][A-Za-z0-9-]*/g) ?? []).length;
   return [ids, classes, types];
 }

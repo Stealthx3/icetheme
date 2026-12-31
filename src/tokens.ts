@@ -11,7 +11,8 @@ export interface TokenDef {
   ext: Record<string, any>;
   file: string;
 }
-export interface Resolved { type: string; value: unknown }
+/** `relative`: a dimension's length in em or % of the element that uses it (exchange row 9); `value` is what others draw. */
+export interface Resolved { type: string; value: unknown; relative?: unknown }
 export type Provenance = 'set' | 'fallback' | 'derived';
 
 const ALIAS = /^\{([^{}]+)\}$/;
@@ -104,13 +105,15 @@ export class Resolution {
       const def = this.defs.get(path);
       if (def) {
         const target = aliasTarget(def.value);
+        const own = def.ext['org.icesuite.relative'];
         if (target) {
           const t = this.ref(target, path);
           if (def.type && def.type !== t.type) throw new RefError(path, `{${target}} is a ${t.type}, not a ${def.type}`);
-          out = { type: def.type ?? t.type, value: clone(t.value) };
+          const relative = own ?? t.relative;
+          out = { type: def.type ?? t.type, value: clone(t.value), ...(relative ? { relative: clone(relative) } : {}) };
         } else {
           if (!def.type) throw new RefError(path, 'no $type (on the token or a parent group)');
-          out = { type: def.type, value: this.value(def.value, path, def.type) };
+          out = { type: def.type, value: this.value(def.value, path, def.type), ...(own ? { relative: clone(own) } : {}) };
         }
         this.provenance.set(path, 'set');
       } else {
@@ -144,11 +147,11 @@ export class Resolution {
     const f = role.fallback;
     if (!f) throw new RefError(role.id, `required role ${role.id} is not set`);
     const col = (id: string) => this.ref(id, role.id).value as Color;
-    let value: unknown;
+    let value: unknown, relative: unknown;
     let prov: Provenance = 'derived';
     if ('value' in f) { value = this.value(f.value, role.id, role.type); prov = 'fallback'; }
     else switch (f.derive) {
-      case 'copy': value = clone(this.ref(f.of, role.id).value); prov = 'fallback'; break;
+      case 'copy': { const t = this.ref(f.of, role.id); value = clone(t.value); relative = t.relative; prov = 'fallback'; break; }
       case 'alpha': value = derive.alpha(col(f.of), f.amount); break;
       case 'over': value = derive.over(col(f.of), col(f.base), f.amount); break;
       case 'mix': value = derive.mix(col(f.of), col(f.toward), f.amount); break;
@@ -156,6 +159,6 @@ export class Resolution {
       default: throw new RefError(role.id, `unknown derivation ${f.derive}`);
     }
     this.provenance.set(role.id, prov);
-    return { type: role.type, value };
+    return { type: role.type, value, ...(relative ? { relative: clone(relative) } : {}) };
   }
 }

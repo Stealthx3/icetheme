@@ -16,7 +16,7 @@ Every check the compiler runs has an **id, a severity per pack state and a fix h
 | --- | --- | --- | --- |
 | `schema` | Every file matches its schema | error | error |
 | `refs` | References resolve, no cycles, shared roles never reference app namespaces | error | error |
-| `contrast` | `color.text` ≥ 4.5:1 on `color.background` and `color.surface`; `color.focus` ≥ 3:1 on both; status colours ≥ 4.5:1 on `color.surface` and `color.text.on-accent` ≥ 4.5:1 on `color.accent` when the pack sets them; in every variant | warning | error |
+| `contrast` | `color.text` ≥ 4.5:1 on `color.background` and `color.surface`; `color.focus` ≥ 3:1 on both; status colours ≥ 4.5:1 on `color.surface` and `color.text.on-accent` ≥ 4.5:1 on `color.accent` when the pack sets them; in every variant. 0.2: a translucent surface is composited over everything it may lie on (a card on the backdrop, a raised surface on either, an accent fill on any of them) and the worst result counts; a translucent backdrop counts over black and over white, and as 1:1 for text whose luminance lies between the two | warning | error |
 | `contrast-app` | 0.2: each fixed pair an app profile declares (a role drawn against one of the app's own colours) meets its contrast in every variant the app can show in the pair's `when` state, composited in the pair's `layer` order; run by `icetheme fit` with the profile | warning | error |
 | `flash` | No animation flashes more than 3 times a second (WCAG 2.3.1) | error | error |
 | `loudness` | Sounds and music within the limits: integrated loudness ≤ −16 LUFS, true peak ≤ −1 dBTP, events ≤ 3 s, music ≤ 600 s (EBU R 128; unmeasurable audio is a finding) | warning | error |
@@ -31,9 +31,11 @@ Every check the compiler runs has an **id, a severity per pack state and a fix h
 | `preview-layout` | The layout preview is present, safe and readable | warning | error |
 | `variants` | The pack's contexts make at most 64 variants | error | error |
 | `font-files` | 0.2: each font family a pack names first is a generic family or a font the pack ships. A named system font may be missing, and receivers that can't load system fonts by name use the app's own font | warning | warning |
+| `relative-length` | 0.2, always a warning: a relative length (`em`, `%`) written only in a `qml` or `compose` context. Only the web draws one, so nobody would |
+| `license-files` | 0.2: a pack or font under a licence that wants its text or a notice in every copy ships that text (`licenseFiles`, `fonts[].licenseFile`). Licences that don't are the policy's `licenses.noticeFree`: CC0-1.0, 0BSD, Unlicense | warning | error |
 | `integrity` | A compiled pack's hash, asset hashes and spec version check out (receivers and `icetheme verify`) | error | error |
 
-`schema` and `trust` join the plan's first list (decision log, 17 Dec); `variants` and `integrity` joined in Phase 2 (18 Dec); `contrast-app` and `font-files` joined in spec 0.2 (spike gaps G15 and G16, owner, 24 Dec). The compiler's checker runs on a pack alone; `contrast-app` needs an app profile, so `icetheme fit` runs it and reports it in the fit report's `findings`. Each rule's fix hint is in the policy file.
+`schema` and `trust` join the plan's first list (decision log, 17 Dec); `variants` and `integrity` joined in Phase 2 (18 Dec); `contrast-app` and `font-files` joined in spec 0.2 (spike gaps G15 and G16, owner, 24 Dec), and `license-files` and `relative-length` in handover H1 (exchange rows 8 and 9). The compiler's checker runs on a pack alone; `contrast-app` needs an app profile, so `icetheme fit` runs it and reports it in the fit report's `findings`. Each rule's fix hint is in the policy file.
 
 ## Rules on the receiver side
 
@@ -61,6 +63,8 @@ Every hostile sample's `expect.json` names the rule ids that must fail; good sam
 | `way-back` | `way-back-layout`, `way-back-focus` |
 | `variants` | `variants` |
 | `font-files` | none: it only warns. `test/spec02.test.ts` covers Glacier (DejaVu Sans) and the full sample (Inter) |
+| `relative-length` | none: it only warns. `test/review15.test.ts` covers it |
+| `license-files` | `license-files` |
 | `contrast-app` | none: it needs a profile. `test/profile.test.ts` covers the example profile's fixed pair |
 | `integrity` | `compiled/hash-mismatch`, `compiled/asset-mismatch` |
 

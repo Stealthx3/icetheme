@@ -13,7 +13,7 @@
     "app": { "type": "string", "pattern": "^[a-z0-9-]+$" },
     "version": { "type": "string" },
     "receiver": { "enum": ["web", "qml", "compose"] },
-    "targetPrefix": { "type": "string", "description": "For the web receiver: the CSS variable prefix, `--ice-`" },
+    "targetPrefix": { "type": "string", "pattern": "^--[a-z0-9-]*-$", "description": "For the web receiver: the CSS variable prefix, `--ice-`" },
     "readsPrefix": { "type": "boolean", "default": false, "description": "Web only (spec 0.2): whether the app also reads every role under its `--ice-` name. When false, as for every IceSuite app today, a role with no targets is not drawn, and the fit report says so" },
     "roles": {
       "type": "object",
@@ -54,7 +54,23 @@
         "additionalProperties": false
       }
     },
+    "appComputed": {
+      "type": "array",
+      "description": "Spec 0.2. Colours the app works out itself, at run time, from the final values the receiver hands it, such as IceBreaker's `accentInk`: the accent, darkened until it reads on every surface. A pack can't set them, and fit reports don't count them as missing",
+      "items": {
+        "type": "object", "required": ["name", "from", "why"],
+        "properties": {
+          "name": { "$ref": "#/$defs/targetName", "description": "The app's own name for it. Never a target the profile writes, unless `when` is `user-override`" },
+          "when": { "const": "user-override", "description": "The app works it out only while the user overrides one of `from`, such as IceBreaker's `cs.primaryContainer` after they pick an accent. Then `name` is a target the profile writes, which shows the pack's value the rest of the time, and there is no `role`" },
+          "role": { "type": "string", "pattern": "^[a-z]+(\\.[a-z-]+)+$", "description": "The shared colour role it stands in for, when it does: that role has no targets, and the pack's value for it isn't drawn" },
+          "from": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z]+(\\.[a-z-]+)+$" }, "description": "The colour roles it is worked out from; the receiver hands the app their final values first (receiver standard R4)" },
+          "why": { "type": "string", "minLength": 1 }
+        },
+        "additionalProperties": false
+      }
+    },
     "slots": { "type": "array", "items": { "type": "string", "pattern": "^([a-z]+(\\.[a-z]+)*|app\\.[a-z0-9-]+\\.[a-z0-9.-]+)$" } },
+    "appFonts": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1, "maxLength": 64 }, "description": "Spec 0.2: font families the app itself always supplies, such as IceRom's `Twemoji Country Flags`. A pack that names one isn't missing it, so fit reports don't count it as replaced. Read only where the receiver's `systemFonts` is false; a receiver that loads fonts by name finds them anyway" },
     "neutralArt": { "type": "array", "items": { "type": "string", "pattern": "^([a-z]+(\\.[a-z]+)*|app\\.[a-z0-9-]+\\.[a-z0-9.-]+)$" }, "description": "Spec 0.2: slots for which the app can draw neutral art in the pack's colours (backgrounds, sign-in art) when a pack leaves them empty, instead of its own brand art. The app's logo (`brand.logo`, `brand.mark`) always stays unless the pack supplies one" },
     "soundEvents": { "type": "array", "items": { "type": "string" } },
     "options": {
@@ -73,7 +89,7 @@
     "screens": { "type": "array", "items": { "type": "string" }, "description": "Screen ids scripted actions may name" },
     "regions": { "type": "array", "items": { "type": "string" }, "description": "Region ids actions and animations may target; reserved commands' elements are never regions" },
     "states": { "type": "array", "items": { "type": "string" }, "description": "State names `set-state` may set" },
-    "animationHooks": { "type": "array", "items": { "type": "string" }, "description": "Where the app plays pack animations, such as `focus.enter`, `screen.enter`, `card.appear`" },
+    "animationHooks": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)*$" }, "description": "Where the app plays pack animations, such as `focus.enter`, `screen.enter`, `card.appear`" },
     "effects": { "type": "array", "items": { "type": "string" }, "description": "Engine effect names the app's receiver provides" },
     "capabilities": {
       "type": "object",
@@ -89,7 +105,7 @@
         "properties": {
           "source": { "enum": ["app", "platform", "preference", "fixed"], "description": "`app`: the app's own switch (its light/dark setting, its input-mode detection); `platform`: a system setting the receiver reads; `preference`: a pack preferences page; `fixed`: always `value`" },
           "platform": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$", "description": "For `platform`: a setting in the vocabulary's `platformSettings` (`contrast`, `reduced-motion`), which also records what each receiver can read" },
-          "value": { "$ref": "#/$defs/contextName", "description": "For `fixed`: the context always used" },
+          "value": { "$ref": "#/$defs/contextName", "description": "For `fixed`: the context always used. `motion` can only be fixed at `reduced`" },
           "values": {
             "type": "object",
             "description": "Web, for `app` and `platform`: how each context shows on the page. A pack context with no entry is never selected",
@@ -115,20 +131,21 @@
       "type": "object",
       "description": "Web only (spec 0.2): where the receiver writes its values",
       "properties": {
-        "scopes": { "type": "array", "minItems": 1, "items": { "oneOf": [{ "$ref": "#/$defs/scopeTemplate" }, { "type": "object", "required": ["template", "for"], "properties": { "template": { "$ref": "#/$defs/scopeTemplate" }, "for": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/modifierName" }, "description": "The modifiers whose conditions the app's page shows at this scope: `&` takes only these. Every other modifier still reaches the scope, through the receiver's attribute on the root element" } }, "additionalProperties": false }] }, "description": "Selector templates for the receiver's blocks, each starting with `:root`. `&` marks where the active contexts' conditions go; `{name}` becomes the active context of modifier `name` (`.v-theme--{scheme}` → `.v-theme--dark`). Each template has at least one of the two. Default `[\":root&\"]` A template may be an object `{template, for}` naming the modifiers it follows" }
+        "scopes": { "type": "array", "minItems": 1, "items": { "oneOf": [{ "$ref": "#/$defs/scopeTemplate" }, { "type": "object", "required": ["template", "for"], "properties": { "template": { "$ref": "#/$defs/scopeTemplate" }, "for": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/modifierName" }, "description": "The modifiers whose conditions the app's page shows at this scope: `&` takes only these. Every other modifier still reaches the scope, through the receiver's attribute on the root element" } }, "additionalProperties": false }] }, "description": "Selector templates for the receiver's blocks, each starting with `:root`. `&`, at most once, marks where the active contexts' conditions go; `{name}` becomes the active context of modifier `name` (`.v-theme--{scheme}` → `.v-theme--dark`). Each template has at least one of the two. Default `[\":root&\"]`. A template may be an object `{template, for}`, where `for` lists the modifiers whose conditions the page shows at this scope; every other modifier still reaches it" }
       },
       "additionalProperties": false
     },
     "pins": {
       "type": "array",
-      "description": "Spec 0.2. Parts of the app that always use one context, whatever the active one, such as a sign-in screen that is always dark",
+      "description": "Spec 0.2. Parts of the app that always use one context, whatever the active one, such as a sign-in screen that is always dark. The user's own choices still show there. A later pin wins over an earlier one, so list a pin inside another after it",
       "items": {
         "type": "object", "required": ["contexts", "why"],
         "properties": {
           "screen": { "type": "string", "description": "A screen id from `screens`" },
-          "selector": { "$ref": "#/$defs/selector", "description": "Web: the element the pin covers; the receiver writes the pinned variant's values under it. A web pin needs one" },
+          "selector": { "$ref": "#/$defs/selector", "description": "Web: the element the pin covers, one selector and no list; the receiver writes the pinned variant's values under it. A web pin needs one" },
           "targets": { "type": "array", "items": { "$ref": "#/$defs/targetName" }, "description": "Only these targets are pinned (default: every target); each must be a target the profile writes" },
-          "contexts": { "$ref": "#/$defs/contextMap", "description": "Modifier → the context used, such as `{\"scheme\": \"dark\"}`" },
+          "values": { "type": "object", "minProperties": 1, "propertyNames": { "$ref": "#/$defs/targetName" }, "additionalProperties": { "type": "string", "pattern": "^app\\.[a-z0-9-]+\\.[a-z0-9.-]+$" }, "description": "Target → an app token from `appTokens` that gives its value here, such as `{\"--r-color-bg-elevated\": \"app.icerom.color.signin-field\"}`. The token follows the active contexts, not the pinned ones, so a pack may set it per mode. When the pack doesn't set it, the target takes the pinned context's value, as without `values`. Each target must be in `targets`, and the token of the type the target takes" },
+          "contexts": { "$ref": "#/$defs/contextMap", "description": "Modifier → the context used, such as `{\"scheme\": \"dark\"}`. `motion` can only be `reduced`" },
           "why": { "type": "string" }
         },
         "additionalProperties": false
@@ -151,6 +168,8 @@
           "layer": { "enum": ["role-on-top", "fixed-on-top"], "description": "Which is drawn on top: the role over the fixed colour (text in a pack colour on an app bar), or the fixed colour over the role (hard-coded white text on a pack's accent). A translucent role on top is composited over the fixed colour; a translucent role underneath is first composited over the variant's `color.background`" },
           "min": { "type": "number", "minimum": 1, "maximum": 21, "default": 4.5, "description": "The contrast the pair needs: 4.5 for text; 3 for large text, focus indicators and other non-text parts" },
           "where": { "type": "string", "description": "Where the pair is drawn, in words" },
+          "screen": { "type": "string", "description": "The `screen` of a pin, when the pair is drawn there: the role is then checked with the values the pin gives its targets, `values` included" },
+          "target": { "$ref": "#/$defs/targetName", "description": "With `screen`: the one of the role's targets the app draws the pair with (default: each of them)" },
           "when": { "$ref": "#/$defs/contextMap", "description": "Only when the app is in these contexts, such as `{\"scheme\": \"light\"}`. The variant checked is the one the receiver would pick then (R4.1: a context the pack doesn't define falls back to the pack's default)" }
         },
         "additionalProperties": false
@@ -179,29 +198,31 @@
     "target": {
       "description": "Where the app reads a value: a name (a CSS variable, a QML property, a Compose slot) or, from spec 0.2, an object that also says which part of a composite token it takes and how a colour is written",
       "oneOf": [
-        { "$ref": "#/$defs/targetName" },
+        { "$ref": "#/$defs/targetName" }, { "$ref": "#/$defs/documentTarget" },
         { "type": "object", "required": ["name"], "properties": {
           "name": { "$ref": "#/$defs/targetName" },
-          "part": { "enum": ["fontFamily", "fontSize", "fontWeight", "lineHeight", "letterSpacing", "color", "offsetX", "offsetY", "blur", "spread", "duration", "delay", "timingFunction"], "description": "One part of a `typography`, `shadow` or `transition` token; the token's type must have it. On a shadow with several layers, the first layer's part; on an empty shadow list, the target is left unset" },
-          "format": { "enum": ["value", "rgb-channels", "rgb-channels-comma"], "default": "value", "description": "How a colour is written: `value` (the receiver's usual form), `rgb-channels` (`R G B`, 0–255) or `rgb-channels-comma` (`R,G,B`). Alpha is dropped. Only for colours" }
+          "part": { "enum": ["fontFamily", "fontSize", "fontWeight", "lineHeight", "letterSpacing", "color", "offsetX", "offsetY", "blur", "spread", "duration", "delay", "timingFunction", "first", "last"], "description": "One part of a `typography`, `shadow`, `transition` or `gradient` token; the token's type must have it (`first` and `last` are a gradient's end colours). On a shadow with several layers, the first layer's part; on an empty shadow list, the target is left unset" },
+          "format": { "enum": ["value", "rgb-channels", "rgb-channels-comma", "linear-gradient"], "default": "value", "description": "How a value is written: `value` (the receiver's usual form); for colours `rgb-channels` (`R G B`, 0–255) or `rgb-channels-comma` (`R,G,B`), which drop alpha; for a gradient on the web `linear-gradient`, at `angle`" },
+          "angle": { "type": "number", "minimum": -360, "maximum": 360, "default": 180, "description": "For `linear-gradient`: the direction in CSS degrees (180 is top to bottom). The app's, since a DTCG gradient has stops and no direction" }
         }, "additionalProperties": false }
       ]
     },
     "modifierName": { "type": "string", "pattern": "^([a-z]+|app\\.[a-z0-9-]+\\.[a-z0-9-]+)$" },
     "targetName": { "type": "string", "pattern": "^(--[A-Za-z0-9_-]+|[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*)$", "description": "A CSS custom property (`--r-color-bg`) or a dotted QML property or Compose slot (`cs.background`). Nothing else reaches CSS" },
+    "documentTarget": { "type": "string", "pattern": "^meta:[a-z][a-z-]*$", "description": "Spec 0.2, web only: something of the document that is not a style, from the vocabulary's `documentTargets` (`meta:theme-color`, the browser bar). The receiver sets it by script; it never appears in CSS, so pins and kept values can't name it" },
     "contextName": { "type": "string", "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$" },
     "scopeTemplate": { "type": "string", "pattern": "^([A-Za-z0-9_.#:\\[\\]=\" >+~*&-]|\\{[a-z][a-z0-9.-]*\\})+$" },
     "mediaQuery": { "type": "string", "pattern": "^\\((prefers-contrast|prefers-color-scheme|prefers-reduced-motion|prefers-reduced-transparency|forced-colors): ?[a-z-]+\\)( and \\((prefers-contrast|prefers-color-scheme|prefers-reduced-motion|prefers-reduced-transparency|forced-colors): ?[a-z-]+\\))*$" },
     "contextMap": { "type": "object", "propertyNames": { "$ref": "#/$defs/modifierName" }, "additionalProperties": { "$ref": "#/$defs/contextName" } },
-    "selector": { "type": "string", "pattern": "^[A-Za-z0-9_.#:\\[\\]=\" >+~*-]+$", "description": "A plain CSS selector: names, classes, ids, attribute tests, argument-free pseudo-classes and combinators. No braces, semicolons, at-signs, slashes, backslashes, apostrophes or parentheses" },
+    "selector": { "type": "string", "pattern": "^(([A-Za-z][A-Za-z0-9-]*|\\*)(\\.(--|-?[A-Za-z_])[A-Za-z0-9_-]*|#(--|-?[A-Za-z_])[A-Za-z0-9_-]*|\\[(--|-?[A-Za-z_])[A-Za-z0-9_-]*([~*]?=(\"[A-Za-z0-9_.#: >+~*=-]*\"|(--|-?[A-Za-z_])[A-Za-z0-9_-]*))?\\]|:(?!(before|after|first-line|first-letter)(?![a-z-]))[a-z]+(-[a-z]+)*)*|(\\.(--|-?[A-Za-z_])[A-Za-z0-9_-]*|#(--|-?[A-Za-z_])[A-Za-z0-9_-]*|\\[(--|-?[A-Za-z_])[A-Za-z0-9_-]*([~*]?=(\"[A-Za-z0-9_.#: >+~*=-]*\"|(--|-?[A-Za-z_])[A-Za-z0-9_-]*))?\\]|:(?!(before|after|first-line|first-letter)(?![a-z-]))[a-z]+(-[a-z]+)*)+)(( *[>+~] *| +)(([A-Za-z][A-Za-z0-9-]*|\\*)(\\.(--|-?[A-Za-z_])[A-Za-z0-9_-]*|#(--|-?[A-Za-z_])[A-Za-z0-9_-]*|\\[(--|-?[A-Za-z_])[A-Za-z0-9_-]*([~*]?=(\"[A-Za-z0-9_.#: >+~*=-]*\"|(--|-?[A-Za-z_])[A-Za-z0-9_-]*))?\\]|:(?!(before|after|first-line|first-letter)(?![a-z-]))[a-z]+(-[a-z]+)*)*|(\\.(--|-?[A-Za-z_])[A-Za-z0-9_-]*|#(--|-?[A-Za-z_])[A-Za-z0-9_-]*|\\[(--|-?[A-Za-z_])[A-Za-z0-9_-]*([~*]?=(\"[A-Za-z0-9_.#: >+~*=-]*\"|(--|-?[A-Za-z_])[A-Za-z0-9_-]*))?\\]|:(?!(before|after|first-line|first-letter)(?![a-z-]))[a-z]+(-[a-z]+)*)+))*$", "description": "One well-formed plain CSS selector: compounds of a type or `*`, classes, ids, attribute tests and argument-free pseudo-classes, joined by combinators. No pseudo-elements, lists, braces, semicolons, at-signs, slashes, backslashes, apostrophes or parentheses" },
     "fallback": {
       "oneOf": [
         { "type": "object", "required": ["role"], "properties": { "role": { "type": "string" } }, "additionalProperties": false },
-        { "type": "object", "required": ["value"], "properties": { "value": true }, "additionalProperties": false },
+        { "type": "object", "required": ["value"], "properties": { "value": { "description": "A value of the app token's own type, in its resolved form; a derived target takes a colour, a dimension or a number" } }, "additionalProperties": false },
         { "type": "object", "required": ["derive"], "properties": {
           "derive": { "enum": ["alpha", "over", "mix", "contrast-pick", "copy", "scale"] },
           "of": { "type": "string" }, "toward": { "type": "string" }, "base": { "type": "string" }, "against": { "type": "string" },
-          "amount": { "type": "number" }, "candidates": { "type": "array" },
+          "amount": { "type": "number" }, "candidates": { "type": "array", "minItems": 1, "items": { "$ref": "tokens.schema.json#/$defs/color" } },
           "steps": { "type": "array", "items": { "type": "number" }, "description": "For `scale`: mix amounts toward white (negative) or black (positive), one per stop" }
         }, "additionalProperties": false }
       ]

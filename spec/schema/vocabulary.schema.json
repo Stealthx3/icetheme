@@ -3,19 +3,24 @@
   "$id": "https://icetheme.invalid/schema/0.1/vocabulary.schema.json",
   "title": "IceTheme vocabulary (spec/vocabulary.json)",
   "type": "object",
-  "required": ["spec", "apps", "receivers", "modifiers", "slots", "soundEvents", "componentOptions", "layoutPresets", "commands", "actionSteps", "actionTriggers", "platformSettings"],
+  "required": ["spec", "apps", "receivers", "modifiers", "slots", "soundEvents", "componentOptions", "layoutPresets", "commands", "actionSteps", "actionTriggers", "documentTargets", "platformSettings"],
   "properties": {
     "$schema": { "type": "string" }, "spec": { "type": "string" }, "description": { "type": "string" },
     "apps": { "type": "array", "items": { "type": "string" } },
     "receivers": { "type": "array", "items": { "enum": ["web", "qml", "compose"] } },
     "modifiers": { "type": "object", "additionalProperties": { "type": "object", "required": ["contexts", "default", "meaning"], "properties": { "contexts": { "type": "array", "items": { "type": "string" } }, "default": { "type": "string" }, "open": { "type": "boolean" }, "meaning": { "type": "string" } }, "additionalProperties": false } },
-    "slots": { "type": "array", "items": { "type": "object", "required": ["id", "kind", "formats", "meaning"], "properties": { "id": { "type": "string" }, "kind": { "enum": ["image", "image-list", "audio", "font-list"] }, "max": { "type": "integer" }, "formats": { "type": "array", "items": { "type": "string" } }, "meaning": { "type": "string" }, "fallback": { "type": "string" } }, "additionalProperties": false } },
+    "slots": { "type": "array", "items": { "type": "object", "required": ["id", "kind", "formats", "meaning"], "properties": { "id": { "type": "string" }, "kind": { "enum": ["image", "image-list", "audio", "font-list"] }, "max": { "type": "integer" }, "formats": { "type": "array", "items": { "type": "string" } }, "square": { "type": "boolean", "description": "The picture must be as wide as it is high" }, "minSide": { "type": "integer", "minimum": 1, "description": "The smallest side of a PNG, in pixels; an SVG has no minimum" }, "meaning": { "type": "string" }, "fallback": { "type": "string" } }, "additionalProperties": false } },
     "soundEvents": { "type": "array", "items": { "type": "object", "required": ["id", "meaning"], "properties": { "id": { "type": "string" }, "meaning": { "type": "string" } }, "additionalProperties": false } },
     "componentOptions": { "type": "array", "items": { "type": "object", "required": ["id", "values", "default", "meaning"], "properties": { "id": { "type": "string" }, "values": { "type": "array" }, "default": {}, "meaning": { "type": "string" } }, "additionalProperties": false } },
     "layoutPresets": { "type": "array", "items": { "type": "object", "required": ["id", "meaning", "parameters"], "properties": { "id": { "type": "string" }, "meaning": { "type": "string" }, "parameters": { "type": "object" } }, "additionalProperties": false } },
     "commands": { "type": "array", "items": { "type": "object", "required": ["id", "reserved"], "properties": { "id": { "type": "string" }, "reserved": { "type": "boolean" }, "meaning": { "type": "string" }, "parameters": { "type": "array", "items": { "type": "string" } } }, "additionalProperties": false } },
     "actionSteps": { "type": "array", "items": { "type": "object", "required": ["id", "parameters"], "properties": { "id": { "type": "string" }, "parameters": { "type": "object" } }, "additionalProperties": false } },
     "actionTriggers": { "type": "array", "items": { "type": "string" } },
+    "documentTargets": {
+      "type": "array",
+      "description": "Spec 0.2: the only profile targets that are not a style: parts of the document the receiver sets by script",
+      "items": { "type": "object", "required": ["id", "receivers", "type", "meaning"], "properties": { "id": { "type": "string", "pattern": "^meta:[a-z][a-z-]*$" }, "receivers": { "type": "array", "items": { "enum": ["web"] } }, "type": { "enum": ["color"] }, "meaning": { "type": "string" } }, "additionalProperties": false }
+    },
     "platformSettings": {
       "type": "array",
       "description": "Spec 0.2: the system settings an app profile may name as a `platform` context source, with what each receiver can read, recorded from each platform's own documentation (receiver standard §5). One source for profile validation, fit reports and the receiver standard's table",

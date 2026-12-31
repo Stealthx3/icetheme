@@ -11,7 +11,7 @@ The compiler resolves every reference, fallback, derivation and context in a pac
 | Field | Meaning |
 | --- | --- |
 | `format` | `icetheme-compiled` |
-| `spec` | The lowest spec version the pack needs: `0.1.0-draft` unless it uses something new in 0.2 (today only a font's `licenseFile`), then `0.2.0-draft`. Recompiling a 0.1 pack therefore keeps 0.1 receivers able to load it. A receiver that declares only an older minor refuses a newer pack under R2, on purpose. A 0.2 receiver declares both minors and checks every pack against the 0.2 schema, the stricter one; `spec/schema/frozen/` keeps 0.1's, with the token and fit-report schemas it refers to |
+| `spec` | The lowest spec version the pack needs: `0.1.0-draft` unless it uses something new in 0.2 (today only licence files, the pack's or a font's, relative lengths, and an effect parameter that names a token), then `0.2.0-draft`. Recompiling a 0.1 pack therefore keeps 0.1 receivers able to load it. A receiver that declares only an older minor refuses a newer pack under R2, on purpose. A 0.2 receiver declares both minors and checks every pack against the 0.2 schema, the stricter one; `spec/schema/frozen/` keeps 0.1's, with the token and fit-report schemas it refers to |
 | `compiler` | `{name, version}` that made it |
 | `pack` | `{id, name, version, author?, license?, extends?}`; `extends` names the parent already merged in |
 | `hash` | `sha256:<64 hex>` (below) |
@@ -19,18 +19,19 @@ The compiler resolves every reference, fallback, derivation and context in a pac
 | `variants` | 1–64 full token maps (every pack token and all 40 roles), keyed `default` or by the contexts that differ from their defaults, `modifier=context,…` in resolution order |
 | `overlays` | Per receiver (`web`, `qml`, `compose`), per variant key: the tokens whose value differs for that receiver |
 | `animations`, `effects` | Flattened motion ([motion](motion.md)) |
-| `slots`, `sounds`, `fonts` | Assets, each `{path, hash, bytes, media?}`. 0.2: an asset's `path` follows the manifest's rule (lowercase, relative, no scheme, no segment that starts or ends with `.`, no Windows device name), and its file is read only from beside `compiled.json`. Fonts have one file per receiver; from 0.2 also `licenseFile` (the licence text, an asset) and `license` (the licence id). `license` is carried only in a pack that needs 0.2 for another reason, so it never locks out a 0.1 receiver |
+| `slots`, `sounds`, `fonts` | Assets, each `{path, hash, bytes, media?}`. 0.2: an asset's `path` follows the manifest's rule (lowercase, relative, no scheme, no segment that starts or ends with `.`, no Windows device name), and its file is read only from beside `compiled.json`. Each place takes only its own kinds of file: a slot the vocabulary's formats (an app's slot a picture or audio), a sound audio, a licence `.txt` with no `media`, an extension its receiver's type. `media` is one of the types the compiler writes, never one a browser would run as a page. Slot, sound, haptic and option names follow the manifest's patterns. Fonts have one file per receiver; from 0.2 also `licenseFile` (the licence text, an asset) and `license` (the licence id). `license` is carried only in a pack that needs 0.2 for another reason, so it never locks out a 0.1 receiver |
+| `licenseFiles` | 0.2: the pack's licence texts and notices, as assets. Shown as plain text with the pack's details; nothing is drawn from them |
 | `haptics` | Sound event → cue name |
-| `options`, `layout`, `preferences` | As the manifest gave them, checked |
+| `options`, `layout`, `preferences` | As the manifest gave them, checked again by the compiled-pack schema with the manifest's rules, as `actions` is with the actions schema |
 | `actions` | Checked scripted actions; receivers decline them below trusted |
 | `extensions` | Assets per receiver key |
 | `preview` | The layout preview asset(s) |
-| `coverage` | `roles` (each role `set`, `fallback` (a copy or fixed value) or `derived` (computed) in the default variant), `families` (each family used and the version it needs), `minTrust` (the lowest level that can apply all of it) |
-| `checks` | Reserved; not written. Warnings depend on the pack state, trust level and installed tools, so they would change the hash; `icetheme check` shows them |
+| `coverage` | `roles` (each role `set`, when the pack gives it somewhere, in any variant or for any receiver, or how the default variant filled it in: `fallback` (a copy or fixed value) or `derived` (computed); never shown as what one look or one receiver covers, which is the fit report's job), `families` (each family used and the version it needs), `minTrust` (the lowest level that can apply all of it) |
+| `checks` | Only ever an empty list, which the 0.1 compiler wrote. Warnings are not part of a pack: they depend on the pack state, trust level and installed tools, so they would change the hash; `icetheme check` shows them |
 
 ## Token maps
 
-A token map goes from a dotted path (with `$root` dropped: `color.text`) to `{type, value}`. Colours keep the DTCG object; dimensions and durations keep `{value, unit}`. The `compose` overlay gives `dp` and `sp`; the `qml` overlay gives `px` at 1×.
+A token map goes from a dotted path (with `$root` dropped: `color.text`) to `{type, value}`. 0.2: a `dimension` may also have `relative` (`{value, unit}` with `em` or `%`), which only the web receiver draws; the `qml` and `compose` overlays leave it out. Colours keep the DTCG object; dimensions and durations keep `{value, unit}`. The `compose` overlay gives `dp` and `sp`; the `qml` overlay gives `px` at 1×.
 
 ## The hash
 

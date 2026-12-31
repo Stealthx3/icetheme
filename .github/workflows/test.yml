@@ -40,3 +40,5 @@ jobs:
         run: npm run validate
       - name: Spike receiver checks
         run: npm run spike-test
+      - name: Pins in a real browser
+        run: npm run browser-test

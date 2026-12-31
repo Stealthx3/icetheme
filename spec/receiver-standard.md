@@ -76,7 +76,7 @@ Before using any part of a compiled pack, a receiver **MUST**, in this order:
 2. recompute the hash (SHA-256 over the RFC 8785 canonical JSON with `hash` removed) and compare it with `hash`. Then, for **every** asset the pack names, sounds and fonts included, **0.2:**
    - the path must follow the manifest's rule (lowercase, relative, inside the pack, no segment that starts or ends with `.`, no Windows device name) and be read only from the pack's own files, never fetched from anywhere else;
    - no component of the path, folders included, may be a symbolic link;
-   - all the assets' `bytes` together must be within `receiver.maxTotalAssetBytes`, added up before any file is read;
+   - the pack must name at most `receiver.maxAssets` assets, and all their `bytes` together must be within `receiver.maxTotalAssetBytes`, both checked before any file is read;
    - the file's size must equal the asset's `bytes` and be within `receiver.maxAssetBytes`;
    - its SHA-256 must equal the asset's `hash`.
 
@@ -108,7 +108,7 @@ A receiver **MUST** build the values it applies in this order, each layer overri
 1. **Base:** the variant whose key matches the active contexts (`scheme`, `preset`, `input`, `time`, `motion` and any `app.<app>.` modifier the pack uses), or `default` when the pack uses none. A context the pack does not define falls back to the modifier's `default` in `modifiers`.
 2. **Receiver overlay:** `overlays.<receiver id>.<variant key>`, if present.
 3. **Active run-time contexts** the variant can't express: reduced and low motion (R6) and the input mode's focus behaviour.
-4. **App profile:** role targets, app-token fallbacks and `derive` entries, applied to the values above. **0.2, in this order of precedence, highest first:**
+4. **App profile:** role targets, app-token fallbacks and `derive` entries, applied to the values above. **0.2, in this order of precedence, highest first** (the user's overrides, layer 5, win over all four):
    1. targets the app keeps (`keepAppValues`) while the pack doesn't vary their modifier;
    2. pins;
    3. the active contexts;
@@ -120,8 +120,13 @@ A receiver **MUST** build the values it applies in this order, each layer overri
 
    1. **The base block**, unconditional: the pack's `default` variant with every `fixed` context applied. A `{name}` placeholder is the page's own state, whether or not the pack has that modifier. In every block it expands to the app's fixed context, or else to every value the profile lists, except that a block for one context of `name` takes only that one. A pack therefore never disappears under a context it doesn't define, and an app fixed at light is drawn light.
    2. **One block per variant the app can select.** Variants with fewer contexts that differ from the base come first; ties go in the pack's modifier order. **Every scope gets every one of these blocks**, because every scope has the base block's values to override.
-   3. **The user's overrides** (layer 5), under the selectors and media of every block before them. Written under the base block's selectors alone they would lose to a more specific context block.
-   4. **The pins**, under their selectors. A pin fixes only the modifiers it names, and the others follow the active contexts, so high contrast still reaches a pinned sign-in screen.
+   3. **The pins**, in the profile's order. A pin fixes only the modifiers it names, and the others follow the active contexts, so high contrast still reaches a pinned sign-in screen. For each selector `S` a scope gives a block, and a pin's selector `P`, the pinned block goes under two selectors:
+      - `S :is(P)`, for the pinned element itself, whose content inherits from it. Plain `S P` would want everything `P` names to be below `S`, and lose a pin such as `.is-login .auth` when `is-login` is on the root element;
+      - `S:is(P, P *)`, for the scope's own element when it is inside the pinned one or **is** it, the root element included. Otherwise a `.v-theme--light` element on a pinned dark screen would take its values straight from the blocks above.
+
+      The second **MUST** be at least as specific as every block above, earlier pins included; repeating `:root` raises it without changing what it matches. From the second pin on, so must the first. **A later pin therefore wins** where two cover one element, so a pin inside another is listed after it.
+      - **A pin's `values`** give a target from an app token instead. That token follows the **active** contexts, not the pinned ones, so a pack may set it per mode: IceRom's own sign-in fields follow light mode, while another pack keeps them dark there. On a scope's own element the active contexts are the ones that element shows, as in the blocks above. In a context where the pack doesn't set the token, the target takes the pinned context's value, as it would without `values`; the token's own `fallback` plays no part. The value is written with the target's own `part` and `format`. QML and Compose receivers follow the same rule on the pinned `screen`.
+   4. **The user's overrides** (layer 5), last, under the selectors and media of every block before them, the pins' included. Written under the base block's selectors alone they would lose to a more specific context block. **A pin fixes contexts, not the user's choices**, so the user's accent shows on a pinned screen too. QML and Compose receivers apply the same order: the pinned context's value, then the user's.
 
    How each context is selected on the page:
 
@@ -133,15 +138,31 @@ A receiver **MUST** build the values it applies in this order, each layer overri
 
    **Specificity.** Every block's selectors **MUST** have at least the specificity of the base block's selector from the same scope. Conditions only add to a template, so of two blocks matching with equal specificity, the later one wins. Each modifier's `media` wraps the block in its own nested `@media`, and a list of queries means any of them.
 
-   `src/webplan.ts` (`blockPlan`) is the reference plan, tested in `test/webplan.test.ts`.
+   `src/webplan.ts` (`blockPlan`) is the reference plan, tested in `test/webplan.test.ts` and, for pins, in a real browser (`npm run browser-test`).
 
-   **Refuse, don't escape.** A string from a profile or compiled pack that breaks the schema's patterns refuses the whole pack. A receiver **MUST NOT** try to escape or repair it. Two notes for implementers:
+   **Refuse, don't escape.** A string from a profile or compiled pack that breaks the schema's patterns refuses the whole pack. A receiver **MUST NOT** try to escape or repair it. Notes for implementers:
 
    - **Font family names are the one free text that reaches CSS.** A receiver **MUST** write each as a serialised CSS string (CSSOM's "serialize a string": quoted, with `"`, `\` and control characters escaped) or set it through the CSSOM or `FontFace`, never by joining strings. Generic families stay unquoted keywords. The system names `-apple-system` and `BlinkMacSystemFont` are plain identifiers and stay unquoted too, as style sheets write them.
+   - **An id is not a CSS name.** A token path holds dots, so `@keyframes motion.enter` is invalid. A receiver that writes an animation or effect id into CSS **MUST** write `ice-<pack id>__<id>`, with every dot as `_`: `ice-glacier__motion_enter`. Pack ids and token paths can't hold a `_`, so two ids never get the same name, in one pack or across two, and none meets the app's own. `cssName()` in `src/webplan.ts` is the reference.
+   - **Everything else that is free text stays out of CSS.** Option values, layout parameters, haptics, preference labels, a pack's name, author and licence are never written into a style sheet. Where the page needs one (an option as an attribute), the receiver sets it through the DOM.
    - **`$` isn't always the end of the string.** The schema's patterns are ECMAScript, where `$` matches only at the very end. In other engines (QML's C++ side with `QRegularExpression`, Kotlin's `Regex`) `$` also matches before a final newline, so `name\n` would pass. QML and Compose receivers match the whole string (`QRegularExpression::anchoredPattern` or `\z`; `matchEntire`).
 
    If an app styles a pinned element itself with higher specificity, its own value wins there.
 5. **User overrides:** the user's own choices (a custom accent, an option value picked on a preference page, density). They win over the pack, never over the policy. A preference page that picks a modifier context (`preset`, `scheme`, `time`) changes the active contexts, so it selects the layer-1 variant instead.
+
+**0.2: colours the app works out itself.** Some apps compute further colours at run time from the ones in effect, such as text that must read on whatever accent the user picked. The order is fixed:
+
+1. The receiver settles the **final values**: every layer above, the user's overrides included.
+2. It hands them to the app.
+3. **Only then** does the app compute its own colours from them.
+
+- This **MUST** happen again after every change of pack, context (the scheme included) or user override, and when the pack is removed.
+- The app draws the new values and the colours computed from them together, as one switch (R9), never a new accent with text computed from the old one.
+- The receiver never writes such a colour and never reads one back. The profile lists each in `appComputed`, so it can't be a target, and the fit report doesn't count a role it stands in for as missing. Entries marked `user-override` (below) are the exception to both: the receiver writes those.
+  - When the pack itself gives that role, in any variant, its value isn't drawn, and the report says `adapted`. When the value was only derived or a fallback, nothing of the pack is lost, and the group stays `applied` with the fact in `how`.
+- **Some are worked out only after the user's choice.** IceBreaker takes `cs.primaryContainer` from the pack until the user picks an accent, and from then on computes it. The profile marks such an entry `when: "user-override"`. Its name is then a target as well: the receiver writes the pack's value, and the app's own replaces it only while the user overrides one of the roles in `from`.
+- **The app computes once for each set of values drawn**: for the active contexts, and again for each pin, from the values the pinned part draws. One result for the whole page would be wrong on a pinned dark screen in light mode.
+- The app answers for these colours' contrast. The compiler can't check them.
 
 **0.2: "theme default".** An app preference that a pack can also set (an accent, a corner radius, a font) **MUST** have a "theme default" state, and that state **MUST** be its default.
 
@@ -150,6 +171,15 @@ A receiver **MUST** build the values it applies in this order, each layer overri
 - A preference without this state would hide the pack whatever the user wanted (spike gap G12).
 
 The plan's wording "base, receiver overlay, active contexts" is the same order: the compiler has already folded the pack's contexts into its variants, so the receiver picks the variant first.
+
+**0.2: effect parameters.** A parameter that is a string names a token, whose value comes from the active variant and the receiver's overlay. If any variant lacks that token, the receiver **MUST** decline the effect and play nothing for it.
+
+**0.2: gradients.** A gradient token has no direction; the app gives it. Where neither the profile's `angle` nor the app's own drawing gives one, every receiver (web, QML and Compose) draws it from top to bottom, the first stop at the top. That is CSS's own default (180 degrees).
+
+**0.2: relative lengths.** A `dimension` with `relative` is written on the web as that length (`1.1em`, `50%`), and its `value` is ignored. Every other receiver uses `value` and reports the length as `adapted`.
+
+- `%` is allowed only on `radius.*` and `app.*` tokens, and a radius or `size.focus.width` can't be negative, plain or relative; a compiled pack that breaks this is refused (R2). CSS drops a whole declaration for one value it can't take, so `outline: 50% solid` would remove the focus ring.
+- Wherever the property a target feeds takes no relative length, the web receiver **MUST** write `value` instead.
 
 ### R5. Registry fallbacks
 
@@ -164,13 +194,13 @@ The plan's wording "base, receiver overlay, active contexts" is the same order: 
   - the app's own brand art is `adapted`.
 - **0.2, fonts:** family names are compared without regard to case. A **pack font** is one this receiver registered from the pack; one it declined or couldn't load doesn't count.
   - **A receiver whose platform picks a font for each character (the web)** **MUST** write the pack's whole list, in order, and after it the app's own list: the value the target has without a pack. It changes only the names of pack fonts, to their namespaced ones (R7); a declined font keeps its original name. Ending the list early would lose characters, since a list may start with a font that has only flags, as IceRom's does. Ending it without the app's list would give the browser's default where nothing in it is installed.
-  - **A receiver that must pick one family (QML, whose `font.family` takes a single name, and Compose)** takes the first pack font in the list, then the first installed family if it can load fonts by name (`systemFonts`), then the first generic family, then the app's own font. It skips a declined font.
+  - **A receiver that must pick one family (QML, whose `font.family` takes a single name, and Compose)** takes the first pack font in the list, or a font the app itself supplies (`appFonts` in its profile, read only when `systemFonts` is false), then the first installed family if it can load fonts by name (`systemFonts`), then the first generic family, then the app's own font. It skips a declined font.
   - `fontStack()` in `src/webplan.ts` is the web reference.
 
 ### R6. Reduced motion
 
 - A receiver **MUST** follow the platform's reduced-motion setting where the vocabulary records it can read it, and **MUST** let the user turn reduced motion on within the app.
-- **0.2: the app's own switch always counts.** Turning reduced motion on in the app **MUST** reduce motion even where the profile chooses the context by `media` and the system asks for full motion. Either one is enough.
+- **0.2: the app's own switch always counts.** Turning reduced motion on in the app **MUST** reduce motion even where the profile chooses the context by `media` and the system asks for full motion. Either one is enough. So a profile **MUST NOT** fix or pin `motion` at anything but `reduced`.
 - **0.2, live changes:** a change to the contrast or reduced-motion setting while the app runs **MUST** be followed at once, with no new fit report.
 - **0.2:** a receiver **MUST** read only the settings in the vocabulary's `platformSettings` that it declares. A source not in the vocabulary (the desktop portal for Qt 6.8, say) may be added there with its documentation; until then the app's own switch stands in.
 - Under reduced motion it **MUST** pick the `motion=reduced` variant when the pack has one, play each animation's `reduced` alternative instead of the animation (or nothing for `none`), and use each engine effect's `fallback`.
@@ -184,6 +214,8 @@ The plan's wording "base, receiver overlay, active contexts" is the same order: 
 - Extension CSS **MUST** be sanitized again on load with the policy's rules for the pack's trust level, and every SVG asset with the SVG rules; a file that fails is declined, never partly applied.
 - QML extensions load only from `built-in` packs; precompiled shaders (`.qsb`, never source) from `trusted` packs and above. Both load only on the QML receiver.
 - **0.2, text:** any string from a pack shown to a person (a pack's name, a preference label, a licence text) **MUST** be shown as plain text. In QML, `Text` defaults to `AutoText`, which renders rich text and can load remote images, so the receiver sets `textFormat: Text.PlainText`. On the web it uses `textContent`, never `innerHTML`.
+- **0.2, sounds:** before a sound or music file goes to the app's player, the receiver **MUST** check that it starts as the format its extension says: `OggS` for `.ogg` and `.opus`; `RIFF`, then `WAVE` at byte 8, for `.wav`; an MPEG Layer III frame header for `.mp3`, at the start or after one ID3v2 tag. To skip the tag, take its 10-byte header plus the syncsafe size in it, plus 10 when it has a footer, then any zero padding. The tag alone proves nothing: an empty one can stand before a playlist. Players look at the content and not the name, so a playlist saved as `.ogg` could send one to an outside address. A file that fails is declined. `isAudio()` in `src/audio.ts` is the reference.
+- **0.2, licences:** a receiver **MUST** make a pack's licence texts (`licenseFiles`, `fonts[].licenseFile`) readable from the pack's details, beside its name and author. It draws nothing else from them.
 - **0.2, fonts:** a pack's fonts **MUST** be registered under a name of the receiver's own making (namespaced per pack), so a pack can never replace a font the app relies on, such as its icon font.
 
 ### R8. Reserved commands
@@ -199,6 +231,12 @@ The plan's wording "base, receiver overlay, active contexts" is the same order: 
 - It **MUST** tell the user in plain words which pack was refused and why.
 - **0.2:** it **MUST** keep the last good compiled pack across restarts, so it falls back to that pack at the next start too.
 - **0.2: a stored pack is checked again at every start.** Before drawing it, the receiver **MUST** run R2 and R7 on the stored copy as if it were new, against its current `spec` list, policy and trust bindings, and write a new fit report. A pack refused then is dropped for the **built-in default**, and the user is told. The stored report is a record only: a receiver **MUST NOT** take the trust level, or any other result, from it.
+- **0.2: the user is asked again only when the result got worse.** The receiver keeps the report the user accepted, with the pack's hash. At a later start with the same pack, it asks only if something they accepted as `applied` is now `adapted` or `declined`, something `adapted` is now `declined` or lacks more than before (`missing`), or a check found something new or worse. An item the accepted report doesn't have counts as `applied` there. Findings are the same when their rule, path and variant are; a contrast that rose is better, not new. It then asks as in step 5 of section 6 and says what got worse. Otherwise it applies the pack without asking, and the new report is only recorded.
+  - **While it asks, it keeps drawing the pack**, as long as the stored copy passes R2 and R7. It draws the built-in default only when it doesn't.
+  - It keeps **one accepted report for each receiver and app**. IceFin Player has two receivers, QML and the web one in its WebEngine pages; with one shared report, each would find the other's and ask at every start.
+  - It checks the stored report against the fit-report schema before reading it. Without a valid accepted report for that hash, receiver and app, it asks as for a new pack.
+  - The accepted report decides only whether to ask. What is applied always comes from the new checks.
+  - `fitGotWorse()` in `src/fit.ts` is the reference.
 
 ## 5. Platform settings (0.2)
 
@@ -236,11 +274,37 @@ The rules in the order a receiver meets them:
 2. Validate, hash and find the trust level (R2); on failure, write a refused fit report and stop (R9).
 3. Sanitize extension CSS and SVG assets again (R7), so a file that fails is in the report.
 4. Build the fit report: for each part, applied, adapted (R3, R5) or declined (R3, trust, R7).
-5. If the report is not `clean`, show it beside the layout preview and wait for the user (or, at build time, the administrator). An app **MAY** confirm a `clean` pack for the user.
+5. If the report is not `clean`, show it beside the layout preview and wait for the user (or, at build time, the administrator). An app **MAY** confirm a `clean` pack for the user. For a stored pack at a later start, ask only as R9 says.
 6. Build the values in layer order (R4), with reduced or low motion if active (R6).
 7. Apply atomically (R9), then re-assert reserved commands (R8).
 
-## 7. Relation to other documents
+## 7. Beyond the page's styles (0.2)
+
+Three things a pack changes that aren't values in the app's own interface.
+
+### The app's icon
+
+- A receiver draws the app's icon from `brand.icon` while the pack is applied, and makes every size the app uses from that one picture. IceRom, for example, uses `favicon.svg` (when the picture is an SVG), 16, 32, 192 and 512 pixels, and `favicon.ico`. A receiver that can't draw a size (a page can't write an `.ico`) leaves it to its host.
+- For a touch icon it uses `brand.icon.touch`. Without one it draws `brand.icon` over `color.background`, inset by an eighth on each side. Transparent parts of `brand.icon.touch` are drawn over `color.background` too.
+- With neither slot, **the app's own icon stays**. Removing the pack puts it back.
+- An installed web app keeps the icon it was installed with until the system refreshes it. A receiver **MUST NOT** promise otherwise, and its report lists the slot as `applied`.
+- Pictures from the pack pass R2 and R7 before any size is made from them.
+
+### The browser bar
+
+- A web profile may map one colour to the target `meta:theme-color`, the content of `<meta name="theme-color">`. It is the only kind of target that isn't a style: the vocabulary's `documentTargets` lists it, and it never appears in the blocks of R4.
+- The receiver sets it by script, from the active variant, and **MUST** set it again on every change of context (scheme, preset, any other), whatever chose the context.
+- The value is **one opaque colour**. A translucent one is composited over the same variant's `color.background`.
+- The receiver keeps one such element without a `media` attribute and sets aside the app's own ones. Removing the pack puts them back.
+- `documentValues()` in `src/webplan.ts` is the reference.
+
+### Sounds and music on the web
+
+- `sounds` and `music` are optional for the web receiver (`optionalFor` in the registry). It doesn't play them: it hands each verified file to the app's own player through a callback, with its sound event or slot id. The player keeps the app's volume, mute and the browser's autoplay rules.
+- An app turns them on in its profile's `capabilities`, and gets only the sound events and `music.*` slots the profile lists. In every other app they are `declined`.
+- **On every receiver, a declined or missing sound or piece of music keeps the app's own.** It is never replaced with silence. Removing the pack gives the app its own audio back.
+
+## 8. Relation to other documents
 
 - Fields and formats: [`docs/spec/reference/`](../docs/spec/reference/), one page per spec item.
 - How to write a pack or a receiver: [`docs/spec/guide.md`](../docs/spec/guide.md).

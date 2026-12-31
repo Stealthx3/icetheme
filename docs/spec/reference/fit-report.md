@@ -19,9 +19,9 @@ Before a pack is applied, a **fit report** says what will happen to each part of
 | `producedAt` | Date-time, optional |
 | `outcome` | `clean`, `needs-review` or `refused` |
 | `summary` | Counts of applied, adapted, declined |
-| `items` | One per part: `kind`, `id`, `status`, `how` (adapted), `why` (adapted, declined), `family`, `rule` |
+| `items` | One per part: `kind`, `id`, `status`, `how` (adapted), `why` (adapted, declined), `missing` (0.2, adapted: each part not drawn as the pack gives it), `family`, `rule` |
 | `refusals` | Findings `{rule, severity, message, path?, fix?}`; at least one when `outcome` is `refused` |
-| `findings` | 0.2: findings that don't refuse the pack, such as rule `contrast-app` on the profile's fixed pairs; severities follow the pack's state |
+| `findings` | 0.2: findings that don't refuse the pack, such as rule `contrast-app` on the profile's fixed pairs, each with its `variant` and measured `ratio`; severities follow the pack's state |
 | `preview` | The layout preview shown beside the report |
 
 `kind` is one of `role-group`, `token`, `app-namespace`, `slot`, `sound`, `font`, `option`, `layout`, `animation`, `effect`, `action`, `extension`, `preference`, `capability`, and from 0.2 `context` and `region`.
@@ -37,12 +37,12 @@ Before a pack is applied, a **fit report** says what will happen to each part of
 ## Outcomes
 
 - **`clean`:** everything applied. **An app may confirm a pack for the user only when the outcome is `clean`.**
-- **`needs-review`:** something was adapted or declined, or a check against the profile found something. The user sees the report beside the layout preview and decides; at build time the administrator does.
+- **`needs-review`:** something was adapted or declined, or a check against the profile found something. The user sees the report beside the layout preview and decides; at build time the administrator does. At later starts with the same pack they are asked again only if the result got worse (0.2, receiver standard R9), and the pack stays drawn meanwhile. A receiver stores the accepted report per receiver and app and compares by `status`, `missing`, and each finding's rule, path, variant and `ratio`.
 - **`refused`:** the pack is not applied at all (receiver rule R2 or R9): wrong spec version, a hash mismatch, an invalid document or a failed apply.
 
 ## Checker rules
 
-Items name the rule that caused them (`trust`, `sanitize-css`, …); refusals use the same `finding` form as the compiled pack's `checks`.
+Items name the rule that caused them (`trust`, `sanitize-css`, …); refusals and findings share one form.
 
 ## Conformance
 

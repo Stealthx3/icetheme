@@ -16,7 +16,8 @@
           "minTrust": { "enum": ["untrusted", "trusted", "built-in"] },
           "covers": { "type": "string" }, "fallback": { "type": "string" },
           "expected": { "type": "array", "items": { "enum": ["web", "qml", "compose"] } },
-          "optional": { "type": "boolean" }
+          "optional": { "type": "boolean" },
+          "optionalFor": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["web", "qml", "compose"] }, "description": "Spec 0.2: receivers outside `expected` that may declare the family too" }
         },
         "additionalProperties": false
       }

@@ -124,7 +124,9 @@ enum class Rule(val id: String) {
     VARIANTS("variants"),
     INTEGRITY("integrity"),
     PREVIEW_LAYOUT("preview-layout"),
-    FONT_FILES("font-files");
+    LICENSE_FILES("license-files"),
+    FONT_FILES("font-files"),
+    RELATIVE_LENGTH("relative-length");
 
     companion object { fun of(id: String): Rule? = entries.firstOrNull { it.id == id } }
 }
@@ -132,6 +134,8 @@ enum class Rule(val id: String) {
 object Slots {
     const val BRAND_LOGO: String = "brand.logo"
     const val BRAND_MARK: String = "brand.mark"
+    const val BRAND_ICON: String = "brand.icon"
+    const val BRAND_ICON_TOUCH: String = "brand.icon.touch"
     const val BACKGROUND_APP: String = "background.app"
     const val BACKGROUND_SIGNIN: String = "background.signin"
     const val BACKGROUND_SIGNIN_STILL: String = "background.signin.still"

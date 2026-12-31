@@ -100,6 +100,7 @@ if (fs.existsSync(exDir)) for (const f of fs.readdirSync(exDir)) {
   }
   if (data.format === 'icetheme-receiver') { // a receiver supports every non-optional family the registry expects of it
     for (const x of registry.families) if (!x.optional && x.expected.includes(data.id) && !(x.id in data.capabilities)) fail(`spec/examples/${f}: ${data.id} receiver lacks expected family ${x.id}`);
+    for (const x of registry.families) if (x.id in data.capabilities && !x.expected.includes(data.id) && !(x.optionalFor ?? []).includes(data.id)) fail(`spec/examples/${f}: family ${x.id} is not for the ${data.id} receiver`);
     for (const x of registry.families) if (x.optional && x.expected.includes(data.id) && !(x.id in data.capabilities)) ok(`spec/examples/${f}: optional family ${x.id} not declared`);
   }
 }

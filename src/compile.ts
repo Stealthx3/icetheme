@@ -5,13 +5,14 @@
 import path from 'node:path';
 import type { PackSource } from './source.ts';
 import { loadModel, leavesPack, resolutionFor, type PackModel } from './model.ts';
-import { check, durationMs, type CheckFinding, type CheckOptions } from './check/index.ts';
+import { resolutionsOf, check, durationMs, type CheckFinding, type CheckOptions } from './check/index.ts';
 import { aliasTarget, roleById, type Resolution, type Resolved } from './tokens.ts';
 import { asSrgb, type Color } from './color.ts';
 import { familiesUsed, familyVersion, minTrust } from './families.ts';
 import { sha256, packHash } from './hash.ts';
 import { COMPILER, SPEC_VERSION, roles, validate } from './spec.ts';
 import { convertFont, type FontFormat } from './fonts.ts';
+import { limitProblems } from './fit.ts';
 
 export type Receiver = 'web' | 'qml' | 'compose';
 export const RECEIVERS: Receiver[] = ['web', 'qml', 'compose'];
@@ -26,7 +27,7 @@ export interface CompileResult {
   files: Map<string, Buffer>;
 }
 
-const MEDIA: Record<string, string> = {
+export const MEDIA: Record<string, string> = {
   svg: 'image/svg+xml', png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg', jpeg: 'image/jpeg',
   woff2: 'font/woff2', ttf: 'font/ttf', otf: 'font/otf', ogg: 'audio/ogg', opus: 'audio/opus', mp3: 'audio/mpeg', wav: 'audio/wav',
   css: 'text/css', qml: 'text/x-qml', qsb: 'application/octet-stream', json: 'application/json',
@@ -34,21 +35,28 @@ const MEDIA: Record<string, string> = {
 
 /**
  * The lowest spec a compiled pack needs, so recompiling a 0.1 pack never locks out 0.1 receivers (ruling of the
- * coordinating session, 31 Dec). Only a font's `licenseFile` needs 0.2 today. Its `license` id is 0.2 too, but it
- * never raises the stamp on its own: it is carried only in a pack that is 0.2 for another reason.
+ * coordinating session, 31 Dec). Licence files need 0.2, the pack's or a font's, and so do a relative length, in a
+ * variant or in a receiver's overlay, and an effect parameter that refers to a token. A font's `license` id is 0.2 too,
+ * but it never raises the stamp on its own: it is carried only in a pack that is 0.2 for another reason.
  */
-export function lowestSpecFor(fonts: any[]): string {
-  return fonts.some((f) => f.licenseFile !== undefined) ? SPEC_VERSION : '0.1.0-draft';
+export function lowestSpecFor(manifest: any, maps: TokenMap[], effects: Record<string, any> = {}): string {
+  return maps.some((map) => Object.values(map).some((t) => t.relative)) || Object.values(effects).some((e) => Object.values(e.parameters ?? {}).some((p) => typeof p === 'string')) || manifest.licenseFiles?.length || (manifest.fonts ?? []).some((f: any) => f.licenseFile !== undefined) ? SPEC_VERSION : '0.1.0-draft';
 }
 
-export function compile(source: PackSource, opts: CheckOptions): CompileResult {
+/** `compiled.json` as it is written: the bytes the receivers' size limit counts. */
+export const compiledBytes = (compiled: unknown): Buffer => Buffer.from(`${JSON.stringify(compiled, null, 2)}\n`);
+
+/** `receiverLimits` replaces the policy's `receiver` limits, for tests. */
+export interface CompileOptions extends CheckOptions { receiverLimits?: Record<string, number> }
+
+export function compile(source: PackSource, opts: CompileOptions): CompileResult {
   try { return compileChecked(source, opts); } catch (e) {
     const message = `could not be compiled: ${(e as Error).message}`.slice(0, 300);
     return { ok: false, findings: [{ rule: 'schema', severity: 'error', message, fix: 'Fix the file the message names, then check the pack again' }], files: new Map() };
   }
 }
 
-function compileChecked(source: PackSource, opts: CheckOptions): CompileResult {
+function compileChecked(source: PackSource, opts: CompileOptions): CompileResult {
   const model = loadModel(source);
   const findings = check(model, opts);
   const files = new Map<string, Buffer>();
@@ -111,7 +119,8 @@ function compileChecked(source: PackSource, opts: CheckOptions): CompileResult {
       effects[p] = {
         use: ef.use,
         intensity: dflt.resolution.get(p)!.value as number,
-        ...(ef.parameters ? { parameters: ef.parameters } : {}),
+        // a reference stays the token's path, so the receiver takes the active variant's value
+        ...(ef.parameters ? { parameters: Object.fromEntries(Object.entries(ef.parameters).map(([k, v]) => [k, aliasTarget(v) ?? v])) } : {}),
         fallback: ef.fallback === 'none' ? 'none' : aliasTarget(ef.fallback)!,
         ...(ef.cost ? { cost: ef.cost } : {}),
       };
@@ -123,7 +132,7 @@ function compileChecked(source: PackSource, opts: CheckOptions): CompileResult {
   for (const [k, v] of Object.entries<any>(m.slots ?? {})) slots[k] = Array.isArray(v) ? v.map((p: string) => asset(p)) : asset(v);
   const sounds: Record<string, Asset> = {};
   for (const [k, v] of Object.entries<any>(m.sounds ?? {})) sounds[k] = asset(v);
-  const needs = lowestSpecFor(m.fonts ?? []);
+  const needs = lowestSpecFor(m, [...Object.values(variants), ...Object.values(overlays).flatMap((o) => Object.values(o))], effects);
   const fonts = (m.fonts ?? []).map((f: any) => {
     const src = source.read(f.src);
     const files: Record<string, Asset> = {};
@@ -142,8 +151,10 @@ function compileChecked(source: PackSource, opts: CheckOptions): CompileResult {
 
   // ---- coverage ----
   const used = familiesUsed(model);
+  const given = new Set(resolutionsOf(model).flatMap((v) => [...v.resolution.defs.keys()]));
   const coverage = {
-    roles: Object.fromEntries(roles.roles.map((r) => [r.id, dflt.resolution.provenance.get(r.id) ?? 'fallback'])),
+    // `set` when the pack gives the role anywhere, so a receiver that doesn't draw it can say so (review of #15)
+    roles: Object.fromEntries(roles.roles.map((r) => [r.id, given.has(r.id) ? 'set' : dflt.resolution.provenance.get(r.id) ?? 'fallback'])),
     families: Object.fromEntries([...used.keys()].sort().map((f) => [f, familyVersion(f)])),
     minTrust: minTrust(used.keys()),
   };
@@ -167,6 +178,7 @@ function compileChecked(source: PackSource, opts: CheckOptions): CompileResult {
     ...(Object.keys(sounds).length ? { sounds } : {}),
     ...(m.haptics ? { haptics: m.haptics } : {}),
     ...(fonts.length ? { fonts } : {}),
+    ...(m.licenseFiles?.length ? { licenseFiles: m.licenseFiles.map((p: string) => asset(p)) } : {}),
     ...(m.options ? { options: m.options } : {}),
     ...(m.layout ? { layout: m.layout } : {}),
     ...(model.actions ? { actions: model.actions.actions ?? [] } : {}),
@@ -179,6 +191,8 @@ function compileChecked(source: PackSource, opts: CheckOptions): CompileResult {
   // never write a pack that receivers would refuse: a value the token schemas can't see (a type set on a group) shows up here
   const invalid = validate('compiled-pack.schema.json', compiled);
   if (invalid.length) return { ok: false, findings: [...findings, ...invalid.slice(0, 10).map((e) => ({ rule: 'schema', severity: 'error' as const, message: `the compiled pack would be refused: ${e}`.slice(0, 300), fix: 'Correct the value the message names' }))], files: new Map() };
+  const over = limitProblems(compiled, compiledBytes(compiled).length, opts.receiverLimits);
+  if (over.length) return { ok: false, findings: [...findings, ...over.map((p) => ({ rule: p.rule, severity: 'error' as const, message: `every receiver would refuse the compiled pack: ${p.message}`, fix: 'Use fewer modifiers or tokens, or smaller files' }))], files: new Map() };
   return { ok: true, findings, compiled, files };
 }
 
@@ -186,7 +200,7 @@ function compileChecked(source: PackSource, opts: CheckOptions): CompileResult {
 function tokenMap(r: Resolution): TokenMap {
   const out: TokenMap = {};
   const paths = [...new Set([...r.defs.keys(), ...roleById.keys()])].sort();
-  for (const p of paths) { const t = r.get(p); if (t) out[p] = { type: t.type, value: t.value }; }
+  for (const p of paths) { const t = r.get(p); if (t) out[p] = { type: t.type, value: t.value, ...(t.relative ? { relative: t.relative } : {}) }; }
   return out;
 }
 

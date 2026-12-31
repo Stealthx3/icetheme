@@ -105,7 +105,7 @@ for (const [id, { pending, hand, oneMode }] of Object.entries(THEMES)) {
 
   test(`${id}: the sign-in pin changes at most the text fields, in light mode`, () => {
     const c = compiled(id), pins = blockPlan(c, profile).filter((b) => b.kind === 'pin');
-    assert.ok(pins.length > 0 && pins.every((b) => b.selectors.every((s) => / \.r-v2-auth(?![\w-])/.test(s))));
+    assert.ok(pins.length > 0 && pins.every((b) => b.selectors.every((s) => /[ (]\.r-v2-auth(?![\w-])/.test(s))));
     const path_: Record<string, string> = Object.fromEntries(fixture.targets.map((t: any) => [t.target.name, t.path]));
     const differ = profile.pins[0].targets.filter((t: string) => !sameValue(c.variants.default[path_[t]].value, c.variants['scheme=light'][path_[t]].value));
     assert.deepEqual(differ, oneMode ? [] : ['--r-color-bg-elevated'], 'a theme with one palette has nothing to pin');

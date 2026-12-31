@@ -7,13 +7,13 @@ import path from 'node:path';
 import { packHash, sha256 } from './hash.ts';
 import { validate, compiledSchemaFor, SPEC_VERSION, SPEC_MINORS, roles, registry, vocabulary, trustAtLeast, capabilitiesOf, policy, ruleById, type Trust, type State } from './spec.ts';
 import { contrast, composite, type Color } from './color.ts';
-import { PLATFORM_SETTINGS } from './profile.ts';
+import { PLATFORM_SETTINGS, targetsOf } from './profile.ts';
 import { fontListsIn, faceFor, familySet, isGeneric } from './check/index.ts';
 import { strictJsonBytes } from './json.ts';
 
 export interface Problem { rule: string; message: string }
 type Status = 'applied' | 'adapted' | 'declined';
-export interface FitItem { kind: string; id: string; status: Status; how?: string; why?: string; family?: string; rule?: string }
+export interface FitItem { kind: string; id: string; status: Status; how?: string; why?: string; missing?: string[]; family?: string; rule?: string }
 
 const minor = (v: string) => /^(\d+)\.(\d+)/.exec(v)?.slice(1, 3).join('.') ?? v;
 
@@ -26,9 +26,22 @@ export function assetsOf(doc: any): { where: string; asset: any }[] {
     for (const [r, a] of Object.entries<any>(f.files ?? {})) out.push({ where: `fonts.${f.family}.${r}`, asset: a });
     if (f.licenseFile) out.push({ where: `fonts.${f.family}.licenseFile`, asset: f.licenseFile });
   }
+  (doc.licenseFiles ?? []).forEach((a: any, i: number) => out.push({ where: `licenseFiles.${i}`, asset: a }));
   for (const [k, v] of Object.entries<any>(doc.extensions ?? {})) for (const a of v) out.push({ where: `extensions.${k}`, asset: a });
   if (doc.preview?.layout) out.push({ where: 'preview.layout', asset: doc.preview.layout });
   for (const [r, a] of Object.entries<any>(doc.preview?.layoutByReceiver ?? {})) out.push({ where: `preview.layoutByReceiver.${r}`, asset: a });
+  return out;
+}
+
+/** The policy's limits on a compiled pack that its document alone can show: the document's size (`bytes`, when known), each asset and their total. */
+export function limitProblems(doc: any, bytes?: number, limits: any = policy.receiver): Problem[] {
+  const out: Problem[] = [];
+  if (bytes !== undefined && bytes > limits.maxCompiledBytes) out.push({ rule: 'schema', message: `compiled pack: ${bytes} bytes, over the ${limits.maxCompiledBytes}-byte limit` });
+  const assets = assetsOf(doc);
+  if (assets.length > limits.maxAssets) out.push({ rule: 'integrity', message: `${assets.length} assets, over the limit of ${limits.maxAssets}` });
+  for (const { where, asset } of assets) if (asset.bytes > limits.maxAssetBytes) out.push({ rule: 'integrity', message: `${where}: ${asset.path} is ${asset.bytes} bytes, over the ${limits.maxAssetBytes}-byte limit` });
+  const total = assets.reduce((n, { asset }) => n + asset.bytes, 0);
+  if (total > limits.maxTotalAssetBytes) out.push({ rule: 'integrity', message: `the assets add up to ${total} bytes, over the ${limits.maxTotalAssetBytes}-byte limit` });
   return out;
 }
 
@@ -43,9 +56,9 @@ export function verifyCompiled(doc: any, assetsDir?: string, specs: string[] = S
   if (!specs.includes(minor(doc.spec))) out.push({ rule: 'integrity', message: `spec ${doc.spec} is not supported (supported: ${specs.join(', ')})` });
   if (packHash(doc) !== doc.hash) out.push({ rule: 'integrity', message: 'hash does not match the compiled pack\'s canonical JSON' });
   const assets = assetsOf(doc);
-  // the whole pack's size, from the document alone, before any file is opened
-  const total = assets.reduce((n, { asset }) => n + asset.bytes, 0);
-  if (total > policy.receiver.maxTotalAssetBytes) return [...out, { rule: 'integrity', message: `the assets add up to ${total} bytes, over the ${policy.receiver.maxTotalAssetBytes}-byte limit` }];
+  // the sizes the document gives, before any file is opened
+  const over = limitProblems(doc);
+  if (over.length) return [...out, ...over];
   if (assetsDir) for (const { where, asset } of assets) {
     const rel = String(asset.path);
     if (rel.split('/').includes('..') || path.isAbsolute(rel)) { out.push({ rule: 'integrity', message: `${where}: ${rel} leaves the pack` }); continue; }
@@ -69,7 +82,8 @@ export function verifyCompiled(doc: any, assetsDir?: string, specs: string[] = S
 
 /** R2 from the file's bytes: strict JSON (UTF-8, no duplicate names, no lone surrogates), then verifyCompiled. */
 export function verifyCompiledBytes(buf: Uint8Array, assetsDir?: string, specs: string[] = SPEC_MINORS): { doc: any; problems: Problem[] } {
-  if (buf.length > policy.receiver.maxCompiledBytes) return { doc: null, problems: [{ rule: 'schema', message: `compiled pack: ${buf.length} bytes, over the ${policy.receiver.maxCompiledBytes}-byte limit` }] };
+  const over = limitProblems({}, buf.length);
+  if (over.length) return { doc: null, problems: over };
   const r = strictJsonBytes(buf);
   if (!r.ok) return { doc: null, problems: [{ rule: 'schema', message: `compiled pack: ${r.problem}` }] };
   return { doc: r.value, problems: verifyCompiled(r.value, assetsDir, specs) };
@@ -81,7 +95,7 @@ const SLOT_FAMILY = (k: string) => (/^(background\.|wallpaper$)/.test(k) ? 'back
 const MATERIAL_CHAIN = ['glass', 'translucent', 'solid'];
 
 export interface FitOptions { profile?: any; trust: Trust; assetsDir?: string; state?: State }
-export interface FitFinding { rule: string; severity: 'error' | 'warning'; message: string; path?: string; fix?: string }
+export interface FitFinding { rule: string; severity: 'error' | 'warning'; message: string; path?: string; variant?: string; ratio?: number; fix?: string }
 
 /** How a receiver reads a platform setting (vocabulary `platformSettings`): yes, conditional, no or unchecked. */
 /** A receiver: its declaration, or just its id (then it reads no platform setting). */
@@ -144,6 +158,33 @@ export function variantsWhen(doc: any, profile: any, receiver: ReceiverLike, whe
   return [...new Set(combos.map((ctx) => keyOf(doc, ctx)))].filter((k) => k in (doc.variants ?? {}));
 }
 
+/**
+ * What a fixed pair's role is drawn with while the app shows variant `key`: the role itself, or, on a pinned screen, for
+ * each of the role's targets: the pin's app token when the pack sets it (exchange row 17), the pinned context's value,
+ * or the active one for a target the pin leaves alone.
+ */
+function drawnAs(doc: any, profile: any, receiver: string, pair: any, key: string): { key: string; tokens: Record<string, any>; path: string }[] {
+  const at = (k: string, path: string) => ({ key: k, tokens: { ...doc.variants[k], ...(doc.overlays?.[receiver]?.[k] ?? {}) }, path });
+  const pins = pair.screen ? (profile.pins ?? []).filter((p: any) => p.screen === pair.screen) : [];
+  if (!pins.length) return [at(key, pair.role)];
+  const active = Object.fromEntries(key === 'default' ? [] : key.split(',').map((p) => p.split('=')));
+  const names: string[] = pair.target ? [pair.target] : targetsOf(profile).filter((t) => t.from === pair.role).map((t) => t.name);
+  const out = new Map<string, ReturnType<typeof at>>();
+  for (const name of names.length ? names : [null]) {
+    let drawn = at(key, pair.role);
+    for (const pin of pins) { // written in order, so the last pin that names the target wins
+      if (pin.targets && !(name !== null && pin.targets.includes(name))) continue;
+      const token = name === null ? undefined : pin.values?.[name];
+      const fixed = Object.fromEntries(Object.entries<string>(pin.contexts).filter(([m]) => doc.modifiers?.[m]).map(([m, c]) => [m, doc.modifiers[m].contexts.includes(c) ? c : doc.modifiers[m].default]));
+      const pinnedKey = keyOf(doc, { ...active, ...fixed });
+      if (token && token in at(key, token).tokens) drawn = at(key, token);
+      else if (pinnedKey in doc.variants) drawn = at(pinnedKey, pair.role);
+    }
+    out.set(`${drawn.key} ${drawn.path}`, drawn);
+  }
+  return [...out.values()];
+}
+
 /** Rule `contrast-app`: each fixed pair the profile declares, in every variant the app can show then (G15). */
 export function fixedPairFindings(doc: any, receiverLike: ReceiverLike, profile: any, state: State = 'draft'): FitFinding[] {
   const receiver = decl(receiverLike).id;
@@ -152,9 +193,8 @@ export function fixedPairFindings(doc: any, receiverLike: ReceiverLike, profile:
   const hex = (h: string): Color => ({ colorSpace: 'srgb', components: [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as [number, number, number] });
   (profile?.fixedPairs ?? []).forEach((pair: any, i: number) => {
     const min = pair.min ?? 4.5, fixed = hex(pair.against);
-    for (const key of variantsWhen(doc, profile, receiverLike, pair.when)) {
-      const tokens = { ...doc.variants[key], ...(doc.overlays?.[receiver]?.[key] ?? {}) };
-      const tok = tokens[pair.role];
+    for (const { key, tokens, path } of variantsWhen(doc, profile, receiverLike, pair.when).flatMap((k) => drawnAs(doc, profile, receiver, pair, k))) {
+      const tok = tokens[path];
       if (tok?.type !== 'color') continue;
       const role = tok.value as Color;
       let ratio: number;
@@ -166,12 +206,12 @@ export function fixedPairFindings(doc: any, receiverLike: ReceiverLike, profile:
       }
       if (ratio + 1e-9 < min) out.push({
         rule: 'contrast-app', severity: rule.severity[state],
-        message: `${profile.app}: ${pair.layer === 'role-on-top' ? `${pair.role} on ${pair.against.toLowerCase()}` : `${pair.against.toLowerCase()} on ${pair.role}`} (${pair.where}) is ${ratio.toFixed(2)}:1 in variant ${key}; it needs ${min}:1`,
-        path: `profile/fixedPairs/${i}`, fix: rule.fix,
+        message: `${profile.app}: ${pair.layer === 'role-on-top' ? `${pair.role} on ${pair.against.toLowerCase()}` : `${pair.against.toLowerCase()} on ${pair.role}`} (${pair.where}${path === pair.role ? '' : `, drawn there from ${path}`}) is ${ratio.toFixed(2)}:1 in variant ${key}; it needs ${min}:1`,
+        path: `profile/fixedPairs/${i}`, variant: key, ratio, fix: rule.fix,
       });
     }
   });
-  return out;
+  return out.filter((f, i) => out.findIndex((x) => x.message === f.message && x.path === f.path) === i); // on a pinned screen several variants draw the same
 }
 
 export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<string, any> {
@@ -209,34 +249,47 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
     const prefix = profile?.targetPrefix ?? '--ice-';
     const aliased = new Set(Object.values<string>(profile?.aliases ?? {}).map((to) => roles.roles.find((r) => `${prefix}${r.id.replace(/\./g, '-')}` === to)?.id).filter(Boolean));
     const drawn = (id: string) => !profile || (profile.readsPrefix && rid === 'web') || aliased.has(id) || (profile.roles?.[id] ?? []).some((t: any) => !kept.has(targetName(t)));
+    // exchange row 9: only the web draws a length relative to its element; elsewhere the token's own value stands in
+    const relatives = (paths: string[]) => {
+      const list = rid === 'web' ? [] : paths.filter((p) => Object.values<any>(doc.variants ?? {}).some((v) => v[p]?.relative));
+      return list.length ? { how: `the fixed length for ${list.join(', ')}`, why: `the ${rid} receiver draws no em or % lengths`, missing: list } : null;
+    };
     for (const g of groups) push('role-group', g, GROUP_FAMILY[g], () => {
       const inGroup = roles.roles.filter((r) => r.group === g);
-      const missing = inGroup.filter((r) => !drawn(r.id)).map((r) => r.id);
-      if (missing.length === inGroup.length) return { kind: 'role-group', id: g, status: 'declined', why: `${app} draws none of these roles`, family: GROUP_FAMILY[g] };
-      const hows: string[] = [], whys: string[] = [];
+      const own = (profile?.appComputed ?? []).filter((c: any) => c.role && !drawn(c.role) && inGroup.some((r) => r.id === c.role)); // exchange row 15: the app's own work, not a gap
+      const missing = inGroup.filter((r) => !drawn(r.id) && !own.some((c: any) => c.role === r.id)).map((r) => r.id);
+      const works = own.map((c: any) => `${app} works out ${c.role} itself, from ${c.from.join(', ')}`).join('; ');
+      const lost = own.map((c: any) => c.role).filter((id: string) => doc.coverage.roles[id] === 'set'); // the pack chose it, and nobody draws it
+      if (missing.length && missing.length + own.length === inGroup.length) return { kind: 'role-group', id: g, status: 'declined', why: `${app} draws none of these roles`, family: GROUP_FAMILY[g] };
+      const hows: string[] = [], whys: string[] = [], gone: string[] = [...missing, ...lost];
+      if (lost.length) whys.push(`the pack's own ${lost.join(', ')} ${lost.length > 1 ? "aren't" : "isn't"} drawn`);
       if (missing.length) {
         hows.push(`only ${inGroup.filter((r) => drawn(r.id)).map((r) => r.id).join(', ')} drawn`);
         const keptHere = missing.filter((id) => (profile.roles?.[id] ?? []).length > 0);
         const none = missing.filter((id) => !keptHere.includes(id));
         whys.push([none.length ? `${app} has no target for ${none.join(', ')}` : '', keptHere.length ? `${app} keeps its own values for ${keptHere.join(', ')}` : ''].filter(Boolean).join('; '));
       }
+      const rel = relatives(inGroup.map((r) => r.id).filter(drawn));
+      if (rel) { hows.push(rel.how); whys.push(rel.why); gone.push(...rel.missing); }
       const wide = inGroup.filter((r) => base[r.id]?.type === 'color' && base[r.id].value?.colorSpace && base[r.id].value.colorSpace !== 'srgb');
-      if (rid !== 'web' && wide.length) { hows.push(`${wide.map((r) => r.id).join(', ')} converted to sRGB`); whys.push(`the ${rid} receiver draws in sRGB`); }
+      if (rid !== 'web' && wide.length) { hows.push(`${wide.map((r) => r.id).join(', ')} converted to sRGB`); whys.push(`the ${rid} receiver draws in sRGB`); gone.push(...wide.map((r) => `${r.id} in ${base[r.id].value.colorSpace}`)); }
       // ruling 10: a target taking one part of a shadow gets the first layer of a list
       for (const r of inGroup) {
         const v = base[r.id]?.value;
         if (base[r.id]?.type !== 'shadow' || !Array.isArray(v) || v.length === 1 || !(profile?.roles?.[r.id] ?? []).some((t: any) => typeof t === 'object' && t.part)) continue;
         hows.push(v.length ? `first of ${v.length} layers of ${r.id}` : `${r.id} left unset (no layers)`);
         whys.push(`${app} takes one part of ${r.id}, a list of ${v.length} shadow layers`);
+        gone.push(`${r.id} beyond its first layer`);
       }
       if (g === 'type' && receiver.systemFonts === false) { // G16: a named system font this receiver can't load
-        const shipped = familySet((doc.fonts ?? []).filter((f: any) => f.files?.[rid])); // only what this receiver can register
+        const shipped = familySet([...(doc.fonts ?? []).filter((f: any) => f.files?.[rid]), ...(profile?.appFonts ?? []).map((family: string) => ({ family }))]); // what this receiver can register, and what the app supplies
         const lists = Object.keys(doc.variants ?? {}).flatMap((k) => fontListsIn(Object.entries<any>({ ...doc.variants[k], ...(doc.overlays?.[rid]?.[k] ?? {}) })));
         const swaps = new Map<string, string>();
         for (const [, list] of lists) if (!shipped.has(list[0].toLowerCase()) && !isGeneric(list[0])) swaps.set(list[0], faceFor(list, shipped) ?? `${app}'s own font`);
-        if (swaps.size) { hows.push([...swaps].map(([f, to]) => `${to} for ${f}`).join(', ')); whys.push(`the ${rid} receiver can't load system fonts by name, and the pack doesn't ship ${[...swaps.keys()].join(', ')}`); }
+        if (swaps.size) { hows.push([...swaps].map(([f, to]) => `${to} for ${f}`).join(', ')); whys.push(`the ${rid} receiver can't load system fonts by name, and neither the pack nor ${app} ships ${[...swaps.keys()].join(', ')}`); gone.push(...swaps.keys()); }
       }
-      return hows.length ? { kind: 'role-group', id: g, status: 'adapted', how: hows.join('; '), why: whys.join('; '), family: GROUP_FAMILY[g] } : null;
+      if (hows.length || lost.length) return { kind: 'role-group', id: g, status: 'adapted', how: [...hows, ...(works ? [works] : [])].join('; '), why: whys.join('; '), missing: [...new Set(gone)], family: GROUP_FAMILY[g] };
+      return works ? { kind: 'role-group', id: g, status: 'applied', how: works, family: GROUP_FAMILY[g] } : null;
     });
     // contexts: how the app picks each of the pack's modifiers (G4, G5)
     const selectable = profile ? selectableContexts(doc, profile, receiver) : {};
@@ -246,8 +299,8 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
       const via = !c ? (m === 'motion' ? 'the reduced-motion setting (R6)' : 'a pack preferences page') : c.source === 'app' ? `${app}'s own switch` : c.source === 'platform' ? `the platform's ${c.platform} setting` : c.source === 'preference' ? 'a pack preferences page' : `${app}'s fixed ${m}`;
       const reads = c?.source === 'platform' ? platformReads(c.platform, rid, receiver.platformSettings) : null;
       if (!never.length && reads !== 'conditional') items.push({ kind: 'context', id: m, status: 'applied' });
-      else if (sel.length === 1) items.push({ kind: 'context', id: m, status: 'adapted', how: `always ${sel[0]}`, why: c?.source === 'fixed' ? `${app} fixes ${m} at ${c.value}` : reads && reads !== 'yes' ? `the ${rid} receiver can't read the ${c.platform} setting (${reads})` : `${app} has no way to pick ${m}` });
-      else items.push({ kind: 'context', id: m, status: 'adapted', how: `${sel.join(', ')} through ${via}`, why: [never.length ? `${app} never selects ${never.join(', ')}` : '', reads === 'conditional' ? `the ${rid} receiver reads ${c.platform} only where the platform allows (receiver standard §5)` : ''].filter(Boolean).join('; ') });
+      else if (sel.length === 1) items.push({ kind: 'context', id: m, status: 'adapted', how: `always ${sel[0]}`, why: c?.source === 'fixed' ? `${app} fixes ${m} at ${c.value}` : reads && reads !== 'yes' ? `the ${rid} receiver can't read the ${c.platform} setting (${reads})` : `${app} has no way to pick ${m}`, missing: never });
+      else items.push({ kind: 'context', id: m, status: 'adapted', how: `${sel.join(', ')} through ${via}`, why: [never.length ? `${app} never selects ${never.join(', ')}` : '', reads === 'conditional' ? `the ${rid} receiver reads ${c.platform} only where the platform allows (receiver standard §5)` : ''].filter(Boolean).join('; '), missing: never });
     }
     // parts of the app a pack reaches only partly (G1, G7): always, or when the pack picks that layout or option
     const layoutOf = (doc.layout?.byApp?.[app] ?? doc.layout)?.preset;
@@ -258,7 +311,10 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
     }
     // app namespaces: only this app's (other apps' tokens are for other apps, not declined here)
     const apps = new Set(Object.keys(base).filter((p) => p.startsWith('app.')).map((p) => p.split('.')[1]));
-    for (const a of apps) if (a === app) items.push({ kind: 'app-namespace', id: `app.${a}`, status: 'applied' });
+    for (const a of apps) if (a === app) {
+      const rel = relatives(Object.keys(base).filter((p) => p.startsWith(`app.${a}.`)));
+      items.push(rel ? { kind: 'app-namespace', id: `app.${a}`, status: 'adapted', ...rel } : { kind: 'app-namespace', id: `app.${a}`, status: 'applied' });
+    }
     // slots and sounds
     for (const k of Object.keys(doc.slots ?? {})) push('slot', k, SLOT_FAMILY(k), () => (profile && !(profile.slots ?? []).includes(k) ? { kind: 'slot', id: k, status: 'declined', why: `${app} has no ${k} slot`, family: SLOT_FAMILY(k) } : null));
     // slots the app uses that the pack leaves empty (G13). What the app covers well is information (`applied`
@@ -270,12 +326,14 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
       let fb = v.fallback; while (fb && !(fb in (doc.slots ?? {}))) fb = vocabulary.slots.find((x: any) => x.id === fb)?.fallback;
       if (fb) items.push({ kind: 'slot', id: k, status: 'applied', how: `the pack's ${fb}`, family: fam });
       else if (k === 'brand.logo' || k === 'brand.mark') items.push({ kind: 'slot', id: k, status: 'applied', how: `${app}'s own logo`, family: fam });
+      else if (k === 'brand.icon' || k === 'brand.icon.touch') items.push({ kind: 'slot', id: k, status: 'applied', how: `${app}'s own icon`, family: fam });
+      else if (k === 'wallpaper') items.push({ kind: 'slot', id: k, status: 'applied', how: 'no wallpaper to offer', family: fam }); // only ever offered, so nothing is replaced
       else if (k === 'background.app') items.push({ kind: 'slot', id: k, status: 'applied', how: (profile.neutralArt ?? []).includes(k) ? "color.background, then neutral art in the pack's colours" : 'color.background', family: fam });
       else if ((profile.neutralArt ?? []).includes(k)) items.push({ kind: 'slot', id: k, status: 'applied', how: "neutral art in the pack's colours", family: fam });
       else items.push({ kind: 'slot', id: k, status: 'adapted', how: `${app}'s own art`, why: `the pack has no ${k}, and ${app} has no neutral art for it`, family: fam });
     }
     for (const k of Object.keys(doc.sounds ?? {})) push('sound', k, 'sounds', () => (profile && !(profile.soundEvents ?? []).includes(k) ? { kind: 'sound', id: k, status: 'declined', why: `${app} plays no ${k} sound`, family: 'sounds' } : null));
-    for (const f of doc.fonts ?? []) push('font', f.family, 'fonts', () => (f.files?.[rid] ? null : { kind: 'font', id: f.family, status: 'adapted', how: 'the next family in the fontFamily list', why: `no ${rid} file for this font`, family: 'fonts' }));
+    for (const f of doc.fonts ?? []) push('font', f.family, 'fonts', () => (f.files?.[rid] ? null : { kind: 'font', id: f.family, status: 'adapted', how: 'the next family in the fontFamily list', why: `no ${rid} file for this font`, missing: [f.family], family: 'fonts' }));
     // options
     for (const [k, v] of Object.entries<any>(doc.options ?? {})) push('option', k, OPTION_FAMILY(k), () => {
       if (!profile || k.startsWith('app.') && !k.startsWith(`app.${app}.`)) return null;
@@ -284,7 +342,7 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
       if (supported.includes(v)) return null;
       const chain = k === 'surface.material' ? MATERIAL_CHAIN.slice(MATERIAL_CHAIN.indexOf(v) + 1) : [vocabulary.componentOptions.find((o: any) => o.id === k)?.default];
       const to = chain.find((c) => supported.includes(c)) ?? supported[0];
-      return { kind: 'option', id: k, status: 'adapted', how: `${String(to)} instead of ${String(v)}`, why: `${app} has no ${String(v)} ${k}`, family: OPTION_FAMILY(k) };
+      return { kind: 'option', id: k, status: 'adapted', how: `${String(to)} instead of ${String(v)}`, why: `${app} has no ${String(v)} ${k}`, missing: [v, ...chain.slice(0, Math.max(0, chain.indexOf(to)))].map(String), family: OPTION_FAMILY(k) };
     });
     // layout
     if (doc.layout) {
@@ -295,6 +353,9 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
     for (const [k, a] of Object.entries<any>(doc.animations ?? {})) push('animation', k, 'animations', () => (profile && a.trigger && !(profile.animationHooks ?? []).includes(a.trigger) ? { kind: 'animation', id: k, status: 'declined', why: `${app} has no ${a.trigger} hook`, family: 'animations' } : null));
     for (const [k, e] of Object.entries<any>(doc.effects ?? {})) push('effect', k, 'effects', () => {
       const known: string[] = [...(receiver.effects ?? []), ...(profile?.effects ?? [])];
+      // a parameter that names a token some variant lacks has no value to give the effect
+      const lost = Object.values<any>(e.parameters ?? {}).filter((x) => typeof x === 'string' && Object.keys(doc.variants).some((v) => !(x in doc.variants[v]) && !(x in (doc.overlays?.[rid]?.[v] ?? {}))));
+      if (lost.length) return { kind: 'effect', id: k, status: 'declined', why: `the pack has no ${lost.join(', ')}, which the effect needs`, family: 'effects' };
       if (known.includes(e.use)) return null;
       return { kind: 'effect', id: k, status: e.fallback === 'none' ? 'declined' : 'adapted', ...(e.fallback !== 'none' ? { how: `fallback ${e.fallback}` } : {}), why: `the ${rid} receiver has no ${e.use} effect`, family: 'effects' } as FitItem;
     });
@@ -314,6 +375,11 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
       if (extFamily[k]) push('extension', a.path, extFamily[k]);
       else items.push({ kind: 'extension', id: a.path, status: 'applied' });
     }
+    // a pin that draws a target from an app token the pack sets (exchange row 17)
+    for (const pin of profile?.pins ?? []) {
+      const used = Object.entries<string>(pin.values ?? {}).filter(([, token]) => Object.keys(doc.variants ?? {}).some((k) => token in doc.variants[k] || token in (doc.overlays?.[rid]?.[k] ?? {})));
+      if (used.length) items.push({ kind: 'region', id: pin.screen ?? pin.selector, status: 'applied', how: used.map(([t, token]) => `${t} from ${token}`).join(', ') });
+    }
     // a preference whose modifier the app picks itself is honoured there, not on a pack page (G4)
     for (const p of doc.preferences ?? []) {
       const c = profile?.contexts?.[p.controls?.modifier];
@@ -322,7 +388,7 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
         const ctxItem = items.find((i) => i.kind === 'context' && i.id === p.controls.modifier);
         items.push(!ctxItem || ctxItem.status === 'applied'
           ? { kind: 'preference', id: p.id, status: 'applied', family: 'preference-pages' }
-          : { kind: 'preference', id: p.id, status: 'adapted', how: ctxItem.how!, why: ctxItem.why!, family: 'preference-pages' });
+          : { kind: 'preference', id: p.id, status: 'adapted', how: ctxItem.how!, why: ctxItem.why!, missing: ctxItem.missing ?? [], family: 'preference-pages' });
       } else push('preference', p.id, 'preference-pages');
     }
     // families the pack uses that no item above covered
@@ -350,6 +416,41 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
     ...(findings.length ? { findings } : {}),
     ...(doc.preview?.layout ? { preview: doc.preview.layoutByReceiver?.[rid]?.path ?? doc.preview.layout.path } : {}),
   };
+}
+
+/**
+ * What got worse since the report the user accepted (R9): empty when a receiver may apply the stored pack without
+ * asking again, null when the accepted report can't be compared, so it asks as for a new pack: there is none, it isn't a
+ * fit report, or it is for another pack, receiver or app.
+ */
+export function fitGotWorse(accepted: any, now: any): string[] | null {
+  if (validate('fit-report.schema.json', accepted).length || accepted.outcome === 'refused') return null;
+  if (accepted.pack.hash !== now.pack.hash || accepted.receiver.id !== now.receiver.id || accepted.receiver.app !== now.receiver.app) return null;
+  const STATUS: Status[] = ['applied', 'adapted', 'declined'];
+  // an id can appear twice: the worst status counts, and everything missing in any of them
+  const byItem = (items: FitItem[]) => {
+    const m = new Map<string, { rank: number; missing: Set<string> }>();
+    for (const i of items) {
+      const k = `${i.kind} ${i.id}`, was = m.get(k) ?? { rank: 0, missing: new Set<string>() };
+      m.set(k, { rank: Math.max(was.rank, STATUS.indexOf(i.status)), missing: new Set([...was.missing, ...(i.missing ?? [])]) });
+    }
+    return m;
+  };
+  const before = byItem(accepted.items), out: string[] = [];
+  for (const [k, n] of byItem(now.items)) {
+    const b = before.get(k) ?? { rank: 0, missing: new Set<string>() }, more = [...n.missing].filter((x) => !b.missing.has(x));
+    if (n.rank > b.rank) out.push(`${k}: ${STATUS[b.rank]} before, ${STATUS[n.rank]} now`);
+    else if (n.rank === b.rank && STATUS[n.rank] === 'adapted' && more.length) out.push(`${k}: now also without ${more.join(', ')}`);
+  }
+  // a finding is the same one when its rule, place and variant are, and worse when its contrast fell
+  const keyed = (list: FitFinding[] = []) => {
+    const m = new Map<string, FitFinding>();
+    for (const f of list) { const k = JSON.stringify([f.rule, f.path, f.variant, f.path || f.variant ? null : f.message]), was = m.get(k); if (!was || (f.ratio ?? 0) < (was.ratio ?? 0)) m.set(k, f); }
+    return m;
+  };
+  const had = keyed(accepted.findings);
+  for (const [k, f] of keyed(now.findings)) { const was = had.get(k); if (!was || (f.ratio ?? 0) < (was.ratio ?? 0) - 1e-9) out.push(`${f.rule}: ${f.message}`); }
+  return [...out, ...(now.refusals ?? []).map((f: FitFinding) => `${f.rule}: ${f.message}`)];
 }
 
 export { trustAtLeast };

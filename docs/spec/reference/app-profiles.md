@@ -32,15 +32,20 @@ An **app profile** describes one app as **data only**: which shared roles and ap
 | `keepAppValues` | 0.2: modifier → targets the app varies by that modifier itself. The receiver writes them only when the pack varies the modifier too |
 | `fixedPairs` | 0.2: roles drawn against one of the app's own fixed colours, which rule `contrast-app` checks |
 | `partial` | 0.2: parts of the app a pack reaches only partly, reported as `adapted: partial`. With `when` (`{layout}` or `{option: {id: value}}`), only when the pack picks that layout preset or option value, such as an IceFin Player theme not yet converted. Without `when`, always |
-| `neutralArt` | 0.2: slots for which the app can draw neutral art in the pack's colours when a pack leaves them empty. Not `brand.logo` or `brand.mark`: the app's logo always stays unless the pack supplies one |
+| `appComputed` | 0.2: colours the app works out itself from the final values, such as IceBreaker's `accentInk`: `{name, role?, from, when?, why}`. None is a target, except one marked `when: "user-override"`, which the app works out only while the user overrides one of `from` (IceBreaker's `cs.primaryContainer`). A `role` it stands in for has no targets and doesn't count as missing; the fit report names it in `how`, and says `adapted` when the pack gives that role itself. The app computes once for the active contexts and once for each pin. The order is receiver standard R4 |
+| `appFonts` | 0.2: font families the app itself always supplies, such as IceRom's `Twemoji Country Flags`. Fit reports don't count them as missing. Read only where the receiver's `systemFonts` is false |
+| `neutralArt` | 0.2: slots for which the app can draw neutral art in the pack's colours when a pack leaves them empty. Not the `brand.*` slots: the app's logo and icon always stay unless the pack supplies one |
 
 ## Targets
 
-A target is a name: a CSS variable, a QML property or a Compose slot. From 0.2 it may also be an object `{name, part?, format?}`:
+A target is a name: a CSS variable, a QML property or a Compose slot. From 0.2 it may also be an object `{name, part?, format?, angle?}`:
 
-- **`part`** takes one part of a composite token: `fontFamily`, `fontSize`, `fontWeight`, `lineHeight` or `letterSpacing` of a `typography` token; `color`, `offsetX`, `offsetY`, `blur` or `spread` of a `shadow`; `duration`, `delay` or `timingFunction` of a `transition`. IceRom's eight font sizes take `fontSize` from the type roles this way.
-- **`format`** says how a colour is written: `value` (the receiver's usual form, the default), `rgb-channels` (`R G B`, 0–255, as IceFin Player's `--icefin-*-channel` variables) or `rgb-channels-comma` (`R,G,B`, as Vuetify's `--v-theme-*` variables). Alpha is dropped. Only colours (and a shadow's `color` part) take a channel format.
+- **`part`** takes one part of a composite token: `fontFamily`, `fontSize`, `fontWeight`, `lineHeight` or `letterSpacing` of a `typography` token; `color`, `offsetX`, `offsetY`, `blur` or `spread` of a `shadow`; `duration`, `delay` or `timingFunction` of a `transition`; `first` or `last`, the end colours of a `gradient`. IceRom's eight font sizes take `fontSize` from the type roles this way.
+- **`format`** says how a colour is written: `value` (the receiver's usual form, the default), `rgb-channels` (`R G B`, 0–255, as IceFin Player's `--icefin-*-channel` variables) or `rgb-channels-comma` (`R,G,B`, as Vuetify's `--v-theme-*` variables). Alpha is dropped. Only colours (a shadow's `color` part and a gradient's end colours included) take a channel format.
+- **A gradient** has colour stops and, in DTCG, no direction: the app gives that. On the web, `{"name": "--r-color-avatar-gradient", "format": "linear-gradient", "angle": 135}` writes `linear-gradient(135deg, …)` with the pack's stops, positions as percentages. `angle` defaults to 180 (top to bottom), and a plain name on a gradient token means the same. A QML or Compose profile takes the parts `first` and `last`, or the stops as they are if the app draws the gradient itself; without a direction of its own, that too runs from top to bottom.
 - **A shadow with several layers** gives `part` its first layer. An empty shadow list leaves the target unset.
+
+**The browser bar (0.2).** `meta:theme-color` is the one target that isn't a style: a colour the web receiver puts in the page's `<meta name="theme-color">` and changes with the active variant. Give it as a plain name, on a colour role, an app token or a derivation. IceRom maps it from its own token, with the background as fallback: `{"path": "app.icerom.color.browser-bar", "type": "color", "targets": ["meta:theme-color"], "fallback": {"role": "color.background"}}`. A pin can't name it, since a pin covers an element and the bar belongs to the whole page.
 
 **Names.** A target is a CSS custom property (`--name`) on the web, and a dotted name (`cs.background`) for QML and Compose. **Each target is written by one entry only.** A role's target, an app token's target, a derivation's target and an alias are all entries, and two entries naming the same target are an error. `aliases` map a name the app reads onto a role's `--ice-` name, and the alias counts as that name's one entry.
 
@@ -61,13 +66,13 @@ No braces, semicolons, at-signs, slashes, backslashes or apostrophes get through
 | `app` | The app's own switch: its light/dark setting, its input-mode detection |
 | `platform` | A system setting the receiver reads, named in `platform`. The settings, and what each receiver can read, are the vocabulary's `platformSettings` (`contrast`, `reduced-motion`), recorded from each platform's own documentation with their sources. Qt WebEngine has its own entry (`qml-webengine`). A setting selects only the contexts it stands for (`selects`: contrast selects `high-contrast`); a setting a receiver can't read, or whose reading is undocumented, leaves the pack's default |
 | `preference` | A pack preferences page (family `preference-pages`) |
-| `fixed` | Always `value` |
+| `fixed` | Always `value`. `motion` can only be fixed (or pinned) at `reduced`, since every app follows the user's reduced-motion setting (R6) |
 
 A modifier left out is picked on a pack preferences page when the app has one. Otherwise it stays at the pack's default, and the fit report says so. `motion` always follows the system's reduced-motion setting (R6).
 
 **On the web**, an `app` or `platform` context gives each context value a `condition`, a `media` query or both:
 
-- A `condition` is a compound-selector fragment the app puts on its root element, such as `.r-v2-dark`. It replaces `&` in each of `web.scopes`.
+- A `condition` is a compound-selector fragment the app puts on its root element, such as `.r-v2-dark`. It replaces `&` in each of `web.scopes`, which may have one `&` each.
 - A `{name}` in a scope stands for the page's own state for modifier `name`, so `.v-theme--{scheme}` becomes `.v-theme--dark`. A block for no particular context of `name` takes the app's fixed value or every listed one, whatever the pack has.
 - Every scope starts with `:root`, where the receiver marks the active contexts.
 - A `media` value is one query, or a list of queries any of which selects the context: `["(prefers-contrast: more)", "(forced-colors: active)"]` selects a `high-contrast` preset. A query joins features with `and` only; commas are refused, because joining `A, B` with another condition would change its meaning. Each modifier's media wraps the block in its own nested `@media`.
@@ -77,31 +82,38 @@ A modifier left out is picked on a pack preferences page when the app has one. O
 
 1. **The base block**, unconditional, always: the pack's `default` variant with every `fixed` context applied. In it, each `{name}` placeholder expands to the fixed context, or else to every value the profile lists for that modifier. So a pack with no `scheme` still covers `.v-theme--dark` and `.v-theme--light`; a pack never disappears under a context it doesn't define (`prefers-contrast: less`, or light mode for a dark-only pack); and an app fixed at light is drawn light.
 2. **One block per variant the app can select**, overriding the base. That way the app's own switch picks Glacier's matching variant with no script. A context the profile gives no page condition (a preset picked on a pack preferences page, reduced motion under R6, a platform setting the receiver reads in script) is selected by `[data-ice-context-<modifier>="<context>"]`, an attribute the receiver itself sets on the root element. So is a context whose condition a scope can't carry. Every scope gets every variant. Reduced motion chosen by `media` is written under the attribute as well, for the app's own switch.
-3. **The user's overrides**, under the selectors and media of every block before them, so no context block is more specific.
-4. **The pins.**
+3. **The pins**, in the profile's order.
+4. **The user's overrides**, under the selectors and media of every block before them, the pins' included, so none is more specific.
 
-**Write order and specificity.** The base block comes first. The variant blocks follow, from fewer contexts that differ from the base to more, with ties in the pack's modifier order (`scheme=light`, then `preset=high-contrast`, then `scheme=light,preset=high-contrast`). Then come the user's overrides, then the pins.
+**Write order and specificity.** The base block comes first. The variant blocks follow, from fewer contexts that differ from the base to more, with ties in the pack's modifier order (`scheme=light`, then `preset=high-contrast`, then `scheme=light,preset=high-contrast`). Then come the pins, in the profile's order, and last the user's overrides, under the pins' selectors too.
 
 Every block's selectors have at least the specificity of the base block's selector from the same scope, because conditions only add to a template. So when two blocks match with equal specificity, the one written later wins. `blockPlan()` in `src/webplan.ts` computes the plan, and `test/webplan.test.ts` checks which block wins in every scope, for fixed, pinned and selected contexts.
 
 On the web every `app` or `platform` context needs `values`. A pack context with no entry in `values` is never selected, and the fit report says `adapted` and names it. Every scope must tell apart the values of every modifier selected on the page, through `&`, a `{name}` placeholder or `media`, so that no two variants land on one selector. QML and Compose apps give the receiver the active contexts instead, so they need no `values`.
 
-**Precedence**, highest first:
+**Precedence**, highest first, all of it below the user's own overrides (receiver standard R4):
 
 1. **The app's kept values** (`keepAppValues`): the receiver doesn't write those targets while the pack doesn't vary their modifier.
 2. **Pins.**
 3. **The active contexts' blocks.**
 4. **The base block.**
 
-**Pins** are written last, under their selector. A pin fixes only the modifiers it names, and the others follow the active contexts: so high contrast still reaches IceRom's always-dark sign-in screen. A pin sets values on the pinned element itself. If the app's own stylesheet sets the same variables on that element with higher specificity (a scoped style on its sign-in page, say), the app's value wins there; profile authors check that. **Pins** keep a screen on fixed contexts. On QML and Compose the app applies the pin to its `screen`. On the web a pin needs a `selector`, since a screen id is nothing a page can select. IceRom's sign-in screen is always dark, so its pin is `{"screen": "login", "selector": ".r-v2-auth", "contexts": {"scheme": "dark"}}`. `targets` narrows a pin to some of the targets the profile writes.
+**Pins** are written after every variant, under their selector; only the user's own choices come later, and win on a pinned screen too. Where two pins cover one element the later one wins, so **list a pin inside another after it**. A pin fixes only the modifiers it names, and the others follow the active contexts: so high contrast still reaches IceRom's always-dark sign-in screen. A pin sets values on the pinned element itself, and on any scope element that is inside it or is it (a `.v-theme--light` element on an always-dark sign-in screen, or the root element itself). If the app's own stylesheet sets the same variables on that element with higher specificity (a scoped style on its sign-in page, say), the app's value wins there; profile authors check that. **Pins** keep a screen on fixed contexts. On QML and Compose the app applies the pin to its `screen`. On the web a pin needs a `selector`, since a screen id is nothing a page can select. IceRom's sign-in screen is always dark, so its pin is `{"screen": "login", "selector": ".r-v2-auth", "contexts": {"scheme": "dark"}}`. `targets` narrows a pin to some of the targets the profile writes.
+
+**A pin's `values`** (0.2) name an app token for one of its targets: `"values": {"--r-color-bg-elevated": "app.icerom.color.signin-field"}`.
+
+- A pack may set that token per mode, and it follows the app's active contexts, not the pinned ones. Where the pack doesn't set it, the target takes the pinned context's value.
+- The token must be in `appTokens` and have the type the target takes, and the target must be in the pin's `targets`. The token needs no targets of its own, and its `fallback` isn't used here.
+- The fit report has a `region` item naming the token when a pack uses it.
 
 ## Fixed pairs
 
-`{role, against, layer, min?, where, when?}` says a colour role is drawn against `against`, an opaque colour the pack can't change.
+`{role, against, layer, min?, where, when?, screen?, target?}` says a colour role is drawn against `against`, an opaque colour the pack can't change.
 
 - **`against`** is opaque `#rrggbb`. Alpha (`#rrggbbaa`) is refused with a message saying so: give the colour the app's translucent one makes on its usual background.
 - **`layer`** says which is on top. With `role-on-top` (text in a pack colour on an app's own bar), a translucent role is composited over the fixed colour. With `fixed-on-top` (hard-coded white text on a pack's accent), a translucent role is first composited over the variant's `color.background`.
 - **`min`** is 4.5 for text (the default), and 3 for large text, focus indicators and other non-text parts.
+- **`screen`** says the pair is drawn on a pinned screen. The role is then checked with what the pin draws there: the pinned context's value, or the pin's app token when the pack sets it. `target` names which of the role's targets the app draws it with; without it, each is checked.
 - **`when`** is the app state the pair is drawn in. The variants checked are the ones the receiver would show then. A context the pack doesn't define falls back to the pack's default (R4.1), so a dark-only pack is checked against a pair drawn in light mode. A state the app can't be in (a `fixed` modifier at another context) checks nothing.
 
 Rule `contrast-app` checks every pair in every variant the app can show. It is a warning while a pack is being written, and an error once it is submitted, published or built in (as `preview-layout`; owner's veto open).
@@ -120,7 +132,7 @@ Layer 4 of the receiver's layer order (R4), after the variant and overlay, befor
 
 - each role group is `applied`, `adapted` (only some of its roles drawn) or `declined` (none drawn);
 - each pack modifier gets a `context` item;
-- each `partial` entry gets a `region` item;
+- each `partial` entry gets a `region` item, and so does a pin whose app token the pack sets;
 - the fixed pairs give `findings`.
 
 ## Checker rules
@@ -141,7 +153,6 @@ The example validates and passes `profile-check`; `test/profile.test.ts` covers 
 ## Open
 
 - Real profiles come with the theme thread's conversions, and move to `icesuite-theme-profiles` in Phase 6.
-- How the web receiver combines `pins` with `scopes` is fixed with the web receiver (Phase 4), and tested in the conformance suite.
 
 ---
 

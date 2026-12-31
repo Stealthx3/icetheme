@@ -48,6 +48,8 @@
   },
   "aliases": { "--r-color-brand-accent": "--ice-color-accent-secondary" },
   "appTokens": [
+    { "path": "app.icerom.color.browser-bar", "type": "color", "targets": ["meta:theme-color"], "fallback": { "role": "color.background" }, "meaning": "The browser bar and window colour. IceRom's own is #2a0145, not its background, so IceRom's default pack sets this token" },
+    { "path": "app.icerom.color.signin-field", "type": "color", "meaning": "The sign-in screen's text fields, for a pack that wants them to follow the mode as IceRom's own do. Without it they take the dark raised surface" },
     { "path": "app.icerom.color.identity-gold", "type": "color", "targets": ["--r-color-romm-gold"], "fallback": { "role": "color.status.warning" }, "meaning": "RomM's gold identity colour" },
     { "path": "app.icerom.font.mono", "type": "fontFamily", "targets": ["--r-font-family-mono"], "fallback": { "value": ["ui-monospace", "monospace"] } }
   ],
@@ -61,12 +63,14 @@
   },
   "web": { "scopes": [":root[data-ice-pack].r-v2&", ":root[data-ice-pack]& .r-v2", { "template": ":root[data-ice-pack] .v-theme--{scheme}", "for": ["scheme", "preset"] }] },
   "pins": [
-    { "screen": "login", "selector": ".r-v2-auth", "contexts": { "scheme": "dark" }, "targets": ["--r-color-bg", "--r-color-canvas-bg", "--r-color-canvas-bg-deep", "--r-color-surface", "--r-color-bg-elevated", "--r-color-panel"], "why": "IceRom's sign-in screen is always dark and keeps its light text in both modes" }
+    { "screen": "login", "selector": ".r-v2-auth", "contexts": { "scheme": "dark" }, "targets": ["--r-color-canvas-bg-deep", "--r-color-bg-elevated"], "values": { "--r-color-bg-elevated": "app.icerom.color.signin-field" }, "why": "IceRom's sign-in screen fixes its text, lines and surfaces to light-on-dark in both modes, so its card and text fields stay dark too" }
   ],
   "keepAppValues": { "input": ["--r-focus-ring-width"] },
   "fixedPairs": [
+    { "role": "color.surface.raised", "against": "#ffffff", "layer": "fixed-on-top", "min": 4.5, "screen": "login", "target": "--r-color-bg-elevated", "where": "white text in the sign-in screen's fields (hard-coded)" },
     { "role": "color.accent", "against": "#ffffff", "layer": "fixed-on-top", "min": 3, "where": "white label text on solid primary buttons (hard-coded)" }
   ],
+  "appFonts": ["Twemoji Country Flags"],
   "slots": ["brand.logo", "brand.mark", "background.signin", "background.signin.still", "cover.missing", "cover.unmatched", "font.files"],
   "neutralArt": ["background.signin", "background.signin.still", "cover.missing", "cover.unmatched"],
   "soundEvents": [],

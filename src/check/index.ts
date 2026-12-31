@@ -5,15 +5,15 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { PackModel, Finding } from '../model.ts';
-import { leavesPack, manifestPaths } from '../model.ts';
-import { aliasesIn, aliasTarget, roleById, type Resolved } from '../tokens.ts';
-import { contrast, srgbColor, type Color } from '../color.ts';
+import { leavesPack, manifestPaths, resolutionFor } from '../model.ts';
+import { aliasesIn, aliasTarget, roleById, type Resolution, type Resolved } from '../tokens.ts';
+import { contrast, composite, luminance, srgbColor, toSrgb, type Color } from '../color.ts';
 import { fromWoff2, readSfnt } from '../fonts.ts';
 import { policy, roles, vocabulary, ruleById, capabilitiesOf, type State, type Trust } from '../spec.ts';
 import { familiesUsed } from '../families.ts';
 import { cssProblems } from './css.ts';
-import { svgProblems } from './svg.ts';
-import { parseWav, measurePcm, measureWithFfmpeg, type Loudness } from '../audio.ts';
+import { svgProblems, svgSize, pngSize } from './svg.ts';
+import { isAudio, parseWav, measurePcm, measureWithFfmpeg, type Loudness } from '../audio.ts';
 import { MAX_VARIANTS } from '../resolver.ts';
 
 export interface CheckOptions { state: State; trust: Trust; /** Measure audio (default true). */ audio?: boolean }
@@ -82,6 +82,7 @@ export function check(model: PackModel, opts: CheckOptions): CheckFinding[] {
     else readSfnt(buf);
   }, f);
   guard('font-files', () => checkFontFiles(model, add));
+  guard('license-files', () => checkLicenseFiles(model, add));
   guard('preview-layout', () => checkPreview(model, add));
   if (opts.audio !== false) guard('loudness', () => checkLoudness(model, add));
   return finish(found, opts);
@@ -104,6 +105,31 @@ function checkColorObjects(model: PackModel, add: Add) {
     Object.values(c).forEach((x) => visit(x, where));
   };
   for (const d of model.union.values()) { visit(d.value, `${d.file}#${d.path}`); visit(d.ext, `${d.file}#${d.path}`); }
+  for (const v of model.variants) for (const d of v.resolution.defs.values()) for (const [k, p] of Object.entries<any>((d.ext['org.icesuite.effect'] as any)?.parameters ?? {})) {
+    const to = aliasTarget(p), type = to ? v.resolution.get(to)?.type : undefined; // rule refs reports a missing one
+    if (type && !['color', 'number', 'dimension', 'duration'].includes(type)) add('schema', `${d.path}: effect parameter ${k} refers to a ${type}; it takes a color, number, dimension or duration`, d.file);
+  }
+  checkLengths(model, add);
+}
+
+/** Every variant as the pack's default receiver sees it, then, where tokens differ by receiver, as each receiver does (`on`). */
+export function resolutionsOf(model: PackModel): { key: string; on: string; resolution: Resolution }[] {
+  const receivers: string[] = model.plan.receiver ? model.manifest?.targets?.receivers ?? ['web', 'qml', 'compose'] : [];
+  return [...model.variants.map((v) => ({ key: v.key, on: '', resolution: v.resolution })),
+    ...receivers.flatMap((r) => model.variants.map((v) => ({ key: v.key, on: r, resolution: resolutionFor(model, model.plan.order({ ...v.ctx, receiver: r })) })))];
+}
+
+/** Lengths CSS would refuse, taking the whole declaration with them, and relative lengths nobody draws (exchange row 9). */
+function checkLengths(model: PackModel, add: Add) {
+  const all = resolutionsOf(model), fileOf = (r: Resolution, p: string) => r.defs.get(p)?.file ?? 'tokens';
+  for (const { key, on, resolution: r } of all) for (const p of new Set([...r.defs.keys(), ...roleById.keys()])) {
+    const t = r.get(p), rel = t?.relative as { value: number; unit: string } | undefined;
+    if (!t) continue;
+    if (rel && t.type !== 'dimension') { add('schema', `${p}: org.icesuite.relative goes on a dimension, not a ${t.type}`, fileOf(r, p)); continue; }
+    if (rel?.unit === '%' && !/^(radius|app)\./.test(p)) add('schema', `${p}: a relative length in % works only on radius.* and app.*; anywhere else CSS may refuse it, so use em`, fileOf(r, p));
+    if (/^(radius\.|size\.focus\.width$)/.test(p) && [rel?.value, (t.value as any)?.value].some((n) => typeof n === 'number' && n < 0)) add('schema', `${p}: a radius or focus width can't be negative`, fileOf(r, p));
+    if (rel && (on === 'qml' || on === 'compose') && !all.find((x) => x.key === key && x.on === 'web')?.resolution.get(p)?.relative) add('relative-length', `${p}: a relative length only in the ${on} context is never drawn: ${on} uses the fixed length, and only the web draws em and %`, fileOf(r, p));
+  }
 }
 
 function finish(found: Finding[], opts: CheckOptions): CheckFinding[] {
@@ -177,9 +203,21 @@ function checkVocabulary(model: PackModel, add: Add) {
     const s = vocabulary.slots.find((x: any) => x.id === k);
     if (!s) continue;
     for (const p of [v].flat()) if (typeof p === 'string' && !s.formats.includes(path.posix.extname(p).slice(1).toLowerCase())) add('schema', `slot ${k} takes ${s.formats.join(', ')}, not ${p}`, 'theme.json#slots');
+    // icons (exchange row 5): the receiver makes every size from one picture, so it must be square and large enough
+    if (s.square) for (const p of [v].flat()) {
+      if (typeof p !== 'string' || leavesPack(p) || !model.source.has(p)) continue;
+      const ext = path.posix.extname(p).slice(1).toLowerCase();
+      if (!s.formats.includes(ext)) continue;
+      const size = ext === 'svg' ? svgSize(model.source.read(p).toString('utf8')) : pngSize(model.source.read(p));
+      if (!size) add('schema', `slot ${k}: ${ext === 'svg' ? 'the SVG gives neither a viewBox nor a width and height' : 'not a readable PNG'}`, p);
+      else if (Math.abs(size.width - size.height) > 1e-6 * size.width) add('schema', `slot ${k} takes a square picture, not ${size.width}×${size.height}`, p);
+      else if (ext === 'png' && s.minSide && size.width < s.minSide) add('schema', `slot ${k} needs a PNG of at least ${s.minSide}×${s.minSide} pixels, not ${size.width}×${size.height}`, p);
+    }
     if (s.kind === 'image-list' && Array.isArray(v) && s.max && v.length > s.max) add('schema', `slot ${k} takes at most ${s.max} files`, 'theme.json#slots');
   }
   for (const k of [...Object.keys(m.sounds ?? {}), ...Object.keys(m.haptics ?? {})]) if (!isApp(k) && !vocabulary.soundEvents.some((s: any) => s.id === k)) add('schema', `unknown sound event ${k}`, 'theme.json');
+  // sounds and music are what their names say, before any player opens them (R7)
+  for (const { path: p, field } of manifestPaths(m)) if (/^(sounds|slots)\./.test(field) && ['ogg', 'opus', 'mp3', 'wav'].includes(path.posix.extname(p).slice(1).toLowerCase()) && !leavesPack(p) && model.source.has(p) && !isAudio(path.posix.extname(p).slice(1), model.source.read(p))) add('schema', `${p} is not the audio its name says`, `theme.json#${field}`);
   for (const mod of [...model.plan.modifiers, ...(model.plan.receiver ? [model.plan.receiver] : [])]) {
     const v = vocabulary.modifiers[mod.name];
     if (!v || v.open) continue;
@@ -193,6 +231,38 @@ function checkVocabulary(model: PackModel, add: Add) {
 }
 
 // ---------------------------------------------------------------- contrast
+/** What a surface role may lie on: a raised surface on a card or straight on the backdrop, an accent fill on any of them. */
+const UNDER: Record<string, string[]> = {
+  'color.surface': ['color.background'],
+  'color.surface.raised': ['color.background', 'color.surface'],
+  'color.accent': ['color.background', 'color.surface', 'color.surface.raised'],
+};
+
+/**
+ * The opaque colours a surface role really shows as (exchange row 3): a translucent one is composited over everything
+ * it may lie on. A translucent backdrop has the app's image or window behind it, so it counts over black and over white.
+ */
+export const groundsOf = (id: string, col: (id: string) => Color | null): Color[] => stacksOf(id, col).flat();
+
+/** `groundsOf`, one entry per thing the surface may lie on: a single colour, or the two extremes of everything it can show as. */
+function stacksOf(id: string, col: (id: string) => Color | null): Color[][] {
+  const c = col(id);
+  if (!c) return [];
+  if ((c.alpha ?? 1) >= 1) return [[c]];
+  const under = (UNDER[id] ?? []).flatMap((u) => stacksOf(u, col));
+  const below = under.length ? under : [[srgbColor([0, 0, 0]), srgbColor([1, 1, 1])]];
+  return below.map((stack) => stack.map((b) => srgbColor(composite(c, b))));
+}
+
+/** The worst contrast of `fg` on a surface role. Between two extremes the surface can take any luminance, so text whose own lies there can vanish: 1:1. */
+export function worstContrast(fg: Color, bg: string, col: (id: string) => Color | null): number {
+  const own = luminance(toSrgb(fg));
+  return Math.min(...stacksOf(bg, col).map((stack) => {
+    const lit = stack.map((b) => luminance(toSrgb(b)));
+    return stack.length > 1 && own >= Math.min(...lit) && own <= Math.max(...lit) ? 1 : Math.min(...stack.map((b) => contrast(fg, b)));
+  }));
+}
+
 function checkContrast(model: PackModel, add: Add) {
   for (const v of model.variants) {
     const r = v.resolution;
@@ -209,9 +279,9 @@ function checkContrast(model: PackModel, add: Add) {
     ];
     for (const [fg, bg, min, applies] of pairs) {
       if (!applies) continue;
-      const a = col(fg), b = col(bg);
-      if (!a || !b) continue;
-      const ratio = contrast(a, b);
+      const a = col(fg);
+      if (!a || !col(bg)) continue;
+      const ratio = worstContrast(a, bg, col);
       if (ratio + 1e-9 < min) add('contrast', `${fg} on ${bg} is ${ratio.toFixed(2)}:1, needs ${min}:1${v.key === 'default' ? '' : ` (variant ${v.key})`}`, 'tokens');
     }
   }
@@ -401,17 +471,31 @@ export function faceFor(list: string[], shipped: Set<string>, systemFonts = fals
   return list.find((f) => shipped.has(f.toLowerCase())) ?? (systemFonts ? list[0] : list.find((f) => isGeneric(f))) ?? null;
 }
 
+/**
+ * Whether an SPDX expression lets copies go without a text or notice: some `OR` choice whose every part does. A bracketed
+ * expression that mixes AND and OR isn't worked out, so it always needs its file: `(MIT OR CC0-1.0) AND MIT` isn't free.
+ */
+const noticeFree = (expression: string) => !(/[()]/.test(expression) && /\sAND\s/i.test(expression) && /\sOR\s/i.test(expression)) && expression.replace(/[()]/g, ' ').split(/\sOR\s/i).some((choice) => choice.split(/\sAND\s/i).every((x) => (policy.licenses.noticeFree as string[]).includes(x.trim())));
+
+/** Rule `license-files` (exchange rows 2 and 8): what a licence wants in every copy is in the pack, so compiled packs carry it. */
+function checkLicenseFiles(model: PackModel, add: Add) {
+  const m = model.manifest;
+  if (typeof m?.license === 'string' && !noticeFree(m.license) && !m.licenseFiles?.length) add('license-files', `the pack is under ${m.license} and names no licence text (licenseFiles)`, 'theme.json');
+  for (const f of Array.isArray(m?.fonts) ? m.fonts : []) if (typeof f?.license === 'string' && !noticeFree(f.license) && !f.licenseFile) add('license-files', `the font "${f.family}" is under ${f.license} and names no licence text (licenseFile)`, 'theme.json#fonts');
+}
+
 /** Rule `font-files` (spike gap G16): a family named first is generic or shipped in the pack. */
 function checkFontFiles(model: PackModel, add: Add) {
   const shipped = familySet(model.manifest?.fonts);
   const seen = new Set<string>();
-  for (const v of model.variants) { // every variant, and every typography token's family as well as fontFamily tokens
+  // every variant, then every receiver's own version of it; and every typography token's family as well as fontFamily tokens
+  for (const v of resolutionsOf(model)) {
     for (const [p, list] of fontListsIn([...v.resolution.defs.keys()].map((k) => [k, v.resolution.get(k)] as [string, any]))) {
       const first = list[0];
       if (isGeneric(first) || shipped.has(first.toLowerCase()) || seen.has(first)) continue;
       seen.add(first);
       const face = faceFor(list, shipped);
-      add('font-files', `${p}${v.key === 'default' ? '' : ` (variant ${v.key})`} names "${first}" first, but the pack doesn't ship it; where it isn't installed, or on a receiver that can't load system fonts by name, ${face ? `"${face}"` : "the app's own font"} is used`, 'tokens');
+      add('font-files', `${p}${v.key === 'default' ? '' : ` (variant ${v.key})`}${v.on ? ` (${v.on} receiver)` : ''} names "${first}" first, but the pack doesn't ship it; where it isn't installed, or on a receiver that can't load system fonts by name, ${face ? `"${face}"` : "the app's own font"} is used`, 'tokens');
     }
   }
 }
