@@ -166,6 +166,7 @@ Until an administrator trusts your pack, each person is asked before your sheet 
 - **The key that turns it off must work whatever the theme does,** so handle it yourself and don't rely on a button that is drawn. Choose one that works with one hand, since the other covers an eye. Show it again in the theme settings.
 - **Always have a way to switch style sheets off,** on every kind of input your app supports, also for themes that an administrator trusts. A sheet can hide or disguise Back in ways that no check finds. On the web, use a small "Theme off" control that no sheet can reach; R8 says how to build it. Without one, tell people about the other way before the first sheet is used.
 - **Mark your Back, Home, menu, quit, power and accessibility controls** with `data-ice-command`. Without a mark, the receiver uses no style sheets.
+- **Store it when the receiver says that a sheet broke a command,** with that person's answers, and pass it on with them. Otherwise the broken page shows for a moment at the next start.
 - **Never call a theme safe for people with photosensitive epilepsy** because it passed the checks.
 - **A yes doesn't make your app accessible.** WCAG 2.3.1 has no exception for content that somebody agreed to.
 

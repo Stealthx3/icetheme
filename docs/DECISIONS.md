@@ -387,6 +387,9 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
     - The sheet goes into `@scope` with the app's content as its root, which is an exception to R7's "never wrapped in a rule". Without it a sheet hides the whole page, the control included; tried in Chrome and Firefox (`scripts/browser-off-switch.mjs`).
     - Rules for `html`, `body` and `:root` do nothing there, so authors write `:scope` and `:is(html.light *)`. No pack of ours has a style sheet yet.
     - A modal dialog stands beside the app's content, not inside it, and the scope leaves out the `<dialog>` itself. Otherwise a sheet hides the dialog with what is around it, and the control, which has to be in the dialog then.
-    - A control that is always visible and says what it does counts as telling people. For a built-in pack the app may leave the telling out, but not the way itself.
+    - A receiver may leave the sheets out without finding out whose fault it was, since looking twice may flicker or cost too much. It then says that the cause isn't known. The prototype measures it.
+    - That a sheet failed is stored by the app with that person's answers, so the receiver still stores nothing of its own about a person.
+    - A pack whose values alone break a command may be refused, with rule `reserved`.
+    - A control that is visible as long as a sheet is in use, and says what it does, counts as telling people. For a built-in pack the app may leave the telling out, but not the way itself.
     - Without a marked element on the page, no sheet comes in: then nothing could be checked.
   — _why:_ a promise that can't be kept is found out by the first receiver, and after the freeze a new duty on apps would have to wait for 0.3

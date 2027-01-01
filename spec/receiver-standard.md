@@ -387,14 +387,15 @@ The plan's wording "base, receiver overlay, active contexts" is the same order: 
 - **0.2, the check.** While a pack's extension CSS is in use, the receiver **MUST** check the marked elements:
   - **When:** in the same step as the switch (R9), before anything is drawn. Then within a second after each of these: another screen; a dialog, menu or full screen that opens or closes; another window size, zoom or text size; another input mode or context; a marked element that is new.
   - **What, at least:** that each one is drawn, has a size, is in the window or can be scrolled into it, isn't covered at its middle, and isn't disabled.
-  - **Whose fault:** an element that doesn't work without the pack's sheets either doesn't count. The app may have hidden it itself.
+  - **Whose fault:** an element that doesn't work without the pack's sheets either doesn't count. The app may have hidden it itself. To find that out, the receiver takes the sheets out and looks again, all before the next draw. It **MAY** skip this and take the sheets out for good; it then tells the app that the cause isn't known.
   - **If a sheet broke one:** all of the pack's sheets go in one step, before the next draw. The rest of the pack stays. The receiver tells the app which command it was, and the app tells the user.
-  - **They stay out for this hash** until the user or the app asks for them anew. Another screen, a reload, a restart or loading the same pack again isn't asking anew, so the receiver **MUST** remember it as long as it keeps the pack (R9).
+  - **They stay out for this hash** until the user or the app asks for them anew. Another screen, a reload, a restart or loading the same pack again isn't asking anew. So the receiver **MUST** remember it while it runs, and the app **MUST** store it with that person's answers (R7) and pass it on with them, before the first draw.
+  - **If the pack's values broke one,** without any sheet, and it works without the pack, the receiver **MAY** refuse the pack at the switch (R9). The rule is `reserved`.
   - **Without any marked element** on the page, no sheet comes in. Once they are in use, a screen without one isn't a failure.
-  - An app or receiver **MUST NOT** call a sheet safe because it passed this check.
+  - An app or receiver **MUST NOT** call a sheet safe because it passed this check, in a text, a report or a name in its interface. All it can know is that no fault was found.
 - **0.2, the way out.** For every kind of input the app supports (such as touch, mouse, keyboard, controller and remote) and for assistive technology, the app **MUST** have a way to switch the pack's sheets off that no sheet can hide, cover, move or disable. This holds at every trust level. Without such a way, the app uses no style sheets.
   - **It works at once,** in one step and without a question, and takes out every sheet of the pack. The rest of the pack stays. The sheets stay out until the user asks for them anew, also after a restart.
-  - **The app MUST tell each person about it** before a sheet is used for them for the first time, also with a trusted pack. A control that is always visible and says what it does is enough. For a built-in pack the app **MAY** leave this out.
+  - **The app MUST tell each person about it** before a sheet is used for them for the first time, also with a trusted pack. A control that is visible as long as a sheet is in use, and says what it does, is enough. For a built-in pack the app **MAY** leave this out.
   - **The receiver MUST offer one call for it** that takes effect before the next draw, also while a pack is loading.
   - For sheets with motion, R7 asks for more: it also has to work without looking at the screen.
 - **0.2, the way out on the web.** It **SHOULD** be a visible control that stands outside of everything a sheet can reach. `scripts/browser-off-switch.mjs` tries it against hostile sheets in Chrome and Firefox. It needs all of these:
