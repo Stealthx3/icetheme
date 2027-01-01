@@ -32,8 +32,10 @@ export function valueDiffs(app, pack, targets) {
   const out = [], kinds = new Map(targets.map((t) => [t.target.name, t]));
   for (const [root, names] of Object.entries(app)) for (const [name, a] of Object.entries(names)) {
     const b = pack[root]?.[name] ?? '', t = kinds.get(name) ?? { type: 'color', target: { name } };
-    if (bare(a) === bare(b)) continue;
-    const read = (css) => parseRelative(css) ?? parsePart(t.type, t.target, channels(css)), x = read(a), y = read(b);
+    const own = a ? t.target.ownFonts : undefined; // the receiver writes the app's own fonts after the pack's list (R5)
+    if (!own && bare(a) === bare(b)) continue;
+    const read = (css) => parseRelative(css) ?? parsePart(t.type, t.target, channels(css)), y = read(b); let x = read(a);
+    if (own && x) x = [...x, ...own];
     if (x === null || y === null || !sameValue(x, y)) out.push({ root, name, app: a, pack: b });
   }
   return out;

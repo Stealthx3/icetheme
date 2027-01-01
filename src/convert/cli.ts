@@ -220,6 +220,9 @@ export function main(argv: string[]): number {
   if (args[0] === 'icebreaker') return mainIceBreaker(flags);
   if (args[0] === 'icefin-patch-check') {
     if (!flags.repo || !flags.ref || !flags.patch) { console.error('usage: icetheme-convert icefin-patch-check --repo <dir> --ref <commit> --patch <file>'); return 2; }
+    // a branch name or an unknown commit says nothing about the patch: stop before judging it
+    const ref = flags.ref; if (!/^[0-9a-f]{7,40}$/.test(ref)) { console.error(`--ref must be a commit hash, not ${ref}: the patch was not checked`); return 2; }
+    if (spawnSync('git', ['-C', flags.repo, 'cat-file', '-e', `${ref}^{commit}`]).status !== 0) { console.error(`${flags.repo} has no commit ${ref}: the patch was not checked`); return 2; }
     const why = patchProblem(fs.readFileSync(flags.patch, 'utf8'), (rel) => gitShow(flags.repo, flags.ref, rel));
     console.log(why ? `the patch does NOT apply at ${flags.ref}: ${why}\nConvert again from that commit (icetheme-convert icefin --ref ${flags.ref} --patch …) and review what changed.` : `the patch applies at ${flags.ref}`);
     return why ? 1 : 0;

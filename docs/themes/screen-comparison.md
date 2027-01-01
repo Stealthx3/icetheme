@@ -28,7 +28,7 @@ The other packs work the same way, each with its own theme. Three kinds need som
 
 **A pixel differs when any channel is more than 2 of 255 away.** Values are the same within half a step, but rounding one and then blending it can shift a pixel by one or two. There is no allowance for "a few" pixels, and no area is left out.
 
-**The values are compared as well**, in the same run: all 89 targets of IceRom's profile, the browser-bar colour among them, and all 168 of IceFin's, as the page holds them. This covers what no picture shows, such as an error colour on a screen without errors.
+**The values are compared as well**, in the same run: all 89 targets of IceRom's profile, the browser-bar colour among them, and all 168 of IceFin's, as the page holds them. This covers what no picture shows, such as an error colour on a screen without errors. IceRom's two font lists are the exception to "the same value": with a pack, the page has to hold the pack's list and then IceRom's own (`ownFonts` in the profile, receiver rule R5).
 
 The report names the browser that drew the pictures, since two versions can round differently. All four pictures of a screen come from one run, so from one browser.
 
@@ -139,7 +139,7 @@ If a screen comes out unsteady or blind, shoot it alone with `--only <id>` and a
 | `scripts/screens/compare.mjs` | judges the pictures and values, writes the report and the sheets |
 | `scripts/screens/start-icefin.py` | starts IceFin signed in, with IceFin's own lab harness |
 | `scripts/screens/looks.mjs` | what one theme needs: its screens, the loud values, the corrections |
-| `scripts/screens/selftest.mjs` | runs all of it on two stand-in apps, about two minutes |
+| `scripts/screens/selftest.mjs` | runs all of it on two stand-in apps, about four minutes |
 
 ```bash
 npm run screens-test

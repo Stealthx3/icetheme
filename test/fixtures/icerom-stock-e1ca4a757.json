@@ -272,7 +272,17 @@
     },
     {
       "target": {
-        "name": "--r-font-family-sans"
+        "name": "--r-font-family-sans",
+        "ownFonts": [
+          "Twemoji Country Flags",
+          "Segoe UI",
+          "-apple-system",
+          "BlinkMacSystemFont",
+          "system-ui",
+          "Inter",
+          "Roboto",
+          "sans-serif"
+        ]
       },
       "type": "fontFamily",
       "path": "font.body",
@@ -283,7 +293,17 @@
     },
     {
       "target": {
-        "name": "--r-font-family-display"
+        "name": "--r-font-family-display",
+        "ownFonts": [
+          "Twemoji Country Flags",
+          "Segoe UI",
+          "-apple-system",
+          "BlinkMacSystemFont",
+          "system-ui",
+          "Inter",
+          "Roboto",
+          "sans-serif"
+        ]
       },
       "type": "fontFamily",
       "path": "font.display",
