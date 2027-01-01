@@ -137,7 +137,7 @@ async function chromePicture(file, shot, width, height) {
     await tab.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
     await tab.send('Page.navigate', { url: pathToFileURL(file).href });
     await tab.until("document.readyState === 'complete' && window.left === 0", 'an answer from every small page', 60000);
-    await tab.eval('Promise.all([...frames].map((w) => w.document.fonts.ready)).then(() => new Promise((ok) => { requestAnimationFrame(() => requestAnimationFrame(() => ok())); }))'); await sleep(300);
+    await tab.eval('Promise.all(Array.from({ length: frames.length }, (_, i) => frames[i].document.fonts.ready)).then(() => new Promise((ok) => { requestAnimationFrame(() => requestAnimationFrame(() => ok())); }))'); await sleep(300);
     fs.writeFileSync(shot, await tab.picture()); cdp.close();
   } finally { await browser.close(); }
 }
