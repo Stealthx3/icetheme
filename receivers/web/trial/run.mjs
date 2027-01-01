@@ -9,6 +9,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
+import { readPng } from '../../../scripts/screens/png.mjs';
 import { CASES, KEEPS } from './cases.mjs';
 
 const HERE = path.dirname(new URL(import.meta.url).pathname), FILES = ['page.mjs', 'check.mjs', 'cases.mjs'];
@@ -22,12 +23,15 @@ async function line(url) {
   await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = () => no(new Error(`no line to ${url}`)); });
   return { send: (method, params = {}) => new Promise((ok, no) => { waits.set(++n, { ok, no }); ws.send(JSON.stringify({ id: n, method, params })); }), close: () => ws.close() };
 }
+/** What is drawn there: most of the colours around a point, as the control has a ground and a label. */
+function colour(shot, [x, y]) { const { width, height, data } = readPng(Buffer.from(shot, 'base64')); if (x >= width || y >= height) return `outside ${width} x ${height}`; const seen = {}; for (let i = -12; i <= 12; i += 3) for (let j = -9; j <= 9; j += 3) { const p = ((y + j) * width + x + i) * 4, c = [...data.subarray(p, p + 3)].join(); seen[c] = (seen[c] ?? 0) + 1; } return Object.entries(seen).sort((a, b) => b[1] - a[1])[0][0]; }
 /** Real presses and keys, which a page can't make for itself. */
 async function chromeInput(profile) {
   const file = path.join(profile, 'DevToolsActivePort');
   for (let i = 0; i < 100 && !fs.existsSync(file); i++) await wait(100);
   const port = fs.readFileSync(file, 'utf8').split('\n')[0], page = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((t) => t.type === 'page'), l = await line(page.webSocketDebuggerUrl);
-  return { close: l.close, async act({ x, y, key }) {
+  return { close: l.close, async act({ x, y, key, colour: at }) {
+    if (at) return colour((await l.send('Page.captureScreenshot', { format: 'png' })).data, at);
     if (key) { const k = { key, code: key, windowsVirtualKeyCode: key === 'Enter' ? 13 : 27 }; await l.send('Input.dispatchKeyEvent', { type: 'keyDown', ...k, ...(key === 'Enter' ? { text: '\r' } : {}) }); await l.send('Input.dispatchKeyEvent', { type: 'keyUp', ...k }); return; }
     for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await l.send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: type === 'mouseMoved' ? 0 : 1 });
   } };
@@ -37,7 +41,8 @@ async function firefoxInput(profile, said) {
   if (!at) throw new Error(`no debugging line: ${said().slice(-500)}`);
   const l = await line(`${at}/session`); await l.send('session.new', { capabilities: {} });
   const { contexts } = await l.send('browsingContext.getTree'), context = contexts.find((c) => c.url.startsWith('http://127.0.0.1'))?.context;
-  return { close: l.close, async act({ x, y, key }) {
+  return { close: l.close, async act({ x, y, key, colour: at }) {
+    if (at) return colour((await l.send('browsingContext.captureScreenshot', { context })).data, at);
     const value = { Enter: '\uE007', Escape: '\uE00C' }[key];
     await l.send('input.performActions', { context, actions: [key ? { type: 'key', id: 'k', actions: [{ type: 'keyDown', value }, { type: 'keyUp', value }] } : { type: 'pointer', id: 'm', actions: [{ type: 'pointerMove', x, y }, { type: 'pointerDown', button: 0 }, { type: 'pointerUp', button: 0 }] }] });
   } };
@@ -51,7 +56,7 @@ async function trial(browser, name) {
     const url = req.url ?? '', send = (type, body) => res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store', 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' }).end(body);
     const body = (f) => { let b = ''; req.on('data', (d) => { b += d; }).on('end', () => f(JSON.parse(b))); };
     if (url === '/result') body((b) => { res.end(); answer(b); });
-    else if (url === '/input') body((b) => { (input ??= name === 'chrome' ? chromeInput(profile) : firefoxInput(profile, () => text)).then((i) => i.act(b)).then(() => send('text/plain', 'ok'), (e) => send('text/plain', String(e))); });
+    else if (url === '/input') body((b) => { (input ??= name === 'chrome' ? chromeInput(profile) : firefoxInput(profile, () => text)).then((i) => i.act(b)).then((said) => send('text/plain', `ok ${said ?? ''}`), (e) => send('text/plain', String(e))); });
     else if (url === '/') send('text/html', '<!doctype html><meta charset="utf-8"><title>trial</title><style>body{margin:0}</style><body><script type="module" src="/page.mjs"></script>');
     else if (FILES.includes(url.slice(1))) send('text/javascript', fs.readFileSync(path.join(HERE, url.slice(1))));
     else res.writeHead(404).end();

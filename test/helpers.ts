@@ -20,7 +20,7 @@ export const samples = path.join(ROOT, 'spec/samples');
  * badly and would let a quadratic scan through. `size` is the smaller input. `run` returns what the check said, so an
  * input that was refused unread, which measures nothing, fails here.
  */
-export function growsLinearly(what: string, size: number, run: (n: number) => unknown, by = 4) {
+export function growsLinearly(what: string, size: number, run: (n: number) => unknown, by = 4, rounds = 8) {
   const most = by ** 1.5;
   const once = (n: number, times: number) => { const from = process.cpuUsage(); for (let i = 0; i < times; i++) run(n); const { user, system } = process.cpuUsage(from); return (user + system) / 1000; };
   const cost = (n: number, times: number) => Math.min(...[1, 2, 3].map(() => once(n, times)));
@@ -30,7 +30,7 @@ export function growsLinearly(what: string, size: number, run: (n: number) => un
   let one = Infinity, many = Infinity;
   // On a busy machine either run can look slow, so the fastest of each counts: a clearly good result ends it at once, one
   // that is only just good is looked at twice more, and one that isn't good eight times. A quadratic scan stays slow.
-  for (let round = 0; round < 8 && !(many < (round < 2 ? by * 1.5 : most) * one + 10); round++) { one = Math.min(one, cost(size, times)); many = Math.min(many, cost(by * size, times)); }
+  for (let round = 0; round < rounds && !(many < (round < 2 ? by * 1.5 : most) * one + 10); round++) { one = Math.min(one, cost(size, times)); many = Math.min(many, cost(by * size, times)); }
   assert.ok(many < most * one + 10, `${what}: ${one.toFixed(1)} ms for ${size}, but ${many.toFixed(1)} ms for ${by * size}${times > 1 ? `, ${times} times each` : ''}`); // 10 ms, for what else the process does
 }
 

@@ -14,8 +14,10 @@ function pressed(doc, x, y, skip) {
 }
 /** Which of two open modal dialogs is in front no page can ask, so their order is kept as they open. Of two that were open before, the later one in the document counts. */
 const opened = new WeakMap(); let count = 0;
-function follow(doc) { const f = (e) => { if (e.target.localName === 'dialog' && e.newState === 'open') opened.set(e.target, ++count); }; doc.addEventListener('beforetoggle', f, true); return () => doc.removeEventListener('beforetoggle', f, true); }
+function follow(doc) { const f = (e) => { if (e.target.localName === 'dialog' && e.newState === 'open') opened.set(e.target, ++count); }; const g = () => { if (doc.fullscreenElement) opened.set(doc.fullscreenElement, ++count); }; doc.addEventListener('beforetoggle', f, true); doc.addEventListener('fullscreenchange', g, true); return () => { doc.removeEventListener('beforetoggle', f, true); doc.removeEventListener('fullscreenchange', g, true); }; }
 const inFront = (doc) => [...doc.querySelectorAll('dialog:modal')].sort((a, b) => (opened.get(a) ?? 0) - (opened.get(b) ?? 0)).at(-1) ?? null;
+/** What the control has to be in: nothing outside an open modal dialog can be pressed, and nothing outside what fills the screen is seen. */
+const homeOf = (doc) => { const modal = inFront(doc), full = doc.fullscreenElement; return full && full !== doc.documentElement && !/^(video|canvas|iframe|img|object|embed)$/.test(full.localName) && (!modal || (opened.get(full) ?? 0) > (opened.get(modal) ?? 0)) ? full : modal ?? doc.documentElement; };
 /** Whether the app has plainly put an element away. */
 export function putAway(e) {
   for (const n of outwards(e)) if (n.hidden || n.inert || (n.localName === 'dialog' && !n.open) || (n.popover && !n.matches(':popover-open'))) return true;
@@ -173,7 +175,7 @@ export function wayOut(win, press, { frame = true } = {}) {
   const button = tree.querySelector('button'), unfollow = follow(doc); button.addEventListener('click', press);
   let back = false; // it had the focus when a modal dialog took it
   const raise = () => {
-    const home = inFront(doc) ?? doc.documentElement, had = tree.activeElement === button, nowhere = !doc.activeElement || doc.activeElement === doc.body || !doc.activeElement.checkVisibility();
+    const home = homeOf(doc), had = tree.activeElement === button, nowhere = !doc.activeElement || doc.activeElement === doc.body || !doc.activeElement.checkVisibility();
     if (off.matches(':popover-open')) off.hidePopover();
     if (off.parentNode !== home) home.append(off);
     off.showPopover();
