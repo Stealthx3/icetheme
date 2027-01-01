@@ -462,3 +462,7 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
   - **By claude:** IceRom's profile doesn't turn on `web-css`. R8 forbids an app to use sheets without a way to switch them off, and IceRom has none.
   - **By claude:** the strength of secondary text, which IceRom now sets in that sheet, stays a token too, read from the sheet. Otherwise that text would fall under 7:1 in light mode wherever the sheet isn't used.
   - **By claude:** the profile has a target for the classic grey (`romm-gray`), so all eleven IceRom packs carry it. In the other nine it is IceRom's own value.
+- **2027-01-01** · action · **A closest colour is proposed for every weak pair, and the music is measured** (coordinating session's order): [contrast-proposals.md](themes/contrast-proposals.md). No pack and no app is changed; new colours wait for the owner
+  - **By claude:** a proposal has to be readable on the page, cards and raised panels, not only on cards, where the checker looks. The value that only clears the checker stands beside it.
+  - **By claude:** where a theme has a fitting colour of its own, that one is proposed, even if another is nearer. So bright accents stay and the text on them turns dark.
+  - IceRom's first proposals (leaving-draft B and C) missed raised panels on a card, and are replaced.
