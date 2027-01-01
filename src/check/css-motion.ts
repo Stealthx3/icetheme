@@ -4,7 +4,7 @@
 // fast by what is plainly written there is refused, since nobody can lift that. So this count errs the other way than
 // the one for SVGs: it takes each animation alone and leaves out whatever isn't certain.
 import { asSrgb, luminance } from '../color.ts';
-import { policy } from '../spec.ts';
+import { policy } from '../data.ts';
 import { cssTokens, type Token } from './css-read.ts';
 import { declarationsIn, inOneSecond, writtenTurn } from './svg-limits.ts';
 

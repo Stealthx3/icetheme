@@ -2,7 +2,7 @@
 // DTCG 2025.10 token trees: flattening, aliases, and resolution of one variant's tokens,
 // including the shared roles' fallbacks and derivations from spec/roles.json.
 import { derive, type Color } from './color.ts';
-import { roles, type Role } from './spec.ts';
+import { roles, type Role } from './data.ts';
 
 export interface TokenDef {
   path: string;                       // dotted, `$root` dropped

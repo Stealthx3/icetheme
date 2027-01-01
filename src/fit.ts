@@ -8,10 +8,11 @@ import { packHash, sha256 } from './hash.ts';
 import { consentNeeds, sortFiles, type ConsentNeed, type Need, type Reason } from './sanitize.ts';
 import { validate, compiledSchemaFor, SPEC_VERSION, SPEC_MINORS, roles, registry, vocabulary, trustAtLeast, capabilitiesOf, policy, ruleById, type Trust, type State } from './spec.ts';
 import { contrast, composite, type Color } from './color.ts';
-import { PLATFORM_SETTINGS, targetsOf } from './profile.ts';
+import { PLATFORM_SETTINGS, declarationOf, platformReads, selectableContexts, type ReceiverLike } from './contexts.ts';
+import { targetsOf } from './targets.ts';
 import { fontListsIn, faceFor, familySet, isGeneric } from './check/index.ts';
 import { strictJsonBytes } from './json.ts';
-import { modifiersOf, variantFor, referenceProblems, standInFor, lostParameters } from './compiled.ts';
+import { assetsOf, modifiersOf, variantFor, referenceProblems, standInFor, lostParameters } from './compiled.ts';
 
 export interface Problem { rule: string; message: string }
 type Status = 'applied' | 'adapted' | 'declined';
@@ -19,21 +20,7 @@ export interface FitItem { kind: string; id: string; status: Status; how?: strin
 
 const minor = (v: string) => /^(\d+)\.(\d+)/.exec(v)?.slice(1, 3).join('.') ?? v;
 
-/** Every asset a compiled pack names, with where it is named. */
-export function assetsOf(doc: any): { where: string; asset: any }[] {
-  const out: { where: string; asset: any }[] = [];
-  for (const [k, v] of Object.entries<any>(doc.slots ?? {})) for (const a of [v].flat()) out.push({ where: `slots.${k}`, asset: a });
-  for (const [k, v] of Object.entries<any>(doc.sounds ?? {})) out.push({ where: `sounds.${k}`, asset: v });
-  for (const f of doc.fonts ?? []) {
-    for (const [r, a] of Object.entries<any>(f.files ?? {})) out.push({ where: `fonts.${f.family}.${r}`, asset: a });
-    if (f.licenseFile) out.push({ where: `fonts.${f.family}.licenseFile`, asset: f.licenseFile });
-  }
-  (doc.licenseFiles ?? []).forEach((a: any, i: number) => out.push({ where: `licenseFiles.${i}`, asset: a }));
-  for (const [k, v] of Object.entries<any>(doc.extensions ?? {})) for (const a of v) out.push({ where: `extensions.${k}`, asset: a });
-  if (doc.preview?.layout) out.push({ where: 'preview.layout', asset: doc.preview.layout });
-  for (const [r, a] of Object.entries<any>(doc.preview?.layoutByReceiver ?? {})) out.push({ where: `preview.layoutByReceiver.${r}`, asset: a });
-  return out;
-}
+export { assetsOf } from './compiled.ts';
 
 /** The policy's limits on a compiled pack that its document alone can show: the document's size (`bytes`, when known), each asset and their total. */
 export function limitProblems(doc: any, bytes?: number, limits: any = policy.receiver): Problem[] {
@@ -102,44 +89,7 @@ const MATERIAL_CHAIN = ['glass', 'translucent', 'solid'];
 export interface FitOptions { profile?: any; trust: Trust; assetsDir?: string; state?: State }
 export interface FitFinding { rule: string; severity: 'error' | 'warning'; message: string; path?: string; variant?: string; ratio?: number; fix?: string }
 
-/** How a receiver reads a platform setting (vocabulary `platformSettings`): yes, conditional, no or unchecked. */
-/** A receiver: its declaration, or just its id (then it reads no platform setting). */
-export type ReceiverLike = string | { id: string; platformSettings?: Record<string, string> };
-const decl = (r: ReceiverLike) => (typeof r === 'string' ? { id: r } as { id: string; platformSettings?: Record<string, string> } : r);
-
-export function platformReads(setting: string, receiver: string, declared?: Record<string, string>): string {
-  if (!declared || !(setting in declared)) return 'no'; // only what this receiver build declares it reads (review of #7)
-  return PLATFORM_SETTINGS.find((s) => s.id === setting)?.receivers?.[receiver]?.reads ?? 'no';
-}
-
-/**
- * The contexts the app can select for each of the pack's modifiers, through this profile on this receiver.
- * The pack's default is always selectable: the receiver writes an unconditional default block (R4.1).
- */
-export function selectableContexts(doc: any, profile: any, receiverLike: ReceiverLike): Record<string, string[]> {
-  const { id: receiver, platformSettings: declared } = decl(receiverLike);
-  const out: Record<string, string[]> = {};
-  for (const [m, def] of modifiersOf(doc)) {
-    const all: string[] = def.contexts, c = profile?.contexts?.[m];
-    const pages = !!profile && 'preference-pages' in (profile.capabilities ?? {}) && (doc.preferences ?? []).some((p: any) => p.controls?.modifier === m);
-    let sel: string[];
-    if (!profile) sel = all;
-    else if (!c) sel = m === 'motion' || pages ? all : [def.default]; // R6: every receiver follows reduced motion
-    else if (c.source === 'fixed') sel = [all.includes(c.value) ? c.value : def.default];
-    else if (c.source === 'preference') sel = pages ? all : [def.default];
-    else if (c.source === 'platform' && !['yes', 'conditional'].includes(platformReads(c.platform, receiver, declared))) sel = [def.default];
-    else {
-      // a platform setting selects only the contexts it stands for (contrast: high-contrast), whatever else the pack has
-      const selects: string[] | null = c.source === 'platform' ? PLATFORM_SETTINGS.find((x) => x.id === c.platform)?.selects ?? [] : null;
-      sel = (c.values ? all.filter((x) => x in c.values) : receiver === 'web' ? [] : all).filter((x) => !selects || selects.includes(x));
-    }
-    // R6: the app's own switch selects reduced motion whatever the profile's source for `motion` can't show
-    if (m === 'motion' && profile && c?.source !== 'fixed' && all.includes('reduced')) sel = all.filter((x) => x === 'reduced' || sel.includes(x));
-    // A fixed context is the only one the app ever shows; otherwise the default block (R4.1) is always there too.
-    out[m] = c?.source === 'fixed' ? sel : [...new Set([def.default, ...sel])];
-  }
-  return out;
-}
+export { platformReads, selectableContexts, type ReceiverLike } from './contexts.ts';
 
 /**
  * The variants the receiver can show while the app is in the contexts `when` names (ruling 1): for a modifier
@@ -187,7 +137,7 @@ function drawnAs(doc: any, profile: any, receiver: string, pair: any, key: strin
 
 /** Rule `contrast-app`: each fixed pair the profile declares, in every variant the app can show then (G15). */
 export function fixedPairFindings(doc: any, receiverLike: ReceiverLike, profile: any, state: State = 'draft'): FitFinding[] {
-  const receiver = decl(receiverLike).id;
+  const receiver = declarationOf(receiverLike).id;
   const out: FitFinding[] = [];
   const rule = ruleById('contrast-app');
   const hex = (h: string): Color => ({ colorSpace: 'srgb', components: [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as [number, number, number] });

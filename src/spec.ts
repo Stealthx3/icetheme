@@ -5,6 +5,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Ajv2020Module from 'ajv/dist/2020.js';
 import addFormatsModule from 'ajv-formats';
+import { policy, type Trust } from './data.ts';
+
+export { policy, roles, vocabulary, type Role, type Trust } from './data.ts';
 
 /** The repository (or installed package) root: the nearest folder above this file with a package.json. */
 export const ROOT = (() => {
@@ -28,18 +31,13 @@ export const SPEC_0_1 = '0.1.0-draft';
 export const SPEC_MINORS = ['0.1', '0.2'];
 export const COMPILER = { name: 'icetheme', version: (readJson('package.json') as { version: string }).version };
 
-export type Trust = 'untrusted' | 'trusted' | 'built-in';
 export type State = 'draft' | 'submitted' | 'published' | 'built-in';
 export const TRUST_LEVELS: Trust[] = ['untrusted', 'trusted', 'built-in'];
 export const STATES: State[] = ['draft', 'submitted', 'published', 'built-in'];
 
 export interface Rule { id: string; meaning: string; fix: string; severity: Record<State, 'error' | 'warning'> }
-export interface Role { id: string; group: string; type: string; meaning: string; required?: boolean; fallback?: Record<string, any> }
 export interface Family { id: string; version: number; minTrust: Trust; covers: string; fallback: string; expected: string[]; optional?: boolean; optionalFor?: string[]; provisional?: true }
 
-export const policy = readJson('policy/icetheme-policy.json');
-export const roles: { roles: Role[]; derivations: Record<string, string> } = readJson('spec/roles.json');
-export const vocabulary = readJson('spec/vocabulary.json');
 /** The apps there are. The list isn't frozen, so an app joins it without a new version of the spec. */
 export const apps: string[] = readJson('spec/apps.json').apps;
 export const registry: { families: Family[] } = readJson('spec/registry/capabilities.json');

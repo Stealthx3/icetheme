@@ -14,7 +14,7 @@ import { sha256, packHash } from './hash.ts';
 import { COMPILER, SPEC_VERSION, SPEC_0_1, roles, compiledSchemaFor, validate } from './spec.ts';
 import { convertFont, type FontFormat } from './fonts.ts';
 import { limitProblems } from './fit.ts';
-import { referenceProblems } from './compiled.ts';
+import { MEDIA, referenceProblems } from './compiled.ts';
 
 export type Receiver = 'web' | 'qml' | 'compose';
 export const RECEIVERS: Receiver[] = ['web', 'qml', 'compose'];
@@ -29,11 +29,7 @@ export interface CompileResult {
   files: Map<string, Buffer>;
 }
 
-export const MEDIA: Record<string, string> = {
-  svg: 'image/svg+xml', png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg', jpeg: 'image/jpeg',
-  woff2: 'font/woff2', ttf: 'font/ttf', otf: 'font/otf', ogg: 'audio/ogg', opus: 'audio/opus', mp3: 'audio/mpeg', wav: 'audio/wav',
-  css: 'text/css', qml: 'text/x-qml', qsb: 'application/octet-stream', json: 'application/json',
-};
+export { MEDIA } from './compiled.ts';
 
 /**
  * The lowest spec a compiled pack needs, so recompiling a 0.1 pack never locks out 0.1 receivers (ruling of the

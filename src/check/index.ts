@@ -17,6 +17,7 @@ import { sortCss } from './css.ts';
 import { pictureProblem, movesIn, svgProblems, svgSize, pngSize, utf8Text } from './svg.ts';
 import { isAudio, parseWav, measurePcm, measureWithFfmpeg, type Loudness } from '../audio.ts';
 import { MAX_VARIANTS } from '../resolver.ts';
+import { isGeneric } from '../targets.ts';
 
 export interface CheckOptions { state: State; trust: Trust; /** Measure audio (default true). */ audio?: boolean }
 export interface CheckFinding { rule: string; severity: 'error' | 'warning'; message: string; path?: string; fix: string }
@@ -492,10 +493,7 @@ function checkLoudness(model: PackModel, add: Add) {
 
 export type { Resolved };
 
-/** CSS generic families: always available, so a pack may name one first without shipping a file. */
-export const GENERIC_FAMILIES = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui', 'ui-serif', 'ui-sans-serif', 'ui-monospace', 'ui-rounded', 'math', 'emoji', 'fangsong']);
-/** CSS generic family names are matched without regard to case. */
-export const isGeneric = (f: string) => GENERIC_FAMILIES.has(f.toLowerCase());
+export { GENERIC_FAMILIES, isGeneric } from '../targets.ts';
 
 /** Every font-family list a set of resolved tokens names: `fontFamily` tokens and each `typography`'s family. */
 export function fontListsIn(tokens: Iterable<[string, { type: string; value: any } | undefined]>): [string, string[]][] {
