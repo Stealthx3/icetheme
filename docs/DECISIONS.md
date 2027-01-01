@@ -405,10 +405,13 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
   - **Files that can't be decoded (R9, R2)** are always left out. They never make a receiver keep the last pack.
   - **The attribute for a context (R4)** has dots as `_`, not as dashes: `app.icetome.reader-x` and `app.icetome-reader.x` would have shared one. Attributes of shared modifiers stay as they are.
   - **Two contexts of one modifier at once (R4):** the last in the pack's list counts.
-  - **The app's own font list (R5)** is read on the root element before the first pack; the app passes what stands elsewhere or changes.
+  - **The app's own font list (R5)** may stand in the profile, beside each target (`ownFonts`). Without it the receiver reads it on the root element before the first pack, as it did. The profile's member couldn't come after the freeze; a way for the app to pass the list to the receiver can.
   - **Addresses in a sheet (R7):** a page that checks the files itself points them at the bytes it checked, and its policy allows `blob:`.
   - **One byte-order mark (R7)** is dropped, never a second, so the check and the page read the same text.
   - **A missing `media` (R2)** means what the name's ending says, everywhere.
   - **Trust (R9):** the app tells the receiver at once when it changes.
+  - **R8, from the second reading of its change:**
+    - The note and the way out take out QML components and shaders with the sheets. The standard no longer promises that the way out is safe from such code, which runs in the app's own engine.
+    - For the look a second after the switch, the look without the sheets is made with animations on too and never skipped, or a sheet could be kept out for an animation of the app's own.
   - **By claude, for two contexts at once:** "the last in the list" alone wasn't what a page draws. The pack's default has no block of its own, so it counts first. A context with two classes beat a later one with only `media`, so blocks for the same modifiers are now raised to at least the weight of the earlier ones. Reduced motion counts last wherever it stands, or a pack's third `motion` context could bring motion back for someone who switched it off. Nothing changes for the profiles we have.
   — _why:_ a pack or an app could follow the old words to the letter and still get a page that shows something else than the receiver says

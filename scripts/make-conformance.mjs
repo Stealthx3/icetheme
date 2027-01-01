@@ -302,6 +302,9 @@ refusedProfile('motion-fixed-full', (p) => { p.contexts.motion = { source: 'fixe
 refusedProfile('pin-value-undeclared', (p) => { p.pins[0].values = { '--r-color-bg-elevated': 'app.icerom.color.nope' }; }, 'A pin that names an app token the profile does not declare');
 refusedProfile('css-condition-pseudo-class', (p) => { p.contexts.scheme.values.light.condition = ':hover'; }, 'A condition with a pseudo-class');
 refusedProfile('relative-on-colour', (p) => { p.roles['color.text'] = [{ name: '--r-color-fg', relative: false }]; }, '`relative: false` on a target that takes a colour');
+profile('ok-own-fonts', (p) => { p.roles['font.body'] = [{ name: '--r-font-family-sans', ownFonts: ['Inter', 'Noto "Sans"', 'sans-serif'] }]; }, { accepts: true, why: "The app's own font list beside a target (R5)" });
+refusedProfile('own-fonts-on-colour', (p) => { p.roles['color.text'] = [{ name: '--r-color-fg', ownFonts: ['Inter'] }]; }, '`ownFonts` on a target that takes a colour');
+refusedProfile('own-fonts-empty', (p) => { p.roles['font.body'] = [{ name: '--r-font-family-sans', ownFonts: [] }]; }, 'An empty `ownFonts`, which would say that the app has no font');
 
 for (const [receiver, app] of [['qml', 'icefin'], ['compose', 'icebreaker']]) {
   const p = { format: 'icetheme-app-profile', spec: SPEC_VERSION, app, version: '0', receiver, capabilities: { color: 1 }, roles: { 'color.background': ['cs.background'], 'color.text': ['cs.text'] }, contexts: { scheme: { source: 'app' } } };
