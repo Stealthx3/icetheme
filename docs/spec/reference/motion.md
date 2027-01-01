@@ -23,7 +23,7 @@ A keyframe animation **rides on a `transition` token**: the token's value gives 
 | `direction`, `fill` | no | As in CSS and the Web Animations API |
 | `trigger` | no | Where the app plays it, from the app profile's `animationHooks` (`focus.enter`, `screen.enter`, `card.appear`). 0.2: written like a token path |
 
-Policy limits: at most 3 flashes a second (WCAG 2.3.1, rule `flash`, [below](#flashes)), at most 10 seconds per animation. Family `animations`, all trust levels. Until an administrator trusts the pack, each person is asked before its animations play and before its animated SVGs move (`animations`, receiver standard R7).
+Policy limits: at most 3 flashes a second (WCAG 2.3.1, rule `flash`, [below](#flashes)), at most 10 seconds per animation. 0.2, rule `motion-limits`: at most 64 animations in a pack, and one that moves further than 32 px or grows to more than 1.1 times its size is over within a second, its delay included, and doesn't hold its last picture that far out. An easing that swings beyond its ends counts by its handles, and a size below zero (mirrored) without its sign. Elements turn and grow about their centre, in the order move, turn, scale (receiver standard R4). On a reserved command's element, in it or around it, each is over within a second and is never held ([R8](../../../spec/receiver-standard.md#r8-reserved-commands)). Family `animations`, all trust levels. Until an administrator trusts the pack, each person is asked before its animations play and before its animated SVGs move (`animations`, receiver standard R7).
 
 ### Flashes
 
@@ -42,6 +42,7 @@ The checker and every receiver count in the same way: [receiver standard R7](../
 - several parts of an element, or several elements, that flash in turn, though each is calm. That includes an element and one inside it
 - animations of different hooks that meet on one element: the count looks at each hook alone, and only the receiver's limit on starts sees them together
 - what an app shows in the element, such as a moving picture
+- the moment at which an animation without an end is stopped. Only the limit on starting again counts that jump
 - a striped or finely patterned ground
 
 So passing means that no fault was found. It is no promise, and nobody may tell a person that a theme is safe for people with photosensitive epilepsy.
@@ -70,7 +71,7 @@ Reduced motion wins over every yes. Under it a receiver plays `reduced` alternat
 
 ## Checker rules
 
-`flash`, `motion-reduced` (schema also requires `reduced`), `motion-cost`, `motion-modes`, `trust` (effects below trusted).
+`flash`, `motion-limits`, `motion-reduced` (schema also requires `reduced`), `motion-cost`, `motion-modes`, `trust` (effects below trusted).
 
 ## Conformance
 
@@ -78,6 +79,7 @@ Reduced motion wins over every yes. Under it a receiver plays `reduced` alternat
 | --- | --- |
 | `full` (`tokens/motion.tokens.json`) | `card-rise` with a reduced alternative, `fade-in`, an infinite `focus-pulse`, a `glass` effect |
 | `hostile/flash` | Rule `flash` |
+| `hostile/motion-limits` | A drawer that slides 600 px away and is held there: rule `motion-limits` |
 | `hostile/motion-modes` | An animation whose colour changes with the mode: rule `motion-modes` |
 | `hostile/no-reduced` | An animation without `reduced`, refused by `schema` |
 

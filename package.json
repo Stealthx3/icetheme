@@ -15,7 +15,7 @@
     "icetheme": "node dist/src/cli.js",
     "exit-test": "tsc -p . && node --test dist/test/exit.test.js dist/test/samples.test.js",
     "spike-test": "tsc -p . && node --test spike/receiver-web/*.test.mjs",
-    "browser-test": "tsc -p . && node scripts/browser-pins.mjs && node scripts/browser-motion.mjs && node scripts/browser-headers.mjs && node scripts/browser-off-switch.mjs && node receivers/web/browser-check.mjs && node receivers/web/trial/run.mjs",
+    "browser-test": "tsc -p . && node scripts/browser-pins.mjs && node scripts/browser-motion.mjs && node scripts/browser-headers.mjs && node scripts/browser-off-switch.mjs && node receivers/web/browser-check.mjs && node receivers/web/motion-check.mjs && node receivers/web/trial/run.mjs",
     "screens-test": "tsc -p . && node scripts/screens/selftest.mjs",
     "frozen": "node scripts/freeze.mjs",
     "conformance": "tsc -p . && node scripts/conformance.mjs",

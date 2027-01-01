@@ -8,6 +8,7 @@ import { compile, compiledBytes } from '../src/compile.ts';
 import { packHash, sha256 } from '../src/hash.ts';
 import { ROOT } from '../src/spec.ts';
 import { MissingFile, type PackSource } from '../receivers/web/src/pack.ts';
+import type { Frame, Timing } from '../receivers/web/src/animations.ts';
 import type { Page } from '../receivers/web/src/page.ts';
 import type { Broken, Change } from '../receivers/web/src/reserved.ts';
 
@@ -45,9 +46,23 @@ export class FakePage implements Page {
   control_: string | null = null;
   press = () => {};
   time = 0;
+  /** Every animation that was started, and whether it still plays. `end` lets it get to its end, or the page cancel it. */
+  moving: { element: unknown; frames: Frame[]; timing: Timing; on: boolean; end: (finished?: boolean) => void }[] = [];
+  /** Elements that are marked or hold one that is, and those that left the page. */
+  holding = new Set<unknown>();
+  away = new Set<unknown>();
   timers = new Map<object, { at: number; f: () => void }>();
   #n = 0;
   #call(m: Method) { this.on[m]?.(); if (this.failAt[m] !== undefined && --this.failAt[m]! <= 0) { delete this.failAt[m]; throw new Error(`the page fails at ${m}`); } }
+  holds(element: unknown) { return this.holding.has(element); }
+  /** Tells the receiver that marked elements came or went, while it follows them. */
+  marksChanged: (() => void) | null = null;
+  marks(changed: () => void) { this.marksChanged = changed; return () => { this.marksChanged = null; }; }
+  animate(element: unknown, frames: Frame[], timing: Timing) {
+    this.#call('animate'); let over = (_: boolean) => {};
+    const m = { element, frames, timing, on: true, end: (finished = true) => { m.on = finished && /forwards|both/.test(timing.fill); over(finished); } }; this.moving.push(m);
+    return { cancel: () => { m.on = false; }, over: (f: (finished: boolean) => void) => { over = f; }, gone: () => this.away.has(element) };
+  }
   marked() { this.#call('marked'); return this.commands.length > 0; }
   contains(roots: string[]) { if (roots.some((r) => /[{}]/.test(r))) throw new SyntaxError('no selector'); return !roots.some((r) => this.whole.includes(r)); }
   extension(text: string) { this.#call('extension'); if (text.startsWith('}')) return null; const s = { text }; this.sheets.add(s); return s; }

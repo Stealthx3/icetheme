@@ -14,7 +14,7 @@ type Tokens = Record<string, Token>;
 export interface Fonts { registered: Record<string, string>; without: (target: string) => string }
 
 /** As RFC 8785 writes it. A sum that left the range of numbers becomes one that CSS still reads and limits. */
-const number = (n: number) => JSON.stringify(Number.isFinite(n) ? n + 0 : n > 0 ? 1e30 : n < 0 ? -1e30 : 0);
+export const number = (n: number) => JSON.stringify(Number.isFinite(n) ? n + 0 : n > 0 ? 1e30 : n < 0 ? -1e30 : 0);
 const clean = (c: Color) => c.components.map((x) => number(x === 'none' ? 0 : Math.abs(x) < 1e9 ? Math.round(x * 1e6) / 1e6 : x));
 const WEIGHTS: Record<string, number> = {
   thin: 100, hairline: 100, 'extra-light': 200, 'ultra-light': 200, light: 300, normal: 400, regular: 400, book: 400, medium: 500,
@@ -33,10 +33,10 @@ export function cssColor(c: Color): string {
 const channels = (c: Color, by: string) => toSrgb(c).map((x) => number(Math.round(x * 255))).join(by);
 
 /** `dp` and `sp` are Compose's; CSS has no such lengths, so the target keeps the app's own value. */
-const cssLength = (d: any): string | null => (['px', 'rem', 'em', '%'].includes(d.unit) ? number(d.value) + d.unit : null);
+export const cssLength = (d: any): string | null => (['px', 'rem', 'em', '%'].includes(d.unit) ? number(d.value) + d.unit : null);
 const all = (parts: (string | null)[], by = ' ') => (parts.includes(null) ? null : parts.join(by));
 const time = (d: any) => number(d.value) + d.unit;
-const curve = (v: number[]) => `cubic-bezier(${v.map(number).join(', ')})`;
+export const curve = (v: number[]) => `cubic-bezier(${v.map(number).join(', ')})`;
 const gradient = (stops: any[], angle = 180) => `linear-gradient(${number(angle)}deg, ${stops.map((s) => `${cssColor(s.color)} ${number(Math.round(s.position * 1e6) / 1e4)}%`).join(', ')})`;
 const layer = (s: any) => all([...(s.inset ? ['inset'] : []), cssLength(s.offsetX), cssLength(s.offsetY), cssLength(s.blur), cssLength(s.spread), cssColor(s.color)]);
 

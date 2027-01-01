@@ -19,6 +19,10 @@ export interface Control {
 export interface ReservedPage {
   /** Whether any marked element is on the page. */
   marked(): boolean;
+  /** Whether this element is marked, or stands in or around one that is. */
+  holds(element: unknown): boolean;
+  /** Tells, before the next draw, when `holds()` may have changed. Gives back what ends it. */
+  marks(changed: () => void): () => void;
   /**
    * Looks at the marked elements with these sheets, which are on the page, and where something is wrong also without them.
    * Nothing is drawn in between. Afterwards they are on the page again, unless one of them broke a command: then all are out.
@@ -501,6 +505,9 @@ export function browserReserved(doc: Node): ReservedPage & { watch(): () => void
     watch: () => fronts.follow(),
     faults: () => look.faults(),
     marked: () => doc.querySelector(MARKED) !== null,
+    // by what is drawn in what, so also for a marked element that stands in a slot of the animated one
+    holds: (e) => (e as Node).querySelector(MARKED) !== null || [...outwards(e as Node)].some((n) => n.matches(MARKED)) || [...doc.querySelectorAll(MARKED)].some((m) => within(m, e as Node)),
+    marks(changed) { const seen = new win.MutationObserver(changed); seen.observe(doc, { subtree: true, childList: true, attributes: true, attributeFilter: [MARK, 'slot'] }); return () => seen.disconnect(); },
     look(sheets, moving) { for (const c of controls) { c.onTop(); c.fits(); } return look.broken(sheets, moving); },
     off, control: off,
     later(ms, f) { const t = win.setTimeout(f, ms); return () => win.clearTimeout(t); },

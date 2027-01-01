@@ -8,15 +8,14 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn, spawnSync } from 'node:child_process';
 import { readPng } from '../../../scripts/screens/png.mjs';
 import { withTimeLimit } from '../../../scripts/time-limit.mjs';
+import { browsers, launch } from './browsers.mjs';
 import { CASES, KEEPS } from './cases.mjs';
 import { missingFrames } from './frames.mjs';
 
 const HERE = path.dirname(new URL(import.meta.url).pathname), FILES = ['page.mjs', 'cases.mjs'], DIST = path.join(HERE, '../../../dist/receivers/web/src');
 const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
-const first = (list) => list.filter(Boolean).find((b) => spawnSync(b, ['--version']).status === 0);
 
 /** Sends commands over a browser's own debugging line, and waits for the answers. */
 async function line(url) {
@@ -52,13 +51,13 @@ async function firefoxInput(profile, said) {
 
 async function trial(browser, name) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ice-browser-')), profile = path.join(dir, 'profile'); fs.mkdirSync(profile);
-  let answer, input = null, child, text = '';
+  let answer, input = null, child;
   const result = new Promise((done) => { answer = done; });
   const server = http.createServer((req, res) => {
     const url = req.url ?? '', send = (type, body) => res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store', 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' }).end(body);
     const body = (f) => { let b = ''; req.on('data', (d) => { b += d; }).on('end', () => f(JSON.parse(b))); };
     if (url === '/result') body((b) => { res.end(); answer(b); });
-    else if (url === '/input') body((b) => { (input ??= name === 'chrome' ? chromeInput(profile) : firefoxInput(profile, () => text)).then((i) => i.act(b)).then((said) => send('text/plain', `ok ${said ?? ''}`), (e) => send('text/plain', String(e))); });
+    else if (url === '/input') body((b) => { (input ??= name === 'chrome' ? chromeInput(profile) : firefoxInput(profile, () => child.said())).then((i) => i.act(b)).then((said) => send('text/plain', `ok ${said ?? ''}`), (e) => send('text/plain', String(e))); });
     else if (url === '/') send('text/html', '<!doctype html><meta charset="utf-8"><title>trial</title><style>body{margin:0}</style><body><script type="module" src="/page.mjs"></script>');
     else if (FILES.includes(url.slice(1))) send('text/javascript', fs.readFileSync(path.join(HERE, url.slice(1))));
     else if (/^\/dist\/receivers\/web\/src\/(page|reserved)\.js$/.test(url)) send('text/javascript', fs.readFileSync(path.join(DIST, path.basename(url))));
@@ -66,18 +65,13 @@ async function trial(browser, name) {
   });
   await new Promise((done) => { server.listen(0, '127.0.0.1', done); });
   const page = `http://127.0.0.1:${server.address().port}/`;
-  if (name === 'firefox') fs.writeFileSync(path.join(profile, 'user.js'), ['"browser.shell.checkDefaultBrowser", false', '"datareporting.policy.dataSubmissionEnabled", false', '"toolkit.telemetry.reportingpolicy.firstRun", false', '"browser.aboutwelcome.enabled", false', '"app.normandy.enabled", false', '"app.update.enabled", false', '"privacy.reduceTimerPrecision", false', '"dom.disable_open_during_load", false'].map((p) => `user_pref(${p});\n`).join(''));
-  const args = name === 'firefox' ? ['--headless', '--no-remote', '--profile', profile, '--remote-debugging-port=0', '--width', '1600', '--height', '1000', page]
-    : ['--headless=new', '--disable-gpu', '--no-first-run', '--disable-background-networking', '--remote-debugging-port=0', '--remote-allow-origins=*', '--window-size=1600,1000', '--force-device-scale-factor=1', ...(process.env.CI ? ['--no-sandbox'] : []), `--user-data-dir=${profile}`, page];
-  child = spawn(browser, args, { stdio: ['ignore', 'pipe', 'pipe'], detached: true }); for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { text += d; });
-  const gone = new Promise((done) => { child.once('exit', done); });
+  child = launch(browser, name, profile, page);
   const got = await Promise.race([result, wait(210000).then(() => ({ error: 'the page never answered' }))]);
   try { (await input)?.close(); } catch { /* it never opened */ }
-  const end = (signal) => { try { process.kill(-child.pid, signal); } catch { /* gone already */ } };
-  end('SIGTERM'); if (!(await Promise.race([gone.then(() => true), wait(5000).then(() => false)]))) end('SIGKILL');
+  await child.close();
   server.closeAllConnections(); server.close();
   try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* a temporary folder */ }
-  return report(name, spawnSync(browser, ['--version'], { encoding: 'utf8' }).stdout.trim(), got, text);
+  return report(name, child.version, got, child.said());
 }
 
 function report(name, version, got, text) {
@@ -121,7 +115,7 @@ function report(name, version, got, text) {
 }
 
 await withTimeLimit(import.meta.url, 300000);
-const chrome = first([process.env.CHROME, 'google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser']), firefox = first([process.env.FIREFOX, 'firefox']);
+const { chrome, firefox } = browsers();
 if (!chrome) { console.error('reserved commands: no Chrome or Chromium found; set CHROME'); process.exit(2); }
 let failures = await trial(chrome, 'chrome');
 if (firefox) failures += await trial(firefox, 'firefox'); else console.log('reserved commands: no Firefox here, so it was not tried');

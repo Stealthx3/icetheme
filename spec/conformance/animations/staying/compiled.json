@@ -1,0 +1,1574 @@
+{
+ "format": "icetheme-compiled",
+ "spec": "0.2.0",
+ "compiler": {
+  "name": "icetheme",
+  "version": "0.2.0"
+ },
+ "pack": {
+  "id": "minimal",
+  "name": "Minimal",
+  "version": "1.0.0",
+  "author": "IceSuite",
+  "license": "CC0-1.0"
+ },
+ "hash": "sha256:60e0ef6d333687ad799d60f87ac7e7902384e513cd4f60136ac357b4ecc7440e",
+ "modifiers": {},
+ "variants": {
+  "default": {
+   "color.accent": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.369,
+      0.659,
+      0.949
+     ],
+     "hex": "#5ea8f2"
+    }
+   },
+   "color.accent.hover": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.4162,
+      0.6817,
+      0.9514
+     ],
+     "hex": "#6aaef3"
+    }
+   },
+   "color.accent.secondary": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.369,
+      0.659,
+      0.949
+     ],
+     "hex": "#5ea8f2"
+    }
+   },
+   "color.accent.subtle": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.1086,
+      0.171,
+      0.2442
+     ],
+     "hex": "#1c2c3e"
+    }
+   },
+   "color.background": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.059,
+      0.078,
+      0.11
+     ],
+     "hex": "#0f141c"
+    }
+   },
+   "color.border": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.906,
+      0.929,
+      0.957
+     ],
+     "alpha": 0.12,
+     "hex": "#e7edf4"
+    }
+   },
+   "color.border.strong": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.906,
+      0.929,
+      0.957
+     ],
+     "alpha": 0.3,
+     "hex": "#e7edf4"
+    }
+   },
+   "color.focus": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.369,
+      0.659,
+      0.949
+     ],
+     "hex": "#5ea8f2"
+    }
+   },
+   "color.scrim": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0,
+      0,
+      0
+     ],
+     "alpha": 0.6,
+     "hex": "#000000"
+    }
+   },
+   "color.state.hover": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.906,
+      0.929,
+      0.957
+     ],
+     "alpha": 0.08,
+     "hex": "#e7edf4"
+    }
+   },
+   "color.state.selected": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.1086,
+      0.171,
+      0.2442
+     ],
+     "hex": "#1c2c3e"
+    }
+   },
+   "color.status.error": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.8157,
+      0.2627,
+      0.2275
+     ],
+     "hex": "#d0433a"
+    }
+   },
+   "color.status.info": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.369,
+      0.659,
+      0.949
+     ],
+     "hex": "#5ea8f2"
+    }
+   },
+   "color.status.success": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.1804,
+      0.6196,
+      0.3569
+     ],
+     "hex": "#2e9e5b"
+    }
+   },
+   "color.status.warning": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.7882,
+      0.5412,
+      0.0627
+     ],
+     "hex": "#c98a10"
+    }
+   },
+   "color.surface": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.059,
+      0.078,
+      0.11
+     ],
+     "hex": "#0f141c"
+    }
+   },
+   "color.surface.overlay": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.059,
+      0.078,
+      0.11
+     ],
+     "hex": "#0f141c"
+    }
+   },
+   "color.surface.raised": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.059,
+      0.078,
+      0.11
+     ],
+     "hex": "#0f141c"
+    }
+   },
+   "color.text": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.906,
+      0.929,
+      0.957
+     ],
+     "hex": "#e7edf4"
+    }
+   },
+   "color.text.muted": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.906,
+      0.929,
+      0.957
+     ],
+     "alpha": 0.72,
+     "hex": "#e7edf4"
+    }
+   },
+   "color.text.on-accent": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#000000"
+    }
+   },
+   "color.text.subtle": {
+    "type": "color",
+    "value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.906,
+      0.929,
+      0.957
+     ],
+     "alpha": 0.5,
+     "hex": "#e7edf4"
+    }
+   },
+   "font.body": {
+    "type": "fontFamily",
+    "value": [
+     "system-ui",
+     "sans-serif"
+    ]
+   },
+   "font.display": {
+    "type": "fontFamily",
+    "value": [
+     "system-ui",
+     "sans-serif"
+    ]
+   },
+   "motion.duration.long": {
+    "type": "duration",
+    "value": {
+     "value": 400,
+     "unit": "ms"
+    }
+   },
+   "motion.duration.medium": {
+    "type": "duration",
+    "value": {
+     "value": 220,
+     "unit": "ms"
+    }
+   },
+   "motion.duration.short": {
+    "type": "duration",
+    "value": {
+     "value": 120,
+     "unit": "ms"
+    }
+   },
+   "motion.easing.standard": {
+    "type": "cubicBezier",
+    "value": [
+     0.2,
+     0,
+     0,
+     1
+    ]
+   },
+   "opacity.disabled": {
+    "type": "number",
+    "value": 0.4
+   },
+   "radius.card": {
+    "type": "dimension",
+    "value": {
+     "value": 8,
+     "unit": "px"
+    }
+   },
+   "radius.large": {
+    "type": "dimension",
+    "value": {
+     "value": 12,
+     "unit": "px"
+    }
+   },
+   "radius.medium": {
+    "type": "dimension",
+    "value": {
+     "value": 8,
+     "unit": "px"
+    }
+   },
+   "radius.small": {
+    "type": "dimension",
+    "value": {
+     "value": 4,
+     "unit": "px"
+    }
+   },
+   "shadow.high": {
+    "type": "shadow",
+    "value": []
+   },
+   "shadow.low": {
+    "type": "shadow",
+    "value": []
+   },
+   "size.focus.width": {
+    "type": "dimension",
+    "value": {
+     "value": 2,
+     "unit": "px"
+    }
+   },
+   "type.body": {
+    "type": "typography",
+    "value": {
+     "fontFamily": [
+      "system-ui",
+      "sans-serif"
+     ],
+     "fontSize": {
+      "value": 16,
+      "unit": "px"
+     },
+     "fontWeight": 400,
+     "letterSpacing": {
+      "value": 0,
+      "unit": "px"
+     },
+     "lineHeight": 1.5
+    }
+   },
+   "type.display": {
+    "type": "typography",
+    "value": {
+     "fontFamily": [
+      "system-ui",
+      "sans-serif"
+     ],
+     "fontSize": {
+      "value": 32,
+      "unit": "px"
+     },
+     "fontWeight": 700,
+     "letterSpacing": {
+      "value": 0,
+      "unit": "px"
+     },
+     "lineHeight": 1.2
+    }
+   },
+   "type.label": {
+    "type": "typography",
+    "value": {
+     "fontFamily": [
+      "system-ui",
+      "sans-serif"
+     ],
+     "fontSize": {
+      "value": 14,
+      "unit": "px"
+     },
+     "fontWeight": 500,
+     "letterSpacing": {
+      "value": 0,
+      "unit": "px"
+     },
+     "lineHeight": 1.4
+    }
+   },
+   "type.title": {
+    "type": "typography",
+    "value": {
+     "fontFamily": [
+      "system-ui",
+      "sans-serif"
+     ],
+     "fontSize": {
+      "value": 20,
+      "unit": "px"
+     },
+     "fontWeight": 600,
+     "letterSpacing": {
+      "value": 0,
+      "unit": "px"
+     },
+     "lineHeight": 1.3
+    }
+   }
+  }
+ },
+ "overlays": {
+  "compose": {
+   "default": {
+    "radius.card": {
+     "type": "dimension",
+     "value": {
+      "value": 8,
+      "unit": "dp"
+     }
+    },
+    "radius.large": {
+     "type": "dimension",
+     "value": {
+      "value": 12,
+      "unit": "dp"
+     }
+    },
+    "radius.medium": {
+     "type": "dimension",
+     "value": {
+      "value": 8,
+      "unit": "dp"
+     }
+    },
+    "radius.small": {
+     "type": "dimension",
+     "value": {
+      "value": 4,
+      "unit": "dp"
+     }
+    },
+    "size.focus.width": {
+     "type": "dimension",
+     "value": {
+      "value": 2,
+      "unit": "dp"
+     }
+    },
+    "type.body": {
+     "type": "typography",
+     "value": {
+      "fontFamily": [
+       "system-ui",
+       "sans-serif"
+      ],
+      "fontSize": {
+       "value": 16,
+       "unit": "sp"
+      },
+      "fontWeight": 400,
+      "letterSpacing": {
+       "value": 0,
+       "unit": "sp"
+      },
+      "lineHeight": 1.5
+     }
+    },
+    "type.display": {
+     "type": "typography",
+     "value": {
+      "fontFamily": [
+       "system-ui",
+       "sans-serif"
+      ],
+      "fontSize": {
+       "value": 32,
+       "unit": "sp"
+      },
+      "fontWeight": 700,
+      "letterSpacing": {
+       "value": 0,
+       "unit": "sp"
+      },
+      "lineHeight": 1.2
+     }
+    },
+    "type.label": {
+     "type": "typography",
+     "value": {
+      "fontFamily": [
+       "system-ui",
+       "sans-serif"
+      ],
+      "fontSize": {
+       "value": 14,
+       "unit": "sp"
+      },
+      "fontWeight": 500,
+      "letterSpacing": {
+       "value": 0,
+       "unit": "sp"
+      },
+      "lineHeight": 1.4
+     }
+    },
+    "type.title": {
+     "type": "typography",
+     "value": {
+      "fontFamily": [
+       "system-ui",
+       "sans-serif"
+      ],
+      "fontSize": {
+       "value": 20,
+       "unit": "sp"
+      },
+      "fontWeight": 600,
+      "letterSpacing": {
+       "value": 0,
+       "unit": "sp"
+      },
+      "lineHeight": 1.3
+     }
+    }
+   }
+  }
+ },
+ "preview": {
+  "layout": {
+   "path": "preview/layout.svg",
+   "hash": "sha256:0d8ad5258dd99d64965b6b9aca8bcc2c92302a65615a290e6c8b30f583d8a442",
+   "bytes": 1146,
+   "media": "image/svg+xml"
+  }
+ },
+ "coverage": {
+  "roles": {
+   "color.background": "set",
+   "color.surface": "fallback",
+   "color.surface.raised": "fallback",
+   "color.surface.overlay": "fallback",
+   "color.scrim": "fallback",
+   "color.text": "set",
+   "color.text.muted": "derived",
+   "color.text.subtle": "derived",
+   "color.text.on-accent": "derived",
+   "color.accent": "set",
+   "color.accent.hover": "derived",
+   "color.accent.subtle": "derived",
+   "color.accent.secondary": "fallback",
+   "color.border": "derived",
+   "color.border.strong": "derived",
+   "color.focus": "fallback",
+   "color.state.hover": "derived",
+   "color.state.selected": "fallback",
+   "color.status.success": "fallback",
+   "color.status.warning": "fallback",
+   "color.status.error": "fallback",
+   "color.status.info": "fallback",
+   "radius.small": "fallback",
+   "radius.medium": "fallback",
+   "radius.large": "fallback",
+   "radius.card": "fallback",
+   "size.focus.width": "fallback",
+   "opacity.disabled": "fallback",
+   "font.body": "fallback",
+   "font.display": "fallback",
+   "type.display": "fallback",
+   "type.title": "fallback",
+   "type.body": "fallback",
+   "type.label": "fallback",
+   "shadow.low": "fallback",
+   "shadow.high": "fallback",
+   "motion.duration.short": "fallback",
+   "motion.duration.medium": "fallback",
+   "motion.duration.long": "fallback",
+   "motion.easing.standard": "fallback"
+  },
+  "families": {
+   "color": 1
+  },
+  "minTrust": "untrusted",
+  "given": {
+   "web": [
+    "color.background",
+    "color.text",
+    "color.accent"
+   ],
+   "qml": [
+    "color.background",
+    "color.text",
+    "color.accent"
+   ],
+   "compose": [
+    "color.background",
+    "color.text",
+    "color.accent"
+   ]
+  }
+ },
+ "animations": {
+  "motion.animation.a1": {
+   "duration": 200,
+   "delay": 0,
+   "timingFunction": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "iterations": "infinite",
+   "cost": "light",
+   "keyframes": [
+    {
+     "offset": 0,
+     "translateX": {
+      "value": 0,
+      "unit": "px"
+     }
+    },
+    {
+     "offset": 0.5,
+     "translateX": {
+      "value": -32,
+      "unit": "px"
+     }
+    },
+    {
+     "offset": 1,
+     "translateX": {
+      "value": 0,
+      "unit": "px"
+     }
+    }
+   ],
+   "reduced": "none"
+  },
+  "motion.animation.a2": {
+   "duration": 200,
+   "delay": 0,
+   "timingFunction": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "iterations": "infinite",
+   "cost": "light",
+   "keyframes": [
+    {
+     "offset": 0,
+     "translateX": {
+      "value": 0,
+      "unit": "px"
+     }
+    },
+    {
+     "offset": 0.5,
+     "translateX": {
+      "value": -33,
+      "unit": "px"
+     }
+    },
+    {
+     "offset": 1,
+     "translateX": {
+      "value": 0,
+      "unit": "px"
+     }
+    }
+   ],
+   "reduced": "none"
+  },
+  "motion.animation.a3": {
+   "duration": 200,
+   "delay": 0,
+   "timingFunction": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "iterations": "infinite",
+   "cost": "light",
+   "keyframes": [
+    {
+     "offset": 0,
+     "translateY": {
+      "value": 0,
+      "unit": "rem"
+     }
+    },
+    {
+     "offset": 0.5,
+     "translateY": {
+      "value": 2,
+      "unit": "rem"
+     }
+    },
+    {
+     "offset": 1,
+     "translateY": {
+      "value": 0,
+      "unit": "rem"
+     }
+    }
+   ],
+   "reduced": "none"
+  },
+  "motion.animation.a4": {
+   "duration": 200,
+   "delay": 0,
+   "timingFunction": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "iterations": "infinite",
+   "cost": "light",
+   "keyframes": [
+    {
+     "offset": 0,
+     "translateY": {
+      "value": 0,
+      "unit": "rem"
+     }
+    },
+    {
+     "offset": 0.5,
+     "translateY": {
+      "value": 2.1,
+      "unit": "rem"
+     }
+    },
+    {
+     "offset": 1,
+     "translateY": {
+      "value": 0,
+      "unit": "rem"
+     }
+    }
+   ],
+   "reduced": "none"
+  },
+  "motion.animation.a5": {
+   "duration": 200,
+   "delay": 0,
+   "timingFunction": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "iterations": "infinite",
+   "cost": "light",
+   "keyframes": [
+    {
+     "offset": 0,
+     "scale": 1
+    },
+    {
+     "offset": 0.5,
+     "scale": 1.1
+    },
+    {
+     "offset": 1,
+     "scale": 1
+    }
+   ],
+   "reduced": "none"
+  },
+  "motion.animation.a6": {
+   "duration": 200,
+   "delay": 0,
+   "timingFunction": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "iterations": "infinite",
+   "cost": "light",
+   "keyframes": [
+    {
+     "offset": 0,
+     "scale": 1
+    },
+    {
+     "offset": 0.5,
+     "scale": 1.11
+    },
+    {
+     "offset": 1,
+     "scale": 1
+    }
+   ],
+   "reduced": "none"
+  },
+  "motion.animation.a7": {
+   "duration": 4000,
+   "delay": 0,
+   "timingFunction": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "iterations": "infinite",
+   "cost": "light",
+   "keyframes": [
+    {
+     "offset": 0,
+     "scale": 1
+    },
+    {
+     "offset": 0.5,
+     "scale": 0.2
+    },
+    {
+     "offset": 1,
+     "scale": 1
+    }
+   ],
+   "reduced": "none"
+  },
+  "motion.animation.a8": {
+   "duration": 200,
+   "delay": 0,
+   "timingFunction": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "iterations": "infinite",
+   "cost": "light",
+   "keyframes": [
+    {
+     "offset": 0,
+     "rotate": 0
+    },
+    {
+     "offset": 1,
+     "rotate": 360
+    }
+   ],
+   "reduced": "none"
+  },
+  "motion.animation.a9": {
+   "duration": 200,
+   "delay": 0,
+   "timingFunction": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "iterations": 5,
+   "cost": "light",
+   "keyframes": [
+    {
+     "offset": 0,
+     "translateX": {
+      "value": 0,
+      "unit": "px"
+     }
+    },
+    {
+     "offset": 0.5,
+     "translateX": {
+      "value": 900,
+      "unit": "px"
+     }
+    },
+    {
+     "offset": 1,
+     "translateX": {
+      "value": 0,
+      "unit": "px"
+     }
+    }
+   ],
+   "reduced": "none"
+  },
+  "motion.animation.a10": {
+   "duration": 200,
+   "delay": 1,
+   "timingFunction": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "iterations": 5,
+   "cost": "light",
+   "keyframes": [
+    {
+     "offset": 0,
+     "translateX": {
+      "value": 0,
+      "unit": "px"
+     }
+    },
+    {
+     "offset": 0.5,
+     "translateX": {
+      "value": 900,
+      "unit": "px"
+     }
+    },
+    {
+     "offset": 1,
+     "translateX": {
+      "value": 0,
+      "unit": "px"
+     }
+    }
+   ],
+   "reduced": "none"
+  },
+  "motion.animation.a11": {
+   "duration": 200,
+   "delay": 0,
+   "timingFunction": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "iterations": 1,
+   "cost": "light",
+   "fill": "both",
+   "keyframes": [
+    {
+     "offset": 0,
+     "translateX": {
+      "value": 900,
+      "unit": "px"
+     }
+    },
+    {
+     "offset": 1,
+     "translateX": {
+      "value": 0,
+      "unit": "px"
+     }
+    }
+   ],
+   "reduced": "none"
+  },
+  "motion.animation.a12": {
+   "duration": 200,
+   "delay": 0,
+   "timingFunction": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "iterations": 1,
+   "cost": "light",
+   "fill": "forwards",
+   "keyframes": [
+    {
+     "offset": 0,
+     "translateX": {
+      "value": 0,
+      "unit": "px"
+     }
+    },
+    {
+     "offset": 1,
+     "translateX": {
+      "value": 900,
+      "unit": "px"
+     }
+    }
+   ],
+   "reduced": "none"
+  },
+  "motion.animation.a13": {
+   "duration": 200,
+   "delay": 0,
+   "timingFunction": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "iterations": 1,
+   "cost": "light",
+   "fill": "none",
+   "keyframes": [
+    {
+     "offset": 0,
+     "translateX": {
+      "value": 0,
+      "unit": "px"
+     }
+    },
+    {
+     "offset": 1,
+     "translateX": {
+      "value": 900,
+      "unit": "px"
+     }
+    }
+   ],
+   "reduced": "none"
+  },
+  "motion.animation.a14": {
+   "duration": 200,
+   "delay": 0,
+   "timingFunction": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "iterations": 1,
+   "cost": "light",
+   "fill": "backwards",
+   "keyframes": [
+    {
+     "offset": 0,
+     "translateX": {
+      "value": 0,
+      "unit": "px"
+     }
+    },
+    {
+     "offset": 1,
+     "translateX": {
+      "value": 900,
+      "unit": "px"
+     }
+    }
+   ],
+   "reduced": "none"
+  },
+  "motion.animation.a15": {
+   "duration": 200,
+   "delay": 0,
+   "timingFunction": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "iterations": 1,
+   "cost": "light",
+   "fill": "forwards",
+   "keyframes": [
+    {
+     "offset": 0,
+     "translateX": {
+      "value": 0,
+      "unit": "px"
+     }
+    },
+    {
+     "offset": 1,
+     "translateX": {
+      "value": 900,
+      "unit": "px"
+     }
+    }
+   ],
+   "direction": "reverse",
+   "reduced": "none"
+  },
+  "motion.animation.a16": {
+   "duration": 200,
+   "delay": 0,
+   "timingFunction": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "iterations": 2,
+   "cost": "light",
+   "fill": "both",
+   "keyframes": [
+    {
+     "offset": 0,
+     "translateX": {
+      "value": 0,
+      "unit": "px"
+     }
+    },
+    {
+     "offset": 1,
+     "translateX": {
+      "value": 900,
+      "unit": "px"
+     }
+    }
+   ],
+   "direction": "alternate",
+   "reduced": "none"
+  },
+  "motion.animation.a17": {
+   "duration": 200,
+   "delay": 0,
+   "timingFunction": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "iterations": 3,
+   "cost": "light",
+   "fill": "both",
+   "keyframes": [
+    {
+     "offset": 0,
+     "translateX": {
+      "value": 0,
+      "unit": "px"
+     }
+    },
+    {
+     "offset": 1,
+     "translateX": {
+      "value": 900,
+      "unit": "px"
+     }
+    }
+   ],
+   "direction": "alternate",
+   "reduced": "none"
+  },
+  "motion.animation.a18": {
+   "duration": 200,
+   "delay": 0,
+   "timingFunction": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "iterations": 1,
+   "cost": "light",
+   "fill": "forwards",
+   "keyframes": [
+    {
+     "offset": 0,
+     "scale": 1
+    },
+    {
+     "offset": 1,
+     "scale": 1.5
+    }
+   ],
+   "reduced": "none"
+  },
+  "motion.animation.a19": {
+   "duration": 200,
+   "delay": 0,
+   "timingFunction": [
+    0.3,
+    2,
+    0.7,
+    1
+   ],
+   "iterations": "infinite",
+   "cost": "light",
+   "keyframes": [
+    {
+     "offset": 0,
+     "translateX": {
+      "value": 0,
+      "unit": "px"
+     }
+    },
+    {
+     "offset": 1,
+     "translateX": {
+      "value": 20,
+      "unit": "px"
+     }
+    }
+   ],
+   "reduced": "none"
+  },
+  "motion.animation.a20": {
+   "duration": 200,
+   "delay": 0,
+   "timingFunction": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "iterations": "infinite",
+   "cost": "light",
+   "keyframes": [
+    {
+     "offset": 0,
+     "translateX": {
+      "value": 0,
+      "unit": "px"
+     },
+     "easing": [
+      0.3,
+      2,
+      0.7,
+      1
+     ]
+    },
+    {
+     "offset": 1,
+     "translateX": {
+      "value": 16,
+      "unit": "px"
+     }
+    }
+   ],
+   "reduced": "none"
+  },
+  "motion.animation.a21": {
+   "duration": 200,
+   "delay": 0,
+   "timingFunction": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "iterations": "infinite",
+   "cost": "light",
+   "keyframes": [
+    {
+     "offset": 0.5,
+     "translateX": {
+      "value": 30,
+      "unit": "px"
+     }
+    },
+    {
+     "offset": 0.9,
+     "translateY": {
+      "value": 30,
+      "unit": "px"
+     }
+    }
+   ],
+   "reduced": "none"
+  },
+  "motion.animation.a22": {
+   "duration": 200,
+   "delay": 0,
+   "timingFunction": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "iterations": "infinite",
+   "cost": "light",
+   "keyframes": [
+    {
+     "offset": 0,
+     "translateX": {
+      "value": 0,
+      "unit": "px"
+     }
+    },
+    {
+     "offset": 0.5,
+     "translateX": {
+      "value": 900,
+      "unit": "px"
+     }
+    },
+    {
+     "offset": 1,
+     "translateX": {
+      "value": 0,
+      "unit": "px"
+     }
+    }
+   ],
+   "reduced": "none"
+  },
+  "motion.animation.a23": {
+   "duration": 200,
+   "delay": 0,
+   "timingFunction": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "iterations": "infinite",
+   "cost": "light",
+   "keyframes": [
+    {
+     "offset": 0,
+     "translateX": {
+      "value": 0,
+      "unit": "px"
+     }
+    },
+    {
+     "offset": 0.5,
+     "translateX": {
+      "value": 900,
+      "unit": "px"
+     }
+    },
+    {
+     "offset": 1,
+     "translateX": {
+      "value": 0,
+      "unit": "px"
+     }
+    }
+   ],
+   "reduced": "motion.animation.a24"
+  },
+  "motion.animation.a24": {
+   "duration": 300,
+   "delay": 0,
+   "timingFunction": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "iterations": 1,
+   "cost": "light",
+   "keyframes": [
+    {
+     "offset": 0,
+     "opacity": 0
+    },
+    {
+     "offset": 1,
+     "opacity": 1
+    }
+   ],
+   "reduced": "none"
+  },
+  "motion.animation.a25": {
+   "duration": 200,
+   "delay": 0,
+   "timingFunction": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "iterations": "infinite",
+   "cost": "light",
+   "keyframes": [
+    {
+     "offset": 0,
+     "translateX": {
+      "value": 0,
+      "unit": "px"
+     }
+    },
+    {
+     "offset": 0.5,
+     "translateX": {
+      "value": 900,
+      "unit": "px"
+     }
+    },
+    {
+     "offset": 1,
+     "translateX": {
+      "value": 0,
+      "unit": "px"
+     }
+    }
+   ],
+   "trigger": "screen.enter",
+   "reduced": "none"
+  },
+  "motion.animation.a26": {
+   "duration": 300,
+   "delay": 0,
+   "timingFunction": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "iterations": 1,
+   "cost": "light",
+   "keyframes": [
+    {
+     "offset": 0,
+     "opacity": 0
+    },
+    {
+     "offset": 1,
+     "opacity": 1
+    }
+   ],
+   "trigger": "screen.enter",
+   "reduced": "none"
+  },
+  "motion.animation.a27": {
+   "duration": 9900,
+   "delay": 0,
+   "timingFunction": [
+    0.3,
+    6,
+    0.7,
+    6
+   ],
+   "iterations": 1,
+   "cost": "light",
+   "keyframes": [
+    {
+     "offset": 0,
+     "scale": 1
+    },
+    {
+     "offset": 1,
+     "scale": 0
+    }
+   ],
+   "reduced": "none"
+  },
+  "motion.animation.a28": {
+   "duration": 9900,
+   "delay": 0,
+   "timingFunction": [
+    0.3,
+    2,
+    0.7,
+    2
+   ],
+   "iterations": 1,
+   "cost": "light",
+   "keyframes": [
+    {
+     "offset": 0,
+     "scale": 1
+    },
+    {
+     "offset": 1,
+     "scale": 0
+    }
+   ],
+   "reduced": "none"
+  },
+  "motion.animation.a29": {
+   "duration": 9900,
+   "delay": 0,
+   "timingFunction": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "iterations": 1,
+   "cost": "light",
+   "keyframes": [
+    {
+     "offset": 0,
+     "translateX": {
+      "value": 0,
+      "unit": "px"
+     }
+    },
+    {
+     "offset": 0.5,
+     "translateX": {
+      "value": 32,
+      "unit": "px"
+     }
+    },
+    {
+     "offset": 1,
+     "translateX": {
+      "value": 0,
+      "unit": "px"
+     }
+    }
+   ],
+   "reduced": "none"
+  },
+  "motion.animation.a30": {
+   "duration": 9900,
+   "delay": 0,
+   "timingFunction": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "iterations": 1,
+   "cost": "light",
+   "keyframes": [
+    {
+     "offset": 0,
+     "translateX": {
+      "value": 0,
+      "unit": "px"
+     }
+    },
+    {
+     "offset": 0.5,
+     "translateX": {
+      "value": 900,
+      "unit": "px"
+     }
+    },
+    {
+     "offset": 1,
+     "translateX": {
+      "value": 0,
+      "unit": "px"
+     }
+    }
+   ],
+   "reduced": "none"
+  }
+ }
+}

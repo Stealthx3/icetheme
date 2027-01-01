@@ -3,10 +3,13 @@
 // nothing (R9). It never asks anyone anything. What needs a person's yes is named in `waiting`, the app asks, and what the
 // app passes on with `answer()` holds for that one pack. Every answer, context and trust level is looked at in the moment
 // the page changes, never before, so nothing that came while a pack was loading is missed.
+import { countAnimations, couldPlay, mayPlay, mayStart, perSecond, sortAnimations, together, type SortedAnimations, type Start } from '../../../src/animations.ts';
 import { policy, type Trust } from '../../../src/data.ts';
-import { assetsOf, mediaOf } from '../../../src/compiled.ts';
+import { assetsOf, mediaOf, standInFor } from '../../../src/compiled.ts';
 import { selectableContexts, type ReceiverLike } from '../../../src/contexts.ts';
 import { consentNeeds, sortFiles, usedFiles, type ConsentNeed, type SortedFiles } from '../../../src/sanitize.ts';
+import { flashesOf } from '../../../src/flashes.ts';
+import { framesOf, heldFlashes, timingOf, type Asked, type Moving } from './animations.ts';
 import { withAddresses } from './extension.ts';
 import { checkPack, MissingFile, Refused, type Checked, type PackSource, type Refusal } from './pack.ts';
 import type { Font, Page, Sheet } from './page.ts';
@@ -20,6 +23,15 @@ import { contextsNow, sizeProblem, unknownFonts, valueSheet } from './values.ts'
 export interface Answer { pack: string; 'style-sheet'?: boolean; motion?: boolean; animations?: boolean }
 export interface Declined { path: string; rule: string; message: string }
 export type Undecodable = Omit<Declined, 'rule'>;
+/** What `play()` started. */
+export interface Played { ids: string[]; cancel(): void; /** `stopped`: by `cancel()`, or because it may no longer play. */ ended: Promise<'finished' | 'stopped'> }
+/** What was counted of the pack's own animations (R7). A count is no promise: it can't see everything, and no app may call a theme safe for it. */
+export interface PackAnimations {
+  /** How often each flashes in its worst second; 12 stands for 12 or more. Nothing is counted in a pack with more than 64. `never`: why nobody can allow it. */
+  counted: { id: string; flashes?: number; never?: string }[];
+  /** The same for what each of the app's hooks starts together now, where the pack has something for it. With `never` nothing plays from that hook. */
+  hooks: { hook: string; flashes: number; never?: string }[];
+}
 export interface PackName { id: string; name: string; version: string; hash: string }
 
 export type LoadResult =
@@ -43,6 +55,10 @@ export interface State {
   declined: Declined[];
   /** Files that can't be decoded, or are larger than this receiver decodes (R2). The pack applies without them too. */
   undecodable: Undecodable[];
+  /** The pack's own animations, where the app plays any. */
+  animations: PackAnimations;
+  /** The note stands that the sheets and animations of this pack are off for this person (R8). `sheetsAgain()` lifts it. */
+  off: boolean;
   contexts: Record<string, string>;
   reducedMotion: boolean;
   /** The app's font targets whose own list neither the profile (`ownFonts`) nor the page's root element gives (R5). With a pack in use, a letter that no font of the pack has may lose its font there. */
@@ -120,7 +136,20 @@ interface Pack extends Checked {
   used: string[];
   /** Its style sheets have been drawn for this person. */
   drawn?: boolean;
+  /** How often each of its animations flashes (R7). */
+  flashes: Map<string, number>;
+  /** Which of them wait or never play, by the level of trust. */
+  moves: Map<Trust, SortedAnimations>;
+  /** What each hook starts together, for one setting of motion, whatever anyone answered. */
+  together: Map<string, { plays: string[]; flashes: number }>;
+  /** How often a start of these counts for the limit on starting again. */
+  starts: Map<string, number>;
 }
+/** What the app started and is still there: it runs, or its last picture is held. */
+interface Run { element: object; asked: Asked; key: string; load: number; /** All that the pack has for it, also what CSS can't say. */ all: string; ids: string[]; held: boolean; /** It goes on for longer, or stays longer, than it may on a marked element. */ long: boolean; played: Played; gone(): boolean; stop(): void }
+
+/** What was started on each element lately, for the limit on starting again (R7). It outlives the pack, and is one for all receivers of the page. */
+const STARTS = new WeakMap<object, Start[]>();
 
 export class WebReceiver {
   readonly #page: Page;
@@ -145,6 +174,9 @@ export class WebReceiver {
   #crowded = 0;
   /** Ends the wait after a look that couldn't check every marked element. */
   #retry: (() => void) | null = null;
+  readonly #runs = new Set<Run>();
+  /** Ends the watch for marked elements that come to stand in or around an animated one. */
+  #marks: (() => void) | null = null;
   #said: Record<string, string> = {};
   #reduced = false;
   #attributes = new Set<string>();
@@ -193,13 +225,13 @@ export class WebReceiver {
       }
       if (!this.#current && !this.#left) for (const t of targetsOf(this.#profile)) this.#own.set(t.name, this.#page.value(t.name));
       // from here on nothing waits: what is true now is true when the page changes
-      const trust = this.#trust(doc.hash), old = this.#current, oldAnswer = this.#answer;
-      const next: Pack = { ...checked, name: pack, load: n, level: { trust, sorted: this.#sort(checked, trust), built: new Map() }, undecodable, values: this.#page.sheet(valueSheet(doc, this.#profile, SELF, { registered, without: this.#without })), fonts, used: [] };
+      const trust = this.#trust(doc.hash), flashes = this.#animates(doc) ? countAnimations(doc) : new Map<string, number>(), old = this.#current, oldAnswer = this.#answer;
+      const next: Pack = { ...checked, name: pack, load: n, flashes, moves: new Map(), together: new Map(), starts: new Map(), level: { trust, sorted: this.#sort(checked, trust), built: new Map() }, undecodable, values: this.#page.sheet(valueSheet(doc, this.#profile, SELF, { registered, without: this.#without })), fonts, used: [] };
       if (this.#owed && !this.#owed.but.has(doc.hash)) this.#note(pack, 'way-out');
       this.#sure();
       this.#current = next; this.#answer = mine.answers.get(doc.hash) ?? null;
       try { this.#show(); } catch (e) { this.#current = old; this.#answer = oldAnswer; this.#dropSheets(next.level); this.#guard(); throw e; }
-      this.#load = null; this.#owed = null; fonts = [];
+      this.#load = null; this.#owed = null; fonts = []; this.#halt();
       if (old) this.#drop(old);
       const { declined, undecodable: left, waiting } = this.state();
       return { outcome: 'applied', pack: { ...pack }, declined, undecodable: left, waiting };
@@ -225,7 +257,7 @@ export class WebReceiver {
    * @param off the packs whose style sheets are off for them, by their hashes
    */
   newPerson(answer?: Answer | null, off: string[] = []): void {
-    this.#load?.answers.clear(); this.#owed = null;
+    this.#load?.answers.clear(); this.#owed = null; this.#halt(true);
     this.#crowded = 0; this.#sure(); if (this.#current) this.#current.drawn = false; this.#off.clear(); for (const hash of [off].flat()) this.#off.add(hash);
     this.#answer = null;
     if (answer) this.answer(answer);
@@ -233,14 +265,14 @@ export class WebReceiver {
   }
 
   // ---- the way out (R8) ----
-  /** The way out: takes every style sheet off the page at once, before the next draw, and keeps them off for the pack in use and the one on its way. When that one never arrives, or none is there yet, for the next that does. Never throws. */
+  /** The way out: takes every style sheet off the page and stops every animation of the pack at once, before the next draw, and keeps them off for the pack in use and the one on its way. When that one never arrives, or none is there yet, for the next that does. Never throws. */
   sheetsOff(): void {
     if (this.#load || !this.#current) this.#owed = { but: new Set() };
     if (!this.#current) return;
     this.#note(this.#current.name, 'way-out');
     this.#quietly(() => this.#again()); // when the page fails, they are emptied all the same
   }
-  /** The person asked for a pack's style sheets again. Nothing else brings them back, and no other reason is good enough for this call (R8). Without a hash it is for the pack in use and the one on its way. */
+  /** The person asked for a pack's style sheets and animations again. Nothing else brings them back, and no other reason is good enough for this call (R8). Without a hash it is for the pack in use and the one on its way. */
   sheetsAgain(pack?: string): void {
     if (pack === undefined) this.#owed = null; else this.#owed?.but.add(pack);
     const hash = pack ?? this.#current?.name.hash;
@@ -265,12 +297,80 @@ export class WebReceiver {
   /** The app's own switch for reduced motion. The system's setting counts beside it: either one is enough. */
   setReducedMotion(on: boolean): void { this.#reduced = on === true; this.#again(); }
 
+  // ---- the pack's animations (R4 to R8) ----
+  /**
+   * Plays what the pack has for one of the app's hooks, or one of its animations or effects by id, on this element.
+   * Nothing plays unless the app calls this. `null` when nothing starts: the pack has nothing for it, the person hasn't
+   * said yes to a stranger's animations, reduced motion leaves nothing, it flashes too fast, or it was started so often
+   * lately that once more could. While the same still runs on the element it goes on, and that is given back.
+   */
+  play(element: object, asked: Asked): Played | null {
+    const p = this.#current, all = p ? this.#plays(p, asked) : [];
+    if (!p || !all.length) return null;
+    for (const x of this.#runs) if (x.gone()) x.stop();
+    const key = JSON.stringify([(asked as any).hook, (asked as any).id]), here = [...this.#runs].filter((x) => x.element === element), runs = here.find((x) => !x.held && x.ids.some((id) => all.includes(id)));
+    if (runs) return runs.key === key ? runs.played : null;
+    const marked = this.#page.holds(element), list = all.flatMap((id) => { const a = p.doc.animations[id], frames = framesOf(a), timing = timingOf(a, marked); return frames && timing ? [{ id, frames, timing }] : []; }), ids = list.map((x) => x.id);
+    const now = this.#page.now(), starts = (STARTS.get(element) ?? []).filter((s) => s.end === undefined || now - s.end < 1000), name = ids.join(), flashes = p.starts.get(name) ?? flashesOf(ids.map((id) => p.doc.animations[id]), true);
+    p.starts.set(name, flashes);
+    if (!list.length || !mayStart(starts, now, flashes)) return null;
+    const moving: Moving[] = [], cancel = () => { for (const m of moving) this.#quietly(() => m.cancel()); };
+    try { for (const { frames, timing } of list) moving.push(this.#page.animate(element, frames, timing)); } catch (e) { cancel(); throw e; }
+    for (const x of here) if (x.held && x.ids.some((id) => ids.includes(id))) x.stop(); // the new one takes its place
+    const start: Start = { at: now, flashes }; let rest: Start | null = null, left = moving.length, end!: (how: 'finished' | 'stopped') => void;
+    starts.push(start); STARTS.set(element, starts);
+    const ended = new Promise<'finished' | 'stopped'>((done) => { end = done; }), held = list.filter(({ timing }) => /^(?:forwards|both)$/.test(timing.fill)).map(({ id }) => p.doc.animations[id]);
+    const run: Run = { element, asked: { ...asked }, key, load: p.load, all: all.join(), ids, held: false, long: !marked && ids.some((id) => { const a = p.doc.animations[id]; return JSON.stringify(timingOf(a, true)) !== JSON.stringify(timingOf(a, false)); }), gone: () => moving.every((m) => m.gone()), stop: () => { if (!this.#runs.delete(run)) return; (rest ?? start).end = this.#page.now(); cancel(); end('stopped'); this.#follow(); }, played: { ids: [...ids], cancel: () => run.stop(), ended } };
+    this.#runs.add(run); this.#follow();
+    for (const m of moving) m.over((finished) => {
+      if (!this.#runs.has(run)) return;
+      if (!finished) { run.stop(); return; } // the page cancelled it, or took away its last picture
+      if (run.held) return;
+      if (--left) return;
+      start.end = this.#page.now(); run.held = held.length > 0; end('finished');
+      if (!run.held) { this.#runs.delete(run); this.#follow(); return; }
+      // its last picture stays until something takes it away, which may be one more flash
+      const away = held.reduce((n, a) => n + heldFlashes(a), 0); rest = { at: start.end, flashes: away }; STARTS.get(element)!.push(rest);
+    });
+    return run.played;
+  }
+  /** Whether this app plays this pack's animations. Of a pack that needs a later version of the family none plays (R5). */
+  #animates(doc: any): boolean { return this.#uses('animations') && (doc.coverage?.families?.animations ?? 1) <= 1; }
+  #hooks(): string[] { return this.#profile.animationHooks ?? []; }
+  #moves(p: Pack, trust: Trust): SortedAnimations { if (!p.moves.has(trust)) p.moves.set(trust, sortAnimations(p.doc, trust, p.flashes)); return p.moves.get(trust)!; }
+  /** What a hook starts together, before anyone is asked. */
+  #together(p: Pack, hook: string, reduced = this.#still(), low = !reduced && this.#low()) {
+    const key = `${reduced} ${low} ${hook}`;
+    if (!p.together.has(key)) p.together.set(key, together(p.doc, this.#moves(p, 'built-in'), hook, { reduced, low }));
+    return p.together.get(key)!;
+  }
+  /** What may play now for what the app asks. */
+  #plays(p: Pack, asked: Asked): string[] {
+    if (!this.#animates(p.doc)) return [];
+    if (this.#answer) this.#settle(this.#answer); // a yes given to a pack that was trusted then is none now
+    const { hook, id } = (asked ?? {}) as { hook?: unknown; id?: unknown }, hash = p.name.hash, yes = this.#answer, moves = this.#moves(p, this.#trust(hash));
+    const may = (x: string) => mayPlay(moves, x, hash, { consent: yes && { pack: yes.pack, animations: yes.animations }, note: this.#off.has(hash) });
+    if (typeof hook === 'string') return this.#hooks().includes(hook) ? this.#together(p, hook).plays.filter(may) : [];
+    if (typeof id !== 'string') return [];
+    const own = Object.hasOwn(p.doc.animations ?? {}, id) && !Object.hasOwn(p.doc.effects ?? {}, id) ? p.doc.animations[id] : null;
+    if (own?.trigger && (!this.#hooks().includes(own.trigger) || !this.#together(p, own.trigger).plays.length)) return []; // where its hook plays nothing, the person wasn't asked about it
+    const to = standInFor(p.doc, id, 'web', () => false, { reduced: this.#still(), low: this.#low() }); // this receiver draws no effect, so each gives way to its fallback
+    return to && 'animation' in to && may(to.animation) ? [to.animation] : [];
+  }
+  /** Follows the marked elements as long as something plays that couldn't on or around one. */
+  #follow(): void {
+    if (![...this.#runs].some((x) => x.long)) { this.#marks?.(); this.#marks = null; return; }
+    this.#marks ??= this.#page.marks(() => { for (const x of [...this.#runs]) if (x.long && this.#page.holds(x.element)) x.stop(); });
+  }
+  /** Stops what may no longer play, or no longer in this way. The app may ask again. */
+  #halt(all = false): void { const p = this.#current; for (const x of [...this.#runs]) if (all || x.load !== p?.load || this.#plays(p, x.asked).join() !== x.all) x.stop(); }
+
   /** Takes the pack off the page, and gives up one that is on its way. When it throws, the page failed: the pack's sheets are empty, and another call takes the rest away. */
   remove(): void {
     this.#load?.stop.abort(); this.#load = null;
     const old = this.#current;
     if (!old && !this.#left) return;
-    this.#current = null; this.#answer = null; this.#left = true; this.#sure();
+    this.#current = null; this.#answer = null; this.#left = true; this.#sure(); this.#halt();
     try { this.#show(); } finally { if (old) { this.#drop(old); old.used = []; } this.#waits = null; this.#last = ''; this.#guard(); }
   }
 
@@ -281,12 +381,15 @@ export class WebReceiver {
   usable(): string[] { const p = this.#current; return p && this.#trust(p.name.hash) === p.level.trust ? this.#usable(p, p.level.sorted) : []; }
 
   state(): State {
-    const p = this.#current, yes = this.#answer, uses = p && this.#uses('web-css');
+    const p = this.#current, yes = this.#answer, uses = p && this.#uses('web-css'), animates = p && this.#animates(p.doc);
+    const never = new Map(animates ? this.#moves(p, p.level.trust).refused.map((r) => [r.id, r.message]) : []);
+    const hooks = animates ? this.#hooks().filter((h) => Object.values<any>(p.doc.animations ?? {}).some((a) => a.trigger === h)).map((hook) => { const { flashes } = this.#together(p, hook); return { hook, flashes, ...(flashes > policy.motion.maxFlashesPerSecond ? { never: `together they flash ${perSecond(flashes)}; nobody can allow that` } : {}) }; }) : [];
     return {
-      pack: p && { ...p.name }, trust: p && p.level.trust, waiting: p ? consentNeeds({ needs: new Map([...p.level.sorted.needs].filter(([path]) => uses || !p.level.sorted.sheets.has(path))) }).map((c) => ({ ...c, files: [...c.files], reasons: [...c.reasons] })) : [],
+      pack: p && { ...p.name }, trust: p && p.level.trust, waiting: p ? consentNeeds({ needs: new Map([...p.level.sorted.needs].filter(([path]) => uses || !p.level.sorted.sheets.has(path))) }, animates ? couldPlay(p.doc, this.#moves(p, p.level.trust), 'web', this.#hooks(), (h, now) => this.#together(p, h, !!now.reduced, !!now.low)) : []).map((c) => ({ ...c, files: [...c.files], reasons: [...c.reasons], ...(c.animations ? { animations: c.animations.map((a) => ({ ...a })) } : {}) })) : [],
       withheld: uses && p.doc.extensions?.web?.length ? this.#withheld(p) ?? this.#waits : null,
       answers: { 'style-sheet': yes?.sheet ?? false, motion: yes?.motion ?? false, animations: yes?.animations ?? false }, sheets: [...p?.used ?? []],
       declined: (p?.level.sorted.declined ?? []).map(({ path, rule, message }) => ({ path, rule, message })), undecodable: (p?.undecodable ?? []).map((u) => ({ ...u })),
+      animations: { counted: animates ? Object.keys(p.doc.animations ?? {}).map((id) => { const no = never.get(id), flashes = p.flashes.get(id); return { id, ...(flashes === undefined ? {} : { flashes }), ...(no ? { never: no } : {}) }; }) : [], hooks }, off: !!p && this.#off.has(p.name.hash),
       contexts: p ? this.#contexts(p) : {}, reducedMotion: this.#still(), unknownFonts: p ? unknownFonts(this.#profile, this.#without) : [],
     };
   }
@@ -295,6 +398,8 @@ export class WebReceiver {
   #uses(family: string) { return Object.hasOwn(this.#profile.capabilities, family); }
   /** Reduced motion counts whoever asks for it: either of the app's calls, the system, or the class or setting that stands for it in the profile. */
   #still() { const c = this.#profile.contexts?.motion; return this.#reduced || this.#said.motion === 'reduced' || this.#page.reducedMotion() || (c?.source === 'fixed' ? c.value === 'reduced' : !!c?.values?.reduced && this.#page.shows(c.values.reduced)); }
+  /** The app's low-power mode, which has to be told apart from reduced motion: only heavy animations give way. */
+  #low() { const how = this.#profile.contexts?.motion?.values?.low; return this.#said.motion === 'low' || (!!how && this.#page.shows(how)); }
   readonly #without = (target: string) => this.#own.get(target) ?? '';
   /** What the app chose counts only where the sheet has a block for it, so the root element never names a context that isn't drawn. */
   #contexts(p: Pack) {
@@ -364,6 +469,7 @@ export class WebReceiver {
   #again(): void {
     const p = this.#current;
     if (!p) return;
+    this.#halt(); // before the page is asked for anything, which may fail
     try { this.#show(); } catch (e) {
       let stays = new Set<string>();
       const was = p.level;
@@ -459,6 +565,7 @@ export class WebReceiver {
   #note(pack: PackName, because: SheetsOff['because'], broken: Broken[] = []): void {
     if (this.#off.has(pack.hash)) return;
     this.#off.add(pack.hash);
+    if (pack.hash === this.#current?.name.hash) this.#halt(true); // without asking the page, which may fail
     const tell = this.#sheets?.off, note: SheetsOff = { pack: { ...pack }, because, commands: [...new Set(broken.map((b) => b.command))] };
     if (tell) queueMicrotask(() => tell(note));
   }

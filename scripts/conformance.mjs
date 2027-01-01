@@ -79,6 +79,7 @@ async function start() {
     : !Array.isArray(hello.spec) || !hello.spec.includes('0.1') || hello.spec.some((s) => !MINORS.includes(s)) ? `it declares spec ${JSON.stringify(hello.spec)}; it must be ["0.1"] or ["0.1","0.2"]`
     : hello.files !== undefined && typeof hello.files !== 'boolean' ? '`files` must be true or false'
     : hello.animations !== undefined && typeof hello.animations !== 'boolean' ? '`animations` must be true or false'
+    : hello.lowPower !== undefined && typeof hello.lowPower !== 'boolean' ? '`lowPower` must be true or false'
     : hello.files === false && hello.receiver !== 'web' ? '`files: false` is for a page that fetches over HTTP, so only web may say it' : null;
   return wrong ? { problem: `the \`hello\` can't be used: ${wrong}` } : { hello };
 }
@@ -94,7 +95,7 @@ async function ask(req) {
   }
   try { return await send(req, seconds); } catch (e) { kill(running); running = null; return { error: e.message }; }
 }
-const identity = (h) => [h.protocol, h.receiver, h.spec, h.files, h.animations];
+const identity = (h) => [h.protocol, h.receiver, h.spec, h.files, h.animations, h.lowPower];
 
 // ---------- the cases ----------
 const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'ice-'));
@@ -202,12 +203,13 @@ for (const f of files.filter((x) => x.endsWith('/expect.json'))) {
     });
   } else if (kind === 'animations') { // the same, for each animation
     let answers;
-    const putAll = inCopy(async ({ compiled }) => { const all = []; for (const one of expect.requests) all.push(await ask({ op: 'animations', compiled, ...one.ask })); return all; });
+    const unasked = (request) => (request.lowPower && hello.lowPower === false ? 'this harness says its receiver has no low-power mode' : null);
+    const putAll = inCopy(async ({ compiled }) => { const all = []; for (const one of expect.requests) all.push(unasked(one.ask) ? null : await ask({ op: 'animations', compiled, ...one.ask })); return all; });
     const isList = (x) => Array.isArray(x) && x.every((y) => typeof y === 'string'), of = (r, a) => ({ flashes: Object.hasOwn(r.flashes, a) ? r.flashes[a] : null, refused: r.refused.includes(a), waits: r.consent.includes(a), plays: Object.hasOwn(r.plays, a) ? r.plays[a] : null });
     const say = ({ flashes, refused, waits, plays }) => `${typeof flashes === 'number' ? `${flashes >= 12 ? '12 or more' : flashes} flashes` : 'not counted'}, ${refused ? 'refused, ' : ''}${waits ? 'needing animations, ' : ''}${plays === null ? 'nothing plays' : `${plays} plays`}`;
-    expect.requests.forEach(({ ask: { trust, consent, reducedMotion, note }, answer: want, why: about }, n) => {
-      const told = [trust, ...(consent?.animations === true ? ['yes to animations'] : []), ...(reducedMotion ? ['reduced motion'] : []), ...(note ? ['the note stands'] : []), ...(about ? [about] : [])].join(', ');
-      const each = (part, judge) => consider(kind, `${id}#${n + 1}/${part}`, partly(part), async () => {
+    expect.requests.forEach(({ ask: request, answer: want, why: about }, n) => {
+      const { trust, consent, reducedMotion, lowPower, note } = request, told = [trust, ...(consent?.animations === true ? ['yes to animations'] : []), ...(reducedMotion ? ['reduced motion'] : []), ...(lowPower ? ['low-power mode'] : []), ...(note ? ['the note stands'] : []), ...(about ? [about] : [])].join(', ');
+      const each = (part, judge) => consider(kind, `${id}#${n + 1}/${part}`, partly(part) ?? unasked(request), async () => {
         const all = await (answers ??= putAll());
         if (typeof all === 'string') return all;
         const r = all[n];

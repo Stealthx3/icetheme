@@ -19,6 +19,18 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
   - R8's check and way out were tried on the web only, so a patch may word them more exactly for QML and Compose, without asking for less.
 - **The trial of reserved commands ends after five minutes** and says what was still open (`scripts/time-limit.mjs`). In Firefox, one missing frame in a whole run, directly at a change to or from full screen, is printed and no longer fails, as long as the way out is back in the next one and the keyboard reaches it all the time. This is a rule of the trial only: in an app it's a fault.
 - **R8's check on reserved commands, tried in Chrome and Firefox** (`receivers/web/trial/`, part of `npm run browser-test`). [What it finds, misses and costs](spec/reserved-commands-trial.md).
+- **The web receiver plays a pack's animations,** where the app asks for it (`play()`). It starts none by itself.
+  - **For apps:** a stranger's animations need the person's `animations` answer, and a control that turns them off (`sheetsOff()`). `state().animations` says what was counted. The [README](../receivers/web/README.md) has the rest.
+  - **They stop at once** after the way out, an answer that is taken back, reduced motion, withdrawn trust, another person or another pack.
+  - **A held key makes no strobe,** tried in Chrome and Firefox. Pictures that move aren't held still yet.
+  - What the standard leaves open is in [one list](spec/open-in-0.2.md).
+- **A pack's animations can't take a reserved command away** (receiver standard R8, checker rule `motion-limits`, and built into the web receiver):
+  - **For authors:** a pack has at most 64 animations. One that moves further than 32 pixels or grows to more than 1.1 times its size is over within a second, and doesn't hold its last picture that far out. A size that an easing swings below zero counts as well. The checker refuses others. No pack in `packs/` is refused by it: the farthest movement there is 8 pixels.
+  - **For receivers:** on a marked element, in one or around one, an animation is over within a second and is never held, and it stops when a marked element comes into it. Turning and growing are about the element's centre, in the order move, turn, scale. Of a pack with more than 64 animations none plays.
+  - **For apps:** Back and the other reserved commands need a focus mark of the app's own, since a pack's endless pulse doesn't play there.
+  - **The question names what plays in low-power mode too,** such as a light animation that plays only once a heavy one beside it gives way. The suite asks this with `lowPower`, and a harness without such a mode says `lowPower: false`.
+  - **Asked for by its id,** an animation plays only where its own hook would play something. The suite's `consent` now names what a person is asked about, as the fit report does.
+  - **The policy** has `motion.maxAnimations`, `motion.maxCoveringSeconds` and `motion.staying`.
 - **The checker's rule `flash` sees far more** (`src/flashes.ts`, [how it counts](spec/reference/motion.md#flashes)). It now counts colours by their relative luminance, saturated red, brightness together with opacity, sizes, and a change made in many small steps, as WCAG 2.3.1 defines them. Before, only single steps of half or more of opacity or brightness counted. No pack in `packs/` is refused by it. What it can't see is listed there too.
 - **R8 says what its trial showed** (receiver standard):
   - **For receivers:** a look never disturbs the app's animations and never scrolls the page. A second look follows every change, and scrolling is a reason to look.
@@ -30,7 +42,7 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
 - **The web receiver's core** (`receivers/web/`), not for use in an app yet:
   - It loads a compiled pack, checks all of it, writes the app's CSS variables and the pack's style sheets, and switches whole or not at all. It needs no package and runs without HTTPS.
   - It never asks the user. What needs a yes is named, the app passes the answer on, and an answer that is taken back takes the sheet out at once.
-  - Of the conformance core, 726 checks pass and 16 are skipped: most are for other receivers, two need symbolic links, and five are about animations. The cases for app profiles are answered by the compiler's check. A check in a real browser runs in CI.
+  - Of the conformance core, 1735 checks pass and 11 are skipped: nine are for other receivers and two need symbolic links. The cases for app profiles are answered by the compiler's check. A check in a real browser runs in CI.
   - It follows the rules below: the last of two contexts counts and reduced motion wins, an app token that a mode lacks takes the default variant's value, and `ownFonts` comes before what the page says. `state().unknownFonts` names the targets whose own font list nobody knows.
   - What is missing stands in its README: the fit report, animations, effects, pictures in the app's own places, decoding pictures and licence texts.
   - **Reserved commands (R8):** while a pack's style sheet is in use, the receiver checks the app's marked buttons and shows a "Theme off" control above everything a sheet can reach. A sheet that breaks a button goes before anything is drawn, and stays off until the person asks for it again. `setFullScreen()` leaves the sheets out while something fills the screen.

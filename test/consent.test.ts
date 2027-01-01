@@ -10,7 +10,7 @@ import { directorySource } from '../src/source.ts';
 import { compile, compiledBytes } from '../src/compile.ts';
 import { fitGotWorse, fitReport, untrustedView } from '../src/fit.ts';
 import { sortCss } from '../src/check/css.ts';
-import { mayStart, playedFor, sortAnimations, startedBy, type Start } from '../src/animations.ts';
+import { couldPlay, mayStart, playedFor, sortAnimations, startedBy, type Start } from '../src/animations.ts';
 import { flashesOf } from '../src/flashes.ts';
 import { consentNeeds, declinedFiles, sortFiles, usedFiles } from '../src/sanitize.ts';
 import { packHash, sha256 } from '../src/hash.ts';
@@ -212,7 +212,7 @@ test('whatever could play is asked about: alternatives on a hook the app lacks, 
 test('what one hook starts is counted together', () => {
   const twice = { duration: 400, delay: 0, timingFunction: [0, 0, 1, 1], iterations: 2, cost: 'light', reduced: 'none', trigger: 'focus.enter', keyframes: [{ offset: 0, opacity: 0 }, { offset: 0.5, opacity: 1 }, { offset: 1, opacity: 0 }] };
   const doc = { hash: 'x', animations: { a: twice, b: twice } }, sorted = sortAnimations(doc, 'trusted');
-  assert.deepEqual([playedFor(doc, sorted, 'a'), startedBy(doc, sorted, 'focus.enter'), startedBy(doc, sorted, 'card.appear')], ['a', { flashes: 6, plays: [] }, { flashes: 0, plays: [] }], 'alone it may play');
+  assert.deepEqual([playedFor(doc, sorted, 'a'), startedBy(doc, sorted, 'focus.enter'), startedBy(doc, sorted, 'card.appear')], [null, { flashes: 6, plays: [] }, { flashes: 0, plays: [] }], 'nor does one of them by its id, as nobody was asked about it');
   const far = { hash: 'x', animations: { a: twice, b: { ...twice, delay: 1000 } } }; assert.deepEqual(startedBy(far, sortAnimations(far, 'trusted'), 'focus.enter').plays, ['a', 'b']);
 });
 
@@ -248,7 +248,7 @@ test('the checker warns of moving pictures, and refuses what flashes too often t
   const slow = (x: any) => { if (x && typeof x === 'object') { if (x.$value?.duration) x.$value.duration = { value: 450, unit: 'ms' }; Object.values(x).forEach(slow); } }; slow(tokens);
   fs.writeFileSync(file, JSON.stringify(tokens));
   const flash = compile(directorySource(dir), { state: 'published', trust: 'trusted', audio: false }).findings.filter((f) => f.rule === 'flash');
-  assert.deepEqual(flash.map((f) => [f.path, f.severity]), [['focus.enter', 'error']]); assert.match(flash[0].message, /^the 3 animations for focus\.enter flash 5 times a second, more than 3, when they play together$/);
+  assert.deepEqual(flash.map((f) => [f.path, f.severity]), [['focus.enter', 'error']]); assert.match(flash[0].message, /^the 3 animations for focus\.enter flash 5 times a second, more than 3, when they play together; in one animation, changes at the same moments count once$/);
 });
 
 test('the checker counts the alternatives of one hook together too', () => {
@@ -262,7 +262,7 @@ test('the checker counts the alternatives of one hook together too', () => {
     own(`slide-${n}`).trigger = 'focus.enter';
   }
   const said = () => { fs.writeFileSync(file, JSON.stringify(tokens)); return compile(directorySource(dir), { state: 'published', trust: 'trusted', audio: false }).findings.filter((f) => f.rule === 'flash').map((f) => [f.path, f.message]); };
-  assert.deepEqual(said(), [['focus.enter', 'the 2 reduced alternatives for focus.enter flash 6 times a second, more than 3, when they play together']]);
+  assert.deepEqual(said(), [['focus.enter', 'the 2 reduced alternatives for focus.enter flash 6 times a second, more than 3, when they play together; in one animation, changes at the same moments count once']]);
   own('slide-b').reduced = own('slide-a').reduced; assert.deepEqual(said(), [], 'one alternative for both plays once');
 });
 
@@ -271,4 +271,48 @@ test('without the family `animations` nothing of a pack plays, and the report sa
   const r = fitReport(doc, web, { trust: 'untrusted' }) as any, own = r.items.filter((i: any) => i.kind === 'animation');
   assert.equal(own.length, 3); for (const i of own) assert.match(i.why, /None plays, and no `reduced` alternative either$/);
   assert.equal(r.consent.some((c: any) => c.for === 'animations'), false);
+});
+
+test('what a hook starts is counted once, however many animations name it', () => {
+  const one = { trigger: 'card.appear', duration: 200, delay: 0, timingFunction: [0, 0, 1, 1], iterations: 1, cost: 'light', reduced: 'none', keyframes: [{ offset: 0, opacity: 0 }, { offset: 1, opacity: 1 }] };
+  const doc = { animations: Object.fromEntries(Array.from({ length: 64 }, (_, i) => [`motion.animation.a${i}`, one])) }, sorted = sortAnimations(doc as any, 'untrusted');
+  const asked: string[] = []; assert.equal(couldPlay(doc, sorted, 'web', undefined, (hook, now) => { asked.push([hook, ...Object.keys(now)].join()); return { flashes: 3, plays: ['motion.animation.a7'] }; }).length, 1); assert.deepEqual(asked, ['card.appear', 'card.appear,low', 'card.appear,reduced'], 'once for each setting of motion');
+});
+
+test('a pack with more than 64 animations plays none of them, and none is counted: that could take minutes', () => {
+  const worst = { trigger: 'card.appear', duration: 1, delay: 0, timingFunction: [0.3, 4, 0.7, -3], iterations: 'infinite', cost: 'heavy', reduced: 'none', keyframes: Array.from({ length: 32 }, (_, i) => ({ offset: i / 31, opacity: i % 2, brightness: i % 3, scale: 1, color: { colorSpace: 'oklch', components: [i % 2, 0.2, i] }, backgroundColor: { colorSpace: 'oklch', components: [(i % 3) / 2, 0.1, 9 * i] } })) };
+  const of = (n: number) => ({ animations: Object.fromEntries(Array.from({ length: n }, (_, i) => [`motion.animation.a${i}`, worst])) }), from = performance.now(), many = sortAnimations(of(1024), 'untrusted');
+  assert.ok(performance.now() - from < 200, 'nothing was counted'); assert.deepEqual([many.flashes.size, many.waiting, many.refused.length, many.refused[0]], [0, [], 1024, { id: 'motion.animation.a0', rule: 'motion-limits', message: 'the pack has 1024 animations, more than 64, so none of them plays' }]);
+  assert.deepEqual(startedBy(of(65), sortAnimations(of(65), 'trusted'), 'card.appear'), { flashes: 0, plays: [] }); assert.equal(playedFor(of(65), sortAnimations(of(65), 'trusted'), 'motion.animation.a0'), null);
+  assert.equal(sortAnimations(of(64), 'trusted').refused[0].rule, 'flash', '64 are counted');
+  const b = compile(directorySource(path.join(samples, 'full')), { state: 'draft', trust: 'untrusted', audio: false }), doc = structuredClone(b.compiled!), calm = doc.animations['motion.animation.fade-in'];
+  for (let i = 0; i < 62; i++) doc.animations[`motion.animation.more-${i}`] = calm;
+  doc.hash = packHash(doc);
+  const report = fitReport(doc, receiver('web'), { state: 'draft', trust: 'trusted' }), own = report.items.filter((i: any) => i.kind === 'animation');
+  assert.equal(own.length, 65); assert.ok(own.every((i: any) => i.status === 'declined' && i.rule === 'motion-limits' && /^the pack has 65 animations, more than 64/.test(i.why))); assert.equal(report.consent?.some((c: any) => c.animations), undefined);
+});
+
+test('the checker refuses what stays far from its place, and more than 64 animations', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ice-limits-')); fs.cpSync(path.join(samples, 'hostile/motion-limits'), dir, { recursive: true });
+  const file = path.join(dir, 'tokens/base.tokens.json'), tokens = JSON.parse(fs.readFileSync(file, 'utf8')), all = tokens.motion.animation, [first] = Object.keys(all), one = all[first];
+  const said = (set: (a: any) => void) => { const t = structuredClone(tokens); set(t.motion.animation); fs.writeFileSync(file, JSON.stringify(t)); return compile(directorySource(dir), { state: 'draft', trust: 'untrusted', audio: false }).findings.filter((f) => f.rule === 'motion-limits').map((f) => [f.severity, f.message]); };
+  const ext = (a: any) => a[first].$extensions['org.icesuite.animation'];
+  assert.deepEqual(said(() => {}), [['error', 'its last picture stays, and moves 600 px from its place, more than 32']]);
+  assert.deepEqual(said((a) => { ext(a).fill = 'none'; }), []); assert.deepEqual(said((a) => { ext(a).iterations = 'infinite'; ext(a).fill = 'none'; }), [['error', "it isn't over within 1 second and moves 600 px from its place, more than 32"]]);
+  assert.deepEqual(said((a) => { ext(a).keyframes = [{ offset: 0 }, { offset: 1, scale: 1.5 }]; }), [['error', 'its last picture stays, and grows to 1.5 times its size, more than 1.1']]);
+  // an easing swings the size below zero: mirrored, and larger than it may get
+  const swings = (y: number) => said((a) => { a[first].$value.duration.value = 2000; a[first].$value.timingFunction = [0.3, y, 0.7, y]; Object.assign(ext(a), { fill: 'none', keyframes: [{ offset: 0, scale: 1 }, { offset: 1, scale: 0 }] }); });
+  assert.deepEqual(swings(6), [['error', "it isn't over within 1 second and grows to 5 times its size, more than 1.1"]]); assert.deepEqual(swings(2), [], 'mirrored, and no larger');
+  const takes = (duration: number, delay = 0) => said((a) => { ext(a).fill = 'none'; Object.assign(a[first].$value, { duration: { value: duration, unit: 'ms' }, delay: { value: delay, unit: 'ms' } }); }).length;
+  assert.deepEqual([takes(1000), takes(1001), takes(900, 100), takes(900, 101)], [0, 1, 0, 1], 'its delay counts');
+  const many = (n: number) => said((a) => { ext(a).fill = 'none'; for (let i = 1; i < n; i++) a[`more-${i}`] = { ...structuredClone(one), $extensions: a[first].$extensions }; });
+  assert.deepEqual(many(64), []); assert.deepEqual(many(65), [['error', 'the pack has 65 animations, more than 64, so none of them plays']]);
+});
+
+test('a person is asked about what plays only in low-power mode or under reduced motion, and about nothing that never plays', () => {
+  const pulse = (o = {}) => ({ duration: 400, delay: 0, timingFunction: [0, 0, 1, 1], iterations: 2, cost: 'light', reduced: 'none', keyframes: [0, 1, 0].map((opacity, i) => ({ offset: i / 2, opacity })), ...o });
+  const card = { trigger: 'card.appear' }, asks = (animations: object) => { const doc = { animations }, could = couldPlay(doc, sortAnimations(doc, 'untrusted'), 'web', ['card.appear', 'focus.enter']); return could.map((a) => a.id); };
+  assert.deepEqual(asks({ heavy: pulse({ ...card, cost: 'heavy' }), light: pulse(card) }), ['light']); assert.deepEqual(asks({ one: pulse(card), two: pulse(card) }), []);
+  assert.deepEqual(asks({ one: pulse({ ...card, iterations: 1, reduced: 'three' }), two: pulse({ ...card, iterations: 1, reduced: 'four' }), three: pulse({ trigger: 'focus.enter' }), four: pulse({ trigger: 'focus.enter', duration: 390 }) }), [], 'neither together nor as alternatives');
+  assert.deepEqual(asks({ one: pulse({ ...card, reduced: 'three' }), two: pulse({ ...card, reduced: 'three' }), three: pulse({ trigger: 'app.own.hook' }) }), ['three'], 'the alternative alone');
 });
