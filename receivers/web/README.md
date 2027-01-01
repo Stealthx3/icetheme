@@ -130,7 +130,7 @@ The conformance suite is made with the compiler, so where the receiver runs the 
 - the theme colour of the browser's bar, sounds, options and layout;
 - a choice of the place at which the control starts;
 - refusing a pack whose values alone break a marked button (R8 allows it);
-- the last good pack across restarts (R9);
+- the last good pack across restarts (R9), and a first draw that doesn't wait for the check ([what it costs today](../../docs/spec/page-start.md));
 - the user's own choices over the pack (R4, layer 5).
 
 ## Checks
@@ -138,7 +138,7 @@ The conformance suite is made with the compiler, so where the receiver runs the 
 | Command | What |
 | --- | --- |
 | `npm test` | The tests above, without a browser |
-| `npm run conformance -- --harness "node receivers/web/harness.mjs" --receiver web` | The conformance core: 1749 checks pass and 11 are skipped, nine because they are for other receivers and two because they need symbolic links, which a page can't see. The `profile` cases are answered by the compiler's check, which an app runs when it is built, so they say nothing about the receiver |
+| `npm run conformance -- --harness "node receivers/web/harness.mjs" --receiver web` | The conformance core: 1751 checks pass and 11 are skipped, nine because they are for other receivers and two because they need symbolic links, which a page can't see. The `profile` cases are answered by the compiler's check, which an app runs when it is built, so they say nothing about the receiver |
 | `npm run browser-test` | `browser-check.mjs`: the same receiver in a real browser, under a strict page policy; `motion-check.mjs`: in Chrome and Firefox, that an animation is drawn as it was counted, stops at once, and makes no strobe under a held key; `picture-check.mjs`: in both, by what is on the screen, that a picture which may not move stands still, and what a page policy without `blob:` does; and `trial/`: its look at marked buttons and its control, against sheets that hide them, with [what that finds and misses](../../docs/spec/reserved-commands-trial.md). Runs in CI |
 
 ---

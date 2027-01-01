@@ -31,6 +31,7 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
   - **The question names what plays in low-power mode too,** such as a light animation that plays only once a heavy one beside it gives way. The suite asks this with `lowPower`, and a harness without such a mode says `lowPower: false`.
   - **Asked for by its id,** an animation plays only where its own hook would play something. The suite's `consent` now names what a person is asked about, as the fit report does.
   - **The policy** has `motion.maxAnimations`, `motion.maxCoveringSeconds` and `motion.staying`.
+- **What a stored pack costs at the start of a page** is [measured](spec/page-start.md) in Chrome and Firefox. The web receiver's schema check takes a third of the time it took, with the same verdicts. For apps: bundle the receiver into one file.
 - **The web receiver shows a pack's pictures in the app's own elements,** and holds still what may not move (`show()`, receiver standard R6 to R8):
   - **For apps:** give it an `<img>` and a slot. The page's policy needs `blob:` in `img-src`; without it the app's own picture stays. A stranger's pictures move only after the yes to `animations`. The [README](../receivers/web/README.md) has the rest.
   - **For receivers:** a picture that may not move is the slot's own still one, else the same drawing without its animations, checked again after they were cut out (`src/still.ts`), else the slot falls back. It always stands still on or in a marked element, and in low-power mode. The suite's `sanitize` asks with `lowPower` too.
