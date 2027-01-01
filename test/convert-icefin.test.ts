@@ -2,6 +2,7 @@
 // The IceFin converter, its packs, and the patches that name the themes' hard-coded colours (theme thread).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from '../src/spec.ts';
@@ -223,6 +224,13 @@ test('a patch that no longer applies says so', () => {
   assert.equal(patchProblem(p, () => Buffer.from('.a { color: #fff; }\n')), null);
   assert.match(patchProblem(p, () => Buffer.from('.a { color: #eee; }\n'))!, /patch (failed|does not apply)/);
   assert.match(patchProblem(p, () => { throw new Error('gone'); })!, /does not exist/);
+});
+
+test('the patch check judges only a commit it can read', () => {
+  const run = (ref: string) => spawnSync(process.execPath, [path.join(ROOT, 'dist/src/convert/cli.js'), 'icefin-patch-check', '--repo', ROOT, '--ref', ref, '--patch', path.join(ROOT, 'patches/icefin-player/almanac-named-colours.patch')], { encoding: 'utf8' });
+  for (const [ref, says] of [['origin/main', /must be a commit hash, not origin\/main: the patch was not checked/], ['0'.repeat(40), /has no commit 0+: the patch was not checked/]] as const) {
+    const r = run(ref); assert.deepEqual([r.status, r.stdout], [2, '']); assert.match(r.stderr, says);
+  }
 });
 
 const repo = path.resolve(ROOT, '../icefin-player');
