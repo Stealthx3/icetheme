@@ -23,7 +23,7 @@ It can't test the app's own part in R7:
 - how its style sheets write animations beside extension CSS;
 - what it says when it asks, whether it stores answers for each person, and whether it passes the right ones on when people change or an administrator switches them off.
 
-**By review only:** that a receiver never asks the user itself, and never takes an answer from a pack, a profile or a stored report.
+**By review only:** that a receiver forgets every answer when another person takes over, that it never asks the user itself, and never takes an answer from a pack, a profile or a stored report.
 
 It has no cases yet for:
 

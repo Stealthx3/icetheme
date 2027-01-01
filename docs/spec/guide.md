@@ -150,16 +150,18 @@ Reference: [scripted actions](reference/scripted-actions.md).
 Until an administrator trusts your pack, each person is asked before your sheet is used, so make sure the pack works without it. A sheet with animations needs a second yes, at every trust level, because nobody can check how fast it flashes:
 
 - **Put animations into a sheet of their own,** listed last in `extensions.web`. Otherwise all your other rules wait with them.
-- **Name your `@keyframes` `pack-<id>__<name>`,** with your pack's id. A plain `spin` would replace the app's own.
+- **Name your `@keyframes` `pack-<id>__<name>`,** with your pack's id and every dot in it as `_`. A plain `spin` would replace the app's own.
 - **Anything that plainly flashes more than three times a second is refused.** The checker tells you the number it counted.
-- **For reduced motion** write `animation: none`, not a very short duration. Transitions need nothing.
+- **For reduced motion** write `animation: none`, not a very short duration.
+- **Keep transitions to a second or less,** and write the time out or take it from `var()`. A longer one needs the second yes too, since it could flash on its way, and so does a time worked out with `calc()`. That also holds for times in your own variables (`--my-time`), and for maths with a variable there: write `calc(var(--gap) * 2)` where you use it, not into another variable.
+- **Converted from IceRom (`extraCss`)?** IceRom puts that file inside a rule of its own, where `@keyframes` do nothing. In a pack it stands alone, so `@keyframes` that never worked start to work, and the sheet then needs the second yes. Take out what you don't want, and check that your rules still win, since the selectors are weaker now.
 
 **For receiver authors.** Sanitize extension CSS again at load time with the policy for the pack's trust level, load it after your own styles, then re-assert the reserved commands. Name the sheets that wait for a yes in your fit report, take the answers from the app, and never ask or store one yourself (R7).
 
 **For app authors.** The receiver tells you what waits, and you ask. What you have to say, and what you have to do with the answers, is in the receiver standard (R7). In short:
 
 - **Ask about `style-sheet` and `motion` separately,** when someone picks the theme and never in the middle of something else. Start from no, and don't ask again after a no.
-- **Answers belong to a person** and to one version of a theme. Pass them on before the first draw, and again when another person takes over. Drop the `style-sheet` answers when trust is withdrawn.
+- **Answers belong to a person** and to one version of a theme. Pass them on before the first draw, and again when another person takes over. Drop the `style-sheet` answers when trust is withdrawn. The receiver forgets its own copy then, and all of them when another person takes over.
 - **Never offer "try it for ten seconds".** A seizure can come faster than that.
 - **The key that turns it off must work whatever the theme does,** so handle it yourself and don't rely on a button that is drawn. Choose one that works with one hand, since the other covers an eye. Show it again in the theme settings.
 - **Never call a theme safe for people with photosensitive epilepsy** because it passed the checks.

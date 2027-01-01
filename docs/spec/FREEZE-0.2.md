@@ -26,6 +26,7 @@ A style sheet (CSS) is the way for a theme to change what the normal settings ca
 - **Every other animation in a style sheet:** the app warns that it may flash and asks. Until you say yes, the theme runs without that style sheet.
 - **Each person answers for themselves,** also for a theme that an administrator trusts. You can take the answer back at any time, and it takes effect at once. But a seizure can come faster than that, so leave it off if you aren't sure.
 - **If your system is set to reduced motion,** these animations stay off, whatever you answered.
+- **A slow change counts as an animation too.** When something in the app changes, a style sheet can let it slide or fade to the new look. Over stripes, such a slide can flash. If it takes more than a second, the app asks as above. **A shorter one isn't asked about, so it can still flicker for up to a second,** also in a theme you trust, and each time something changes.
 
 A theme's normal animations aren't part of this, since we can count those. **Pictures are an exception to "ask first":** a moving picture whose speed we can't work out stays refused until 0.3, without a question, and no theme of ours has one.
 
@@ -41,7 +42,7 @@ A style sheet can't load anything from the internet or run a program. But it can
 - **In an app that several people share,** each person answers for their own view, and an administrator can switch that off. People with administrator rights are also told that a disguised button matters most for them.
 - **A theme that an administrator trusts** brings its style sheet without this question. The question about animations still comes. If the trust is taken back, the app forgets the answers about that style sheet too.
 - **A changed theme is a new theme,** so the app asks again.
-- **Our own themes:** only two have a style sheet, IceRom's High Contrast Dark and Light, each with one line that keeps text readable. They ship with IceRom, so nobody is asked about them.
+- **Our own themes:** only two have a style sheet, IceRom's High Contrast Dark and Light, each with a short one that keeps text readable. They ship with IceRom, so nobody is asked about them.
 
 ## What a mistake costs after the freeze
 
@@ -63,18 +64,19 @@ Corrections of 0.2 are possible until 0.3.0 is out. After that, 0.2 stays as it 
 - **Trust and these answers are asked again after an update of the builder.** A theme that is built again by a newer version of our program counts as another theme, even if nothing in it changed. Whoever trusted it or said yes is asked once more. This is safe, but it may annoy. We can make it ask less often later, without touching the frozen rules.
 - **The flash check doesn't see everything.** It counts how often values change, not what the picture shows. These still pass:
   - in pictures: parts that each flash slowly but take turns, a shape or texture that moves over stripes, one movement across the whole picture (it can show up to twice as many flashes as we count), a filter that turns a slow fade into many steps, and a style that switches when a moving part reaches a certain size;
-  - in style sheets without animations: something that jumps away from the mouse pointer and comes back, again and again. That's why the question about a stranger's style sheet mentions flashing. For a trusted theme nobody is told;
+  - in style sheets without animations: a slide or fade of up to a second that flickers on its way, and something that jumps away from the mouse pointer and comes back, again and again. That's why the question about a stranger's style sheet mentions flashing. For a trusted theme nobody is told;
   - strong still patterns, such as stripes, in pictures and style sheets. They can trigger seizures too, and nothing looks for them. So no app may call a theme safe for people with photosensitive epilepsy because it passed;
   - what the app itself puts side by side.
 - **A small picture can still be slow to draw** if it uses heavy filters.
 
 ## Your answer
 
-**"Yes, freeze 0.2"** is enough. Questions 2 and 3 need nothing more, unless you want to change an answer or one of these three details, which we settled for you:
+**"Yes, freeze 0.2"** is enough. Questions 2 and 3 need nothing more, unless you want to change an answer or one of these four details, which we settled for you:
 
 1. Nobody can allow an animation that is plainly too fast.
 2. In a shared app each person decides for their own view, unless an administrator switches it off.
 3. Pictures whose speed we can't work out stay refused until 0.3.
+4. The question about animations also comes for themes that you trust, and you can't answer it for others. You had spoken of untrusted animations.
 
 ## Protecting main
 

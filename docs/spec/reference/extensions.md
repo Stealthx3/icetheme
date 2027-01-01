@@ -30,11 +30,11 @@ The check sorts each sheet into **fine**, **refused** or **waiting for a yes** (
 | Answer | Needed for | Why |
 | --- | --- | --- |
 | `style-sheet` | Every sheet of an untrusted pack | It can hide, move, cover or disguise parts of the app |
-| `motion` | Every sheet with motion, at every trust level: `@keyframes`, `animation` (unless it only ends one), an animated SVG, `linear()`, `offset`, `offset-distance`, or a value of more than one full turn | Nobody sees in a sheet which element stands inside which, so nobody can count how often it flashes |
+| `motion` | Every sheet with motion, at every trust level: `@keyframes`, `animation` (unless it only ends one), an animated SVG, `linear()`, `offset`, `offset-distance`, a value of more than one full turn, or a transition of more than a second | Nobody sees in a sheet which element stands inside which, so nobody can count how often it flashes |
 
-- **Plainly too fast is refused,** and nobody can allow it: an animation that flashes more than three times a second by what one rule and its `@keyframes` plainly say. The message gives the counted number.
+- **Plainly too fast is refused,** and nobody can allow it: an animation that flashes more than three times a second by what one rule and its `@keyframes` plainly say. Keyframes whose name stands twice aren't counted. The message gives the counted number.
 - **Put animations into a sheet of their own,** listed last in `extensions.web`. Otherwise everything else in that sheet waits with them.
-- **Transitions need nothing,** with `var()` and `calc()` in them too. To end an animation for reduced motion, write `animation: none`; a shortened one needs `motion`.
+- **Transitions of up to a second need nothing,** with `var()` in them too. A longer one could flash on its way, so it needs `motion`. A time worked out with `calc()` counts as longer, and both hold for custom properties too. To end an animation for reduced motion, write `animation: none`; a shortened one needs `motion`.
 - **A pack's own animations are data** ([motion](motion.md)). They can be counted, so nobody is asked about them.
 - **Nobody checks for still patterns,** such as strong stripes, which can trigger seizures too.
 

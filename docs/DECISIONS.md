@@ -363,10 +363,15 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
     - In an app that several people share, each person decides for their own view, unless an administrator switches it off. An administrator never says yes to animations for others.
     - When trust is withdrawn, the app drops the `style-sheet` answers for that pack too.
     - Pictures that can't be judged (an SVG whose speed can't be worked out, an animated PNG or WebP) stay refused until 0.3.
+    - The question about animations also comes for themes that an administrator trusts, and nobody answers it for others. The owner had spoken of untrusted animations; trust doesn't make flashing safe.
+    - A transition of more than a second needs the `motion` answer too, and so does a time there that the check can't read. What is left, up to a second of flicker, stands openly in R7 and on the freeze page.
+    - The receiver itself forgets the `style-sheet` answer when trust is withdrawn, and every answer when another person takes over.
     - Still patterns get no check in 0.2. The standard names them as a gap and forbids calling a pack safe for people with photosensitive epilepsy because it passed.
   - **By claude:**
     - Whole sheets, never cut ones: cutting would put new code between the check and what is drawn. An author puts animations into a sheet of their own.
     - The fit report says what waits and never what was answered, since a report belongs to an app and an answer to a person. A sheet that waits is `declined` there with rule `consent`, and a list of its own in `src/sanitize.ts`, because a declined file must not be served and one that waits may be.
     - Four reasons (`untrusted`, `animation`, `moving-picture`, `fast-change`) instead of the design's six: no animation's speed is ever known, and one of the app's that a sheet plays is an animation like any other.
-    - For colours the smallest step that counts is 0.1 of relative luminance, as for opacity, so equal colours never count and nor do nearly equal ones.
+    - For colours the smallest step that counts is 0.1 of relative luminance, as for opacity, so equal colours never count and nor do nearly equal ones. The darker end must also be below 0.80, as WCAG has it.
+    - Keyframes whose name stands twice aren't counted, since counting each of them took up to 46 seconds.
+    - In a custom property, maths with a variable in it counts as a time that can't be read, even where it means a length: nothing in a sheet says which it is. An author writes such maths where it is used.
   — _why:_ three reviews in a row found new ways round the count of flashes in a style sheet. A question needs no complete count: a new way round it ends there and not at a gap. It changes the ruling of 31 December that extension CSS has no animations in 0.2

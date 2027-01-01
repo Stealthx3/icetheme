@@ -9,6 +9,7 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
   - **Two answers:** `style-sheet` for every sheet of an untrusted pack, and `motion` for every sheet with animations or other motion, at every trust level. Before, the first was used without a question and the second refused.
   - **The app asks, the receiver never does.** A receiver names what waits in the fit report's new `consent`, draws the rest of the pack, and takes the app's answer for that one hash. Reduced motion wins over a yes, and waiting is never "worse" (R9).
   - **Plainly too fast stays refused:** an animation that flashes more than three times a second by what one rule and its `@keyframes` say. The checker gives the number.
+  - **A transition of more than a second** needs `motion` too, since it can flash on its way. Shorter ones need nothing.
   - **Policy:** new sections `consent` and `css.motion`. `linear()`, `offset` and `offset-distance` are refused only inside an SVG (`svg.forbiddenEasings`, `svg.forbiddenProperties`).
   - **Checker:** rule `consent` tells the author what each sheet needs, and is an error for a sheet that moves in a built-in pack.
   - **Conformance suite:** the `sanitize` operation takes trust, answers and reduced motion, and says what is refused, what waits and what is used. Four new cases.
