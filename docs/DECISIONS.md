@@ -397,5 +397,6 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
     - A modal dialog stands beside the app's content, not inside it, and the scope leaves out the `<dialog>` itself. Otherwise a sheet hides the dialog with what is around it, and the control, which has to be in the dialog then.
     - A pack whose values alone break a command may be refused, with rule `reserved`.
     - The control's look stands in its own `style`, all `!important`, instead of in its shadow tree. Its `view-transition-name` has to belong to the page, and a shadow tree's `all: initial !important` would remove one that the page gives it.
+    - The control's label is real text in a generic font. In both browsers a sheet could replace neither `sans-serif` nor `system-ui`, but it could replace a named font, and in Chrome the default one.
     - The look after a second is made with animations on, or one that hides a command would never be seen.
   — _why:_ a promise that can't be kept is found out by the first receiver, and after the freeze a new duty on apps would have to wait for 0.3
