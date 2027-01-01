@@ -58,8 +58,9 @@ export interface State {
  * - `content-roots`: one of the app's content roots is the whole page
  * - `no-marked-element`: nothing on this screen has `data-ice-command`. They come in when something does
  * - `no-place`: the control would stand on a marked element wherever it is put. They come in when a place is free. When only the pack's own sheets leave it none, they stay out until the pack is loaded anew or `sheetsAgain()`
+ * - `too-many`: so many marked elements are covered that one look couldn't check them all. They are tried again every ten seconds
  */
-export type Withheld = 'note' | 'full-screen' | 'no-way-out' | 'no-scope' | 'content-roots' | 'no-marked-element' | 'no-place';
+export type Withheld = 'note' | 'full-screen' | 'no-way-out' | 'no-scope' | 'content-roots' | 'no-marked-element' | 'no-place' | 'too-many';
 /** The note that a pack's style sheets are off (R8). The app stores it for this person and this hash. */
 export interface SheetsOff {
   pack: PackName;
@@ -76,8 +77,8 @@ export interface StyleSheets {
   control: string | null;
   /** The sheets went off. Store it, tell the person, and pass it on with `keepSheetsOff()` at the next start, before the first `load()`. */
   off: (note: SheetsOff) => void;
-  /** The sheets were on the page and went, because the control has no place beside the marked elements (`no-place`). No command broke, so there is nothing to store. Tell the person if the change would surprise them. */
-  noPlace?: (pack: PackName) => void;
+  /** The sheets were on the page and went for now: the control has no place beside the marked elements (`no-place`), or a look couldn't check them all (`too-many`). Nothing is known to be broken, so there is nothing to store. Tell the person if the change would surprise them. */
+  away?: (pack: PackName, why: 'no-place' | 'too-many') => void;
   /** Whether the pack with this hash ships inside the app and was tested with it. Only such a pack's sheets come in on a screen without a marked element. */
   shipped?: (hash: string) => boolean;
 }
@@ -96,6 +97,8 @@ export interface Options {
 const SELF: ReceiverLike = { id: 'web', platformSettings: { 'reduced-motion': '(prefers-reduced-motion: reduce)', contrast: '(prefers-contrast: more), (forced-colors: active)' } };
 const LEVELS: Trust[] = ['untrusted', 'trusted', 'built-in'];
 const ATTRIBUTE = 'data-ice-pack';
+/** How long sheets stay out after a look that couldn't check every marked element, in milliseconds. */
+const AGAIN = 10000;
 /** Keeps a byte-order mark, so that exactly one is dropped and the page reads the text that was checked (R7). */
 const SHEET = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
@@ -140,6 +143,8 @@ export class WebReceiver {
   #waits: 'no-marked-element' | 'no-place' | null = null;
   /** The load whose sheets left the control no place. */
   #crowded = 0;
+  /** Ends the wait after a look that couldn't check every marked element. */
+  #retry: (() => void) | null = null;
   #said: Record<string, string> = {};
   #reduced = false;
   #attributes = new Set<string>();
@@ -191,6 +196,7 @@ export class WebReceiver {
       const trust = this.#trust(doc.hash), old = this.#current, oldAnswer = this.#answer;
       const next: Pack = { ...checked, name: pack, load: n, level: { trust, sorted: this.#sort(checked, trust), built: new Map() }, undecodable, values: this.#page.sheet(valueSheet(doc, this.#profile, SELF, { registered, without: this.#without })), fonts, used: [] };
       if (this.#owed && !this.#owed.but.has(doc.hash)) this.#note(pack, 'way-out');
+      this.#sure();
       this.#current = next; this.#answer = mine.answers.get(doc.hash) ?? null;
       try { this.#show(); } catch (e) { this.#current = old; this.#answer = oldAnswer; this.#dropSheets(next.level); this.#guard(); throw e; }
       this.#load = null; this.#owed = null; fonts = [];
@@ -220,7 +226,7 @@ export class WebReceiver {
    */
   newPerson(answer?: Answer | null, off: string[] = []): void {
     this.#load?.answers.clear(); this.#owed = null;
-    this.#crowded = 0; if (this.#current) this.#current.drawn = false; this.#off.clear(); for (const hash of [off].flat()) this.#off.add(hash);
+    this.#crowded = 0; this.#sure(); if (this.#current) this.#current.drawn = false; this.#off.clear(); for (const hash of [off].flat()) this.#off.add(hash);
     this.#answer = null;
     if (answer) this.answer(answer);
     this.#again();
@@ -239,7 +245,7 @@ export class WebReceiver {
     if (pack === undefined) this.#owed = null; else this.#owed?.but.add(pack);
     const hash = pack ?? this.#current?.name.hash;
     if (hash !== undefined) this.#off.delete(hash);
-    if (hash === this.#current?.name.hash) this.#crowded = 0;
+    if (hash === this.#current?.name.hash) { this.#crowded = 0; this.#sure(); }
     this.#again();
   }
   /** The packs whose style sheets are off for this person, as the app stored it. Call it before the first `load()`. */
@@ -264,7 +270,7 @@ export class WebReceiver {
     this.#load?.stop.abort(); this.#load = null;
     const old = this.#current;
     if (!old && !this.#left) return;
-    this.#current = null; this.#answer = null; this.#left = true;
+    this.#current = null; this.#answer = null; this.#left = true; this.#sure();
     try { this.#show(); } finally { if (old) { this.#drop(old); old.used = []; } this.#waits = null; this.#last = ''; this.#guard(); }
   }
 
@@ -333,7 +339,7 @@ export class WebReceiver {
   }
   /** What keeps all of a pack's style sheets out, whatever the answers are (R8). */
   #withheld(p: Pack): Withheld | null {
-    return this.#off.has(p.name.hash) ? 'note' : this.#full ? 'full-screen' : this.#crowded === p.load ? 'no-place' : !this.#sheets ? 'no-way-out' : !this.#page.scopes ? 'no-scope' : !this.#page.contains(this.#sheets.roots) ? 'content-roots' : null;
+    return this.#off.has(p.name.hash) ? 'note' : this.#full ? 'full-screen' : this.#crowded === p.load ? 'no-place' : this.#retry ? 'too-many' : !this.#sheets ? 'no-way-out' : !this.#page.scopes ? 'no-scope' : !this.#page.contains(this.#sheets.roots) ? 'content-roots' : null;
   }
   /** Of those, the pack's style sheets in its own order, where the app uses any. */
   #allowed(p: Pack, sorted: SortedFiles): string[] {
@@ -428,17 +434,25 @@ export class WebReceiver {
     try { broken = this.#page.look(p.used.map((path) => p.level.built.get(path)!.sheet), moving); fits = broken.length > 0 || !this.#control || this.#control.fits(); } catch { broken = null; } // who can't look doesn't know, and no sheet stays on that
     if (!fits) { this.#crowd(p); return false; }
     if (broken && !broken.length) return true;
-    this.#note(p.name, broken ? 'command' : 'unknown', broken ?? []);
+    if (broken?.every((b) => b.unsure)) { this.#away(p, 'too-many'); this.#unsure(); this.#out(p); return false; }
+    this.#note(p.name, broken ? 'command' : 'unknown', broken?.filter((b) => !b.unsure) ?? []);
     this.#out(p);
     return false;
   }
   /** Takes the sheets out, now that something keeps them out. */
   #out(p: Pack): void { try { this.#show(); } catch { this.#dropSheets(p.level); p.used = []; this.#last = ''; this.#guard(); } }
+  /** The app hears that sheets went which had been drawn. */
+  #away(p: Pack, why: 'no-place' | 'too-many'): void {
+    const tell = this.#sheets?.away, pack = { ...p.name };
+    if (tell && p.drawn) queueMicrotask(() => tell(pack, why));
+    p.drawn = false;
+  }
+  /** Keeps the sheets out for a while, and then tries them again: a harmless one doesn't stay out because there was too much to check. */
+  #unsure(): void { this.#retry?.(); this.#retry = this.#page.later(AGAIN, () => { this.#retry = null; this.#quietly(() => this.#again()); }); }
+  #sure(): void { this.#retry?.(); this.#retry = null; }
   /** With the sheets in use the control stands on a marked element wherever it is put. If it has a place without them it is their doing, and they stay out: in again and out again at every change would show. Otherwise they wait for a place. That is no note, as no command broke, but the app hears of it if they had been drawn. */
   #crowd(p: Pack): void {
-    const tell = this.#sheets?.noPlace, pack = { ...p.name };
-    if (tell && p.drawn) queueMicrotask(() => tell(pack));
-    p.drawn = false; this.#crowded = p.load; this.#out(p);
+    this.#away(p, 'no-place'); this.#crowded = p.load; this.#out(p);
     let free = true;
     try { free = this.#control!.show(); } catch { /* as if it had one: then they stay out */ }
     if (!free) { this.#crowded = 0; this.#waits = 'no-place'; }

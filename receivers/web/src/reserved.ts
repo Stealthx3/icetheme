@@ -4,7 +4,7 @@
 // docs/spec/reserved-commands-trial.md; `receivers/web/trial/` tries this very code in Chrome and Firefox.
 
 /** A command that the pack's sheets broke, and how. */
-export interface Broken { command: string; what: string }
+export interface Broken { command: string; what: string; /** The look ran out of questions for it, so nobody knows. */ unsure?: boolean }
 /** What happened on the page: it was scrolled, or anything else that R8 names. */
 export type Change = 'scroll' | 'change';
 export interface Control {
@@ -115,7 +115,7 @@ class Fronts {
  * parts that stay in place when `by` is scrolled. That is no fault, as long as it can be scrolled the same `way` without
  * the sheets and those parts stay there too. So nobody has to work out what a sheet's own way of scrolling leads to.
  */
-interface Away { way: string; nodes: Node[]; by: Node; covers: [Node, Node][] }
+interface Away { way: string; /** Which of the parts that have to be scrolled a finger and the mouse can take hold of now. */ held: boolean[]; nodes: Node[]; by: Node; covers: [Node, Node][] }
 type Fault = string | Away;
 /** Whether a person can scroll something, and how far: for each axis the start and the size of what is seen of it, where it is, and the least and the most. */
 type Scrolls = Record<'x' | 'y', { start: number; size: number; by: number; clips: boolean; least: number; most: number }>;
@@ -140,11 +140,14 @@ class Look {
   #bars = new Map<Node, string>();
   /** The ways of scrolling that are the same without the sheets, by what is around the elements. */
   #ways = new WeakMap<Node, Set<string>>();
+  /** The same for those of which a part can't be taken hold of without the sheets either, as under a message of the app's. */
+  #shut = new WeakMap<Node, Set<string>>();
   #sheets: object[] = [];
   /** How often the browser may still be asked what stands at a point, and whether an element counts as one that comes out when that is used up: with the sheets it doesn't, and without them it does, so both times the sheets get the blame. */
-  #asks = 0; #doubt = false;
+  #asks = 0; #doubt = false; #spent = false;
   /** What moves with what, as long as a look lasts. */
   #moving = new Map<Node, Map<Node, boolean>>();
+  #holdable = new Map<Node, boolean>();
   constructor(win: Node, fronts: Fronts) { this.#win = win; this.#doc = win.document; this.#fronts = fronts; }
 
   /** @see ReservedPage.look */
@@ -154,7 +157,7 @@ class Look {
     this.#pass(false);
     this.#endless.clear();
     for (const a of doc.getAnimations()) if (this.#end(a) === null && a.effect?.target && !a.effect.pseudoElement) this.#endless.set(a.effect.target, [...this.#endless.get(a.effect.target) ?? [], a]);
-    const bad = quiet(() => this.#all(!moving)).filter(({ element, fault }) => typeof fault === 'string' || !this.#ways.get(this.#near(element))?.has(fault.way) || !fault.covers.every(([n, box]) => this.#bars.get(n) === where(box)));
+    const bad = quiet(() => this.#all(!moving)).filter(({ element, fault }) => typeof fault === 'string' || !this.#known(element, fault) || !fault.covers.every(([n, box]) => this.#bars.get(n) === where(box)));
     if (!bad.length) return [];
     // whose fault? the same look without the sheets, before the browser draws
     const all = [...doc.adoptedStyleSheets], had = new Set(doc.getAnimations()), at = [doc.scrollingElement, ...this.scrolled].filter((e) => e?.isConnected).map((e) => [e, e.scrollLeft, e.scrollTop]);
@@ -167,19 +170,25 @@ class Look {
       const left = bad.filter(({ element, fault }) => {
         if (typeof fault === 'string') return true;
         if (this.#way(element, fault.nodes) !== fault.way) return true;
-        const near = this.#near(element); this.#ways.set(near, (this.#ways.get(near) ?? new Set()).add(fault.way));
+        const held = quiet(() => this.#held(element, fault.nodes));
+        if (fault.held.some((now, i) => !now && held[i])) return true;
+        const near = this.#near(element), same = fault.held.every(Boolean) ? this.#ways : this.#shut; same.set(near, (same.get(near) ?? new Set()).add(fault.way));
         for (const [n, box] of fault.covers) if (quiet(() => this.#stays(n, fault.by, box))) this.#bars.set(n, where(box)); else return true;
         return false;
       });
-      return broken = left.filter(({ element, more }) => quiet(() => typeof this.#fault(element, more) !== 'string')).map(({ command, fault }) => ({ command, what: typeof fault === 'string' ? fault : fault.covers.length ? 'under what the sheets keep in place, or scrolled another way' : 'scrolled another way than without the sheets' }));
+      return broken = left.flatMap((b) => { this.#spent = b.unsure; return quiet(() => typeof this.#fault(b.element, b.more) !== 'string') ? [{ ...b, unsure: this.#spent }] : []; }).map(({ command, fault, unsure }) => ({ command, ...(unsure ? { unsure } : {}), what: typeof fault === 'string' ? fault : fault.covers.length ? 'under what the sheets keep in place, or scrolled another way' : 'scrolled another way than without the sheets' }));
     } finally {
       if (!broken.length) { doc.adoptedStyleSheets = all; calm(); } // put in once more, a broken button would fade in when they go for good
       for (const [e, x, y] of at) if (e.scrollLeft !== x || e.scrollTop !== y) e.scrollTo({ left: x, top: y, behavior: 'instant' });
     }
   }
   /** Something other than the scrolling changed: at this element, or on the whole page. A bar is forgotten only when it or something around it changed, or a running clock would take the sheets out and in again all the time. A way of scrolling needs no forgetting, since it is compared itself. */
-  forget(at?: Node): void { for (const bar of this.#bars.keys()) if (!at || !bar.isConnected || within(bar, at)) this.#bars.delete(bar); if (!at) this.#ways = new WeakMap(); }
-  #pass(without: boolean): void { this.#asks = ASKS; this.#doubt = without; this.#moving.clear(); }
+  forget(at?: Node): void { for (const bar of this.#bars.keys()) if (!at || !bar.isConnected || within(bar, at)) this.#bars.delete(bar); this.#shut = new WeakMap(); if (!at) this.#ways = new WeakMap(); }
+  /** Something came or went on the page. */
+  stir(): void { this.#shut = new WeakMap(); }
+  #pass(without: boolean): void { this.#asks = ASKS; this.#doubt = without; this.#moving.clear(); this.#holdable.clear(); }
+  /** Whether this way was found to be the same without the sheets. */
+  #known(e: Node, { way, held }: Away): boolean { const near = this.#near(e); return !!(this.#ways.get(near)?.has(way) && held.every(Boolean)) || !!this.#shut.get(near)?.has(way); }
   /** What is next around an element. */
   #near(e: Node): Node { const [, n] = outwards(e); return n; }
   /** What the person scrolled: a list that gets shorter without the sheets has to come back to its place. */
@@ -198,8 +207,8 @@ class Look {
 
   /** The marked elements that don't work now. Those that the app has plainly put away are left out. */
   faults(): { command: string; what: string }[] { this.#pass(false); return this.#all(true).flatMap(({ command, fault }) => (typeof fault === 'string' ? [{ command, what: fault }] : [])); }
-  #all(more: boolean): { element: Node; command: string; fault: Fault; more: boolean }[] {
-    return this.#inUse().flatMap((element) => { const fault = this.#fault(element, more); return fault ? [{ element, command: element.getAttribute(MARK), fault, more }] : []; });
+  #all(more: boolean): { element: Node; command: string; fault: Fault; more: boolean; unsure: boolean }[] {
+    return this.#inUse().flatMap((element) => { this.#spent = false; const fault = this.#fault(element, more); return fault ? [{ element, command: element.getAttribute(MARK), fault, more, unsure: this.#spent }] : []; });
   }
   #inUse(): Node[] { const modal = this.#fronts.modal(); return [...this.#doc.querySelectorAll(MARKED)].filter((e) => !this.#putAway(e, modal)); }
   #putAway(e: Node, modal: Node): boolean {
@@ -217,7 +226,7 @@ class Look {
     if (this.#inWindow(x, y) && this.#hits(e, x, y)) return more ? this.#more(e, box) : null;
     const ways = this.#scrollers(e), seen = this.#reach(ways, box, x, y);
     if (!seen) return 'out of reach';
-    const away = (by: Node, covers: [Node, Node][]) => { const nodes = ways.filter((w) => w.scrolls).map((w) => w.n); return { way: this.#way(e, nodes), nodes, by, covers }; };
+    const away = (by: Node, covers: [Node, Node][]) => { const nodes = ways.filter((w) => w.scrolls).map((w) => w.n); return { way: this.#way(e, nodes), held: this.#held(e, nodes), nodes, by, covers }; };
     if (seen === 'later') return away(null, []); // the press is tried when it comes into view
     const under = this.#under(e, ways, seen, box, x, y);
     return under ? away(...under) : 'a press misses it';
@@ -278,11 +287,38 @@ class Look {
     }
     return here ? seen : 'later';
   }
-  /** How an element can be scrolled, in words that can be compared: what is around it and how that holds it, and what each of these parts allows. Sizes and places don't count. */
+  /** How an element can be scrolled, in words that can be compared: which of these parts move it, and what each allows. Sizes, places and looks don't count. */
   #way(e: Node, nodes: Node[]): string {
-    const all = [...outwards(e)].map((n) => [n, this.#style(n)]), floats = all.some(([, s]) => /absolute|fixed/.test(s.position)), snaps = nodes.some((n) => !/^(none)?$/.test(this.#style(n).scrollSnapType ?? ''));
-    return JSON.stringify(all.map(([n, s]) => [/static|relative/.test(s.position) ? '' : s.position, /none|pan|pinch/.test(s.touchAction ?? '') ? s.touchAction : '', snaps ? s.scrollSnapAlign : '', floats ? [s.position, ...HOLDS.map(([name, not]) => !not.test(s[name] ?? ''))] : '',
-      nodes.includes(n) ? [s.overflowX, s.overflowY, s.scrollSnapType, s.pointerEvents, s.interactivity, s.direction, s.writingMode, /flex/.test(s.display) ? s.flexDirection : ''] : '']));
+    const snaps = nodes.some((n) => !/^(none)?$/.test(this.#style(n).scrollSnapType ?? '')), around = [...outwards(e)];
+    return JSON.stringify([snaps ? around.map((n) => this.#style(n).scrollSnapAlign) : '', nodes.map((n) => { const s = this.#style(n); return [around.indexOf(n), this.#moves(e, n), s.overflowX, s.overflowY, s.scrollSnapType, s.pointerEvents, s.interactivity, s.direction, s.writingMode, /flex/.test(s.display) ? s.flexDirection : '']; })]);
+  }
+  /**
+   * Whether a person can take hold of each of these parts where it is seen now. Nine points are tried, as one may lie
+   * between two entries: at most of them has to stand that part or something in it, and a finger has to be able to scroll
+   * from there. What isn't seen now is looked at when it comes into view.
+   */
+  #held(e: Node, nodes: Node[]): boolean[] {
+    const ways = this.#scrollers(e);
+    return nodes.map((n) => {
+      let held = this.#holdable.get(n);
+      if (held === undefined) this.#holdable.set(n, held = this.#holds(n, ways.slice(Math.max(0, ways.findIndex((w) => w.n === n)))));
+      return held;
+    });
+  }
+  #holds(n: Node, ways: Scroller[]): boolean {
+    const { x: across, y: down } = this.#scrolls(n), root = n === this.#doc.documentElement, { clientWidth, clientHeight } = this.#doc.documentElement;
+    const part = (axis: 'x' | 'y', own: Scrolls['x'], window: number) => { const low = Math.max(0, own.start, ...ways.filter((w) => w.at[axis].clips).map((w) => w.at[axis].start)), high = Math.min(window, own.start + own.size, ...ways.filter((w) => w.at[axis].clips).map((w) => w.at[axis].start + w.at[axis].size)); return [low, high - low]; };
+    const [left, width] = part('x', across, clientWidth), [top, height] = part('y', down, clientHeight);
+    if (width < LEAST || height < LEAST) return true;
+    const pans = [down.least < down.most && /auto|manipulation|pan-(?:y|up|down)/, across.least < across.most && /auto|manipulation|pan-(?:x|left|right)/].filter((r) => r !== false);
+    let good = 0;
+    for (const i of [0.25, 0.5, 0.75]) for (const j of [0.25, 0.5, 0.75]) {
+      const at = this.#doc.elementsFromPoint(left + i * width, top + j * height).find((x: Node) => x !== this.control);
+      if (!at || (!root && !within(at, n))) continue;
+      const on: Node[] = []; for (const x of outwards(at)) { on.push(x); if (x === n) break; }
+      if (pans.every((pan) => on.every((x) => pan.test(this.#style(x).touchAction || 'auto')))) good++;
+    }
+    return good > 4;
   }
 
   /** What stands before an element at a point, the first one in front; `null` where the element itself isn't. */
@@ -326,7 +362,7 @@ class Look {
     for (let i = 0, p = axis === 'y' ? y : x; i < STEPS && (end - p) * to >= 0; i++) {
       let edge = p, free = true;
       for (const q of [p, p - size / 2 + 1, p + size / 2 - 1]) {
-        if (this.#asks-- <= 0) return this.#doubt;
+        if (this.#asks-- <= 0) { this.#spent = true; return this.#doubt; }
         const list: Node[] = this.#doc.elementsFromPoint(axis === 'x' ? q : x, axis === 'y' ? q : y).filter((n: Node) => n !== this.control), behind = list.findIndex((n) => within(e, n) && within(n, by));
         if (behind < 0) { free = false; continue; }
         for (const n of list.slice(0, behind)) if (!within(n, e) && !this.#moves(n, by)) {
@@ -481,7 +517,8 @@ export function browserReserved(doc: Node): ReservedPage & { watch(): () => void
         for (const c of controls) c.settle();
         if (list.every((r) => own(r.target) || (r.type === 'childList' && [...r.addedNodes, ...r.removedNodes].every(own)))) return;
         // a style sheet of the app's that comes or goes can change every bar
-        marks(); for (const r of list) if (r.type === 'attributes') look.forget(r.target); else if ([r.target, ...r.addedNodes, ...r.removedNodes].some((n) => /^(style|link|head)$/.test(n.localName ?? ''))) look.forget();
+        marks(); if (list.some((r) => [...r.addedNodes, ...r.removedNodes].some((n) => n.nodeType === 1))) look.stir();
+        for (const r of list) if (r.type === 'attributes') look.forget(r.target); else if ([r.target, ...r.addedNodes, ...r.removedNodes].some((n) => /^(style|link|head)$/.test(n.localName ?? ''))) look.forget();
         changed('change');
       });
       changes.observe(doc, { subtree: true, childList: true, attributes: true }); marks();

@@ -128,11 +128,20 @@ test('where the control would stand on a marked element wherever it is put, no s
 });
 
 test('the app hears of it when sheets go in use because the control has no place, and not before they were drawn', async () => {
-  const b = full(), went: string[] = [], more = { noPlace: (p: { hash: string }) => { went.push(p.hash); } };
+  const b = full(), went: string[] = [], more = { away: (p: { hash: string }, why: string) => { assert.equal(why, 'no-place'); went.push(p.hash); } };
   const s = await used(b, more), { page, r, told } = s; await settle(); assert.deepEqual(went, []);
   page.room = (texts) => texts.length < 2; page.changed!('change'); page.pass(250); assert.deepEqual([r.state().sheets, r.state().withheld], [[], 'no-place']); assert.deepEqual(went, [], 'once the receiver is done'); await settle(); assert.deepEqual(went, [b.doc.hash]);
   r.setContexts({}); await settle(); assert.equal(went.length, 1, 'once'); assert.equal(told.length, 0, 'no note');
   const never = await used(b, more, (p) => { p.room = (texts) => texts.length < 2; }); await settle(); assert.deepEqual([never.r.state().withheld, went.length], ['no-place', 1], 'nobody saw them');
+});
+
+test('a look that could not check everything sets no note: the sheets go and are tried again', async () => {
+  const b = full(), went: string[] = [], s = await used(b, { away: (_, why) => { went.push(why); } }), { page, r, told } = s, covered = [{ text: 'turn', command: 'back', unsure: true }], state = () => [r.state().sheets.length, r.state().withheld, page.control_ !== null];
+  page.breaks = covered; page.changed!('change'); page.pass(250); await settle(); assert.deepEqual([state(), told, went], [[0, 'too-many', false], [], ['too-many']]);
+  const n = page.looks.length; r.setContexts({}); page.pass(9000); assert.deepEqual([state(), page.looks.length], [[0, 'too-many', false], n], 'not at each change');
+  page.pass(1100); await settle(); assert.deepEqual([state(), page.looks.length, went.length], [[0, 'too-many', false], n + 1, 1], 'still too many'); page.breaks = []; page.pass(10000); assert.deepEqual(state(), [2, null, true], 'back by themselves');
+  page.breaks = covered; page.changed!('change'); page.pass(250); page.breaks = []; r.sheetsAgain(); assert.deepEqual(state(), [2, null, true]); page.breaks = covered; page.changed!('change'); page.pass(250); r.remove(); assert.equal(page.timers.size, 0);
+  const t = await used(b); t.page.breaks = [...covered, { text: 'turn', command: 'home' }]; t.page.changed!('change'); t.page.pass(250); off(t); await settle(); assert.deepEqual(t.told.map((x) => [x.because, x.commands]), [['command', ['home']]], 'what is known to be broken counts');
 });
 
 test('sheets that leave the control no place stay out, without coming in and out at every change', async () => {

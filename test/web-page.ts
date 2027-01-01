@@ -37,7 +37,7 @@ export class FakePage implements Page {
   commands = ['back', 'home'];
   whole: string[] = [];
   /** A sheet with one of these in its text breaks the command; each `look` is noted with the sheets it saw and whether it was the second. */
-  breaks: { text: string; command: string; moving?: boolean }[] = [];
+  breaks: { text: string; command: string; moving?: boolean; unsure?: boolean }[] = [];
   looks: { texts: string[]; moving: boolean; at: number }[] = [];
   /** Tells the receiver of a change, while it follows the page. */
   changed: ((what: Change) => void) | null = null;
@@ -56,7 +56,7 @@ export class FakePage implements Page {
     const texts = (sheets as { text: string }[]).map((s) => s.text);
     if (sheets.some((s) => !this.shown.includes(s as { text: string }))) throw new Error('a look at sheets that are not on the page');
     this.looks.push({ texts, moving, at: this.time });
-    return this.breaks.filter((b) => texts.some((t) => t.includes(b.text)) && this.commands.includes(b.command) && (b.moving ?? moving) === moving).map(({ command }) => ({ command, what: 'not drawn' }));
+    return this.breaks.filter((b) => texts.some((t) => t.includes(b.text)) && this.commands.includes(b.command) && (b.moving ?? moving) === moving).map(({ command, unsure }) => ({ command, what: 'not drawn', ...(unsure ? { unsure } : {}) }));
   }
   follow(changed: (what: Change) => void) { this.#call('follow'); this.changed = changed; return () => { this.changed = null; }; }
   /** Whether the control has a place without a marked element, with these sheets on the page. */
