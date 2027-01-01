@@ -43,11 +43,11 @@ await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
 const url = `http://127.0.0.1:${server.address().port}`;
 
 /** A stand-in receiver: sets the values, and checks that it can fetch one of the pack's files. */
-const pack = (name, id, sets, where = '') => {
+const pack = (name, id, sets, inner = '') => {
   const dir = path.join(work, name); fs.mkdirSync(path.join(dir, 'assets'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'compiled.json'), JSON.stringify({ pack: { id } })); fs.writeFileSync(path.join(dir, 'assets/a.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
   fs.writeFileSync(path.join(dir, 'apply.js'), `async (p) => { if (!(await fetch(p.assets + 'assets/a.svg')).ok || (await fetch(p.assets + '..%2Fcreds.json')).ok) throw new Error('the pack is served wrongly');
-    document.documentElement.setAttribute('data-ice-pack', p.compiled.pack.id); const s = document.createElement('style'); s.textContent = ${JSON.stringify(`:root[data-ice-pack]{${sets}}${where && `:root[data-ice-pack] ${where}{${sets}}`}`)}; document.head.append(s); };\n`);
+    document.documentElement.setAttribute('data-ice-pack', p.compiled.pack.id); const s = document.createElement('style'); s.textContent = ${JSON.stringify(`:root[data-ice-pack]{${sets}}:root[data-ice-pack] .r-v2{${inner}}`)}; document.head.append(s); };\n`);
   return dir;
 };
 fs.writeFileSync(path.join(work, 'creds.json'), JSON.stringify({ stand: { user: 'lab', password: 'made-up' } }));
@@ -66,9 +66,9 @@ const cases = [
   ['IceRom, a pack that draws nothing', 'icerom', icerom, pack('none', 'icerom-signal', ''), 'different', 3],
   ['IceRom, a screen that never holds still', 'icerom', { ...icerom, screens: [{ id: 'restless', path: '/restless', signedOut: true }] }, pack('moving', 'icerom-signal', romm('#0d1117')), 'unsteady', 0],
   ['IceRom, the same screen with reduced motion', 'icerom', { ...icerom, screens: [{ id: 'restless', path: '/restless', signedOut: true, reduced: true }] }, pack('calm', 'icerom-signal', romm('#0d1117')), 'same', 0],
-  ['IceRom, its own look, a pack that matches', 'icerom', stock, pack('stock', 'icerom-default', stockValues, '.r-v2'), 'same', 0],
+  ['IceRom, its own look, a pack that matches', 'icerom', stock, pack('stock', 'icerom-default', stockValues, `${stockValues};--v-theme-on-background:90,90,90`), 'same', 0],
   ['IceRom, its own look, a pack that draws nothing', 'icerom', stock, pack('stock-none', 'icerom-default', ''), 'different', 0],
-  ['IceRom, a pack with corrections ahead of the app', 'icerom', contrast, pack('ahead', 'icerom-contrast-dark', `${romm('#0d1117')};--v-theme-on-background:255,255,255`, '.v-theme--dark'), 'same', 0],
+  ['IceRom, a pack with corrections ahead of the app', 'icerom', contrast, pack('ahead', 'icerom-contrast-dark', romm('#0d1117'), '--v-theme-on-background:255,255,255'), 'same', 0],
   ['IceFin, a pack that matches', 'icefin', icefin, pack('fin', 'icefin-plaza', finAll), 'same', 0],
   ['IceFin, a pack that misses a colour', 'icefin', icefin, pack('miss', 'icefin-plaza', `${fin('')};--icefin-shape-cardRadius:4px`), 'different', 1],
   ['IceFin, a panel behind two steps', 'icefin', { ...icefin, modes: ['light'], screens: [{ id: 'sort', path: '#/movies', steps: sort, wait: 'h1' }] }, pack('panel', 'icefin-plaza', finAll), 'same', 0],
@@ -87,7 +87,7 @@ try {
     try {
       await capture(app, driver, { url, creds: path.join(work, 'creds.json'), server: 'stand', port: own.port, out, now: Date.UTC(2026, 5, 14, 12), notes, note: (k, v) => { notes[k] = v; }, apply: applier(app, dir, path.join(dir, 'apply.js')) });
       const r = compare(app, out, rule); got = [...new Set(r.rows.map((x) => x.verdict))].join(); wrong = Math.max(...r.rows.map((x) => x.values.length));
-      if (r.pass !== (want === 'same')) err = `pass is ${r.pass}`;
+      if (r.pass !== (want === 'same')) err = `pass is ${r.pass}: ${got}, ${wrong} value(s) different`;
       if (!/Drawn by \S*Chrome\/\d/.test(r.md)) err = 'the report doesn\'t name the browser';
     } catch (e) { err = e.message; } finally { console.log = log; }
     const ok = want instanceof RegExp ? want.test(err ?? '') : !err && got === want && wrong === values; failed += !ok;
