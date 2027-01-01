@@ -1,6 +1,6 @@
 # Checker rules
 
-_Spec 0.2 draft · reference · status: started_
+_Spec 0.2 · reference · status: started_
 
 **Defined by:** `checker` in [`policy/icetheme-policy.json`](../../../policy/icetheme-policy.json); the finding form in [`fit-report.schema.json`](../../../spec/schema/fit-report.schema.json) (`$defs/finding`) · **Guide:** [Checker rules](../guide.md#checker-rules) · plan §5.3
 

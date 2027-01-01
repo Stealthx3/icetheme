@@ -1,6 +1,6 @@
 # Manifest (`theme.json`)
 
-_Spec 0.2 draft · reference · status: started_
+_Spec 0.2 · reference · status: started_
 
 **Defined by:** [`spec/schema/theme.schema.json`](../../../spec/schema/theme.schema.json) · **Guide:** [Manifest](../guide.md#manifest) · **Layer:** 1 of 5 (plan §4.3)
 

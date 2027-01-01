@@ -1,6 +1,6 @@
 # IceTheme guide
 
-_Spec 0.2 draft · guide · every section started, none finished_
+_Spec 0.2 · guide · every section started, none finished_
 
 This guide is for two readers: **pack creators**, who write theme packs, and **receiver authors**, who build the libraries apps use to load them. Each section matches one spec item; the exact fields are on its [reference page](reference/), and the index is [`README.md`](README.md). Sections grow as the receivers (Phase 4) land; the compiler's commands are in [docs/compiler](../compiler/README.md).
 
@@ -292,6 +292,7 @@ Reference: [capability registry](reference/capability-registry.md).
 - **Serving a pack's files over HTTP.** Send each one with `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox`, `X-Content-Type-Options: nosniff` and the type from the pack's list, with `; charset=utf-8` for style sheets and SVGs (R7). Don't serve a declined file at all, unless your page checks the files itself: then it needs every file, and gets a declined one as `application/octet-stream`. No test of the suite can see this, so check it yourself. Give your own page a policy as well, such as `img-src 'self' data:; font-src 'self'; style-src 'self'`. Add `blob:` to the first two if your page checks the files itself.
 - **When trust changes,** tell the receiver at once (R9). It can't notice that by itself.
 - **Fonts on the web.** The receiver ends a pack's font list with your own, which it reads on the root element before the first pack. If you set a font on another element, give the list in your profile (`ownFonts`, R5).
+- **Your own transitions, if they take their time from a pack.** Name the properties in them, never `all`, and cap the time at a second, as in `transition: opacity min(var(--ice-motion-duration-long), 1s)`: a pack's long time can otherwise make stripes flicker for that long, and nobody is asked (R7).
 - **Your own animations, if you load extension CSS.** Never let the name of your `@keyframes` start with `pack-` or `ice-`. Write an animation that repeats whole in `animation`, with nothing in it from a variable. Never take an easing from a variable, in a transition either, and never set `animation-duration`, `-iteration-count` or `-direction` alone, except to end motion for reduced motion with a count of 1. A pack's style sheet can set your variables, and after a yes it can animate too (R7). The conformance suite can't check this part.
 - **"Theme default."** Give every preference a pack can also set a "theme default" state, and make it the default. On upgrade, a stored value equal to your old default becomes "theme default"; anything else stays.
 - **Platform settings.** Declare in `platformSettings` the system settings you read, and claim only what your platform documents (§5 lists what each does). Say `systemFonts: false` if you can't load an installed font by name.

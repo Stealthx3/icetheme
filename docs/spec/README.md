@@ -1,6 +1,6 @@
-# IceTheme spec 0.2 (draft)
+# IceTheme spec 0.2
 
-_Spec 0.1: 17 December 2026, approved by the owner on 18 December. Spec 0.2: from 31 December 2026, the owner's decisions on the Phase 3 gaps (24 December), in parts. Schemas are MIT; these documents are CC BY 4.0._
+_Spec 0.1: 17 December 2026, approved by the owner on 18 December. Spec 0.2: from 31 December 2026, the owner's decisions on the Phase 3 gaps (24 December), in parts; **frozen as 0.2.0 on 1 January 2027**, with policy 0.2.0 and the conformance suite 1.0.0. Schemas are MIT; these documents are CC BY 4.0._
 
 **What 0.2 changes** (it adds to 0.1, and 0.1 packs, profiles and compiled packs stay valid, except for the few listed at the end):
 
@@ -50,7 +50,7 @@ The spec is the pack format, the compiled-pack and fit-report formats, the polic
 
 ## Versions and corrections
 
-**Before the freeze:** the owner's three questions, with what each answer means, are in [Freezing IceTheme 0.2](FREEZE-0.2.md). What R8's check on reserved commands finds and costs in real browsers is in [its trial](reserved-commands-trial.md).
+**In plain words:** what the freeze fixes, what can still change, which limits are known and what nobody has tried is in [Freezing IceTheme 0.2](FREEZE-0.2.md), written for the owner's decision. What R8's check on reserved commands finds and costs in real browsers is in [its trial](reserved-commands-trial.md).
 
 Three things are frozen, each with a version of its own. `spec/frozen.json` holds the SHA-256 of every file of the spec and the policy, `spec/conformance/suite.json` those of the suite.
 
