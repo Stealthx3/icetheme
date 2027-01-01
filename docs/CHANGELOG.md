@@ -8,7 +8,7 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
 - **R8's check on reserved commands, tried in Chrome and Firefox** (`receivers/web/trial/`, part of `npm run browser-test`). It is a prototype and not in the receiver yet. [What it finds, misses and costs](spec/reserved-commands-trial.md).
 - **R8 says what its trial showed** (receiver standard):
   - **For receivers:** a look never disturbs the app's animations and never scrolls the page. A second look follows every change, and scrolling is a reason to look.
-  - **What is scrolled away isn't broken:** a button scrolled out of a list, or under the app's own fixed header, doesn't count against a sheet as long as a person can scroll to it.
+  - **What is scrolled away isn't broken:** a button scrolled out of a list, or under the app's own fixed header, doesn't count against a sheet as long as a person can scroll to it, in the same way as without the sheet.
   - **A look that fails** takes the pack's sheets out, and they stay out, as if one had broken a command.
   - **For apps:** fill the screen with the whole page, or with an element beside the content. Mark the host of a button in a shadow tree.
   - **For the way out on the web:** how it stays on top of what the browser opens by itself, where it stands in full screen, and when it gets the focus back. The sheet's `@scope` now ends at `:fullscreen` too.
