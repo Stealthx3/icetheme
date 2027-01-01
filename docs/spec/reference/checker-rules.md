@@ -18,7 +18,7 @@ Every check the compiler runs has an **id, a severity per pack state and a fix h
 | `refs` | References resolve, no cycles, shared roles never reference app namespaces | error | error |
 | `contrast` | `color.text` ≥ 4.5:1 on `color.background` and `color.surface`; `color.focus` ≥ 3:1 on both; status colours ≥ 4.5:1 on `color.surface` and `color.text.on-accent` ≥ 4.5:1 on `color.accent` when the pack sets them; in every variant. 0.2: a translucent surface is composited over everything it may lie on (a card on the backdrop, a raised surface on either, an accent fill on any of them) and the worst result counts; a translucent backdrop counts over black and over white, and as 1:1 for text whose luminance lies between the two | warning | error |
 | `contrast-app` | 0.2: each fixed pair an app profile declares (a role drawn against one of the app's own colours) meets its contrast in every variant the app can show in the pair's `when` state, composited in the pair's `layer` order; run by `icetheme fit` with the profile | warning | error |
-| `flash` | None of the pack's own animations flashes more than 3 times a second (WCAG 2.3.1); those inside an SVG are `sanitize-svg`'s, and extension CSS has none | error | error |
+| `flash` | None of the pack's own animations flashes more than 3 times a second (WCAG 2.3.1); those inside an SVG are `sanitize-svg`'s, those in extension CSS `consent`'s and `sanitize-css`'s | error | error |
 | `loudness` | Sounds and music within the limits: integrated loudness ≤ −16 LUFS, true peak ≤ −1 dBTP, events ≤ 3 s, music ≤ 600 s (EBU R 128; audio that can't be measured, for want of ffmpeg for example, is a finding that says so) | warning | error |
 | `motion-reduced` | Every animation names a reduced alternative, and that alternative does not move, repeat forever or cost heavy | warning | error |
 | `motion-cost` | Every animation and effect is marked light or heavy; a light animation does not animate blur; finite animations run at most 10 s | warning | error |
@@ -26,7 +26,8 @@ Every check the compiler runs has an **id, a severity per pack state and a fix h
 | `reserved` | No reserved command is taken over, hidden or targeted | error | error |
 | `way-back` | Every layout preset and action sequence leaves `back` reachable: no action leaves focus in a region it hides; hidden navigation never pairs with a full-screen hero | error | error |
 | `trust` | The pack uses only what its trust level allows. A receiver leaves the rest out, so the warning says what users get who don't trust the pack | warning | warning; error for built-in |
-| `sanitize-css` | Extension CSS passes the sanitizer for the trust level; in 0.2 it has no animations at any level | error | error |
+| `consent` | 0.2: which style sheets a receiver uses only after a person's yes, for what (`style-sheet`, `motion`) and why, and whether other rules wait with a sheet's animations | warning | warning; error for built-in, where only `motion` counts |
+| `sanitize-css` | Extension CSS passes the sanitizer for the trust level, and no animation in it plainly flashes more than 3 times a second | error | error |
 | `sanitize-svg` | Every SVG passes the SVG sanitizer: only what the policy lists, no element that can flash more than 3 times a second or whose speed can't be worked out, and at most 10,000 elements once every reference is followed | error | error |
 | `archive` | The archive is within its limits; paths are safe | error | error |
 | `preview-layout` | The layout preview is present, safe and readable | warning | error |
@@ -37,11 +38,11 @@ Every check the compiler runs has an **id, a severity per pack state and a fix h
 | `integrity` | A compiled pack's hash, asset hashes and spec version check out (receivers and `icetheme verify`). Receiver standard R2 has the table of which check names which rule | error | error |
 | `apply` | 0.2: the receiver could put the whole pack into use (receivers only, R9). A refusal under it is the receiver's own failure and says nothing against the pack | error | error |
 
-`schema` and `trust` join the plan's first list (decision log, 17 Dec); `variants` and `integrity` joined in Phase 2 (18 Dec); `contrast-app` and `font-files` joined in spec 0.2 (spike gaps G15 and G16, owner, 24 Dec), and `license-files` and `relative-length` in handover H1 (exchange rows 8 and 9). The compiler's checker runs on a pack alone; `contrast-app` needs an app profile, so `icetheme fit` runs it and reports it in the fit report's `findings`. Each rule's fix hint is in the policy file.
+`schema` and `trust` join the plan's first list (decision log, 17 Dec); `variants` and `integrity` joined in Phase 2 (18 Dec); `contrast-app` and `font-files` joined in spec 0.2 (spike gaps G15 and G16, owner, 24 Dec), and `license-files` and `relative-length` in handover H1 (exchange rows 8 and 9), and `consent` on 31 Dec. The compiler's checker runs on a pack alone; `contrast-app` needs an app profile, so `icetheme fit` runs it and reports it in the fit report's `findings`. Each rule's fix hint is in the policy file.
 
 ## Rules on the receiver side
 
-Receivers find the trust level on load (receiver rule R2) and decline what it doesn't allow with rule `trust` (R3); they re-run `sanitize-css` and `sanitize-svg` (R7). Both report with the same ids.
+Receivers find the trust level on load (receiver rule R2) and decline what it doesn't allow with rule `trust` (R3); they re-run `sanitize-css` and `sanitize-svg` (R7), and name what waits for a yes with rule `consent`. All report with the same ids.
 
 ## Conformance
 
@@ -55,6 +56,7 @@ Every hostile sample's `expect.json` names the rule ids that must fail (`fails`)
 | `flash` | `flash` |
 | `reserved` | `css-hide-back`, `action-hides-back` |
 | `trust` (a warning) | `untrusted-actions`, `qml-in-trusted` |
+| `consent` | none: it only warns. `test/consent.test.ts` covers it |
 | `sanitize-css` | `css-import`, `css-exfiltrate` |
 | `sanitize-svg` | `svg-script`, `svg-onload` |
 | `archive` | `hidden-file`, `symlink`, `path-traversal`, `remote-asset` |

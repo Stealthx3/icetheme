@@ -5,6 +5,16 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
 ## [Unreleased]
 
 ### Added
+- **A style sheet that nobody can judge needs a person's yes** (receiver standard R7, the owner's answer to the freeze questions):
+  - **Two answers:** `style-sheet` for every sheet of an untrusted pack, and `motion` for every sheet with animations or other motion, at every trust level. Before, the first was used without a question and the second refused.
+  - **The app asks, the receiver never does.** A receiver names what waits in the fit report's new `consent`, draws the rest of the pack, and takes the app's answer for that one hash. Reduced motion wins over a yes, and waiting is never "worse" (R9).
+  - **Plainly too fast stays refused:** an animation that flashes more than three times a second by what one rule and its `@keyframes` say. The checker gives the number.
+  - **A transition of more than a second** needs `motion` too, since it can flash on its way, and so does one that may take such a time from the pack's own tokens. Shorter ones need nothing.
+  - **Policy:** new sections `consent` and `css.motion`. `linear()`, `offset` and `offset-distance` are refused only inside an SVG (`svg.forbiddenEasings`, `svg.forbiddenProperties`).
+  - **Checker:** rule `consent` tells the author what each sheet needs, and is an error for a sheet that moves in a built-in pack.
+  - **Conformance suite:** the `sanitize` operation takes trust, answers and reduced motion, and says what is refused, what waits and what is used. Four new cases.
+  - **The guide** has example texts for both questions, with their sources.
+  - **Still patterns** such as strong stripes can trigger seizures too, and no check looks for them. The standard says so, and that no pack may be called safe because it passed.
 - **Settled by the last review before the freeze:**
   - **Rules marked 0.2 hold for every pack** that a receiver of 0.2 loads, also one stamped 0.1 (receiver standard §2). The conformance suite has a case for it.
   - **Trust withdrawn while a pack is in use** takes effect at once (R9).
@@ -19,7 +29,6 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
   - **Pictures:** a PNG, JPEG or WebP must start as one, so an SVG can't hide behind another name. It must also be a still one, since nobody counts how often an animated PNG or WebP flashes. An asset without `media` is checked as what its name says, and extension CSS can only name pictures and fonts.
   - **The receiver's side** (R7): a pack's files go out over HTTP with headers that keep one opened by its own address from running or loading anything; extension CSS is loaded as a sheet of its own; and the app's page should have a content security policy too. `npm run browser-test` checks the headers in a browser.
   - **Flashing:** an SVG is declined when it could flash more than three times a second in one spot, or when its speed can't be worked out. What an element, the groups around it and its references do adds up. A half turn counts as one change. The check counts the most the file could do and doesn't look at the picture. `<animateMotion>` and `<mpath>` are off the list, since a path's speed can't be worked out.
-  - **Extension CSS has no animations in 0.2.** A sheet may only end one, and an SVG that it names stands still. Transitions stay, without `linear()` and with at most one full turn. The app has a part in this too (R7).
   - **Size once drawn:** at most 10,000 elements (`svg.maxDrawn`), counting an element again each time `<use>`, a pattern, a mask, a clip or a marker draws it, and a marker at each point of a path.
   - **No longer refused:** Inkscape's plain export (`xmlns:svg`), long selectors in an SVG, `type()` in an image set, `;utf8` in a `data:` address, and `#name` after a pack path.
   - **Faster:** a style sheet of 256 KiB could keep the check busy for many seconds.

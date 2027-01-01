@@ -119,6 +119,7 @@ enum class Rule(val id: String) {
     RESERVED("reserved"),
     WAY_BACK("way-back"),
     TRUST("trust"),
+    CONSENT("consent"),
     SANITIZE_CSS("sanitize-css"),
     SANITIZE_SVG("sanitize-svg"),
     ARCHIVE("archive"),

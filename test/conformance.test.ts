@@ -160,16 +160,28 @@ test('the length cases catch a receiver that gets relative lengths wrong, and ar
   assert.deepEqual([shy.status, failed(shy).length], [1, 5]);
 });
 
-test('the sanitizing cases name each file a receiver gets wrong, in both directions', () => {
-  const total = altered('', 'sanitize/').results.length;
-  const none = altered('if (o.declined) o.declined = []', 'sanitize/'), all = altered("if (o.declined) o.declined = fs.readdirSync(q.compiled.replace('compiled.json', ''), { recursive: true }).map(String).filter((f) => /a\\d+\\.(svg|css|png|jpg|webp)$/.test(f))", 'sanitize/');
-  const good = ['a1.css', 'a1.css', 'a1.png', 'a1.svg', 'a1.svg', 'a1.svg', 'a1.svg', 'a1.svg', 'a1.svg', 'a1.svg', 'a10.svg', 'a10.webp', 'a13.svg', 'a15.css', 'a16.css', 'a18.svg', 'a19.svg', 'a19.svg', 'a2.css', 'a2.jpg', 'a21.css', 'a21.svg', 'a26.css', 'a3.svg', 'a3.webp', 'a30.svg', 'a34.svg', 'a36.svg', 'a42.svg', 'a45.svg', 'a48.svg', 'a50.svg', 'a58.svg', 'a8.png', 'a8.svg'], names = (o: any) => failed(o).map((x: string) => x.replace(/.*\//, '')).sort();
-  assert.deepEqual(names(all), good);
-  assert.equal(names(none).length, total - good.length - 10, 'every file to decline, and not the ten "no others"');
-  assert.deepEqual(failed(altered("if (o.declined) o.declined.push('preview/layout.svg')", 'sanitize/svg-xml')), ['svg-xml#others']);
-  assert.equal(failed(altered("if (o.declined) delete o.declined", 'sanitize/')).length, total);
+test('the sanitizing cases name each file a receiver gets wrong, in every direction', () => {
+  const cases = fs.readdirSync(path.join(SUITE, 'sanitize')).map((d) => ({ d, expect: JSON.parse(fs.readFileSync(path.join(SUITE, 'sanitize', d, 'expect.json'), 'utf8')) }));
+  /** The ids of the files that `pick` names, for each request of each case. */
+  const ids = (pick: (f: string, answer: any, ask: any, spec: string) => boolean) => cases.flatMap(({ d, expect }) => expect.requests.flatMap(({ ask, answer }: any, n: number) => Object.keys(expect.files).filter((f) => pick(f, answer, ask, d)).map((f) => `spec/conformance/sanitize/${d}#${expect.requests.length > 1 ? `${n + 1}/` : ''}${f}`))).sort();
+  const wrong = (change: string) => altered(`if (o.refused) { ${change} }`, 'sanitize/').results.filter((x: any) => !x.ok && !x.id.endsWith('others')).map((x: any) => x.id).sort();
+  const same = (change: string, pick: Parameters<typeof ids>[0], what: string) => { const list = ids(pick); assert.ok(list.length, what); assert.deepEqual(wrong(change), list, what); };
+  const needs = (a: any, f: string) => a.consent[f] ?? [];
+  same('o.refused = []', (f, a) => a.refused.includes(f), 'a receiver that refuses nothing');
+  same('o.used = []', (f, a) => a.used.includes(f), 'one that uses nothing');
+  same('o.consent = {}', (f, a) => needs(a, f).length > 0, "one that doesn't say what waits");
+  const use = (when: string) => `o.used = [...new Set([...o.used, ...Object.keys(o.consent).filter((f) => ${when})])]`;
+  same(use('true'), (f, a) => needs(a, f).length > 0 && !a.used.includes(f), "one that doesn't wait for a yes");
+  same(use("o.consent[f].every((n) => q.consent?.[n] === true)"), (f, a, ask) => needs(a, f).length > 0 && !a.used.includes(f) && needs(a, f).every((n: string) => ask.consent?.[n] === true), "one that doesn't compare the hash, or forgets reduced motion");
+  same(use("o.consent[f].some((n) => q.consent?.[n] === true) && q.consent.pack !== 'sha256:' + '0'.repeat(64) && !q.reducedMotion"), (f, a, ask) => !a.used.includes(f) && needs(a, f).some((n: string) => ask.consent?.[n] === true) && !ask.reducedMotion && !/^sha256:0+$/.test(ask.consent.pack), 'one that takes one yes for both');
+  same(use("o.consent[f].every((n) => q.consent?.[n]) && q.consent.pack !== 'sha256:' + '0'.repeat(64) && !(q.reducedMotion && o.consent[f].includes('motion'))"), (f, a, ask) => needs(a, f).length > 0 && !a.used.includes(f) && !ask.reducedMotion && !/^sha256:0+$/.test(ask.consent?.pack) && needs(a, f).every((n: string) => ask.consent?.[n]), 'one that takes any value for a yes');
+  // an answer that stays after it was taken back, or after trust was
+  same(`const kept = q.compiled + '.yes'; if (o.used.some((f) => o.consent[f])) fs.writeFileSync(kept, JSON.stringify(o.used)); else if (!q.consent && q.trust === 'untrusted' && fs.existsSync(kept)) o.used = parse(fs.readFileSync(kept, 'utf8'))`, (f, a, ask, d) => ['css-consent', 'css-trust'].includes(d) && ask.trust === 'untrusted' && !ask.consent && needs(a, f).length > 0 && a !== cases.find((c) => c.d === d)!.expect.requests[0].answer, 'one that keeps a yes');
   // a receiver that holds only packs stamped 0.2 to the rules marked 0.2
-  assert.deepEqual(failed(altered("if (o.declined && parse(fs.readFileSync(q.compiled, 'utf8')).spec.startsWith('0.1')) o.declined = []", 'sanitize/')), ['a2.svg', 'a3.svg', 'a4.png']);
+  same("if (parse(fs.readFileSync(q.compiled, 'utf8')).spec.startsWith('0.1')) { o.used.push(...o.refused, ...Object.keys(o.consent)); o.refused = []; o.consent = {} }", (f, a, _, d) => d.startsWith('stamped-0.1') && !(a.used.includes(f) && !needs(a, f).length), 'one that goes by the stamp');
+  assert.deepEqual(failed(altered("if (o.refused) o.refused.push('preview/layout.svg')", 'sanitize/svg-xml')), ['svg-xml#others']);
+  const total = altered('', 'sanitize/').results.length;
+  for (const gone of ['refused', 'consent', 'used']) assert.equal(failed(altered(`if (o.refused) delete o.${gone}`, 'sanitize/')).length, total, gone);
 });
 
 test('the runner asks each receiver only what applies to it, and says why it skips the rest', () => {

@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { movesIn, svgProblems } from '../src/check/svg.ts';
 import { declinedFiles } from '../src/sanitize.ts';
-import { cssProblems } from '../src/check/css.ts';
+import { sortCss } from '../src/check/css.ts';
 import { drawnElements } from '../src/check/svg-limits.ts';
 import { readXml } from '../src/check/xml.ts';
 import { growsLinearly } from './helpers.ts';
@@ -173,7 +173,7 @@ test('a curve that may swing at will stands in no style sheet of an SVG either',
 });
 
 test('what goes round without an angle is on no list', () => {
-  for (const one of ['offset-distance:36000%', 'offset:circle(9px) 9%', 'OFFSET-DISTANCE:var(--x)']) for (const said of [says(css(`.a{${one}}`)), says(css('.a{fill:red}', `@keyframes c{to{${one}}}`)), sheet(`.a{${one}}`)]) assert.match(said, /^property offset(?:-distance)? not allowed$/, one);
+  for (const one of ['offset-distance:36000%', 'offset:circle(9px) 9%', 'OFFSET-DISTANCE:var(--x)']) for (const said of [says(css(`.a{${one}}`)), says(css('.a{fill:red}', `@keyframes c{to{${one}}}`))]) assert.match(said, /^property offset(?:-distance)? not allowed$/, one);
   assert.equal(says(css('.a{offset-path:circle(9px);offset-rotate:auto}', '')), '');
 });
 
@@ -197,37 +197,84 @@ test('a chain that doubles thirty times costs no more than its thirty steps', ()
 
 const MOVING: Record<string, string> = { 'smil.svg': smil('<set attributeName="x" to="1"/>'), 'css.svg': css('.a{fill:red}'), 'still.svg': svg('<title>@keyframes, &lt;set&gt;</title><style>.a{fill:red}</style>'), 'broken.svg': '<svg><set>' };
 /** What the check says of a pack's style sheet. */
-const sheet = (src: string, mode: 'strict' | 'extended' = 'strict') => cssProblems(src, 'a.css', mode, (p) => p in MOVING, [], movesIn((p) => MOVING[p]!)).map((p) => p.message).join('; ');
+const sorted = (src: string, mode: 'strict' | 'extended' = 'strict') => sortCss(src, 'a.css', mode, (p) => p in MOVING, [], movesIn((p) => MOVING[p]!));
+const sheet = (src: string, mode: 'strict' | 'extended' = 'strict') => sorted(src, mode).problems.map((p) => p.message).join('; ');
+/** Why it needs the `motion` answer: '' when it needs none, and when it is refused. */
+const waits = (src: string, mode: 'strict' | 'extended' = 'strict') => [...new Set(sorted(src, mode).motion.map((m) => m.reason))].join(' ');
 
-test('extension CSS has no animations, at any trust level, and only ends one', () => {
+test('what moves in extension CSS needs an answer, at any trust level, and what only ends it needs none', () => {
+  const is = (src: string, reasons: string, mode: 'strict' | 'extended') => assert.deepEqual([sheet(src, mode), waits(src, mode)], ['', reasons], src);
   for (const mode of ['strict', 'extended'] as const) {
-    for (const name of ['b', '"b"', 'pack-glacier__b']) assert.match(sheet(`@keyframes ${name}{50%{opacity:0}}`, mode), /^@keyframes not allowed$/, name);
-    assert.match(sheet('@-webkit-keyframes b{50%{opacity:0}}@\\6b eyframes b{}', mode), /^@-webkit-keyframes not allowed; @keyframes not allowed$/);
+    for (const name of ['b', '"b"', 'pack-glacier__b']) is(`@keyframes ${name}{50%{opacity:0}}`, 'animation', mode);
+    is('@-webkit-keyframes b{50%{opacity:0}}@\\6b eyframes b{}', 'animation', mode);
+    assert.match(sheet('@-moz-keyframes b{}', mode), /^@-moz-keyframes not allowed$/);
     for (const one of ['animation:spin 2s', 'animation:var(--a)', 'animation:inherit', 'animation:none,spin 2s', 'animation:revert-layer', 'all:revert-layer', 'animation:none!x', '-webkit-animation:spin 2s', '\\61nimation:spin 2s', 'animation:', 'animation-name:spin', 'animation-duration:.1s', 'animation-direction:normal', 'animation-timeline:auto', 'animation-play-state:running', 'animation-range:entry', 'animation-something-new:none', 'all:inherit', 'all:var(--x)']) {
-      for (const src of [`.a{${one}}`, `@media (min-width:1px){.a{color:red;${one}!important}}`, `.a{&:hover{${one}}}`]) assert.match(sheet(src, mode), /^(?:-webkit-)?(?:animation[\w-]*|all): in 0\.2 extension CSS may only end an animation \(`(?:none|initial|unset|revert)`/, src);
+      for (const src of [`.a{${one}}`, `@media (min-width:1px){.a{color:red;${one}!important}}`, `.a{&:hover{${one}}}`]) is(src, 'animation', mode);
     }
-    for (const one of ['animation:none', 'ANIMATION:NONE!important', '-webkit-animation:unset', 'animation:initial', 'animation:revert', 'animation-name:none', 'all:unset', 'all:revert ! important', '--animation:spin 2s', 'will-change:animation']) assert.equal(sheet(`.a{${one}}`, mode), '', one);
+    for (const one of ['animation:none', 'ANIMATION:NONE!important', '-webkit-animation:unset', 'animation:initial', 'animation:revert', 'animation-name:none', 'all:unset', 'all:revert ! important', '--animation:spin 1s', 'will-change:animation']) is(`.a{${one}}`, '', mode);
+    for (const one of ['offset-distance:36000%', 'offset:circle(9px) 9%', 'OFFSET-DISTANCE:var(--x)']) is(`.a{${one}}`, 'fast-change', mode);
   }
-  assert.equal(sheet('@supports (animation-timeline:auto){.animation:hover{color:red}}'), '', 'a question and a class are no declaration');
+  assert.equal(waits('@supports (animation-timeline:auto){.animation:hover{color:red}}'), '', 'a question and a class are no declaration');
+  // keyframes that can't be read wait as well, and a sheet refused for something else waits for nothing
+  assert.equal(waits('@keyframes a{50%{b{opacity:0}}}'), 'animation');
+  assert.equal(waits('@import "x";@keyframes a{}'), '');
+  assert.match(sorted('.a{animation-duration:.01ms}').motion[0].message, /^animation-duration; to end an animation for reduced motion, write `animation: none`$/);
 });
 
-test('a picture that extension CSS names stands still', () => {
+test('a picture that moves makes the sheet that names it wait', () => {
   const data = (src: string) => `data:image/svg+xml,${encodeURIComponent(src)}`;
-  for (const one of ['smil.svg', 'css.svg', 'smil.svg#a']) for (const src of [`.a{background:url(${one})}`, `:root{--x:url(${one})}`, `.a{background:image-set("${one}" 1x)}`]) assert.match(sheet(src), /^url\((?:smil|css)\.svg(?:#a)?\) is an animated SVG; extension CSS takes only still pictures$/, src);
-  for (const src of [MOVING['smil.svg']!, MOVING['css.svg']!]) assert.equal(sheet(`.a{background:url("${data(src)}")}`), 'data: SVG: animated; extension CSS takes only still pictures');
-  for (const one of ['still.svg', data(MOVING['still.svg']!), 'broken.svg']) assert.equal(sheet(`.a{background:url("${one}")}`), '', `${one}: a broken file is declined itself`);
+  for (const one of ['smil.svg', 'css.svg', 'smil.svg#a', data(MOVING['smil.svg']!), data(MOVING['css.svg']!)]) for (const src of [`.a{background:url("${one}")}`, `:root{--x:url("${one}")}`, `.a{background:image-set("${one}" 1x)}`]) assert.deepEqual([sheet(src), waits(src)], ['', 'moving-picture'], src);
+  for (const one of ['still.svg', data(MOVING['still.svg']!), 'broken.svg']) assert.deepEqual([sheet(`.a{background:url("${one}")}`), waits(`.a{background:url("${one}")}`)], ['', ''], `${one}: a broken file is declined itself`);
+  assert.match(sheet(`.a{background:url("${data(css(`.a{animation:b .1s infinite}`))}")}`), /^data: SVG: /, 'one that fails its own rules refuses the sheet');
+});
+
+test('a sheet says whether other rules wait with its animations', () => {
+  const mixed = (src: string) => sorted(src).mixed;
+  for (const src of ['@keyframes a{50%{opacity:.5}}.a{animation:a 4s;will-change:opacity}', '.a{color:red}', '.a{offset-distance:9%;color:red}']) assert.equal(mixed(src), false, src);
+  for (const src of ['@keyframes a{50%{opacity:.5}}.a{animation:a 4s;color:red}', '.b{--x:1}.a{animation:spin 1s}']) assert.equal(mixed(src), true, src);
+});
+
+test('what plainly flashes too fast is refused with its number, and what may not waits', () => {
+  const frames = (body: string, name = 'k') => `@keyframes ${name}{${body}}`, gone = frames('50%{opacity:0}');
+  for (const [src, n] of [
+    [`${gone}.a{animation:k .1s infinite}`, 10], [`${gone}.a{animation:.1s infinite 'k'}`, 10], [`${gone}.a{animation-name:k;animation-duration:100ms;animation-iteration-count:99}`, 10],
+    [`${gone}.a{color:red;@media (min-width:1px){animation:k .1s infinite}}`, 10], [`${gone}.a{animation:k .1s linear(0,1,0,1) infinite}`, 10], [`${gone}.a{animation:spin 1s,k .1s infinite}`, 10],
+    [`${gone}.a{animation:k .1s infinite!important;animation:none}`, 10], [`${gone}.a{animation:k .25s infinite}`, 4], [`${frames('from{opacity:0}to{opacity:1}')}.a{animation:k .125s infinite alternate}`, 4],
+    [`${frames('0%{color:#000}to{color:#fff}')}.a{animation:k .25s infinite}`, 4], [`${frames('0%{color:rgb(0 0 0)}50%{color:rgba(255,255,255,1)}to{color:BLACK}')}.a{animation:k .2s infinite}`, 5],
+    [`${frames('50%{background:#fff}')}.a{animation:k .2s infinite}`, 5], [`${frames('50%{visibility:hidden}')}.a{animation:k .2s infinite}`, 5], [`${frames('50%{border-top-color:#000}')}.a{border-top-color:#fff;animation:k .2s infinite}`, 5],
+    [`${frames('50%{filter:invert(1)}')}.a{animation:k .2s infinite}`, 5], [`${frames('0%{filter:none}50%{filter:opacity(0%)}to{filter:none}')}.a{animation:k .2s infinite}`, 5],
+  ] as const) assert.equal(sheet(src), `the animation k flashes ${n} times a second, more than 3; nobody can allow that`, src);
+  for (const src of [
+    // the five harmless ones of the design's review but one, which stays refused with its number (every 0.25 s, above)
+    `${frames('0%{opacity:.97}to{opacity:1}')}.a{animation:k .15s infinite}`, `${frames('50%{opacity:.6}')}.a{animation:k .8s cubic-bezier(.3,1.6,.6,1) infinite}`,
+    `${frames('50%{opacity:.6}')}${frames('50%{opacity:.6}', 'j')}.a{animation:k .4s infinite,j .4s infinite}`, `${frames('0%{color:#fff}to{color:white}')}.a{animation:k .2s infinite}`,
+    // no change of light, or too seldom
+    `${frames('to{transform:rotate(360deg)}')}.a{animation:k .1s infinite}`, `${gone}.a{animation:k .1s}`, `${gone}.a{animation:k .1s 3}`, `${gone}.a{animation:k .34s infinite}`, `${gone}.a{animation:k 0s infinite}`, `${frames('50%{opacity:1}')}.a{animation:k .1s infinite}`,
+    `${frames('0%{opacity:1}10%{opacity:.95}20%{opacity:1}30%{opacity:.95}40%{opacity:1}50%{opacity:.95}to{opacity:1}')}.a{animation:k .5s infinite}`,
+    // not plainly written
+    `${gone}.a{animation:k var(--t) infinite}`, `${gone}.a{animation:k .1s var(--n)}`, `${gone}.a{animation-name:k}.a{animation-duration:.1s}`, `${gone}.a{animation:k calc(.1s) infinite}`, `${gone}.a{animation:k .1s infinite paused}`, `${gone}.a{animation:k .1s infinite;animation-timeline:scroll()}`,
+    `${frames('50%{color:#fff}')}.a{animation:k .1s infinite}`, `${frames('50%{opacity:var(--o)}')}.a{animation:k .1s infinite}`, `${frames('50%{opacity:0!important}')}.a{animation:k .1s infinite}`, `${frames('50%{color:var(--c)}to{color:#000}')}.a{color:#fff;animation:k .1s infinite}`,
+    `${gone}${frames('50%{opacity:1}')}.a{animation:k .1s infinite}`, `.a{${gone}}.b{animation:k .1s infinite}`, `${gone}.a{animation:K .1s infinite}`, '.a{animation:k .1s infinite}',
+  ]) assert.deepEqual([sheet(src), waits(src)], ['', 'animation'], src);
+});
+
+test('counting a sheet costs no more than its size', () => {
+  const many = (n: number, one: (i: number) => string) => Array.from({ length: n }, (_, i) => one(i)).join('');
+  growsLinearly('stops of one animation', 20000, (n) => sheet(`@keyframes k{${many(n / 20, (i) => `${i % 100}%{opacity:${i % 2}}`)}}.a{animation:k 9s infinite}`, 'extended'));
+  growsLinearly('animations of one rule', 40000, (n) => sheet(`@keyframes k{50%{opacity:.5}}.a{opacity:.5;animation:${many(n / 20, (i) => `k ${i + 9}s,`)}k 9s}`, 'extended'));
+  growsLinearly('declarations of one keyframe', 40000, (n) => sheet(`@keyframes k{50%{${'opacity:.5;'.repeat(n / 20)}}}${'.a{color:red;animation:k 9s}'.repeat(n / 40)}`, 'extended'));
 });
 
 test('the start of a registered property follows the rule for a custom one', () => {
-  const made = (turn: string) => sheet(`@property --tilt{syntax:"<angle>";inherits:false;initial-value:${turn}}`, 'extended');
+  const made = (turn: string) => waits(`@property --tilt{syntax:"<angle>";inherits:false;initial-value:${turn}}`, 'extended');
   assert.equal(made('360deg'), '');
-  assert.match(made('7200deg'), /^initial-value turns more than once/);
+  assert.equal(made('7200deg'), 'fast-change');
 });
 
 test('an SVG that sheets name is read once for the whole pack, and never when it is too large', () => {
   let reads = 0;
   const moves = movesIn((p) => { reads++; return p === 'large.svg' ? `<svg xmlns="http://www.w3.org/2000/svg"><set/>${' '.repeat(1048576)}</svg>` : MOVING[p]!; });
-  for (let i = 0; i < 9; i++) for (const p of ['smil.svg', 'still.svg']) assert.equal(cssProblems(`.a{background:url(${p})}`, 'a.css', 'strict', () => true, [], moves).length, p === 'smil.svg' ? 1 : 0);
+  for (let i = 0; i < 9; i++) for (const p of ['smil.svg', 'still.svg']) assert.equal(sortCss(`.a{background:url(${p})}`, 'a.css', 'strict', () => true, [], moves).motion.length, p === 'smil.svg' ? 1 : 0);
   assert.equal(reads, 2);
   assert.equal(moves('large.svg'), false, 'it is declined itself');
   const files = Object.fromEntries([['css/a.css', 'a{background:url(../x.svg)}'], ['css/b.css', 'b{background:url(../x.svg)}'], ['x.svg', MOVING['still.svg']!]].map(([k, v]) => [k, Buffer.from(v)]));
@@ -237,10 +284,10 @@ test('an SVG that sheets name is read once for the whole pack, and never when it
   assert.equal(read, 2, 'once for itself, once for both sheets');
 });
 
-test('a transition stays, but turns no further than once and swings no curve at will', () => {
-  for (const one of ['transition:opacity .15s cubic-bezier(.34,1.56,.64,1),color .1s', 'transition:opacity var(--ice-motion-fast) var(--ease)', 'transition-duration:calc(var(--t) / 2)', 'transition-timing-function:var(--ease)', '--stops:red 0deg 120deg,blue 120deg 240deg,green 240deg 360deg', '--angle:360deg!important', 'transition-duration:.1s', 'transition-delay:.1s', 'transition-property:color', 'transition-timing-function:steps(3,end)', 'transition-behavior:allow-discrete', 'transform:rotate(360deg)', 'transform:rotateX(180deg) rotateY(-180deg)', 'transform:rotate(var(--tilt))', 'transform:rotate(calc(360deg / 7))', 'filter:hue-rotate(var(--hue))', '--tilt:-3deg', 'background:conic-gradient(red 9turn,blue)', '--g:linear-gradient(9turn,red,blue)', '--ease:cubic-bezier(.3,1.6,.6,1)', '--e:linear']) assert.equal(sheet(`.a{${one}}`), '', one);
-  for (const one of ['transform:rotate(361deg)', 'rotate:-1.1turn', 'transform:rotate(200deg) rotate(200deg)', 'filter:hue-rotate(99turn)', '--tilt:720deg', '--turn:rotate(200deg) rotate(200deg)', '-webkit-transform:rotate(401grad)', 'transform:rotate(calc(99 * 2turn))', 'transform:rotate(99\\74urn)', 'transform:rotate(7rad)']) assert.match(sheet(`.a:hover{${one}}`), /turns more than once, which a transition could play in a moment$/, one);
-  for (const src of ['.a{transition:opacity 1s linear(0,1,0,1)}', ':root{--ease:linear(0,1,0,1)}', ':root{--ease:LINE\\41r(0,1)}', '.a{--x:foo(linear(0,1))}']) assert.match(sheet(src), /linear\(\) not allowed/, src);
+test('a transition of up to a second needs no answer, unless it turns further than once or swings a curve at will', () => {
+  for (const one of ['transition:opacity .15s cubic-bezier(.34,1.56,.64,1),color .1s', 'transition:opacity var(--ice-motion-fast) var(--ease)', 'transition-duration:var(--t)', 'transition-timing-function:var(--ease)', '--stops:red 0deg 120deg,blue 120deg 240deg,green 240deg 360deg', '--angle:360deg!important', 'transition-duration:.1s', 'transition-delay:.1s', 'transition-property:color', 'transition-timing-function:steps(3,end)', 'transition-behavior:allow-discrete', 'transform:rotate(360deg)', 'transform:rotateX(180deg) rotateY(-180deg)', 'transform:rotate(var(--tilt))', 'transform:rotate(calc(360deg / 7))', 'filter:hue-rotate(var(--hue))', '--tilt:-3deg', 'background:conic-gradient(red 9turn,blue)', '--g:linear-gradient(9turn,red,blue)', '--ease:cubic-bezier(.3,1.6,.6,1)', '--e:linear']) assert.equal(sheet(`.a{${one}}`) + waits(`.a{${one}}`), '', one);
+  for (const one of ['transform:rotate(361deg)', 'rotate:-1.1turn', 'transform:rotate(200deg) rotate(200deg)', 'filter:hue-rotate(99turn)', '--tilt:720deg', '--turn:rotate(200deg) rotate(200deg)', '-webkit-transform:rotate(401grad)', 'transform:rotate(calc(99 * 2turn))', 'transform:rotate(99\\74urn)', 'transform:rotate(7rad)']) assert.deepEqual([sheet(`.a:hover{${one}}`), waits(`.a:hover{${one}}`)], ['', 'fast-change'], one);
+  for (const src of ['.a{transition:opacity 1s linear(0,1,0,1)}', ':root{--ease:linear(0,1,0,1)}', ':root{--ease:LINE\\41r(0,1)}', '.a{--x:foo(linear(0,1))}']) assert.deepEqual([sheet(src), waits(src)], ['', 'fast-change'], src);
 });
 
 test('a style sheet counts for what the last part of its selector names', () => {
@@ -271,6 +318,8 @@ test('a file as large as the policy allows is read to the end', () => {
 
 test('both limits take time that grows with the file and not with its square', () => {
   const many = (n: number, one: (i: number) => string) => Array.from({ length: n }, (_, i) => one(i)).join('');
+  // the shapes that no other limit ends early at 16 times the size, or at 8
+  const FURTHER: Record<string, number> = { 'one name for many keyframes': 16, 'functions in one value': 16, 'groups in groups that all move': 16, 'markers on one line': 16, values: 16, 'animations of one element': 16, 'a chain of references': 16, 'properties of many keyframes': 8 };
   for (const [what, make] of Object.entries<(n: number) => string>({
     'style rules that all meet all elements': (n) => svg(`<style>${many(n / 40, () => '.a{mask:url(#m)}')}</style><mask id="m"/>${'<g class="a"/>'.repeat(n / 40)}`),
     'uses of one large keyframes': (n) => css('.a{animation:c 9s}'.repeat(n / 60), `@keyframes c{${many(n / 60, (i) => `${(i * 6000) / n}%{x:${i}}`)}}`),
@@ -285,6 +334,6 @@ test('both limits take time that grows with the file and not with its square', (
     'values': (n) => smil(`<animate attributeName="x" values="${many(n / 4, (i) => `${i % 10};`)}" dur=".1s" repeatCount="indefinite"/>`),
     'animations of one element': (n) => smil('<set attributeName="x" to="1" dur="1s"/>'.repeat(n / 40)),
     'a chain of references': (n) => svg(many(n / 40, (i) => `<g id="a${i}"><use href="#a${i + 1}"/></g>`)),
-  })) growsLinearly(what, 40000, (n) => svgProblems(make(n)));
-  growsLinearly('addresses of one picture', 40000, (n) => cssProblems(`.a{background:${'url(a.svg),'.repeat(n / 20)}none}`, 'a.css', 'strict', () => true, [], movesIn(() => svg('<rect/>'.repeat(n / 20)))).map((p) => p.message));
+  })) growsLinearly(what, 40000, (n) => svgProblems(make(n)), FURTHER[what]);
+  growsLinearly('addresses of one picture', 40000, (n) => sortCss(`.a{background:${'url(a.svg),'.repeat(n / 20)}none}`, 'a.css', 'strict', () => true, [], movesIn(() => svg('<rect/>'.repeat(n / 20)))));
 });

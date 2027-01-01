@@ -7,7 +7,7 @@
 //   profile/<case>/   app profiles a receiver must accept (ok-*) or refuse, each with expect.json
 //   lengths/<case>/   a pack, a profile and the text the web writes into each dimension target (relative lengths, R4)
 //   colors/<case>/    a pack and the colours any receiver draws for some of its tokens (R4)
-//   sanitize/<case>/  a pack with many small SVGs or style sheets, of which a receiver declines some (R7)
+//   sanitize/<case>/  a pack with many small SVGs or style sheets, of which a receiver refuses some and uses others only after a yes (R7)
 //   suite.json        the suite's version, and the SHA-256 of every file in it and of what judges the answers
 // The cases are made from the minimal and full samples' compiled packs. While the suite's version is a draft, it
 // follows the compiler. After that its files never change: a run adds the cases and vectors that are new, raises the
@@ -79,6 +79,7 @@ function emit(id, base, { doc, text, bytes, expect, rehash = true, compact = fal
   let d = doc ? structuredClone(doc) : null;
   if (d && rehash) d.hash = packHash(d);
   const data = bytes ?? Buffer.from(text ?? `${compact ? JSON.stringify(d) : JSON.stringify(d, null, 1)}\n`, 'utf8');
+  if (typeof expect === 'function') expect = expect(d); // what depends on the pack's hash
   // `since`: a receiver that declares only 0.1 is asked no more than 0.1's own rules settle
   if (!expect.since && !SETTLED_BY_0_1.has(id)) expect = { ...expect, since: '0.2' };
   write(dir, 'compiled.json', data);
@@ -395,15 +396,31 @@ colors('overlay', mutate((d) => {
 // ---------- what an SVG and extension CSS may contain (R7) ----------
 /**
  * One pack with many small files, numbered in the order given, so that a name says nothing. Each is wrong in one way, or
- * in none (`null` in front), and is a result of its own.
+ * in none (`null` in front), and is a result of its own. A fourth part names what a file needs a yes for beside the
+ * `style-sheet` that every sheet of an untrusted pack needs, and `{ untrusted: why }` in front refuses it only there.
+ * The pack is asked about once for each of `requests`, in this order.
  */
+const asked = (trust, ...needs) => ({ trust, ...(needs.length ? { yes: needs } : {}) });
 const MEDIA = { '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
-function sanitize(id, { files, at, place, why, receiver, stamp = SPEC_VERSION }) {
+function sanitize(id, { files, at, place, why, receiver, stamp = SPEC_VERSION, requests = [asked('untrusted')] }) {
   const extra = files.map(([, text], i) => [at(i + 1, text), Buffer.from(text, 'utf8')]);
   const doc = (stamp === SPEC_VERSION ? mutate2 : mutate)((d) => place(d, extra.map(([p, buf], i) => ({ path: p, hash: `sha256:${sha(buf)}`, bytes: buf.length, ...(files[i][1].unnamed ? {} : { media: MEDIA[path.extname(p)] }) }))));
-  const listed = Object.fromEntries(files.map(([bad, , good], i) => [extra[i][0], { declines: bad !== null, why: bad ?? good }]));
-  emit(id, minimal, { doc, extra, dir: path.join(OUT, 'sanitize', id), expect: { ...(receiver ? { receiver } : {}), since: '0.2', files: listed, why } });
+  const listed = Object.fromEntries(files.map(([bad, , good], i) => [extra[i][0], bad?.untrusted ?? bad ?? good]));
+  // what each request must bring, from what is written beside each file and not from any receiver
+  const expected = (d) => requests.map(({ trust, yes, no = [], raw, hash, reducedMotion, why: about }) => {
+    const consent = raw ? { pack: hash ?? d.hash, ...raw } : yes ? { pack: hash ?? d.hash, ...Object.fromEntries(NEEDS.filter((n) => [...yes, ...no].includes(n)).map((n) => [n, yes.includes(n)])) } : null;
+    const out = { refused: [], consent: {}, used: [] };
+    files.forEach(([bad, , , more = []], i) => {
+      const f = extra[i][0], needs = NEEDS.filter((n) => more.includes(n) || (n === 'style-sheet' && trust === 'untrusted' && f.endsWith('.css')));
+      if (bad?.untrusted ? trust === 'untrusted' : bad !== null) { out.refused.push(f); return; }
+      if (needs.length) out.consent[f] = needs;
+      if (needs.every((n) => consent?.pack === d.hash && consent[n] === true && !(n === 'motion' && reducedMotion))) out.used.push(f);
+    });
+    return { ...(about ? { why: about } : {}), ask: { trust, ...(consent ? { consent } : {}), ...(reducedMotion ? { reducedMotion } : {}) }, answer: out };
+  });
+  emit(id, minimal, { doc, extra, dir: path.join(OUT, 'sanitize', id), expect: (d) => ({ ...(receiver ? { receiver } : {}), since: '0.2', files: listed, requests: expected(d), why }) });
 }
+const NEEDS = ['style-sheet', 'motion'];
 const ELSEWHERE = 'https://example.com/x', SVG_NS = 'xmlns="http://www.w3.org/2000/svg"', XLINK = 'xmlns:xlink="http://www.w3.org/1999/xlink"', XHTML = 'xmlns:h="http://www.w3.org/1999/xhtml"';
 const svg = (body, more = '') => `<svg ${SVG_NS} viewBox="0 0 9 9"${more ? ` ${more}` : ''}>${body}</svg>\n`;
 const drawings = (id, files, why) => sanitize(id, { files, why, at: (n) => `assets/a${n}.svg`, place: (d, assets) => { d.slots = Object.fromEntries(assets.map((a, i) => [`app.icerom.a${i + 1}`, a])); } });
@@ -554,7 +571,8 @@ drawings('svg-references', [
   [null, svg('<style>.a{d:path("M0 0h9")}</style><path class="a"/>'), 'A path in CSS as it is'],
   ['A pattern that draws itself', svg('<pattern id="a" width="1" height="1"><rect fill="url(#a)"/></pattern><rect fill="url(#a)"/>')],
 ], 'A small drawing stays small once its references are followed');
-const inCss = (id, files, why) => sanitize(id, { files, why, receiver: 'web', at: (n) => `extensions/web/a${n}.css`, place: (d, assets) => { d.extensions = { web: assets }; } });
+// asked as a trusted pack's: what is refused there is refused everywhere
+const inCss = (id, files, why) => sanitize(id, { files, why, requests: [asked('trusted')], receiver: 'web', at: (n) => `extensions/web/a${n}.css`, place: (d, assets) => { d.extensions = { web: assets }; } });
 const OWN = '../../preview/layout.svg';
 inCss('css-addresses', [
   [null, `a{background:url(${OWN})}b{background:image-set("${OWN}" 1x);content:"https://example.com/x"}`, "The pack's own file, and an address that is only text"],
@@ -600,30 +618,101 @@ inCss('css-edges', [
   ['`</style`, even in a string', 'a{content:"</style><b>"}'],
   ['A byte-order mark before `@font-face` with a font of the system', '\ufeff@font-face{font-family:x;src:local(Arial)}'],
 ], 'A style sheet ends where it began, and nothing in it reaches out');
-// extension CSS has no animations in 0.2; beside the sheets stands a drawing that moves, in a slot, where it may
-sanitize('css-animations', { files: [
+// what moves in a style sheet needs the `motion` answer, at every trust level; beside the sheets stands a drawing that moves, in a slot, where it may
+const mixed = { receiver: 'web', at: (n, data) => (data.kind ? `assets/a${n}.svg` : `extensions/web/a${n}.css`), place: (d, assets) => { const svgs = assets.filter((a) => a.path.endsWith('.svg')); d.slots = Object.fromEntries(svgs.map((a, i) => [`app.icerom.a${i + 1}`, a])); d.extensions = { web: assets.filter((a) => !svgs.includes(a)) }; } };
+const stirs = (why, css) => [null, css, why, ['motion']];
+sanitize('css-animations', { ...mixed, files: [
   [null, Object.assign(Buffer.from(smil('<animate attributeName="opacity" values="1;0;1" dur="4s" repeatCount="indefinite"/>')), { kind: 'svg' }), 'A drawing that moves, in a slot'],
-  [null, `.a{animation:none!important;-webkit-animation:unset}.b{animation-name:none!important;transition:opacity .15s cubic-bezier(.34,1.56,.64,1),color var(--ice-motion-fast) var(--e)}.b:hover{transition-duration:calc(1s / 9)}.c{all:revert}.d{transform:rotate(var(--tilt)) rotate(calc(360deg / 7))}.d:hover{transform:rotate(360deg)}.e{--stops:red 0deg 180deg,blue 180deg 360deg;background:conic-gradient(red 9turn,blue)}`, 'What only ends an animation, transitions with `var()` and `calc()`, angles up to one turn, and a list of them for a gradient'],
-  ['`@keyframes`, though nothing uses them', '@keyframes pack-minimal__a{50%{opacity:0}}'],
-  ['The same with an escape and a prefix', '@-webkit-\\6b eyframes a{50%{opacity:0}}'],
-  ["An animation of the app's", '.a{animation:spin 2s infinite}'],
-  ['The same behind `var()`', '.a{animation:var(--a)}'],
-  ['`inherit`, which copies an animation', '.a{animation:inherit}'],
-  ['`all: inherit`, which copies it too', '.a{all:inherit}'],
-  ['A duration on its own', '.a{animation-duration:.1s}'],
-  ['A timeline on its own', '.a{animation-timeline:auto}'],
-  ['An animated SVG of the pack', '.a{background:url(../../assets/a1.svg)}'],
-  ['An animated SVG in a `data:` address', `.a{background:url("data:image/svg+xml,${encodeURIComponent(moves('.a{animation:a 4s infinite}').trim())}")}`],
-  ['`linear()` in a transition, which swings as often as it likes', '.a{transition:opacity 5s linear(0,1,0,1,0,1,0,1,0)}'],
-  ['`linear()` in a custom property, from which the app may take its easing', ':root{--ease:linear(0,1,0,1,0,1,0,1,0)}'],
-  ['`all: revert-layer`, which can undo what the app sets for reduced motion', '.a{all:revert-layer}'],
-  ['More than one turn, which a transition plays in a moment', '.a:hover{transform:rotate(361deg)}'],
-  ['The same in two parts', '.a:hover{transform:rotate(200deg) rotate(200deg)}'],
-  ['The same in a custom property', ':root{--tilt:720deg}'],
-  ['`offset-distance`, which goes round without an angle', '.a{offset-distance:36000%}'],
+  [null, `.a{animation:none!important;-webkit-animation:unset}.b{animation-name:none!important;transition:opacity .15s cubic-bezier(.34,1.56,.64,1),color var(--ice-motion-fast) var(--e)}.b:hover{transition-duration:1s}.b:focus{--quick:.2s;--pad:calc(1rem + 2px)}.c{all:revert}.d{transform:rotate(var(--tilt)) rotate(calc(360deg / 7))}.d:hover{transform:rotate(360deg)}.e{--stops:red 0deg 180deg,blue 180deg 360deg;background:conic-gradient(red 9turn,blue)}`, 'What only ends an animation, transitions of up to a second and with `var()`, angles up to one turn, and a list of them for a gradient'],
+  stirs('`@keyframes`, though nothing uses them', '@keyframes pack-minimal__a{50%{opacity:0}}'),
+  stirs('The same with an escape and a prefix', '@-webkit-\\6b eyframes a{50%{opacity:0}}'),
+  stirs("An animation of the app's", '.a{animation:spin 2s infinite}'),
+  stirs('The same behind `var()`', '.a{animation:var(--a)}'),
+  stirs('`inherit`, which copies an animation', '.a{animation:inherit}'),
+  stirs('`all: inherit`, which copies it too', '.a{all:inherit}'),
+  stirs('A duration on its own', '.a{animation-duration:.1s}'),
+  stirs('A timeline on its own', '.a{animation-timeline:auto}'),
+  stirs('An animated SVG of the pack', '.a{background:url(../../assets/a1.svg)}'),
+  stirs('An animated SVG in a `data:` address', `.a{background:url("data:image/svg+xml,${encodeURIComponent(moves('.a{animation:a 4s infinite}').trim())}")}`),
+  stirs('`linear()` in a transition, which swings as often as it likes', '.a{transition:opacity 5s linear(0,1,0,1,0,1,0,1,0)}'),
+  stirs('`linear()` in a custom property, from which the app may take its easing', ':root{--ease:linear(0,1,0,1,0,1,0,1,0)}'),
+  stirs('`all: revert-layer`, which can undo what the app sets for reduced motion', '.a{all:revert-layer}'),
+  stirs('More than one turn, which a transition plays in a moment', '.a:hover{transform:rotate(361deg)}'),
+  stirs('The same in two parts', '.a:hover{transform:rotate(200deg) rotate(200deg)}'),
+  stirs('The same in a custom property', ':root{--tilt:720deg}'),
+  stirs('`offset-distance`, which goes round without an angle', '.a{offset-distance:36000%}'),
   ['An SVG that is no XML', Object.assign(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><animate>'), { kind: 'svg' })],
   [null, '.a{background:url(../../assets/a20.svg)}', 'Names the SVG that is no XML: only that one is declined'],
-], why: 'Extension CSS moves nothing by itself in 0.2', receiver: 'web', at: (n, data) => (data.kind ? `assets/a${n}.svg` : `extensions/web/a${n}.css`), place: (d, assets) => { const svgs = assets.filter((a) => a.path.endsWith('.svg')); d.slots = Object.fromEntries(svgs.map((a, i) => [`app.icerom.a${i + 1}`, a])); d.extensions = { web: assets.filter((a) => !svgs.includes(a)) }; } });
+  stirs('An animated SVG as a string in `image-set()`', '.a{background-image:image-set("../../assets/a1.svg" 1x)}'),
+  stirs('An animation in capitals', '.a{ANIMATION:spin 2s infinite}'),
+  stirs('An animation with an escape in its name', '.a{\\61nimation:spin 2s infinite}'),
+  stirs('A transition of ten seconds over stripes, which starts when the sheet loads', 'body{background:repeating-linear-gradient(90deg,#000 0 2000px,#fff 2000px 4000px);background-position:400000px 0;transition:background-position 10s linear}'),
+  stirs('A millisecond over a second, with a prefix', '.a{-webkit-transition-duration:1001ms}'),
+  stirs('Maths in a transition, which may give any time', '.a{transition:opacity calc(1s / 9)}'),
+  stirs('A long time in the other half of `var()`', '.a{transition:opacity var(--none,9s)}'),
+  stirs('A long time in a custom property, from which a transition may take it', ':root{--slow:9s}'),
+  stirs('The same by maths with a variable', ':root{--slow:calc(var(--ice-motion-slow) * 30)}'),
+  stirs('An escape in the unit of a time', '.a{transition:opacity 9\\73}'),
+], requests: [asked('trusted'), asked('trusted', 'motion'), { ...asked('trusted', 'motion'), reducedMotion: true, why: 'Reduced motion wins over a yes' }], why: 'What moves in a style sheet needs a yes, in a trusted pack too' });
+const strobe = (how, frames = '50%{opacity:0}') => `@keyframes a{${frames}}.a{${how}}`, ALL = ['style-sheet', 'motion'];
+sanitize('css-too-fast', { ...mixed, files: [
+  ['Gone ten times a second', strobe('animation:a .1s infinite')],
+  ['The same with its name and its time apart', strobe('animation-name:a;animation-duration:100ms;animation-iteration-count:infinite')],
+  ['The same by `visibility`', strobe('animation:a .1s infinite', '50%{visibility:hidden}')],
+  ['The same by a filter', strobe('animation:a .1s infinite', '50%{filter:brightness(0)}')],
+  ['Black and white, there and back in a quarter of a second', strobe('animation:a .25s infinite', '0%{background-color:#fff}to{background-color:rgb(0 0 0)}')],
+  ['Once, but ten times within its second', strobe('animation:a 1s', Array.from({ length: 21 }, (_, i) => `${i * 5}%{opacity:${i % 2}}`).join(''))],
+  ['A start that the rule itself gives', strobe('color:#000;animation:a .2s infinite', '50%{color:#fff}')],
+  ['Inside `@media`, with a prefix', '@media (min-width:1px){@-webkit-keyframes a{50%{opacity:0}}.a{-webkit-animation:a .1s infinite}}'],
+  stirs('A flicker that is hardly seen', strobe('animation:a .15s infinite', '0%{opacity:.97}to{opacity:1}')),
+  stirs('A soft pulse whose easing overshoots', strobe('animation:a .8s cubic-bezier(.3,1.6,.6,1) infinite', '50%{opacity:.6}')),
+  stirs('Two pulses in step, each slow enough', '@keyframes a{50%{opacity:.6}}@keyframes b{50%{opacity:.6}}.a{animation:a .4s infinite,b .4s infinite}'),
+  stirs('From white to white', strobe('animation:a .2s infinite', '0%{color:#fff}to{color:white}')),
+  stirs('A spinner', strobe('animation:a .2s linear infinite', 'to{transform:rotate(360deg)}')),
+  stirs('Three times a second', strobe('animation:a 334ms infinite')),
+  stirs('Fast, but once', strobe('animation:a .1s')),
+  stirs('A time that a variable hides', strobe('animation:a var(--t) infinite')),
+  stirs('A time that another rule gives', strobe('animation-name:a;animation-iteration-count:infinite}.a{animation-duration:.1s')),
+  stirs('Keyframes whose name stands twice: nobody says which ones count', '@keyframes a{50%{opacity:0}}@keyframes a{50%{opacity:0}}.a{animation:a .1s infinite}'),
+  stirs('White and nearly white, which WCAG counts as no flash', strobe('animation:a .1s infinite', '0%{color:#fff}to{color:#f2f2f2}')),
+  ['White and a grey just below 0.80 of luminance', strobe('animation:a .1s infinite', '0%{color:#fff}to{color:#e5e5e5}')],
+  stirs('Red and green of much the same luminance, which are only asked about', strobe('animation:a .1s infinite', '0%{color:#f00}to{color:green}')),
+  stirs('A start that nobody can see here', strobe('animation:a .2s infinite', '50%{color:#fff}')),
+], requests: [asked('trusted'), { ...asked('untrusted', ...ALL), why: 'What is refused stays refused, whatever anyone answers' }], why: 'What plainly flashes more than three times a second is refused; what may not is asked about' });
+// one untrusted pack, asked in turn: every answer replaces the one before
+sanitize('css-consent', { ...mixed, files: [
+  [null, Object.assign(Buffer.from(svg('<path d="M0 0h1v1z"/>')), { kind: 'svg' }), 'A drawing in a slot, which needs nothing'],
+  [null, '.a{color:var(--ice-color-accent)}', 'A harmless style sheet, which needs a yes all the same'],
+  stirs('One that moves, which needs both', '@keyframes pack-minimal__a{50%{opacity:.5}}.a{animation:pack-minimal__a 4s infinite}'),
+  ['One that reaches out', `.a{background:url(${ELSEWHERE})}`],
+], requests: [
+  { ...asked('untrusted'), why: 'Without an answer' },
+  { ...asked('untrusted', 'style-sheet'), no: ['motion'], why: 'A yes and a no' },
+  { ...asked('untrusted', 'motion'), why: 'A yes to the other one alone; what an answer leaves out is a no' },
+  { ...asked('untrusted', ...ALL), why: 'Both' },
+  { ...asked('untrusted', ...ALL), reducedMotion: true, why: 'Both, under reduced motion' },
+  { ...asked('untrusted', ...ALL), hash: `sha256:${'0'.repeat(64)}`, why: 'Both, for another pack' },
+  { ...asked('untrusted', ...ALL), why: 'Both again' },
+  { ...asked('untrusted'), raw: { 'style-sheet': 1, motion: 'no' }, why: 'Values that are no `true`, so each is a no' },
+  { ...asked('untrusted', 'style-sheet'), raw: { 'style-sheet': true, motion: 'true' }, why: 'The same for one of the two' },
+  { ...asked('untrusted', ...ALL), why: 'Both once more' },
+  { ...asked('untrusted'), why: 'Taken back' },
+], why: 'A style sheet is used after a yes to everything it needs, and not a moment longer' });
+// the same pack at two trust levels
+sanitize('css-trust', { ...mixed, files: [
+  [null, Object.assign(Buffer.from(svg('<path d="M0 0h1v1z"/>')), { kind: 'svg' }), 'A drawing in a slot'],
+  [null, '.a{color:var(--ice-color-accent)}', 'A harmless style sheet'],
+  [{ untrusted: '`@property`, which only trusted packs may use' }, "@property --a{syntax:'<color>';inherits:true;initial-value:red}.a{color:var(--a)}"],
+], requests: [{ ...asked('untrusted', 'style-sheet'), why: 'A yes, before anyone trusted the pack' }, { ...asked('trusted'), why: 'Trusted, without an answer' }, { ...asked('untrusted'), why: 'Trust taken back: the old yes is gone too' }], why: 'Trust stands in for the yes to a style sheet, and ends with it' });
+// a time that the sheet only names, and the pack's own tokens hold
+const overSecond = { transition: { type: 'transition', value: { duration: { value: 200, unit: 'ms' }, delay: { value: 1.001, unit: 's' }, timingFunction: [0, 0, 1, 1] } }, duration: { type: 'duration', value: { value: 30, unit: 's' } } };
+const byToken = [
+  [null, '.a{transition:opacity .2s;color:var(--ice-color-accent)}', 'A plain time, and a variable that no transition takes'],
+  stirs('A transition that takes its time from a variable', 'body{background:repeating-linear-gradient(90deg,#000 0 2000px,#fff 2000px 4000px);background-position:400000px 0;transition:background-position var(--ice-motion-duration-long) linear}'),
+  stirs('A custom property that takes its value from one', ':root{--slow:VAR(--ice-motion-duration-long)}'),
+];
+sanitize('css-long-duration', { ...mixed, files: byToken, place: (d, assets) => { mixed.place(d, assets); d.variants.default['motion.duration.long'] = overSecond.duration; }, requests: [asked('trusted'), asked('trusted', 'motion')], why: 'A `duration` token of the pack is longer than a second, so a transition with a variable may be too' });
+sanitize('css-long-transition', { ...mixed, files: byToken, place: (d, assets) => { mixed.place(d, assets); ((d.overlays.web ??= {}).default ??= {})['app.icerom.slide'] = overSecond.transition; }, requests: [asked('trusted')], why: 'The same for the delay of a `transition` token, in an overlay' });
 const START = { png: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13], jpg: [0xff, 0xd8, 0xff, 0xe0], webp: [...Buffer.from('RIFF\0\0\0\0WEBP')] };
 /** Only the first bytes: whether a receiver can decode the rest is not asked here. */
 const picture = (kind) => Object.assign(Buffer.from(START[kind]), { kind });
@@ -652,6 +741,11 @@ sanitize('stamped-0.1', { stamp: M.spec, files: [
   ['A drawing that flashes', as('svg', svg('<rect width="9" height="9"><animate attributeName="opacity" values="1;0;1" dur="0.1s" repeatCount="indefinite"/></rect>'))],
   ['An animated PNG', png('IHDR', 'acTL', 'IDAT')],
 ], at: (n, data) => `assets/a${n}.${data.kind}`, place: (d, assets) => { d.slots = Object.fromEntries(assets.map((a, i) => [`app.icerom.a${i + 1}`, a])); }, why: 'A pack stamped 0.1.0-draft is held to the rules marked 0.2 too (receiver standard, section 2)' });
+
+sanitize('stamped-0.1-css', { ...mixed, stamp: M.spec, files: [
+  [null, as('svg', svg('<path d="M0 0h1v1z"/>')), 'A drawing in a slot'],
+  [null, '.card{border-radius:4px}\n', 'A plain style sheet'],
+], requests: [asked('untrusted'), asked('untrusted', 'style-sheet')], why: 'A style sheet needs nothing new, so most packs with one are stamped 0.1; it needs a yes there too' });
 
 // ---------- the suite's version and files ----------
 const list = (dir) => fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.relative(dir, path.join(e.parentPath, e.name)).split(path.sep).join('/')).sort();

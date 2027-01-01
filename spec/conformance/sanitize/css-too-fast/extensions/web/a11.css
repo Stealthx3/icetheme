@@ -1,0 +1,1 @@
+@keyframes a{50%{opacity:.6}}@keyframes b{50%{opacity:.6}}.a{animation:a .4s infinite,b .4s infinite}

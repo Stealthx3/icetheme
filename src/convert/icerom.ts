@@ -185,7 +185,7 @@ export function convertIceRom(theme: IceRomTheme, stock: IceRomStock, profile: a
   if (theme.extraCss) {
     copy('extensions/web/extra.css', theme.extraCss);
     extensions = { web: ['extensions/web/extra.css'] };
-    notes.push(`extraCss: the pack carries the theme's raw CSS as extensions/web/extra.css; review it. The check reads it by its own list and refuses the sheet if it holds an animation (@keyframes, or an animation property that does more than end one): write those as data in a transition token instead (docs/spec/guide.md)`);
+    notes.push(`extraCss: the pack carries the theme's raw CSS as extensions/web/extra.css; review it. If it holds an animation (@keyframes, or an animation property that does more than end one), the sheet then waits for a person's yes to \`motion\`. IceRom puts the file inside a rule of its own, where @keyframes do nothing; here they work. Write animations as data in a transition token instead (docs/spec/guide.md)`);
   }
   // ---- input modes: IceRom widens its focus ring for keyboard and gamepad; a theme may set its own widths ----
   const FOCUS = '--r-focus-ring-width', focusRole = 'size.focus.width';

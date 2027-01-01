@@ -98,7 +98,7 @@ Reference: [contexts](reference/contexts.md).
 }
 ```
 
-Mark anything that animates blur or shadows `heavy`. Never flash more than three times a second. **Extension CSS has no animations in 0.2:** write them here, as data, where every app can count and reduce them. A style sheet may only end one (`animation: none`), and an SVG that it names must stand still. Transitions are fine, with your own duration and easing tokens too, but without `linear()` and with turns of at most 360°. Engine effects (`glass`, `crt`, …) need a trusted pack and always name a fallback.
+Mark anything that animates blur or shadows `heavy`. Never flash more than three times a second. **Write animations here, as data,** and not in extension CSS: every app can count and reduce them here, and nobody has to be asked ([extensions](#extensions)). Avoid large areas of strong stripes, still ones too: they can trigger seizures as well, more so when they move, and no check looks for them. Epilepsy Action names 5 to 8 pairs of stripes or more as the riskier range on screens. Engine effects (`glass`, `crt`, …) need a trusted pack and always name a fallback.
 
 **For receiver authors.** Play animations with your platform's animation API from the compiled `animations` block. Under the system's reduced-motion setting, play `reduced` instead; in low-power mode, also replace `heavy` ones (rule R6).
 
@@ -147,7 +147,58 @@ Reference: [scripted actions](reference/scripted-actions.md).
 
 **For pack creators.** When tokens and options can't say it, extension CSS can, for web apps: style through the `--ice-` variables, keep `url()` inside your pack, and don't `@import`. Expect CSS that depends on an app's class names to break when the app changes. QML extensions are for apps' own built-in packs.
 
-**For receiver authors.** Sanitize extension CSS again at load time with the policy for the pack's trust level, inject it after your own styles, then re-assert the reserved commands.
+Until an administrator trusts your pack, each person is asked before your sheet is used, so make sure the pack works without it. A sheet with animations needs a second yes, at every trust level, because nobody can check how fast it flashes:
+
+- **Put animations into a sheet of their own,** listed last in `extensions.web`. Otherwise all your other rules wait with them.
+- **Name your `@keyframes` `pack-<id>__<name>`,** with your pack's id and every dot in it as `_`. A plain `spin` would replace the app's own.
+- **Anything that plainly flashes more than three times a second is refused.** The checker tells you the number it counted.
+- **For reduced motion** write `animation: none`, not a very short duration.
+- **Keep transitions to a second or less,** and write the time out or take it from `var()`. A delay counts too. A longer one needs the second yes too, since it could flash on its way, and so does a time worked out with `calc()`. That also holds for times in your own variables (`--my-time`), and for maths with a variable there: write `calc(var(--gap) * 2)` where you use it, not into another variable. If one of your pack's own `duration` or `transition` tokens is longer than a second, so is every variable as far as the check knows, and then a `var()` in a transition or in your own variables needs the second yes.
+- **Converted from IceRom (`extraCss`)?** IceRom puts that file inside a rule of its own, where `@keyframes` do nothing. In a pack it stands alone, so `@keyframes` that never worked start to work, and the sheet then needs the second yes. Take out what you don't want, and check that your rules still win, since the selectors are weaker now.
+
+**For receiver authors.** Sanitize extension CSS again at load time with the policy for the pack's trust level, load it after your own styles, then re-assert the reserved commands. Name the sheets that wait for a yes in your fit report, take the answers from the app, and never ask or store one yourself (R7).
+
+**For app authors.** The receiver tells you what waits, and you ask. What you have to say, and what you have to do with the answers, is in the receiver standard (R7). In short:
+
+- **Ask about `style-sheet` and `motion` separately,** when someone picks the theme and never in the middle of something else. Start from no, and don't ask again after a no.
+- **Answers belong to a person** and to one version of a theme. Pass them on before the first draw, and again when another person takes over. Drop the `style-sheet` answers when trust is withdrawn. The receiver forgets its own copy then, and all of them when another person takes over.
+- **Never offer "try it for ten seconds".** A seizure can come faster than that.
+- **The key that turns it off must work whatever the theme does,** so handle it yourself and don't rely on a button that is drawn. Choose one that works with one hand, since the other covers an eye. Show it again in the theme settings.
+- **Never call a theme safe for people with photosensitive epilepsy** because it passed the checks.
+- **A yes doesn't make your app accessible.** WCAG 2.3.1 has no exception for content that somebody agreed to.
+
+**An example for `motion`.** "Leave them off" has the focus, and closing the question means the same.
+
+> **This theme has animations that we couldn't check**
+>
+> Parts of <app> may flash or flicker, and nobody could check how fast. Flashing can cause seizures, also in people with no prior history of epilepsy. This also concerns anyone else who can see this screen.
+>
+> Stopping it may come too late, so leave it off if you aren't sure. The theme works without this style sheet.
+>
+> **If it flashes:** cover one eye with your hand and look away. Don't just close your eyes. Then press **<key>** or **<controller button>** to turn the animations off. You don't need to look at the screen for that.
+>
+> **[Leave them off]** · [Turn them on]
+
+**An example for `style-sheet`.**
+
+> **This theme wants to change more than colours and pictures**
+>
+> It brings a style sheet from its author, <author>. No administrator has trusted this theme. The style sheet can hide, move or cover parts of <app>, or make one button look like another. It may also flash, and flashing can cause seizures. It can't run programs or load anything from the internet.
+>
+> The theme works without it. You can turn it off at any time under **<place>**, or with **<key>** or **<controller button>**.
+>
+> **[Leave it out]** · [Use it]
+
+In an app that several people share, add for someone with administrator rights: "You have administrator rights here. If a button is disguised, a wrong click from you can affect everyone."
+
+**These are examples. No one with medical training has read them,** and whoever makes an app is responsible for its own wording. What they say rests on:
+
+| Sentence | Source |
+| --- | --- |
+| Flashing can cause seizures | [W3C, Understanding 2.3.1](https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html), [Epilepsy Society](https://epilepsysociety.org.uk/node/3176), [Epilepsy Action](https://epilepsy.org.uk/?p=1833), [FAQ in Epilepsy & Behavior Reports, 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC11995705) |
+| Also in people with no prior history of epilepsy | [Tychsen and Thio, 2020](https://pmc.ncbi.nlm.nih.gov/articles/PMC7023866), on the children treated after a television broadcast in 1997. We know of it from this one review |
+| Stopping it may come too late | W3C: turning a flash off is no option, since a seizure can come faster than a person reacts |
+| Cover one eye, look away, don't just close your eyes | Epilepsy Society, Epilepsy Action, the FAQ |
 
 Reference: [extensions](reference/extensions.md).
 
@@ -204,7 +255,7 @@ Reference: [app profiles](reference/app-profiles.md).
 
 ## Policy and trust
 
-**For pack creators.** Packs start untrusted. Untrusted packs get tokens, assets, sanitized CSS, data animations, options, layouts and sounds. Trusted packs (an administrator's decision, bound to the exact compiled pack) add engine effects, scripted actions and shaders. Built-in packs ship with an app.
+**For pack creators.** Packs start untrusted. Untrusted packs get tokens, assets, data animations, options, layouts and sounds, and their sanitized CSS for each person who agrees to it. Trusted packs (an administrator's decision, bound to the exact compiled pack) bring their CSS without that question and add engine effects, scripted actions and shaders. Built-in packs ship with an app.
 
 **For receiver authors.** Read limits from `policy/icetheme-policy.json`; don't copy them into code. You may be stricter; declare it.
 
@@ -235,7 +286,7 @@ Reference: [capability registry](reference/capability-registry.md).
 
 - **Checking.** You needn't carry a schema validator. Your own structural check is enough, as long as it refuses the conformance suite's malformed packs. If you run where you can't hash (a page on plain http), let your host process check the pack and hand you the checked bytes, or carry your own SHA-256.
 - **Serving a pack's files over HTTP.** Send each one with `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox`, `X-Content-Type-Options: nosniff` and the type from the pack's list, with `; charset=utf-8` for style sheets and SVGs (R7). Don't serve a declined file at all. No test of the suite can see this, so check it yourself. Give your own page a policy as well, such as `img-src 'self' data:; font-src 'self'; style-src 'self'`.
-- **Your own animations, if you load extension CSS.** Never let the name of your `@keyframes` start with `pack-` or `ice-`. Write an animation that repeats whole in `animation`, with nothing in it from a variable. Never take an easing from a variable, in a transition either, and never set `animation-duration`, `-iteration-count` or `-direction` alone, except to end motion for reduced motion with a count of 1. A pack can't animate anything in 0.2, but it can set your variables, and a later minor may allow more (R7). The conformance suite can't check this part.
+- **Your own animations, if you load extension CSS.** Never let the name of your `@keyframes` start with `pack-` or `ice-`. Write an animation that repeats whole in `animation`, with nothing in it from a variable. Never take an easing from a variable, in a transition either, and never set `animation-duration`, `-iteration-count` or `-direction` alone, except to end motion for reduced motion with a count of 1. A pack's style sheet can set your variables, and after a yes it can animate too (R7). The conformance suite can't check this part.
 - **"Theme default."** Give every preference a pack can also set a "theme default" state, and make it the default. On upgrade, a stored value equal to your old default becomes "theme default"; anything else stays.
 - **Platform settings.** Declare in `platformSettings` the system settings you read, and claim only what your platform documents (§5 lists what each does). Say `systemFonts: false` if you can't load an installed font by name.
 

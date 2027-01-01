@@ -191,7 +191,7 @@ interface Course { swings: [start: number, end: number][]; first: boolean; again
 /** A swing, by the time or the two times at which it may happen. */
 type Swing = [number, number];
 /** The most swings that can lie within any one second, its own end left out. */
-function inOneSecond(swings: Swing[]): number {
+export function inOneSecond(swings: Swing[]): number {
   const SECOND = 1000 - 1e-6, edges: Swing[] = []; // the starts of a second that holds the swing: from, to
   for (const [a, b] of swings) { const [s, t] = a < b ? [a, b] : [b, a]; if (t - SECOND <= s) edges.push([s - SECOND, 1], [t, -1]); else edges.push([s - SECOND, 1], [s, -1], [t - SECOND, 1], [t, -1]); }
   edges.sort((x, y) => x[0] - y[0] || y[1] - x[1]);
