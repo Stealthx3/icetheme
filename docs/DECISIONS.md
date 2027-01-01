@@ -519,6 +519,7 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
     - A running animation stops at once when a yes is taken back, trust is withdrawn or reduced motion comes on
     - An app tells the administrator that trusting a pack lets its animations play
 - **2027-01-01** · decision · **The trial of reserved commands has a time limit of five minutes** and prints what is still open (coordinating session). It once hung after its last line until CI's own limit
+  - Since seen twice in a row on Node 24, after every check had passed: Node itself can hang in `process.exit()`, and no process was left that the trial had started. So a run hands its verdict over before it ends, and that one counts. It is printed when it happens
 - **2027-01-01** · decision · **One frame without the way out passes in the trial, within limits** (coordinating session; the owner's veto is open). It came once in 366 observations, in Firefox
   - Only in Firefox, one frame in a whole run, and directly at a change of full screen. The way out is there and usable in the next frame
   - The keyboard reaches it all the time. The trial checks that it can take the focus in that frame, and says that a key pressed in that very frame can't be tried
@@ -598,3 +599,15 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
     - An app that sets `src` itself keeps its element until it calls `show()` again
     - **A new checker rule, `still-picture`,** always a warning: it sees only the plainest ways to hide a part, so an error would be unfair
     - `browser-check.mjs` asked whether an address was gone under a policy that forbids the question, so it would always have said yes. The policy allows it now, and it asks before as well
+- **2027-01-01** · decision · **At the start of a page a pack's variables come before the check** (coordinating session, after [the measurement](spec/page-start.md); the owner's veto is open). Nothing of it is in the standard or in the code yet: both come in a change of their own, before the freeze
+    - From the app's own server where it has one, so for IceRom, and else from the browser's storage. The whole check still runs after the first draw, and is made faster where that is cheap
+    - Only values, each written by the receiver's own writer and never as text from the pack. From storage each is tested again before it goes in. A server runs the same checker in the same version; where its version or the pack's hash doesn't match, the page starts without
+    - They belong to the person and the pack: after a sign-out, a change of person, another pack or none, the next start draws nothing of them. A server's file has the hash in its address, and an answer that depends on the person may not lie in a shared cache
+    - Reduced motion and the system's contrast and dark settings hold from the first draw. Durations may wait for the check
+    - No question of consent arises from values, and R7's answers never come from there. A server may do R7's sorting too, under the same rule on versions
+    - If the check fails, all values go in one step, and the app says so as it does today
+    - Later pictures and fonts may not move the layout; the standard names the values that may not be drawn early, if there are any
+    - The suite asks for: the same hash, another hash, another version, a failed check, a change of person
+- **2027-01-01** · action · **The schema check of the web receiver takes a third of the time** (coordinating session). It reads each part of a schema once, when it is first needed, and needs no package and no `unsafe-eval`
+    - The verdict was the same, word for word, as before on every pack, sample and profile here, on every document of the suite, and on 59,899 spoilt ones, 58,818 of them refused. `test/web-receiver-parts.test.ts` holds it against `ajv` on the same documents and on thousands of spoilt ones
+    - One document is valid here and not for `ajv`, before and after: the suite's number too large to be one, which the reader of R2 refuses before the schema is asked

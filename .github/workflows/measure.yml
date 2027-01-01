@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: MIT
+# How long a stored pack takes at the start of a page (docs/spec/page-start.md). It measures and proves nothing, so it runs
+# only when the measuring itself changes, or by hand. Every action is pinned as in test.yml, and the token only reads.
+name: measure
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['.github/workflows/measure.yml', 'receivers/web/start-*.mjs', 'receivers/web/one-file.mjs']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: measure-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  page-start:
+    name: the start of a page
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx tsc -p .
+      - run: node receivers/web/start-measure.mjs
