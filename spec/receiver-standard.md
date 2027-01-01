@@ -117,6 +117,7 @@ Before using any part of a compiled pack, a receiver **MUST**, in this order:
 | The document's size, its strict JSON, the schema (asset paths and `media` included), or one of the references above | `schema` |
 | The document's hash | `integrity` |
 | An asset: missing, a symbolic link, another size or SHA-256 than its entry says, one over `maxAssetBytes`, or together over `maxAssets` or `maxTotalAssetBytes` | `integrity` |
+| The pack's own values break a reserved command (R8) | `reserved` |
 | Nothing in the pack: the receiver couldn't put it into use (R9), for example for want of memory | `apply` |
 
 A refusal is reported as a fit report with `outcome: refused` and at least one entry in `refusals`. A changed pack has a new hash and is a new pack: trust never carries over. **0.2:** the hash covers `compiler.version` too, so a pack compiled anew by another version of the compiler is a new pack even when nothing else changed, and whoever trusted it is asked again. A receiver **MUST NOT** treat the two as the same.
@@ -301,7 +302,8 @@ The plan's wording "base, receiver overlay, active contexts" is the same order: 
     - a unicode range with a letter, digit, `-`, `_`, `\` or `(` right after it (`u+aurl(`). Browsers may read a name there;
     - `/*` inside an unquoted `url(`;
     - a string, a comment, a bracket, a block or an address that is still open at the end, a closing bracket without its opening one, and a backslash as the last character;
-    - in extension CSS, `</style`.
+    - in extension CSS, `</style`;
+    - in extension CSS, a declaration or a `;` outside every rule, also directly in an `@media`, `@supports`, `@layer` or `@container` that stands in no rule, and a name with `--` and a `:` there. In a sheet of its own nothing comes of it, but inside `@scope` (R8) it counts for the app's content.
   - **An address in CSS** is what stands in `url()`, open or closed, and every string inside a function that may take one. That is **every function the policy doesn't list as harmless** (`css.strict.plainFunctions`, compared without regard to case), at any depth inside it. So `image-set("…")`, `src("…")` and an old `-moz-image-rect("…")` are caught, and so is one that nobody here has heard of.
     - Inside such a function the check **MUST** also decline `var()`, `env()`, `attr()`, `inherit()` and functions of the pack's own (`--name()`), since nobody can see there what the address will be.
     - A string in `type()` names a format and no address, also inside `image-set()`.
@@ -380,30 +382,43 @@ The plan's wording "base, receiver overlay, active contexts" is the same order: 
 
 ### R8. Reserved commands
 
-- **The mark.** Every element that carries a reserved command **MUST** be marked, on every screen: on the web with `data-ice-command="<id>"`, in QML and Compose with an equivalent property the conformance harness can read. **0.2:** whoever draws the element marks it, which usually is the app.
+**0.2:** a **shipped pack** here is one that ships inside the app and was tested with it. A publisher's signature makes a pack `built-in` too (R2), but not shipped, since that pack may never have met this app.
+
+- **The mark on an element.** Every element that carries a reserved command **MUST** be marked, on every screen: on the web with `data-ice-command="<id>"`, in QML and Compose with an equivalent property the conformance harness can read. **0.2:** whoever draws the element marks it, which usually is the app. While the app puts one away, as in a closed menu, it **SHOULD** say so with `hidden` or `inert`.
 - **The way back.** The app **MUST** keep `back` reachable from every screen.
-- **What the receiver and the app draw themselves.** They **MUST NOT** let a scripted action, layout preset, component option, effect, shader or QML component take over, hide, cover, move off screen or disable a reserved command.
-- **0.2, a style sheet is different,** at every trust level, because nobody can promise this for it. A page can't read its own pixels, so it misses a cover made of a shadow, a white icon on white, a large mouse pointer that covers what is beside it, or another button that looks like Back. Two things stand in for the promise: a check that finds the plain cases, and a way out that no sheet can reach.
+- **What the receiver and the app draw themselves.** They **MUST NOT** let a scripted action, layout preset, component option or effect take over, hide, cover, move off screen or disable a reserved command.
+- **0.2, a style sheet is different,** at every trust level, because nobody can promise this for it. Two things stand in for the promise: a check that finds the plain cases, and a way out that the sheet can't hide, cover, move or disable. Neither sees everything:
+  - **A page can't read its own pixels.** It misses a cover made of a shadow, a white icon on white, a large mouse pointer that covers what is beside it, or another button that looks like Back.
+  - **A sheet can make a page so slow that nothing answers,** the way out included. No page can prevent that. So an app **SHOULD** start without the sheets when its last start with them never got as far as the first check.
+  - **A QML component or a shader can paint anything,** and no receiver can stop it at run time. The way out below covers them like a style sheet; the check doesn't.
 - **0.2, the check.** While a pack's extension CSS is in use, the receiver **MUST** check the marked elements:
-  - **When:** in the same step as the switch (R9), before anything is drawn. Then within a second after each of these: another screen; a dialog, menu or full screen that opens or closes; another window size, zoom or text size; another input mode or context; a marked element that is new.
-  - **What, at least:** that each one is drawn, has a size, is in the window or can be scrolled into it, isn't covered at its middle, and isn't disabled.
-  - **Whose fault:** an element that doesn't work without the pack's sheets either doesn't count. The app may have hidden it itself. To find that out, the receiver takes the sheets out and looks again, all before the next draw. It **MAY** skip this and take the sheets out for good; it then tells the app that the cause isn't known.
-  - **If a sheet broke one:** all of the pack's sheets go in one step, before the next draw. The rest of the pack stays. The receiver tells the app which command it was, and the app tells the user.
-  - **They stay out for this hash** until the user or the app asks for them anew. Another screen, a reload, a restart or loading the same pack again isn't asking anew. So the receiver **MUST** remember it while it runs, and the app **MUST** store it with that person's answers (R7) and pass it on with them, before the first draw.
+  - **When:** in the same step as the switch (R9), before anything is drawn, and once more about a second later. Then within a second after each of these: another screen; a dialog, menu or full screen that opens or closes; another window size, zoom or text size; another input mode or context; a marked element that is new.
+  - **What, at least:** the element and everything around it has no `display: none`, isn't hidden and isn't fully transparent. It has a size, and it is in the window or can be scrolled into it. And a press at its middle reaches it or something in it. A receiver **MAY** look for more.
+  - **Transitions and animations are off while it looks,** or it sees where a fade starts and not where it ends. Only the look a second after the switch is made with them on, to find what an animation hides.
+  - **The control of the way out** is no cover here, and it **MUST NOT** stand on a reserved command.
+  - **Whose fault:** an element that the app has plainly put away (`hidden`, `inert`, or outside an open modal dialog) doesn't count, and neither does one that doesn't work without the pack's sheets. To find that out, the receiver takes the sheets out and looks again, all before the next draw. For an element that isn't plainly put away it **MAY** skip that second look and take the sheets out. It then tells the app that the cause isn't known.
+  - **If a sheet broke one:** all of the pack's sheets go in one step, before the next draw. The rest of the pack stays. The receiver notes it (next point) and tells the app which command it was, and the app tells the user.
+  - **Without any marked element** on the page, no sheet comes in, unless the pack is a shipped one: a page such as the sign-in page may have no reserved command. Once sheets are in use, a screen without one isn't a failure.
   - **If the pack's values broke one,** without any sheet, and it works without the pack, the receiver **MAY** refuse the pack at the switch (R9). The rule is `reserved`.
-  - **Without any marked element** on the page, no sheet comes in, unless the pack is built-in: that one is tested with the app, and a page such as the sign-in page may have no reserved command. Once sheets are in use, a screen without one isn't a failure.
   - An app or receiver **MUST NOT** call a sheet safe because it passed this check, in a text, a report or a name in its interface. All it can know is that no fault was found.
-- **0.2, the way out.** For every kind of input the app supports (such as touch, mouse, keyboard, controller and remote) and for assistive technology, the app **MUST** have a way to switch the pack's sheets off that no sheet can hide, cover, move or disable. This holds at every trust level. Without such a way, the app uses no style sheets.
-  - **It works at once,** in one step and without a question, and takes out every sheet of the pack. The rest of the pack stays. The sheets stay out until the user asks for them anew, also after a restart.
-  - **The app MUST tell each person about it** before a sheet is used for them for the first time, also with a trusted pack. A control that is visible as long as a sheet is in use, and says what it does, is enough. For a built-in pack the app **MAY** leave this out.
-  - **The receiver MUST offer one call for it** that takes effect before the next draw, also while a pack is loading.
+- **0.2, the note that the sheets are off.** It is a thing of its own, for one hash and one person, beside the answers of R7. While it stands, the receiver **MUST NOT** use any sheet of that pack for that person.
+  - **Two things set it:** a sheet that broke a command, and the way out.
+  - **Only a call of its own lifts it,** and the app **MUST** make that call only when the user asks for the style sheets again. An answer never lifts it, and neither does another screen, a reload, a restart or loading the pack again.
+  - The receiver keeps it while it runs. The app **MUST** store it for that person and pass it on before the first draw. When another person takes over, the receiver forgets it, as it does the answers.
+- **0.2, the way out.** For every kind of input the app supports (such as touch, mouse, keyboard, controller and remote) and for assistive technology, the app **MUST** have a way to switch the pack's sheets off that no sheet can hide, cover, move or disable. This holds at every trust level. Without such a way, the app uses no style sheets, QML components or shaders of a pack.
+  - **It works at once,** in one step and without a question, and takes out every sheet of the pack. The rest of the pack stays. It sets the note above. Used while a pack is loading, it counts for the pack in use and for the one on its way.
+  - **The app MUST tell each person about it** before a sheet is used for them for the first time, also with a trusted pack. A control that is visible as long as a sheet is in use, and says in words what it does, is enough. For a shipped pack the app **MAY** leave the telling out, but not the way.
+  - **The receiver MUST offer one call for it** that takes effect before the next draw.
   - For sheets with motion, R7 asks for more: it also has to work without looking at the screen.
-- **0.2, the way out on the web.** It **SHOULD** be a visible control that stands outside of everything a sheet can reach. `scripts/browser-off-switch.mjs` tries it against hostile sheets in Chrome and Firefox. It needs all of these:
-  - **The control** is a popover (`popover="manual"`) directly in `<html>`, so the browser draws it in its top layer, above every `z-index`. Its button is in a closed shadow tree. That tree's `:host` and `:host::backdrop` rules set `all: initial` and then every property it needs, all `!important`, which there wins over the page's.
-  - **Its label is a picture** of SVG paths in the shadow tree, with a name for assistive technology (`aria-label`), and never text: fonts hold for the whole page, so a sheet could swap its letters for others or for blanks. It uses no variable, animation or font of the page, for the same reason.
-  - **The sheet stays inside the app's content:** it is put into `@scope (<content roots>) to (dialog)`. The roots are elements below `<body>`, never `<html>` or `<body>`, or a sheet could hide or shrink the whole page. The result **MUST** be a single `@scope` rule; otherwise the sheet is declined. A browser without `@scope` gets no sheet, unless the app has another way out. The sheet of a built-in pack **MAY** go in without `@scope` when the app has been tested with it.
-  - **The control comes last in the top layer:** whenever a popover, modal dialog or full screen opens, it is hidden and shown again in the same step.
+- **0.2, the way out on the web.** It **SHOULD** be a visible control that stands outside of everything a sheet can reach. `scripts/browser-off-switch.mjs` tries this one against hostile sheets in Chrome and Firefox. Safari, real full screen, phones, controllers and screen readers are untried. It needs all of these:
+  - **The control** is a popover (`popover="manual"`) directly in `<html>`, so the browser draws it in its top layer, above every `z-index`. Its button is in a closed shadow tree. Its look stands in its own `style`, set by script: `all: initial` and then every property it needs, all `!important`, which no style sheet overrides. A rule for `:host::backdrop` in the tree hides its backdrop.
+  - **Its label says in words what it does,** such as "Theme off", in an unquoted generic font (`sans-serif`, `system-ui`). Fonts hold for the whole page, so a sheet can replace any font that has a name, but not those. It uses no variable, animation or font of the page, for the same reason.
+  - **Its colours are system colours,** and a drawing in it uses `currentColor`, or it vanishes for people whose system sets the colours.
+  - **The sheet stays inside the app's content:** it is put into `@scope (<content roots>) to (dialog)`. The app names the roots to the receiver. They are elements below `<body>`, those included that the app puts there for menus and messages, and never `<html>` or `<body>`, or a sheet could hide or shrink the whole page. Exactly one byte-order mark at the start of the sheet goes first. The result **MUST** be a single `@scope` rule; otherwise the sheet is declined. A browser without `@scope` gets no sheet, unless the app has another way out. The sheet of a shipped pack **MAY** go in without `@scope`.
+  - **The control comes last in the top layer:** whenever a popover, modal dialog or full screen opens, it is hidden and shown again before the next draw, and keeps the focus if it had it. `beforetoggle` comes in time for this, `toggle` too late.
   - **A modal dialog** makes everything outside of it inert, so the control moves into it while it is open. The `<dialog>` stands beside the content roots, not inside one, and only an element in it is a root. Otherwise a sheet hides the dialog with what is around it, and the control with both.
+  - **No animation by name around it:** `<html>` and a `<dialog>` have none of the app's. The names of `@keyframes` hold for the whole page, so a sheet can bring frames of its own that hide them.
+  - **A view transition** is drawn above the top layer. The control has a `view-transition-name` of its own, in its `style`, so that it is drawn above the content there too. Nothing on the page can be pressed while one runs, so the app keeps them short.
 
 ### R9. All or nothing
 
@@ -421,6 +436,7 @@ The plan's wording "base, receiver overlay, active contexts" is the same order: 
 - **0.2: trust can change while a pack is applied.** When it is withdrawn, the receiver **MUST** at once run R2 step 3 and R7 again with the new level and apply the result, all or nothing as above. It **MUST NOT** keep any result from the higher level: no style sheet, effect, scripted action, shader or QML extension that the new level doesn't allow, and none from a cache. While it asks the user, it draws the pack without what the new checks decline.
 - **0.2: so can an answer (R7).** When a yes is taken back, or reduced motion comes on, the receiver **MUST** at once draw the pack without the sheets that needed it, all or nothing as above, and keep nothing of them from a cache. A yes brings them in the same way.
   - **Waiting for a yes is never "worse".** A sheet that was `applied` and now only waits doesn't make the receiver ask at a later start, and its item in the report has `rule: consent`. One that is refused now is worse, also when it waited before.
+  - **Nor are sheets that are off by R8's note,** because one broke a command or the user switched them off. The report's items stay as they are, and the receiver doesn't ask at a later start.
   - If a new pack fails to load, the last good pack stays with the answer for its own hash.
 
 ## 5. Platform settings (0.2)
@@ -441,7 +457,7 @@ The rules in the order a receiver meets them:
 4. Build the fit report: for each part, applied, adapted (R3, R5) or declined (R3, trust, R7). It doesn't depend on any answer.
 5. If the report is not `clean`, show it beside the layout preview and wait for the user (or, at build time, the administrator). An app **MAY** confirm a `clean` pack for the user. For a stored pack at a later start, ask only as R9 says. The app **MAY** ask its questions about style sheets here (R7), or later; nothing waits for them.
 6. Build the values in layer order (R4), with reduced or low motion if active (R6).
-7. Take the app's latest answer for this hash and leave out the sheets that still wait, or that reduced motion keeps out (R6, R7). Leave them all out if one broke a reserved command before or the user switched them off (R8). Apply atomically (R9), and check the reserved commands in the same step (R8).
+7. Take the app's latest answer for this hash and leave out the sheets that still wait, or that reduced motion keeps out (R6, R7). Leave them all out while R8's note stands for this hash and person. Apply atomically (R9), and check the reserved commands in the same step (R8).
 
 ## 7. Beyond the page's styles (0.2)
 

@@ -112,6 +112,8 @@ export interface CssRules {
   /** Functions that take no address, in small letters. In any other a string is one, and no value from elsewhere may stand. */
   plainFunctions: Set<string>;
   maxRules: number;
+  /** A style sheet of its own, and not one in an SVG: a receiver may put it into `@scope`, where what stands outside every rule counts too (R8). */
+  whole?: boolean;
   /** An address, from `url()` or a string in a function that takes one. */
   address: (value: string, at: number, inFontFace: boolean) => void;
   add: (message: string, at?: number, rule?: 'reserved') => void;
@@ -125,11 +127,14 @@ const CLOSES: Record<string, string> = { '(': ')', '[': ']', '{': '}' };
 /** One walk over a style sheet or a declaration's value, telling `rules` about everything the policy doesn't allow. */
 export function walkCss(s: string, rules: CssRules): void {
   const tokens = cssTokens(s), { add } = rules;
-  const open: { close: string; /** The function around it that may take an address. */ address: string | null; face: boolean; /** A rule's block, and not one inside brackets. */ rule: boolean }[] = [];
+  const open: { close: string; /** The function around it that may take an address. */ address: string | null; face: boolean; /** A rule's block, and not one inside brackets. */ rule: boolean; /** It holds rules, as the sheet itself does, and no declarations (`@media` outside every rule). */ group?: boolean }[] = [];
   let count = 0, first = -1, before: Token | null = null; // the last token that isn't a space
   let forms: number[] = [], reserved = -1; // the prelude so far, which is a selector once a `{` ends it; `first` is its first token that counts
   const next = (k: number) => { while (tokens[k]?.type === 'space') k++; return k; };
   const is = (k: number, c: string) => tokens[k]?.type === 'delim' && tokens[k].value === c;
+  const GROUPS = /^(?:media|supports|layer|container)$/i;
+  /** What stands outside every rule from `first` up to `k`, at the end of it: nothing comes of it in a sheet of its own, but in `@scope` it does. */
+  const loose = (k: number) => { if (rules.whole && (!open.length || open.at(-1)!.group) && first >= 0 && first < k && tokens[first].type !== 'at') add('a declaration or a `;` outside every rule', tokens[first].at); };
   const fresh = () => { first = -1; forms = []; reserved = -1; };
   /** What an attribute test at `[` reads: 'value' (`[value…]`), 'compared' (`[value^=…]`, `[type=password]`) or nothing. */
   const form = (k: number): 'value' | 'compared' | null => {
@@ -171,7 +176,8 @@ export function walkCss(s: string, rules: CssRules): void {
         if (v === '[') { const f = form(k); if (f === 'compared') add('selector reads form values', t.at); else if (f) forms.push(t.at); }
         if (v === '{' && outer) {
           const at = tokens[first].type === 'at'; // at the latest the `{` itself
-          open.push({ close: '}', address: null, face: face || (at && tokens[first].value.toLowerCase() === 'font-face'), rule: true });
+          if (tokens[first].type === 'ident' && tokens[first].value.startsWith('--') && is(next(first + 1), ':')) loose(k); // `--x:{…}`, a rule to one reading and a custom property to the other
+          open.push({ close: '}', address: null, face: face || (at && tokens[first].value.toLowerCase() === 'font-face'), rule: true, group: (!top || Boolean(top.group)) && at && GROUPS.test(tokens[first].value) });
           if (first < k && !at) {
             const prelude = tokens.slice(first, k), last = prelude.findLast((x) => x.type !== 'space')!;
             if (!prelude.every((x) => x.type === 'space' || (x.type === 'ident' && /^(from|to)$/i.test(x.value)) || (x.type === 'number' && x.value.endsWith('%')) || (x.type === 'delim' && x.value === ','))) count++;
@@ -181,14 +187,16 @@ export function walkCss(s: string, rules: CssRules): void {
           }
           fresh();
         } else if (v in CLOSES) open.push({ close: CLOSES[v], address: inside, face, rule: false });
-        else if (top?.close === v) { open.pop(); if (top.rule) fresh(); }
+        else if (top?.close === v) { if (top.rule) loose(k); open.pop(); if (top.rule) fresh(); }
         else if (/^[)\]}]$/.test(v)) add(`a \`${v}\` that closes nothing`, t.at);
+        else if (v === ';' && outer && rules.whole && (!top || top.group)) { loose(k + 1); fresh(); }
         else if (v === ';' && outer && (top || tokens[first].type === 'at')) fresh(); // outside a block it ends an at-rule only
         break;
     }
     if (reserved < 0 && (t.type === 'ident' || t.type === 'string') && RESERVED.test(v)) reserved = t.at;
     if (t.type !== 'space') before = t;
   });
+  if (!open.length) loose(tokens.length);
   if (open.length) add(`a bracket that is never closed: \`${open.at(-1)!.close}\` is missing`);
   if (count > rules.maxRules) add(`${count} rules, more than ${rules.maxRules}`);
 }
