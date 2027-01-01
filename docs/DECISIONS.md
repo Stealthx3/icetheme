@@ -471,6 +471,9 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
   - Mosaic's dark mode keeps `#009a00` for the focus, apart from the new green, with dark text on it.
   - **By claude:** the rings that Plaza draws half-transparent or in the accent, and Mosaic's ring low on its light field, are proposed too, since a better focus colour alone wouldn't reach them.
   - **By claude:** the music's levels (work order W1 in `docs/exchange/LOG.md`) aim at −16.3 LUFS and were tried out on the recipes. Lumen, Media Center and Tide are included.
+- **2027-01-01** · decision · **Menu and guide music keeps its distance to the goodbye** (coordinating session; the owner's veto is open). Work order W1 now has one set of levels: Arcade −26.3, Harbor −25.7, Mosaic −26.3, Orbit −23.4 and Lumen −26.1
+  - **By claude:** the distance is the one that is heard, in LUFS, not the one in the recipes. That matters for Lumen only: 0.3 instead of 5.
+  - Mosaic's focused home tiles: a thin dark line around the white ring is proposed (coordinating session's idea). The owner decides.
 - **2027-01-01** · action · **The web receiver looks after the reserved commands (R8)** (coordinating session): the check, the note that sheets are off, the way out, and the call for no sheets while something fills the screen
   - **The further tests count only what plainly hides** (coordinating session). Dark filters, faint moments of an animation without an end, and buttons drawn with colour only are no fault any more
   - **By claude:**

@@ -51,7 +51,7 @@ Each discovery made while converting a theme is one numbered row: the theme, wha
 
 **Ready. For IceFin's session, with IceFin 2.0** (coordinating session, 1 January 2027; the owner's veto is open). It answers the music in rows 10, 22 and 23.
 
-**Target:** every start, goodbye and menu piece at −16 LUFS integrated or quieter, with a true peak of −1 dBTP or lower. The levels below aim at −16.3, so that another encoder version doesn't push a piece over.
+**Target:** every start, goodbye and menu piece at −16 LUFS integrated or quieter, with a true peak of −1 dBTP or lower. The levels below aim at −16.3, so that another encoder version doesn't push a piece over. Menu and guide pieces go lower, as said below the table.
 
 **How the levels were found:** each piece was rendered from its recipe at IceFin d7d0fb44, encoded as `theme-music.py` does it, and measured. At today's levels this gave the same loudness as IceFin's own files. Lumen, Media Center and Tide aren't converted to packs yet, but need the same.
 
@@ -73,19 +73,21 @@ Each discovery made while converting a theme is one numbered row: the theme, wha
 | Almanac | startup | −16.0 | **−20.6** | −11.7 → −16.3 | −1.6 → −5.5 |
 | Almanac | goodbye | −17.0 | **−19.2** | −14.1 → −16.3 | −3.9 → −6.1 |
 | Arcade | startup | −16.0 | **−20.6** | −11.7 → −16.3 | −1.0 → −3.5 |
+| Arcade | menu | −21.0 | **−26.3** | −16.0 → −21.3 | −8.1 → −13.4 |
 | Arcade | goodbye | −17.0 | **−22.3** | −11.0 → −16.3 | −1.6 → −6.5 |
 | Baseline | startup | −16.0 | **−21.6** | −10.7 → −16.3 | −0.4 → −5.0 |
 | Baseline | goodbye | −16.0 | **−21.7** | −10.6 → −16.2 | −0.9 → −6.2 |
 | Harbor | startup | −16.0 | **−21.0** | −11.3 → −16.3 | −1.0 → −4.6 |
+| Harbor | menu | −21.0 | **−25.7** | −16.0 → −20.7 | −8.5 → −13.3 |
 | Harbor | goodbye | −17.0 | **−21.7** | −11.6 → −16.3 | −1.6 → −6.0 |
 | Mosaic | startup | −16.0 | **−21.6** | −10.9 → −16.3 | −0.3 → −2.2 |
-| Mosaic | guide | −21.0 | **−21.8** | −15.5 → −16.4 | −6.6 → −7.5 |
+| Mosaic | guide | −21.0 | **−26.3** | −15.5 → −20.8 | −6.6 → −12.0 |
 | Mosaic | goodbye | −17.0 | **−22.3** | −11.0 → −16.3 | −1.2 → −5.4 |
 | Orbit | startup | −16.0 | **−17.0** | −15.3 → −16.3 | −1.2 → −1.6 |
-| Orbit | guide | −21.0 | **−22.4** | −14.9 → −16.3 | −3.2 → −4.7 |
+| Orbit | guide | −21.0 | **−23.4** | −14.9 → −17.3 | −3.2 → −5.4 |
 | Orbit | goodbye | −17.0 | **−19.4** | −13.9 → −16.3 | −1.3 → −2.5 |
 | Lumen | startup | −16.0 | **−21.7** | −10.6 → −16.3 | −0.5 → −3.5 |
-| Lumen | menu | −22.0 | **−25.8** | −12.5 → −16.3 | −3.7 → −7.5 |
+| Lumen | menu | −22.0 | **−26.1** | −12.5 → −16.6 | −3.7 → −7.9 |
 | Lumen | goodbye | −17.0 | **−21.1** | −12.2 → −16.3 | −1.0 → −3.9 |
 | Media Center | startup | −16.8 | **−21.8** | −11.3 → −16.3 | −1.3 → −5.6 |
 | Tide | startup | −16.0 | **−22.2** | −10.1 → −16.2 | −0.6 → −4.6 |
@@ -106,6 +108,6 @@ Each discovery made while converting a theme is one numbered row: the theme, wha
 5. Only then look at the default volume (60%), after all themes are measured. It applies to the background pieces too, and people who set their own keep it.
 6. Send the theme thread the commit. It converts the seven packs again and runs `icetheme check packs/icefin-<theme> --state submitted`, which measures with the same limits.
 
-**What stays:** the background pieces, and the menu pieces of Arcade and Harbor, which are −16.0 already (level −21.0).
+**What stays:** the background pieces.
 
-**One thing to judge by ear:** menu and guide pieces are quieter than the goodbye on purpose, by 4 to 5 dB (Orbit 1). With the levels above they come out equally loud. To keep the distance, use these instead: Arcade menu −26.3 (−21.3 LUFS), Harbor menu −25.7 (−20.7), Mosaic guide −26.3 (−20.8), Orbit guide −23.4 (−17.3). Both ways pass.
+**Menu and guide pieces stay quieter than the goodbye** by as much as they are today (coordinating session, 1 January 2027; the owner's veto is open): 4.4 to 5 LUFS in Arcade, Harbor and Mosaic, 1 in Orbit. Lumen's recipe sets its menu piece 5 dB lower too, but it is heard only 0.3 LUFS quieter, so that is the distance kept.
