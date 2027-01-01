@@ -55,7 +55,7 @@ function report(name, version, { out, error }) {
     for (const s of g.used) used.add(s); for (const s of g.rules ?? []) rules.add(s);
     const what = `${g.pack} | ${g.page} | ${g.size}${g.hostile ? ' | hostile' : ''}`;
     if (g.error) { fail(`${what}: ${g.error}`); continue; } if (g.outcome !== 'applied') fail(`${what}: ${g.outcome}`);
-    if (g.page.includes('every row marked') && g.size === 'phone') { if (g.withheldAtEnd !== 'no-place' && !/no-place/.test(g.lost ?? '') || g.told.length) fail(`${what}: ${g.withheldAtEnd} ${g.lost} ${g.told}`); else console.log('    (the way out has no place, so no sheet comes in)'); continue; }
+    if (g.withheldAtEnd === 'no-place') { if (g.roomWithout !== false || g.told.length) fail(`${what}: the sheet leaves the way out no place`); else console.log(`    (the way out has no place here without the sheet either${g.lost ? `, since: ${g.lost}` : ''})`); continue; }
     if (goes) { if (g.end || !g.told.length) fail(`${what}: should have gone out`); continue; }
     if (g.end !== 1 || g.told.length || g.away.length || g.lost) fail(`${what}: went out, ${g.told} ${g.away} ${g.lost} ${g.withheldAtEnd}`);
     if (v2 ? g.changed : !g.changed) fail(`${what}: the sheet changed ${g.changed} elements`);

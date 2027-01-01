@@ -94,7 +94,7 @@ async function one({ pack, hostile, page, size, mode }, given, n) {
       await wait(1200);
       smallest();
     }
-    got.end = receiver.state().sheets.length; got.withheldAtEnd = receiver.state().withheld; got.faults = faults()?.map((x) => `${x.command}: ${x.what}`) ?? 'unknown';
+    got.end = receiver.state().sheets.length; got.withheldAtEnd = receiver.state().withheld; if (got.withheldAtEnd === 'no-place') { const c = browserReserved(doc).off('Theme off', () => {}); got.roomWithout = c.show(); c.hide(); } got.faults = faults()?.map((x) => `${x.command}: ${x.what}`) ?? 'unknown';
   } catch (e) { got.error = String(e?.stack ?? e); }
   try { receiver?.close(); } catch { /* the page goes anyway */ }
   frame.remove(); return got;
