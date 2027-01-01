@@ -51,6 +51,11 @@ test('values count as equal however they are written', () => {
   assert.equal(diff('--r-focus-ring-width', '3px', '3.0px'), 0);
   assert.equal(diff('--r-color-bg', '#0d1117', '#0e1117'), 1);
   assert.equal(diff('--r-color-bg', '#0d1117', ''), 1, 'a value the pack doesn\'t set');
+  const own = '"Twemoji Country Flags", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, "Inter", Roboto, sans-serif';
+  assert.equal(diff('--r-font-family-sans', 'Pixel, serif', `Pixel, serif, ${own.replaceAll('"', "'")}`), 0, 'the pack\'s list, then IceRom\'s own');
+  assert.equal(diff('--r-font-family-sans', own, own), 1, 'a receiver that leaves IceRom\'s own list out');
+  assert.equal(diff('--r-font-family-sans', 'Pixel, serif', `serif, ${own}`), 1, 'a pack without the font');
+  assert.equal(diff('--r-font-family-sans', '', ''), 0, 'an element without the variable');
 });
 
 const runs = Object.entries<any>(plan.apps).flatMap(([app, a]) => Object.keys(a.themes).map((theme) => ({ app, theme, run: pickTheme(plan, app, theme) })));
