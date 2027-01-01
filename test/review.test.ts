@@ -122,12 +122,14 @@ test('9. pathological inputs stay fast', () => {
 });
 
 test('the check on growth passes a linear scan and catches a quadratic one, however fast, and one that reads nothing', () => {
-  let sum = 0;
-  growsLinearly('linear', 200000, (n) => { for (let i = 0; i < n; i++) sum += i % 7; });
-  for (const size of [100, 5000]) assert.throws(() => growsLinearly('quadratic', size, (n) => { for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) sum += j % 7; }, 4, 3), /quadratic: .* ms for \d+, but .* ms for \d+/);
-  for (const by of [8, 16]) assert.throws(() => growsLinearly('quadratic', 1000, (n) => { for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) sum += j % 7; }, by, 3), /quadratic: /, `${by} times`);
+  // by a count of steps and not by time, so that no machine decides this. `speed`: steps in a millisecond
+  let steps = 0;
+  const grows = (size: number, work: (n: number) => number, by: number, speed: number) => growsLinearly('work', size, (n) => { steps += work(n); }, by, 3, () => steps / speed);
+  for (const speed of [1e3, 1e6, 1e9]) for (const by of [4, 8, 16]) for (const size of [100, 5000]) {
+    for (const work of [(n: number) => n, (n: number) => 50 * n + 9000, (n: number) => n * Math.log2(n)]) grows(size, work, by, speed);
+    assert.throws(() => grows(size, (n) => n * n, by, speed), /work: .* ms for \d+, but .* ms for \d+/, `${size}, ${by} times, ${speed}`);
+  }
   assert.throws(() => growsLinearly('unread', 100000, (n) => css('a'.repeat(n)).length && cssProblems('a'.repeat(n), 'a.css', 'strict', () => false, [], () => false).map((p) => p.message)), /unread: 400000 is over the limit/);
-  assert.ok(sum > 0);
 });
 
 test('10. the compiled hash does not depend on --trust or --state', () => {
