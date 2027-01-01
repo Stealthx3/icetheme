@@ -33,8 +33,8 @@
     "radius.large": ["--r-radius-lg"],
     "radius.card": ["--r-radius-card"],
     "size.focus.width": ["--r-focus-ring-width"],
-    "font.body": ["--r-font-family-sans"],
-    "font.display": ["--r-font-family-display"],
+    "font.body": [{ "name": "--r-font-family-sans", "ownFonts": ["Twemoji Country Flags", "Segoe UI", "-apple-system", "BlinkMacSystemFont", "system-ui", "Inter", "Roboto", "sans-serif"] }],
+    "font.display": [{ "name": "--r-font-family-display", "ownFonts": ["Twemoji Country Flags", "Segoe UI", "-apple-system", "BlinkMacSystemFont", "system-ui", "Inter", "Roboto", "sans-serif"] }],
     "type.display": [{ "name": "--r-font-size-3xl", "part": "fontSize" }],
     "type.title": [{ "name": "--r-font-size-xl", "part": "fontSize" }],
     "type.body": [{ "name": "--r-font-size-md", "part": "fontSize" }],
@@ -51,7 +51,7 @@
     { "path": "app.icerom.color.browser-bar", "type": "color", "targets": ["meta:theme-color"], "fallback": { "role": "color.background" }, "meaning": "The browser bar and window colour. IceRom's own is #2a0145, not its background, so IceRom's default pack sets this token" },
     { "path": "app.icerom.color.signin-field", "type": "color", "meaning": "The sign-in screen's text fields, for a pack that wants them to follow the mode as IceRom's own do. Without it they take the dark raised surface" },
     { "path": "app.icerom.color.identity-gold", "type": "color", "targets": ["--r-color-romm-gold"], "fallback": { "role": "color.status.warning" }, "meaning": "RomM's gold identity colour" },
-    { "path": "app.icerom.font.mono", "type": "fontFamily", "targets": ["--r-font-family-mono"], "fallback": { "value": ["ui-monospace", "monospace"] } }
+    { "path": "app.icerom.font.mono", "type": "fontFamily", "targets": [{ "name": "--r-font-family-mono", "ownFonts": ["ui-monospace", "SFMono-Regular", "SF Mono", "Menlo", "Consolas", "monospace"] }], "fallback": { "value": ["ui-monospace", "monospace"] } }
   ],
   "derive": [
     { "target": "--r-color-brand-primary-pressed", "from": { "derive": "mix", "of": "color.accent.hover", "toward": "color.text", "amount": 0.08 } }

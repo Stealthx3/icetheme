@@ -413,5 +413,10 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
   - **R8, from the second reading of its change:**
     - The note and the way out take out QML components and shaders with the sheets. The standard no longer promises that the way out is safe from such code, which runs in the app's own engine.
     - For the look a second after the switch, the look without the sheets is made with animations on too and never skipped, or a sheet could be kept out for an animation of the app's own.
+  - **From the review of this change** (coordinating session, the owner's veto is open):
+    - Reduced motion counts also where the profile shows it by a class and only the system asks, and where it is the pack's own default.
+    - An app token that only some modes have takes the profile's `fallback`, then the value of the pack's `default` variant, then the app's own. The web would have shown the dark value on a light page, and QML the app's own.
+    - The app may pass the receiver another font list while it runs, so that way stays open after the freeze. The app's list is never renamed.
+    - A page whose host checks the files may use the addresses at which that host serves them, and no other. Otherwise a style sheet could show no picture there.
   - **By claude, for two contexts at once:** "the last in the list" alone wasn't what a page draws. The pack's default has no block of its own, so it counts first. A context with two classes beat a later one with only `media`, so blocks for the same modifiers are now raised to at least the weight of the earlier ones. Reduced motion counts last wherever it stands, or a pack's third `motion` context could bring motion back for someone who switched it off. Nothing changes for the profiles we have.
   — _why:_ a pack or an app could follow the old words to the letter and still get a page that shows something else than the receiver says

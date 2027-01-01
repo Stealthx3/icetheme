@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { directorySource } from '../src/source.ts';
 import { compile } from '../src/compile.ts';
-import { blockPlan, contextAttribute, specificity, atLeast, fontStack, cssString } from '../src/webplan.ts';
+import { blockPlan, contextAttribute, documentValues, lengthValues, specificity, atLeast, fontStack, cssString } from '../src/webplan.ts';
 import { ROOT } from '../src/spec.ts';
 import { packHash } from '../src/hash.ts';
 import { element, winner, type El } from './css-match.ts';
@@ -227,6 +227,31 @@ test('reduced motion counts whatever else the page shows, wherever the pack list
     root.attrs['data-ice-context-motion'] = 'reduced';
     assert.equal(winner(plan, [root])?.key, 'motion=reduced', 'the app\'s own switch asks');
   }
+});
+
+test('reduced motion counts where the profile shows it by a class and only the system asks, and where it is the pack\'s own default (R4, R6)', () => {
+  const plan = (def: string, values: any) => blockPlan(changed(glacier, (d) => { d.modifiers = { motion: { contexts: ['full', 'reduced'], default: def } }; const v = d.variants.default; d.variants = { default: v, [`motion=${def === 'full' ? 'reduced' : 'full'}`]: v }; }), { ...profile, contexts: { motion: { source: 'app', values } }, pins: [{ selector: '.pinned', contexts: { scheme: 'dark' }, why: 'test' }] }, web);
+  const at = (classes: string, active: string) => { const root = element(`:root.r-v2${classes}`); root.attrs = { 'data-ice-pack': 'x', 'data-ice-context-motion': active }; return root; };
+  const byClass = plan('full', { reduced: { condition: '.calm' } });
+  for (const [root, key] of [[at('', 'reduced'), 'motion=reduced'], [at('.calm', 'reduced'), 'motion=reduced'], [at('', 'full'), 'default']] as [El, string][]) for (const chain of [[root], [root, element('.pinned')]]) assert.equal(winner(byClass, chain)?.key, key);
+  for (const full of [{ condition: '.lively' }, { media: '(prefers-reduced-motion: no-preference)' }, { condition: '.lively.very' }]) {
+    const byDefault = plan('reduced', { full }), media = [(full as any).media ?? ''];
+    assert.equal(winner(byDefault, [at('.lively.very', 'full')], media)?.key, 'motion=full', 'nobody asks for less');
+    for (const end of [[], [element('.pinned')]]) assert.equal(winner(byDefault, [at('.lively.very', 'reduced'), ...end], media)?.key, 'default', 'the app or the system asks');
+  }
+});
+
+test('an app token that one mode lacks: the profile\'s fallback, else the pack\'s default variant, else nothing (R4)', () => {
+  const bar = 'app.icerom.color.browser-bar', size = 'app.icerom.test.size', red = { type: 'color', value: { colorSpace: 'srgb', components: [1, 0, 0] } }, blue = { colorSpace: 'srgb', components: [0, 0, 1] };
+  const px = (n: number) => ({ type: 'dimension', value: { value: n, unit: 'px' } });
+  const doc = changed(glacier, (d) => { d.variants.default[bar] = red; d.variants.default[size] = px(3); d.overlays = { ...d.overlays, web: { ...d.overlays?.web, default: { ...d.overlays?.web?.default, [size]: px(5) } } }; for (const k of Object.keys(d.variants)) if (k !== 'default') delete d.variants[k][bar]; });
+  const p = (fallback?: any) => ({ ...profile, appTokens: [{ path: bar, type: 'color', targets: ['meta:theme-color'], ...(fallback ? { fallback } : {}) }, { path: size, type: 'dimension', targets: ['--size'] }] });
+  const at = (fallback?: any) => documentValues(doc, p(fallback), { scheme: 'light' })['meta:theme-color'];
+  assert.equal(at(), '#ff0000');
+  assert.equal(at({ value: blue }), '#0000ff');
+  assert.equal(documentValues(doc, p({ value: blue }), {})['meta:theme-color'], '#ff0000', 'the pack\'s own value comes first');
+  assert.deepEqual(lengthValues(doc, p(), { scheme: 'light' }), { ...lengthValues(doc, p(), { scheme: 'light' }), '--size': '5px' }, 'the default variant with the receiver\'s overlay');
+  assert.ok(!('meta:theme-color' in documentValues(glacier, { ...p(), appTokens: [{ path: 'app.icerom.color.nowhere', type: 'color', targets: ['meta:theme-color'] }] }, {})), 'no value anywhere: the app keeps its own');
 });
 
 test('no two modifiers share the attribute that names their context', () => {

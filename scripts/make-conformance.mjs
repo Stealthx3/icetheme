@@ -360,6 +360,22 @@ lengths('relative-false-pin', {
   why: "`relative: false` holds inside a pin too: for the pinned context's own values, and for a value the pin takes from an app token",
 });
 
+const PLAIN = 'app.icerom.size.own', BACKED = 'app.icerom.size.backed', LATE = 'app.icerom.size.late', long = (n) => ({ type: 'dimension', value: px(n) });
+lengths('app-token-in-one-mode', {
+  modifiers: { scheme },
+  variants: { default: { [PLAIN]: long(10), [BACKED]: long(20) }, 'scheme=light': { [LATE]: long(30) } },
+  profile: {
+    roles: { 'color.text': ['--text'] },
+    appTokens: [{ path: PLAIN, type: 'dimension', targets: ['--own'] }, { path: BACKED, type: 'dimension', targets: ['--backed'], fallback: { value: px(2) } }, { path: LATE, type: 'dimension', targets: ['--late'] }],
+    contexts: { scheme: { source: 'app', values: { dark: { condition: '.dark' }, light: { condition: '.light' } } } },
+  },
+  checks: [
+    { contexts: { scheme: 'dark' }, lengths: { '--own': '10px', '--backed': '20px' } },
+    { contexts: { scheme: 'light' }, lengths: { '--own': '10px', '--backed': '2px', '--late': '30px' } },
+  ],
+  why: "An app token that the active variant lacks takes the profile's `fallback`, else the value in the pack's `default` variant, else the app's own, which is not written",
+});
+
 // ---------- the colours drawn (R4), for every receiver ----------
 const srgb = (...components) => ({ colorSpace: 'srgb', components });
 const color = (value) => ({ type: 'color', value });
@@ -383,6 +399,13 @@ const WIDE = { a: [{ colorSpace: 'display-p3', components: [0.2, 0.9, 0.3] }, '#
 colors('outside-srgb', mutate((d) => { for (const [k, [value]] of Object.entries(WIDE)) d.variants.default[`app.icerom.${k}`] = color(value); }),
   [{ contexts: {}, colors: Object.fromEntries(Object.entries(WIDE).map(([k, [, hex]]) => [`app.icerom.${k}`, hex])) }],
   'A colour outside sRGB is converted, then each channel is limited to 0 to 1 on its own', { receiver: ['qml', 'compose'] });
+
+colors('app-token-in-one-mode', mutate((d) => {
+  const base = d.variants.default;
+  d.modifiers = { scheme: S };
+  d.variants = { default: { ...base, 'app.icerom.a': color(srgb(1, 0, 0)), 'app.icerom.b': color(srgb(0, 1, 0)) }, 'scheme=light': { ...base, 'app.icerom.b': color(srgb(0, 0, 1)) } };
+}), [{ contexts: {}, colors: { 'app.icerom.a': '#ff0000', 'app.icerom.b': '#00ff00' } }, { contexts: { scheme: 'light' }, colors: { 'app.icerom.a': '#ff0000', 'app.icerom.b': '#0000ff' } }],
+"An app token that the active variant lacks takes the value of the pack's `default` variant, where no profile gives a `fallback`");
 
 // each receiver has its own overlay here. One that never reads overlays, or reads another's, draws another colour
 const OVERLAID = { web: [srgb(1, 0, 0), '#ff0000'], qml: [srgb(0, 1, 0), '#00ff00'], compose: [srgb(0, 0, 1), '#0000ff'] };

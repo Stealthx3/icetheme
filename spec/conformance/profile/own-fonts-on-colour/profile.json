@@ -110,10 +110,34 @@
    "--r-focus-ring-width"
   ],
   "font.body": [
-   "--r-font-family-sans"
+   {
+    "name": "--r-font-family-sans",
+    "ownFonts": [
+     "Twemoji Country Flags",
+     "Segoe UI",
+     "-apple-system",
+     "BlinkMacSystemFont",
+     "system-ui",
+     "Inter",
+     "Roboto",
+     "sans-serif"
+    ]
+   }
   ],
   "font.display": [
-   "--r-font-family-display"
+   {
+    "name": "--r-font-family-display",
+    "ownFonts": [
+     "Twemoji Country Flags",
+     "Segoe UI",
+     "-apple-system",
+     "BlinkMacSystemFont",
+     "system-ui",
+     "Inter",
+     "Roboto",
+     "sans-serif"
+    ]
+   }
   ],
   "type.display": [
    {
@@ -193,7 +217,17 @@
    "path": "app.icerom.font.mono",
    "type": "fontFamily",
    "targets": [
-    "--r-font-family-mono"
+    {
+     "name": "--r-font-family-mono",
+     "ownFonts": [
+      "ui-monospace",
+      "SFMono-Regular",
+      "SF Mono",
+      "Menlo",
+      "Consolas",
+      "monospace"
+     ]
+    }
    ],
    "fallback": {
     "value": [

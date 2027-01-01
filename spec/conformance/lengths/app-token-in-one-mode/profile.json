@@ -1,0 +1,58 @@
+{
+ "format": "icetheme-app-profile",
+ "spec": "0.2.0",
+ "app": "icerom",
+ "version": "0",
+ "receiver": "web",
+ "capabilities": {
+  "color": 1,
+  "shape": 1
+ },
+ "roles": {
+  "color.text": [
+   "--text"
+  ]
+ },
+ "appTokens": [
+  {
+   "path": "app.icerom.size.own",
+   "type": "dimension",
+   "targets": [
+    "--own"
+   ]
+  },
+  {
+   "path": "app.icerom.size.backed",
+   "type": "dimension",
+   "targets": [
+    "--backed"
+   ],
+   "fallback": {
+    "value": {
+     "value": 2,
+     "unit": "px"
+    }
+   }
+  },
+  {
+   "path": "app.icerom.size.late",
+   "type": "dimension",
+   "targets": [
+    "--late"
+   ]
+  }
+ ],
+ "contexts": {
+  "scheme": {
+   "source": "app",
+   "values": {
+    "dark": {
+     "condition": ".dark"
+    },
+    "light": {
+     "condition": ".light"
+    }
+   }
+  }
+ }
+}
