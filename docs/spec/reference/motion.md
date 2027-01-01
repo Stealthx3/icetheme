@@ -23,7 +23,7 @@ A keyframe animation **rides on a `transition` token**: the token's value gives 
 | `direction`, `fill` | no | As in CSS and the Web Animations API |
 | `trigger` | no | Where the app plays it, from the app profile's `animationHooks` (`focus.enter`, `screen.enter`, `card.appear`). 0.2: written like a token path |
 
-Policy limits: at most 3 flashes a second (WCAG 2.3.1, rule `flash`, [below](#flashes)), at most 10 seconds per animation. Family `animations`, all trust levels. Until an administrator trusts the pack, each person is asked before its animations play and before its animated SVGs move (`animations`, receiver standard R7).
+Policy limits: at most 3 flashes a second (WCAG 2.3.1, rule `flash`, [below](#flashes)), at most 10 seconds per animation. 0.2, rule `motion-limits`: at most 64 animations in a pack, and one that stays (without an end, longer than 10 seconds, or with its last picture held) moves 32 px at most and grows to 1.1 times its size at most. On a reserved command's element, in it or around it, each is over within a second and is never held ([R8](../../../spec/receiver-standard.md#r8-reserved-commands)). Family `animations`, all trust levels. Until an administrator trusts the pack, each person is asked before its animations play and before its animated SVGs move (`animations`, receiver standard R7).
 
 ### Flashes
 
@@ -71,7 +71,7 @@ Reduced motion wins over every yes. Under it a receiver plays `reduced` alternat
 
 ## Checker rules
 
-`flash`, `motion-reduced` (schema also requires `reduced`), `motion-cost`, `motion-modes`, `trust` (effects below trusted).
+`flash`, `motion-limits`, `motion-reduced` (schema also requires `reduced`), `motion-cost`, `motion-modes`, `trust` (effects below trusted).
 
 ## Conformance
 
@@ -79,6 +79,7 @@ Reduced motion wins over every yes. Under it a receiver plays `reduced` alternat
 | --- | --- |
 | `full` (`tokens/motion.tokens.json`) | `card-rise` with a reduced alternative, `fade-in`, an infinite `focus-pulse`, a `glass` effect |
 | `hostile/flash` | Rule `flash` |
+| `hostile/motion-limits` | A drawer that slides 600 px away and is held there: rule `motion-limits` |
 | `hostile/motion-modes` | An animation whose colour changes with the mode: rule `motion-modes` |
 | `hostile/no-reduced` | An animation without `reduced`, refused by `schema` |
 

@@ -345,14 +345,14 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
       push('layout', l.preset, 'layout-presets', () => (profile && !(profile.layoutPresets ?? []).some((p: any) => p.id === l.preset) ? { kind: 'layout', id: l.preset, status: 'adapted', how: `${app}'s default layout`, why: `${app} has no ${l.preset} preset`, family: 'layout-presets' } : null));
     }
     // motion
-    const together = new Map<string, number>(), moving = sortAnimations(doc, opts.trust), tooFast = new Map(moving.refused.map((r) => [r.id, r]));
-    /** Why an animation doesn't play for everyone (R7): it flashes too fast, or it waits for a yes. */
-    const still = (id: string) => (tooFast.has(id) ? { why: tooFast.get(id)!.message, rule: 'flash' } : moving.waiting.includes(id) ? { why: "left out for everyone who hasn't said yes to `animations`", rule: 'consent' } : null);
+    const together = new Map<string, number>(), moving = sortAnimations(doc, opts.trust), ruledOut = new Map(moving.refused.map((r) => [r.id, r]));
+    /** Why an animation doesn't play for everyone (R7): it flashes too fast or stays too far from its place, there are too many, or it waits for a yes. */
+    const still = (id: string) => (ruledOut.has(id) ? { why: ruledOut.get(id)!.message, rule: ruledOut.get(id)!.rule } : moving.waiting.includes(id) ? { why: "left out for everyone who hasn't said yes to `animations`", rule: 'consent' } : null);
     const flash = (hook: string) => { if (!together.has(hook)) together.set(hook, startedBy(doc, moving, hook).flashes); return together.get(hook)!; };
     for (const [k, a] of Object.entries<any>(doc.animations ?? {})) push('animation', k, 'animations', () => {
       const no = still(k);
       const missing = profile && a.trigger && !(profile.animationHooks ?? []).includes(a.trigger);
-      if (no?.rule === 'flash') return { kind: 'animation', id: k, status: 'declined', why: no.why, family: 'animations', rule: no.rule };
+      if (no && no.rule !== 'consent') return { kind: 'animation', id: k, status: 'declined', why: no.why, family: 'animations', rule: no.rule };
       if (missing) return { kind: 'animation', id: k, status: 'declined', why: `${app} has no ${a.trigger} hook`, family: 'animations' };
       const all = a.trigger ? flash(a.trigger) : 0;
       if (all > policy.motion.maxFlashesPerSecond) return { kind: 'animation', id: k, status: 'declined', why: `the pack's animations for ${a.trigger} flash ${perSecond(all)}, when they play together`, family: 'animations', rule: 'flash' };
@@ -369,7 +369,7 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
         if (to && 'effect' in to && to.effect === k) { items.push({ kind: 'effect', id: k, status: 'applied', family: 'effects' }); continue; }
         const plays = to && ('effect' in to ? to.effect : blocked('animations') || still(to.animation) ? null : to.animation), held = to && 'animation' in to && !blocked('animations') ? still(to.animation) : null;
         // a parameter that names a token some variant lacks has no value to give the effect
-        const why = (b?.why ?? (gone.length ? `the pack has no ${gone.join(', ')}, which the effect needs` : `the ${rid} receiver has no ${e.use} effect`)) + (held ? `, and its fallback ${(to as { animation: string }).animation} is ${held.rule === 'flash' ? 'too fast to be played' : held.why}` : '');
+        const why = (b?.why ?? (gone.length ? `the pack has no ${gone.join(', ')}, which the effect needs` : `the ${rid} receiver has no ${e.use} effect`)) + (held ? `, and its fallback ${(to as { animation: string }).animation} is ${held.rule === 'flash' ? 'too fast to be played' : held.rule === 'consent' ? held.why : `never played, as ${held.why}`}` : '');
         items.push({ kind: 'effect', id: k, status: plays ? 'adapted' : 'declined', ...(plays ? { how: `fallback ${plays}` } : {}), why, family: 'effects', ...(held?.rule === 'consent' ? { rule: 'consent' } : b?.rule ? { rule: b.rule } : {}) });
       }
     }
@@ -385,7 +385,7 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
       const place = (id: string) => (has('slots', id) ? null : lacks('region or slot', 'regions', id));
       const music = (profile.slots ?? []).some((s: string) => /^(app\.[a-z0-9-]+\.)?music\./.test(s));
       const can: Record<string, (v: any) => string | null> = {
-        'play-animation': (v) => (blocked('animations') ? 'no animations' : tooFast.has(v.animation.replace(/[{}]/g, '').replace(/\.\$root$/, '')) ? 'no use for an animation that flashes too fast' : place(v.target)),
+        'play-animation': (v) => (blocked('animations') ? 'no animations' : { flash: 'no use for an animation that flashes too fast', 'motion-limits': 'no use for an animation that is over a limit' }[ruledOut.get(v.animation.replace(/[{}]/g, '').replace(/\.\$root$/, ''))?.rule as string] ?? place(v.target)),
         'play-sound': (v) => lacks('sound', 'soundEvents', v.event),
         'play-music': (v) => lacks('slot', 'slots', v.slot),
         'hold-music': () => (music ? null : 'no music'),

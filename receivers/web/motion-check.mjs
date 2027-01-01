@@ -20,7 +20,8 @@ const row = (name, ...values) => ({ ...plain, keyframes: values.map((v, i) => ({
 const COUNTED = {
   'a fade in': [1, row('opacity', 0, 1)], 'a fade out': [1, row('opacity', 1, 0)], 'two passes': [3, { ...row('opacity', 0, 1, 0), iterations: 2 }], 'three passes': [4, { ...row('opacity', 0, 1, 0), iterations: 3 }],
   'three passes after a delay that shows the first picture': [3, { ...row('opacity', 0, 1, 0), iterations: 3, delay: 900, fill: 'backwards' }], 'there and back in two passes': [2, { ...row('opacity', 1, 0), iterations: 10, direction: 'alternate' }], 'without an end': [5, { ...row('opacity', 1, 0), iterations: 'infinite' }],
-  'an easing that swings beyond its ends': [7, { ...row('opacity', 0.3, 0.7), duration: 210, iterations: 'infinite', direction: 'alternate', timingFunction: [0.3, 4, 0.7, -3] }], 'a size': [2, row('scale', 0, 1, 0)], 'a size that hardly changes': [0, { ...row('scale', 1, 0.95, 1), iterations: 'infinite' }],
+  'an easing that swings beyond its ends, with turns exactly a second apart': [7, { ...row('opacity', 0.3, 0.7), iterations: 'infinite', direction: 'alternate', timingFunction: [0.3, 4, 0.7, -3] }],
+  'the same a little slower, with no turn near the end of the second': [7, { ...row('opacity', 0.3, 0.7), duration: 210, iterations: 'infinite', direction: 'alternate', timingFunction: [0.3, 4, 0.7, -3] }], 'a size': [2, row('scale', 0, 1, 0)], 'a size that hardly changes': [0, { ...row('scale', 1, 0.95, 1), iterations: 'infinite' }],
   'black and white': [5, { ...row('backgroundColor', grey(0), grey(1), grey(0)), iterations: 'infinite' }], 'black and white in another colour space': [5, { ...row('backgroundColor', ...[0, 1, 0].map((l) => ({ colorSpace: 'oklch', components: [l, 0, 0] }))), iterations: 'infinite' }], 'a white that comes and goes': [2, row('backgroundColor', grey(1, 0), grey(1), grey(1, 0), grey(1), grey(1, 0))],
   'movement': [0, { ...row('rotate', 0, 180, 0), iterations: 'infinite' }],
 };
@@ -61,6 +62,14 @@ async function run() {
   const hold = async (begin) => { const e = box(), seen = [], from = performance.now(); let n = 0; while (performance.now() - from < 4000) { if (begin(e)) n++; seen.push([performance.now(), light(e).opacity]); await wait(4); } e.remove(); return [n, Math.floor(worst(turns(seen, 0.1)) / 2)]; };
   let was = null; got.key = await hold((e) => { const p = receiver.play(e, PULSE), fresh = p !== null && p !== was; was = p ?? was; return fresh; });
   got.strobe = await hold((e) => !live(e) && page.animate(e, [{ opacity: 0 }, { opacity: 1 }, { opacity: 0 }], { duration: 200, delay: 0, iterations: 1, direction: 'normal', fill: 'none' }));
+  // what is marked, in a slot and in a shadow tree too, and a mark that comes later: gone before the next draw
+  {
+    const host = document.createElement('div'); host.attachShadow({ mode: 'open' }).innerHTML = '<section><slot></slot></section>'; app.append(host); const section = host.shadowRoot.querySelector('section'), label = document.createElement('span'); back.append(label);
+    const free = receiver.play(section, EVER); got.around = [free !== null]; const own = document.createElement('button'); own.dataset.iceCommand = 'menu'; host.append(own); await Promise.resolve(); got.around.push(live(section), receiver.play(section, EVER));
+    got.marked = [app, back, label].map((e) => receiver.play(e, EVER)); host.remove(); label.remove(); got.late = [];
+    for (const come of [(e) => { e.innerHTML = '<i><button data-ice-command="menu">Menu</button></i>'; }, (e) => { e.dataset.iceCommand = 'menu'; }, (e) => { back.append(e); }]) { const e = box(), p = receiver.play(e, EVER); await frame(); const was = getComputedStyle(e).opacity; come(e); await frame(); got.late.push([was, live(e), getComputedStyle(e).opacity, await p.ended]); e.remove(); }
+    const e = box(), p = receiver.play(e, EVER); box().dataset.iceCommand = 'menu'; await frame(); got.beside = live(e); p.cancel();
+  }
   receiver.play(back, CARD); got.onBack = back.getAnimations().map((a) => a.effect.getTiming().fill); receiver.remove(); got.after = document.getAnimations().length;
   return got;
 }
@@ -100,6 +109,9 @@ async function check(browser, name) {
     'one that the page cancels is let go': [got?.cancelled, ['stopped', true]],
     'a held key starts it again, and never makes more than three flashes a second': [[got?.key[0] > 2, got?.key[1] <= 3], [true, true]],
     'and without the limit it would': [got?.strobe[1] > 3, true],
+    'nothing that stays plays around a marked button, on it or in it': [got?.marked, [null, null, null]],
+    'a marked button that comes into a slot of what is animated stops it': [got?.around, [true, 0, null]],
+    'one that comes into it, a mark it gets itself, and its move into a marked button stop it before the next draw': [got?.late, Array(3).fill(['0.2', 0, '1', 'stopped'])], 'one beside it changes nothing': [got?.beside, 1],
     'on a marked button the last picture is not held, and it all goes with the pack': [[got?.onBack, got?.after], [['backwards'], 0]],
   };
   const failed = Object.entries(checks).filter(([, [is, want]]) => JSON.stringify(is) !== JSON.stringify(want));

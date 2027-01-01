@@ -212,7 +212,7 @@ test('whatever could play is asked about: alternatives on a hook the app lacks, 
 test('what one hook starts is counted together', () => {
   const twice = { duration: 400, delay: 0, timingFunction: [0, 0, 1, 1], iterations: 2, cost: 'light', reduced: 'none', trigger: 'focus.enter', keyframes: [{ offset: 0, opacity: 0 }, { offset: 0.5, opacity: 1 }, { offset: 1, opacity: 0 }] };
   const doc = { hash: 'x', animations: { a: twice, b: twice } }, sorted = sortAnimations(doc, 'trusted');
-  assert.deepEqual([playedFor(doc, sorted, 'a'), startedBy(doc, sorted, 'focus.enter'), startedBy(doc, sorted, 'card.appear')], ['a', { flashes: 6, plays: [] }, { flashes: 0, plays: [] }], 'alone it may play');
+  assert.deepEqual([playedFor(doc, sorted, 'a'), startedBy(doc, sorted, 'focus.enter'), startedBy(doc, sorted, 'card.appear')], [null, { flashes: 6, plays: [] }, { flashes: 0, plays: [] }], 'nor does one of them by its id, as nobody was asked about it');
   const far = { hash: 'x', animations: { a: twice, b: { ...twice, delay: 1000 } } }; assert.deepEqual(startedBy(far, sortAnimations(far, 'trusted'), 'focus.enter').plays, ['a', 'b']);
 });
 
@@ -273,8 +273,33 @@ test('without the family `animations` nothing of a pack plays, and the report sa
   assert.equal(r.consent.some((c: any) => c.for === 'animations'), false);
 });
 
-test('what a hook starts is counted once, however many animations name it: a pack could make the count take minutes', () => {
+test('what a hook starts is counted once, however many animations name it', () => {
   const one = { trigger: 'card.appear', duration: 200, delay: 0, timingFunction: [0, 0, 1, 1], iterations: 1, cost: 'light', reduced: 'none', keyframes: [{ offset: 0, opacity: 0 }, { offset: 1, opacity: 1 }] };
-  const doc = { animations: Object.fromEntries(Array.from({ length: 200 }, (_, i) => [`motion.animation.a${i}`, one])) }, sorted = sortAnimations(doc as any, 'untrusted');
-  for (const [flashes, left] of [[3, 200], [4, 0]]) { const asked: string[] = []; assert.equal(couldPlay(doc, sorted, 'web', undefined, (hook) => { asked.push(hook); return flashes; }).length, left); assert.deepEqual(asked, ['card.appear']); }
+  const doc = { animations: Object.fromEntries(Array.from({ length: 64 }, (_, i) => [`motion.animation.a${i}`, one])) }, sorted = sortAnimations(doc as any, 'untrusted');
+  for (const [flashes, left] of [[3, 64], [4, 0]]) { const asked: string[] = []; assert.equal(couldPlay(doc, sorted, 'web', undefined, (hook) => { asked.push(hook); return flashes; }).length, left); assert.deepEqual(asked, ['card.appear']); }
+});
+
+test('a pack with more than 64 animations plays none of them, and none is counted: that could take minutes', () => {
+  const worst = { trigger: 'card.appear', duration: 1, delay: 0, timingFunction: [0.3, 4, 0.7, -3], iterations: 'infinite', cost: 'heavy', reduced: 'none', keyframes: Array.from({ length: 32 }, (_, i) => ({ offset: i / 31, opacity: i % 2, brightness: i % 3, scale: 1, color: { colorSpace: 'oklch', components: [i % 2, 0.2, i] }, backgroundColor: { colorSpace: 'oklch', components: [(i % 3) / 2, 0.1, 9 * i] } })) };
+  const of = (n: number) => ({ animations: Object.fromEntries(Array.from({ length: n }, (_, i) => [`motion.animation.a${i}`, worst])) }), from = performance.now(), many = sortAnimations(of(1024), 'untrusted');
+  assert.ok(performance.now() - from < 200, 'nothing was counted'); assert.deepEqual([many.flashes.size, many.waiting, many.refused.length, many.refused[0]], [0, [], 1024, { id: 'motion.animation.a0', rule: 'motion-limits', message: 'the pack has 1024 animations, more than 64, so none of them plays' }]);
+  assert.deepEqual(startedBy(of(65), sortAnimations(of(65), 'trusted'), 'card.appear'), { flashes: 0, plays: [] }); assert.equal(playedFor(of(65), sortAnimations(of(65), 'trusted'), 'motion.animation.a0'), null);
+  assert.equal(sortAnimations(of(64), 'trusted').refused[0].rule, 'flash', '64 are counted');
+  const b = compile(directorySource(path.join(samples, 'full')), { state: 'draft', trust: 'untrusted', audio: false }), doc = structuredClone(b.compiled!), calm = doc.animations['motion.animation.fade-in'];
+  for (let i = 0; i < 62; i++) doc.animations[`motion.animation.more-${i}`] = calm;
+  doc.hash = packHash(doc);
+  const report = fitReport(doc, receiver('web'), { state: 'draft', trust: 'trusted' }), own = report.items.filter((i: any) => i.kind === 'animation');
+  assert.equal(own.length, 65); assert.ok(own.every((i: any) => i.status === 'declined' && i.rule === 'motion-limits' && /^the pack has 65 animations, more than 64/.test(i.why))); assert.equal(report.consent?.some((c: any) => c.animations), undefined);
+});
+
+test('the checker refuses what stays far from its place, and more than 64 animations', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ice-limits-')); fs.cpSync(path.join(samples, 'hostile/motion-limits'), dir, { recursive: true });
+  const file = path.join(dir, 'tokens/base.tokens.json'), tokens = JSON.parse(fs.readFileSync(file, 'utf8')), all = tokens.motion.animation, [first] = Object.keys(all), one = all[first];
+  const said = (set: (a: any) => void) => { const t = structuredClone(tokens); set(t.motion.animation); fs.writeFileSync(file, JSON.stringify(t)); return compile(directorySource(dir), { state: 'draft', trust: 'untrusted', audio: false }).findings.filter((f) => f.rule === 'motion-limits').map((f) => [f.severity, f.message]); };
+  const ext = (a: any) => a[first].$extensions['org.icesuite.animation'];
+  assert.deepEqual(said(() => {}), [['error', 'its last picture stays, and moves 600 px from its place, more than 32']]);
+  assert.deepEqual(said((a) => { ext(a).fill = 'none'; }), []); assert.deepEqual(said((a) => { ext(a).iterations = 'infinite'; ext(a).fill = 'none'; }), [['error', 'it goes on for longer than 10 seconds and moves 600 px from its place, more than 32']]);
+  assert.deepEqual(said((a) => { ext(a).keyframes = [{ offset: 0 }, { offset: 1, scale: 1.5 }]; }), [['error', 'its last picture stays, and grows to 1.5 times its size, more than 1.1']]);
+  const many = (n: number) => said((a) => { ext(a).fill = 'none'; for (let i = 1; i < n; i++) a[`more-${i}`] = { ...structuredClone(one), $extensions: a[first].$extensions }; });
+  assert.deepEqual(many(64), []); assert.deepEqual(many(65), [['error', 'the pack has 65 animations, more than 64, so none of them plays']]);
 });

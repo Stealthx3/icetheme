@@ -4,6 +4,7 @@
 import { policy } from '../../../src/data.ts';
 import { flashesOf } from '../../../src/flashes.ts';
 import { toSrgb } from '../../../src/color.ts';
+import { lasts, lastPicture } from '../../../src/staying.ts';
 import { cssColor, cssLength, curve, number } from './values.ts';
 
 export type Frame = Record<string, string | number>;
@@ -19,25 +20,18 @@ export type Asked = { hook: string } | { id: string };
  * that picture is like the element at rest.
  */
 export function heldFlashes(a: any): number {
-  const n = a.iterations ?? 1, d = a.direction ?? 'normal', end = d === 'normal' || (d === 'alternate' && n % 2 === 1) || (d === 'alternate-reverse' && n % 2 === 0) ? 1 : 0;
-  const there = a.keyframes.filter((k: any) => k.offset === end), last = Object.assign({}, ...(end ? there : there.reverse())); // of two at one offset the outer one stays
+  const last = Object.assign({}, ...lastPicture(a));
   return flashesOf([{ duration: 1, timingFunction: [0, 0, 1, 1], keyframes: [0, 1].map((offset) => ({ ...last, offset })) }], true);
 }
 
-const MOST = 16;
-const pixels = (d: any) => Math.abs(d?.value ?? 0) * (d?.unit === 'px' ? 1 : 16);
-/** Whether an element stays plainly to be seen, and near its place, all the while. */
-const calm = (a: any) => [a.timingFunction, ...a.keyframes.map((k: any) => k.easing)].every((e) => !e || (e[1] >= 0 && e[1] <= 1 && e[3] >= 0 && e[3] <= 1)) && a.keyframes.every((k: any) =>
-  (k.opacity ?? 1) >= 0.5 && (k.brightness ?? 1) >= 0.5 && (k.brightness ?? 1) <= 1.5 && (k.scale ?? 1) >= 0.5 && (k.scale ?? 1) <= 1.5 && pixels(k.translateX) <= MOST && pixels(k.translateY) <= MOST && pixels(k.blur) <= 1 && !k.color && !k.backgroundColor);
-
 /**
- * The timing on this element; null where it may not play there. On a marked element, or around one, an animation that
- * could hide it is over within the policy's time and is never held after its end, so that no pack takes Back away.
+ * The timing on this element; null where it may not play there. On a marked element, in one or around one, an animation is
+ * over within the policy's second, its delay included, and is never held after its end, so that no pack takes Back away (R8).
  */
 export function timingOf(a: any, marked: boolean): Timing | null {
   const t: Timing = { duration: a.duration, delay: a.delay, iterations: a.iterations === 'infinite' ? Infinity : a.iterations ?? 1, direction: a.direction ?? 'normal', fill: a.fill ?? 'none' };
-  if (!marked || calm(a)) return t;
-  if (!(t.delay + t.duration * t.iterations <= policy.motion.maxAnimationSeconds * 1000)) return null;
+  if (!marked) return t;
+  if (lasts(a) > policy.motion.maxMarkedSeconds * 1000) return null;
   return { ...t, fill: t.fill === 'both' || t.fill === 'backwards' ? 'backwards' : 'none' };
 }
 

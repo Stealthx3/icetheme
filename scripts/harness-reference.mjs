@@ -14,7 +14,7 @@ import { lengthValues } from '../dist/src/webplan.js';
 import { appTokenAt } from '../dist/src/compiled.js';
 import { srgbColor, toSrgb } from '../dist/src/color.js';
 import { sortFiles, usedFiles } from '../dist/src/sanitize.js';
-import { hooksOf, playedFor, sortAnimations, startedBy } from '../dist/src/animations.js';
+import { couldPlay, hooksOf, playedFor, sortAnimations, startedBy } from '../dist/src/animations.js';
 import { lines } from './lines.mjs';
 
 const reply = (o) => process.stdout.write(`${JSON.stringify(o)}\n`);
@@ -56,7 +56,7 @@ for await (const line of lines(process.stdin)) {
       if (problems.length) reply({ id, error: problems.map((p) => p.message).slice(0, 3).join('; ') });
       else {
         const sorted = sortAnimations(doc, req.trust), now = { consent: req.consent, reduced: req.reducedMotion === true, note: req.note === true }, plays = [...sorted.flashes.keys()].map((a) => [a, playedFor(doc, sorted, a, now)]);
-        reply({ id, flashes: Object.fromEntries(sorted.flashes), refused: sorted.refused.map((r) => r.id), consent: sorted.waiting, plays: Object.fromEntries(plays.filter(([, p]) => p)), hooks: Object.fromEntries(hooksOf(doc).map((h) => [h, startedBy(doc, sorted, h, now)])) });
+        reply({ id, flashes: Object.fromEntries(sorted.flashes), refused: sorted.refused.map((r) => r.id), consent: couldPlay(doc, sorted, 'web').map((a) => a.id), plays: Object.fromEntries(plays.filter(([, p]) => p)), hooks: Object.fromEntries(hooksOf(doc).map((h) => [h, startedBy(doc, sorted, h, now)])) });
       }
     } else reply({ id, error: `unknown op ${op}` });
   } catch (e) { reply({ id, error: String(e?.message ?? e) }); }

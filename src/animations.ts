@@ -3,14 +3,15 @@
 // what plays when the app asks for one. The reference for receivers; the conformance suite's `animations` cases ask the same.
 import { policy, type Trust } from './data.ts';
 import { flashesOf } from './flashes.ts';
+import { staysFar } from './staying.ts';
 import { lostParameters, standInFor } from './compiled.ts';
 import { saysYes, type Consent } from './sanitize.ts';
 
 export interface SortedAnimations {
-  /** How often each flashes in its worst second; 12 stands for 12 or more. */
+  /** How often each flashes in its worst second; 12 stands for 12 or more. Empty when the pack has too many to count. */
   flashes: Map<string, number>;
   /** Never played, whatever the trust or the answer. */
-  refused: { id: string; rule: 'flash'; message: string }[];
+  refused: { id: string; rule: 'flash' | 'motion-limits'; message: string }[];
   /** Played only after a yes to `animations`. */
   waiting: string[];
 }
@@ -21,15 +22,20 @@ const MAX = policy.motion.maxFlashesPerSecond, shown = (n: number) => Math.min(1
 /** In words, for a message. */
 export const perSecond = (n: number) => `${n >= 12 ? '12 or more' : n} times a second, more than ${MAX}`;
 
-/** How often each animation of a compiled pack flashes in its worst second. */
-export const countAnimations = (doc: any): Map<string, number> => new Map(Object.entries<any>(doc.animations ?? {}).map(([id, a]) => [id, shown(flashesOf([a]))]));
+/** Why none of a pack's animations plays, or null. A number and no time limit, which would be another one on every computer. */
+export const tooMany = (n: number): string | null => (n > policy.motion.maxAnimations ? `the pack has ${n} animations, more than ${policy.motion.maxAnimations}, so none of them plays` : null);
+/** How often each animation of a compiled pack flashes in its worst second. Of a pack with too many none is counted. */
+export const countAnimations = (doc: any): Map<string, number> => new Map(tooMany(Object.keys(doc.animations ?? {}).length) ? [] : Object.entries<any>(doc.animations ?? {}).map(([id, a]) => [id, shown(flashesOf([a]))]));
 /** Counts and sorts the animations of a compiled pack that has passed R2. @param flashes from an earlier count: it is the same at every level of trust */
 export function sortAnimations(doc: any, trust: Trust, flashes = countAnimations(doc)): SortedAnimations {
-  const ids = [...flashes.keys()], fast = (id: string) => flashes.get(id)! > MAX;
-  return {
-    flashes, waiting: policy.consent.animations.trust.includes(trust) ? ids.filter((id) => !fast(id)) : [],
-    refused: ids.filter(fast).map((id) => ({ id, rule: 'flash', message: `it can flash ${perSecond(flashes.get(id)!)}; nobody can allow that` })),
-  };
+  const all = doc.animations ?? {}, ids = Object.keys(all), many = tooMany(ids.length);
+  if (many) return { flashes: new Map(), waiting: [], refused: ids.map((id) => ({ id, rule: 'motion-limits', message: many })) };
+  const refused = ids.flatMap((id): SortedAnimations['refused'] => {
+    if (flashes.get(id)! > MAX) return [{ id, rule: 'flash', message: `it can flash ${perSecond(flashes.get(id)!)}; nobody can allow that` }];
+    const far = staysFar(all[id]);
+    return far ? [{ id, rule: 'motion-limits', message: `${far}; nobody can allow that` }] : [];
+  }), no = new Set(refused.map((r) => r.id));
+  return { flashes, refused, waiting: policy.consent.animations.trust.includes(trust) ? ids.filter((id) => !no.has(id)) : [] };
 }
 
 /** The animation that stands for this one under reduced motion and in low-power mode, or null. */
@@ -37,8 +43,13 @@ const inPlace = (doc: any, id: string, { reduced, low }: Now): string | null => 
 /** Whether this animation itself may play for this person: nobody stands in for one that is refused or waits. */
 export const mayPlay = ({ refused, waiting }: SortedAnimations, id: string, hash: string, { consent, note }: Now = {}): boolean => !note && !refused.some((r) => r.id === id) && (!waiting.includes(id) || saysYes('animations', hash, consent));
 
-/** The animation that plays when the app asks for this one, or null. */
+/**
+ * The animation that plays when the app asks for this one by its id, or null. One that names a hook plays only where its
+ * hook does: a person wasn't asked about one whose hook flashes too often.
+ */
 export function playedFor(doc: any, sorted: SortedAnimations, id: string, now: Now = {}): string | null {
+  const hook = doc.animations[id].trigger;
+  if (hook && startedBy(doc, sorted, hook, now).flashes > MAX) return null;
   const plays = inPlace(doc, id, now);
   return plays !== null && mayPlay(sorted, plays, doc.hash, now) ? plays : null;
 }

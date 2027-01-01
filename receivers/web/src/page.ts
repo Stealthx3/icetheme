@@ -66,9 +66,9 @@ export function browserPage(given: BrowserDocument): Page {
   let ours: Sheet[] = [];
   const put = (name: string, value: string | null) => { if (root.getAttribute(name) !== value) { if (value === null) root.removeAttribute(name); else root.setAttribute(name, value); } };
   const control_ = all.createElement('div'); control_.setAttribute('popover', 'manual'); // what the control looks like to a selector
-  const { marked, holds, look, follow, control, later, now } = reserved;
+  const { marked, holds, marks, look, follow, control, later, now } = reserved;
   return {
-    marked, holds, look, follow, control, later, now,
+    marked, holds, marks, look, follow, control, later, now,
     scopes: typeof window.CSSScopeRule === 'function' && 'popover' in root,
     contains(roots) { for (const r of roots) { if (!r.trim()) throw new Error('an empty selector'); all.querySelector(r); } return roots.length > 0 && !roots.some((r) => root.matches(r) || all.body?.matches(r) || control_.matches(r)); },
     extension(text, roots) {

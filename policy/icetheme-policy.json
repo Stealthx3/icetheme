@@ -193,6 +193,14 @@
       "between": 7
     },
     "maxAnimationSeconds": 10,
+    "maxAnimations": 64,
+    "maxMarkedSeconds": 1,
+    "staying": {
+      "note": "How far an animation may move its element in each direction, and how large it may let it grow, when it stays: it repeats without an end, isn't over within `maxAnimationSeconds`, or its last picture is held. So no card covers a reserved command for good (receiver standard R8). On a marked element, in one or around one, `maxMarkedSeconds` holds in its place. A rem counts as `pixelsPerRem`, a dp and an sp as one pixel",
+      "maxPixels": 32,
+      "maxScale": 1.1,
+      "pixelsPerRem": 16
+    },
     "infiniteNeedsReduced": true,
     "safeProperties": ["opacity", "transform", "translate", "scale", "rotate", "filter:blur", "filter:brightness", "filter:saturate", "color", "background-color", "border-color", "box-shadow", "outline-color"],
     "heavyProperties": ["filter:blur", "box-shadow", "backdrop-filter"]
@@ -217,6 +225,7 @@
       { "id": "contrast", "meaning": "Text roles reach WCAG AA (4.5:1) on their surfaces; `color.focus` reaches 3:1 against `color.background` and `color.surface`; status colours reach 4.5:1 on `color.surface`", "severity": { "draft": "warning", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Darken or lighten the colour the report names until it reaches the ratio shown" },
       { "id": "contrast-app", "meaning": "Each fixed pair an app profile declares (a role drawn against one of the app's own colours) meets its contrast in every variant", "severity": { "draft": "warning", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Change the role's colour for the variants the report names, or have the app read a role there instead of its own colour" },
       { "id": "flash", "meaning": "No animation flashes more than three times a second by its opacity, brightness, colours or size (WCAG 2.3.1). Passing is no promise: what isn't counted stands in docs/spec/reference/motion.md", "severity": { "draft": "error", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Slow the animation, or make its change of light smaller" },
+      { "id": "motion-limits", "meaning": "At most 64 animations. One that repeats without an end, takes longer than 10 seconds or holds its last picture moves no more than 32 pixels and grows to no more than 1.1 times its size, so that nothing covers a reserved command for good", "severity": { "draft": "error", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Let the animation end where the element stands, or make the movement smaller. Leave out animations the pack doesn't need" },
       { "id": "loudness", "meaning": "Sounds and music within the loudness limits", "severity": { "draft": "warning", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Normalise the file to the limit shown" },
       { "id": "motion-reduced", "meaning": "Every animation names a reduced alternative", "severity": { "draft": "warning", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Add `reduced` (another animation, or `none`)" },
       { "id": "motion-cost", "meaning": "Every animation is marked light or heavy, and heavy ones use only what the policy allows", "severity": { "draft": "warning", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Add `cost: light` or `cost: heavy`" },

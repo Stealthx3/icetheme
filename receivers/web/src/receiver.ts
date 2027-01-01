@@ -27,8 +27,8 @@ export type Undecodable = Omit<Declined, 'rule'>;
 export interface Played { ids: string[]; cancel(): void; /** `stopped`: by `cancel()`, or because it may no longer play. */ ended: Promise<'finished' | 'stopped'> }
 /** What was counted of the pack's own animations (R7). A count is no promise: it can't see everything, and no app may call a theme safe for it. */
 export interface PackAnimations {
-  /** How often each flashes in its worst second; 12 stands for 12 or more. `never`: why nobody can allow it. */
-  counted: { id: string; flashes: number; never?: string }[];
+  /** How often each flashes in its worst second; 12 stands for 12 or more. Nothing is counted in a pack with more than 64. `never`: why nobody can allow it. */
+  counted: { id: string; flashes?: number; never?: string }[];
   /** The same for what each of the app's hooks starts together now, where the pack has something for it. With `never` nothing plays from that hook. */
   hooks: { hook: string; flashes: number; never?: string }[];
 }
@@ -142,9 +142,14 @@ interface Pack extends Checked {
   moves: Map<Trust, SortedAnimations>;
   /** What each hook starts together, for one setting of motion, whatever anyone answered. */
   together: Map<string, { plays: string[]; flashes: number }>;
+  /** How often a start of these counts for the limit on starting again. */
+  starts: Map<string, number>;
 }
 /** What the app started and is still there: it runs, or its last picture is held. */
-interface Run { element: object; asked: Asked; key: string; load: number; /** All that the pack has for it, also what CSS can't say. */ all: string; ids: string[]; held: boolean; played: Played; gone(): boolean; stop(): void }
+interface Run { element: object; asked: Asked; key: string; load: number; /** All that the pack has for it, also what CSS can't say. */ all: string; ids: string[]; held: boolean; /** It goes on for longer, or stays longer, than it may on a marked element. */ long: boolean; played: Played; gone(): boolean; stop(): void }
+
+/** What was started on each element lately, for the limit on starting again (R7). It outlives the pack, and is one for all receivers of the page. */
+const STARTS = new WeakMap<object, Start[]>();
 
 export class WebReceiver {
   readonly #page: Page;
@@ -170,8 +175,8 @@ export class WebReceiver {
   /** Ends the wait after a look that couldn't check every marked element. */
   #retry: (() => void) | null = null;
   readonly #runs = new Set<Run>();
-  /** What was started on each element lately, for the limit on starting again (R7). It outlives the pack. */
-  readonly #starts = new WeakMap<object, Start[]>();
+  /** Ends the watch for marked elements that come to stand in or around an animated one. */
+  #marks: (() => void) | null = null;
   #said: Record<string, string> = {};
   #reduced = false;
   #attributes = new Set<string>();
@@ -221,7 +226,7 @@ export class WebReceiver {
       if (!this.#current && !this.#left) for (const t of targetsOf(this.#profile)) this.#own.set(t.name, this.#page.value(t.name));
       // from here on nothing waits: what is true now is true when the page changes
       const trust = this.#trust(doc.hash), flashes = this.#animates(doc) ? countAnimations(doc) : new Map<string, number>(), old = this.#current, oldAnswer = this.#answer;
-      const next: Pack = { ...checked, name: pack, load: n, flashes, moves: new Map(), together: new Map(), level: { trust, sorted: this.#sort(checked, trust), built: new Map() }, undecodable, values: this.#page.sheet(valueSheet(doc, this.#profile, SELF, { registered, without: this.#without })), fonts, used: [] };
+      const next: Pack = { ...checked, name: pack, load: n, flashes, moves: new Map(), together: new Map(), starts: new Map(), level: { trust, sorted: this.#sort(checked, trust), built: new Map() }, undecodable, values: this.#page.sheet(valueSheet(doc, this.#profile, SELF, { registered, without: this.#without })), fonts, used: [] };
       if (this.#owed && !this.#owed.but.has(doc.hash)) this.#note(pack, 'way-out');
       this.#sure();
       this.#current = next; this.#answer = mine.answers.get(doc.hash) ?? null;
@@ -252,7 +257,7 @@ export class WebReceiver {
    * @param off the packs whose style sheets are off for them, by their hashes
    */
   newPerson(answer?: Answer | null, off: string[] = []): void {
-    this.#load?.answers.clear(); this.#owed = null;
+    this.#load?.answers.clear(); this.#owed = null; this.#halt(true);
     this.#crowded = 0; this.#sure(); if (this.#current) this.#current.drawn = false; this.#off.clear(); for (const hash of [off].flat()) this.#off.add(hash);
     this.#answer = null;
     if (answer) this.answer(answer);
@@ -306,24 +311,26 @@ export class WebReceiver {
     const key = JSON.stringify([(asked as any).hook, (asked as any).id]), here = [...this.#runs].filter((x) => x.element === element), runs = here.find((x) => !x.held && x.ids.some((id) => all.includes(id)));
     if (runs) return runs.key === key ? runs.played : null;
     const marked = this.#page.holds(element), list = all.flatMap((id) => { const a = p.doc.animations[id], frames = framesOf(a), timing = timingOf(a, marked); return frames && timing ? [{ id, frames, timing }] : []; }), ids = list.map((x) => x.id);
-    const now = this.#page.now(), starts = (this.#starts.get(element) ?? []).filter((s) => s.end === undefined || now - s.end < 1000), flashes = flashesOf(ids.map((id) => p.doc.animations[id]), true);
+    const now = this.#page.now(), starts = (STARTS.get(element) ?? []).filter((s) => s.end === undefined || now - s.end < 1000), name = ids.join(), flashes = p.starts.get(name) ?? flashesOf(ids.map((id) => p.doc.animations[id]), true);
+    p.starts.set(name, flashes);
     if (!list.length || !mayStart(starts, now, flashes)) return null;
     const moving: Moving[] = [], cancel = () => { for (const m of moving) this.#quietly(() => m.cancel()); };
     try { for (const { frames, timing } of list) moving.push(this.#page.animate(element, frames, timing)); } catch (e) { cancel(); throw e; }
     for (const x of here) if (x.held && x.ids.some((id) => ids.includes(id))) x.stop(); // the new one takes its place
     const start: Start = { at: now, flashes }; let rest: Start | null = null, left = moving.length, end!: (how: 'finished' | 'stopped') => void;
-    starts.push(start); this.#starts.set(element, starts);
+    starts.push(start); STARTS.set(element, starts);
     const ended = new Promise<'finished' | 'stopped'>((done) => { end = done; }), held = list.filter(({ timing }) => /^(?:forwards|both)$/.test(timing.fill)).map(({ id }) => p.doc.animations[id]);
-    const run: Run = { element, asked: { ...asked }, key, load: p.load, all: all.join(), ids, held: false, gone: () => moving.every((m) => m.gone()), stop: () => { if (!this.#runs.delete(run)) return; (rest ?? start).end = this.#page.now(); cancel(); end('stopped'); }, played: { ids: [...ids], cancel: () => run.stop(), ended } };
-    this.#runs.add(run);
+    const run: Run = { element, asked: { ...asked }, key, load: p.load, all: all.join(), ids, held: false, long: !marked && ids.some((id) => { const a = p.doc.animations[id]; return JSON.stringify(timingOf(a, true)) !== JSON.stringify(timingOf(a, false)); }), gone: () => moving.every((m) => m.gone()), stop: () => { if (!this.#runs.delete(run)) return; (rest ?? start).end = this.#page.now(); cancel(); end('stopped'); this.#follow(); }, played: { ids: [...ids], cancel: () => run.stop(), ended } };
+    this.#runs.add(run); this.#follow();
     for (const m of moving) m.over((finished) => {
-      if (!this.#runs.has(run) || run.held) return;
-      if (!finished) { run.stop(); return; }
+      if (!this.#runs.has(run)) return;
+      if (!finished) { run.stop(); return; } // the page cancelled it, or took away its last picture
+      if (run.held) return;
       if (--left) return;
       start.end = this.#page.now(); run.held = held.length > 0; end('finished');
-      if (!run.held) { this.#runs.delete(run); return; }
+      if (!run.held) { this.#runs.delete(run); this.#follow(); return; }
       // its last picture stays until something takes it away, which may be one more flash
-      const away = held.reduce((n, a) => n + heldFlashes(a), 0); rest = { at: start.end, flashes: away }; (this.#starts.get(element) ?? []).push(rest);
+      const away = held.reduce((n, a) => n + heldFlashes(a), 0); rest = { at: start.end, flashes: away }; STARTS.get(element)!.push(rest);
     });
     return run.played;
   }
@@ -346,12 +353,17 @@ export class WebReceiver {
     if (typeof hook === 'string') return this.#hooks().includes(hook) ? this.#together(p, hook).plays.filter(may) : [];
     if (typeof id !== 'string') return [];
     const own = Object.hasOwn(p.doc.animations ?? {}, id) && !Object.hasOwn(p.doc.effects ?? {}, id) ? p.doc.animations[id] : null;
-    if (own?.trigger && !this.#hooks().includes(own.trigger)) return []; // the report says so, and the person wasn't asked about it
+    if (own?.trigger && (!this.#hooks().includes(own.trigger) || !this.#together(p, own.trigger).plays.length)) return []; // where its hook plays nothing, the person wasn't asked about it
     const to = standInFor(p.doc, id, 'web', () => false, { reduced: this.#still(), low: this.#low() }); // this receiver draws no effect, so each gives way to its fallback
     return to && 'animation' in to && may(to.animation) ? [to.animation] : [];
   }
+  /** Follows the marked elements as long as something plays that couldn't on or around one. */
+  #follow(): void {
+    if (![...this.#runs].some((x) => x.long)) { this.#marks?.(); this.#marks = null; return; }
+    this.#marks ??= this.#page.marks(() => { for (const x of [...this.#runs]) if (x.long && this.#page.holds(x.element)) x.stop(); });
+  }
   /** Stops what may no longer play, or no longer in this way. The app may ask again. */
-  #halt(): void { const p = this.#current; for (const x of [...this.#runs]) if (x.load !== p?.load || this.#plays(p, x.asked).join() !== x.all) x.stop(); }
+  #halt(all = false): void { const p = this.#current; for (const x of [...this.#runs]) if (all || x.load !== p?.load || this.#plays(p, x.asked).join() !== x.all) x.stop(); }
 
   /** Takes the pack off the page, and gives up one that is on its way. When it throws, the page failed: the pack's sheets are empty, and another call takes the rest away. */
   remove(): void {
@@ -370,13 +382,14 @@ export class WebReceiver {
 
   state(): State {
     const p = this.#current, yes = this.#answer, uses = p && this.#uses('web-css'), animates = p && this.#animates(p.doc);
+    const never = new Map(animates ? this.#moves(p, p.level.trust).refused.map((r) => [r.id, r.message]) : []);
     const hooks = animates ? this.#hooks().filter((h) => Object.values<any>(p.doc.animations ?? {}).some((a) => a.trigger === h)).map((hook) => { const { flashes } = this.#together(p, hook); return { hook, flashes, ...(flashes > policy.motion.maxFlashesPerSecond ? { never: `together they flash ${perSecond(flashes)}; nobody can allow that` } : {}) }; }) : [];
     return {
       pack: p && { ...p.name }, trust: p && p.level.trust, waiting: p ? consentNeeds({ needs: new Map([...p.level.sorted.needs].filter(([path]) => uses || !p.level.sorted.sheets.has(path))) }, animates ? couldPlay(p.doc, this.#moves(p, p.level.trust), 'web', this.#hooks(), (h) => this.#together(p, h, false, false).flashes) : []).map((c) => ({ ...c, files: [...c.files], reasons: [...c.reasons], ...(c.animations ? { animations: c.animations.map((a) => ({ ...a })) } : {}) })) : [],
       withheld: uses && p.doc.extensions?.web?.length ? this.#withheld(p) ?? this.#waits : null,
       answers: { 'style-sheet': yes?.sheet ?? false, motion: yes?.motion ?? false, animations: yes?.animations ?? false }, sheets: [...p?.used ?? []],
       declined: (p?.level.sorted.declined ?? []).map(({ path, rule, message }) => ({ path, rule, message })), undecodable: (p?.undecodable ?? []).map((u) => ({ ...u })),
-      animations: { counted: [...p?.flashes ?? []].map(([id, flashes]) => { const no = this.#moves(p!, p!.level.trust).refused.find((r) => r.id === id); return { id, flashes, ...(no ? { never: no.message } : {}) }; }), hooks }, off: !!p && this.#off.has(p.name.hash),
+      animations: { counted: animates ? Object.keys(p.doc.animations ?? {}).map((id) => { const no = never.get(id), flashes = p.flashes.get(id); return { id, ...(flashes === undefined ? {} : { flashes }), ...(no ? { never: no } : {}) }; }) : [], hooks }, off: !!p && this.#off.has(p.name.hash),
       contexts: p ? this.#contexts(p) : {}, reducedMotion: this.#still(), unknownFonts: p ? unknownFonts(this.#profile, this.#without) : [],
     };
   }
@@ -552,6 +565,7 @@ export class WebReceiver {
   #note(pack: PackName, because: SheetsOff['because'], broken: Broken[] = []): void {
     if (this.#off.has(pack.hash)) return;
     this.#off.add(pack.hash);
+    if (pack.hash === this.#current?.name.hash) this.#halt(true); // without asking the page, which may fail
     const tell = this.#sheets?.off, note: SheetsOff = { pack: { ...pack }, because, commands: [...new Set(broken.map((b) => b.command))] };
     if (tell) queueMicrotask(() => tell(note));
   }

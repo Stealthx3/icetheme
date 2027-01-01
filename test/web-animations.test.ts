@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { WebReceiver, type Answer, type Options } from '../receivers/web/src/receiver.ts';
 import { heldFlashes } from '../receivers/web/src/animations.ts';
 import type { Trust } from '../src/spec.ts';
-import { built, FakePage, iceRom, type Built } from './web-page.ts';
+import { built, FakePage, iceRom, STYLES, type Built } from './web-page.ts';
 
 const RISE = 'motion.animation.card-rise', FADE = 'motion.animation.fade-in', PULSE = 'motion.animation.focus-pulse', GLASS = 'motion.effect.glass';
 const A = (id: string) => `motion.animation.${id}`, CARD = { hook: 'card.appear' }, FOCUS = { hook: 'focus.enter' }, SCREEN = { hook: 'screen.enter' };
@@ -129,7 +129,7 @@ test('an animation that flashes too fast never plays, and the app hears what was
 test('what one hook starts plays together, is counted together, and is all there or not at all', async () => {
   const two = (iterations: number, o = {}) => pack({ a: { trigger: 'screen.enter', duration: 400, ...row('opacity', 0, 1, 0), iterations }, b: { trigger: 'screen.enter', duration: 400, ...row('scale', 0, 1, 0), iterations, ...o } });
   const calm = await used(two(1, { delay: 2000 })); assert.deepEqual(calm.r.play(card(), SCREEN)!.ids, [A('a'), A('b')]); assert.equal(runs(calm.page), 2);
-  const { page, r } = await used(two(1)); assert.equal(r.play(card(), SCREEN), null, 'two flashes each'); assert.ok(r.play(card(), { id: A('a') }), 'one alone may'); assert.equal(runs(page), 1);
+  const { page, r } = await used(two(1)); assert.equal(r.play(card(), SCREEN), null, 'two flashes each'); assert.equal(r.play(card(), { id: A('a') }), null, 'nor one of them by its id, as it is no question below'); assert.equal(runs(page), 0);
   const hook = (x: WebReceiver) => x.state().animations.hooks.find((h) => h.hook === 'screen.enter')!; assert.equal(hook(r).flashes, 4); assert.match(hook(r).never!, /^together they flash 4 times a second, more than 3; nobody can allow that$/); assert.equal(hook(calm.r).never, undefined);
   assert.deepEqual(asked((await used(two(1), 'untrusted')).r)!.animations!.map((a) => a.id), [RISE, FADE, PULSE], 'what never plays from its hook is no question');
   const s = await used(two(1, { delay: 2000 })); s.page.failAt.animate = 2; assert.throws(() => s.r.play(card(), SCREEN)); assert.equal(runs(s.page), 0); assert.ok(s.r.play(card(), SCREEN), 'and it counts as no start');
@@ -168,11 +168,57 @@ test('one that the page cancels, or whose element is gone, is let go', async () 
   const gone = card(), q = r.play(gone, FOCUS)!; page.away.add(gone); r.play(card(), CARD); assert.equal(await q.ended, 'stopped');
 });
 
-test('no animation hides a marked element for good', async () => {
-  const hide = row('opacity', 1, 0), b = pack({ held: { fill: 'forwards', ...hide }, both: { fill: 'both', ...hide }, waits: { delay: 1e7, fill: 'backwards', ...row('opacity', 0, 1) }, long: { duration: 2000, iterations: 9, ...hide }, ever: { duration: 2000, iterations: 'infinite', ...hide }, away: { iterations: 'infinite', duration: 2000, keyframes: [{ offset: 0, translateX: { value: 900, unit: 'px' } }, { offset: 1 }] } });
-  const { page, r } = await used(b), go = (e: object, id: string) => { page.moving.length = 0; return r.play(e, { id: A(id) }) && page.moving[0].timing.fill; }, all = ['held', 'both', 'waits', 'long', 'ever', 'away', 'focus-pulse'];
-  assert.deepEqual(all.map((id) => go(card(), id)), ['forwards', 'both', 'backwards', 'none', 'none', 'none', 'none'], 'elsewhere they play as they are');
-  assert.deepEqual(all.map((id) => { const back = card(); page.holding.add(back); return go(back, id); }), ['none', 'backwards', null, null, null, null, 'none'], 'over soon and not held, or calm');
+const hide = row('opacity', 1, 0), SECOND = { duration: 1000, ...hide };
+test('on a marked element, in one or around one, an animation is over within a second and is never held', async () => {
+  const b = pack({ held: { ...SECOND, fill: 'forwards' }, both: { ...SECOND, duration: 900, delay: 100, fill: 'both' }, late: { ...SECOND, delay: 1 }, waits: { delay: 1e7, fill: 'backwards', ...row('opacity', 0, 1) }, twice: { ...SECOND, iterations: 2 }, ever: { ...hide, iterations: 'infinite' }, still: { ...row('opacity', 1, 1), iterations: 'infinite' }, turned: { ...row('rotate', 0, 180), fill: 'forwards' } });
+  const { page, r } = await used(b), go = (e: object, id: string) => { page.moving.length = 0; return r.play(e, { id: A(id) }) && page.moving[0].timing.fill; }, all = ['held', 'both', 'late', 'waits', 'twice', 'ever', 'still', 'focus-pulse', 'turned'];
+  assert.deepEqual(all.map((id) => go(card(), id)), ['forwards', 'both', 'none', 'backwards', 'none', 'none', 'none', 'none', 'forwards'], 'elsewhere they play as they are');
+  assert.deepEqual(all.map((id) => { const back = card(); page.holding.add(back); return go(back, id); }), ['none', 'backwards', null, null, null, null, null, null, 'none'], 'a calm one is no exception');
+});
+
+test('a marked element that comes later stops what could not have begun on it, in the same step', async () => {
+  const b = pack({ held: { ...SECOND, fill: 'forwards' }, short: SECOND, ever: { ...row('rotate', 0, 360), iterations: 'infinite' } }), { page, r } = await used(b);
+  for (const [id, stays] of [['held', false], ['ever', false], ['short', true]] as const) {
+    const list = card(), p = r.play(list, { id: A(id) })!, m = page.moving.at(-1)!; assert.equal(page.marksChanged !== null, !stays, id);
+    page.marksChanged?.(); assert.equal(m.on, true, 'a mark elsewhere'); page.holding.add(list); page.marksChanged?.(); assert.equal(m.on, stays, id); if (!stays) assert.equal(await p.ended, 'stopped'); assert.equal(page.marksChanged, null, 'and then nobody follows the marks');
+  }
+  const list = card(), p = r.play(list, { id: A('held') })!; page.moving.at(-1)!.end(); assert.equal(await p.ended, 'finished'); assert.ok(page.marksChanged, 'its last picture still stands'); page.holding.add(list); page.marksChanged(); assert.equal(page.moving.at(-1)!.on, false);
+  const q = card(); r.play(q, { id: A('held') }); page.moving.at(-1)!.end(false); assert.equal(page.marksChanged, null); r.play(card(), { id: A('ever') }); r.close(); assert.equal(page.marksChanged, null);
+});
+
+test('what stays moves and grows only a little, or nobody can allow it', async () => {
+  const far = row('translateX', { value: 0, unit: 'px' }, { value: 900, unit: 'px' }), b = pack({ cover: { ...far, fill: 'forwards' }, sweep: { ...far, iterations: 'infinite' }, pass: far, spin: { ...row('rotate', 0, 360), iterations: 'infinite' } });
+  const { r } = await used(b, 'built-in'), says = (id: string) => r.state().animations.counted.find((a) => a.id === A(id))!.never;
+  assert.deepEqual(['cover', 'sweep', 'pass', 'spin'].map((id) => !!r.play(card(), { id: A(id) })), [false, false, true, true]);
+  assert.deepEqual([says('cover'), says('sweep'), says('pass')], ['its last picture stays, and moves 900 px from its place, more than 32; nobody can allow that', 'it goes on for longer than 10 seconds and moves 900 px from its place, more than 32; nobody can allow that', undefined]);
+  assert.deepEqual(asked((await used(b, 'untrusted')).r)!.animations!.map((a) => a.id), [RISE, FADE, PULSE, A('pass'), A('spin')]);
+});
+
+test('a pack with more than 64 animations plays none, and the app hears why', async () => {
+  const of = (n: number) => pack(Object.fromEntries(Array.from({ length: n - 3 }, (_, i) => [`n${i}`, row('opacity', 0, 1)]))), { page, r } = await used(of(65), 'untrusted');
+  assert.deepEqual([r.play(card(), CARD), r.play(card(), { id: FADE }), page.moving.length, asked(r)], [null, null, 0, undefined]);
+  assert.deepEqual([r.state().animations.counted.length, r.state().animations.counted[0]], [65, { id: RISE, never: 'the pack has 65 animations, more than 64, so none of them plays' }]); assert.ok(page.shown.length, 'the rest of it is in use');
+  assert.ok((await used(of(64))).r.play(card(), CARD));
+});
+
+test('a sheet that breaks a command, and a look that fails, stop what plays too', async () => {
+  const b = built('spec/samples/full', { hides: '.back{display:none}' });
+  for (const how of ['command', 'unknown'] as const) {
+    const told: string[] = [], page = new FakePage(), r = new WebReceiver({ page, profile: iceRom(), trustOf: () => 'trusted', styleSheets: { ...STYLES, off: (n) => { told.push(n.because); } } }); await r.load(b.source); page.pass(5000);
+    const p = r.play(card(), FOCUS)!; assert.equal(r.state().sheets.length, 2); if (how === 'command') page.breaks = [{ text: '.back{display:none}', command: 'back' }]; else page.on.look = () => { throw new Error('no look'); };
+    page.changed!('change'); page.pass(250); assert.deepEqual([r.state().off, runs(page)], [true, 0], how); assert.equal(await p.ended, 'stopped'); assert.deepEqual(told, [how]);
+  }
+});
+
+test('the limit on starting again is one for the page, and a held picture that the page took away counts for one second more', async () => {
+  const b = pack({ twice: { ...row('opacity', 0, 1, 0), duration: 400, iterations: 2 }, out: { ...row('opacity', 1, 0), duration: 100, fill: 'forwards' } }), one = await used(b), two = await used(b), e = card();
+  const p = one.r.play(e, { id: A('twice') })!; assert.equal(two.r.play(e, { id: A('twice') }), null, 'another receiver'); p.cancel(); one.page.time = two.page.time = 1000; assert.ok(two.r.play(e, { id: A('twice') }));
+  const { page, r } = one, f = card(); r.play(f, { id: A('out') }); page.moving.at(-1)!.end(); page.time += 9000; assert.equal(r.play(f, { id: A('twice') }), null, 'it stands there'); page.moving.at(-1)!.end(false); page.time += 999; assert.equal(r.play(f, { id: A('twice') }), null); page.time += 1; assert.ok(r.play(f, { id: A('twice') }));
+});
+
+test("another person's yes doesn't let go on what the one before started", async () => {
+  const b = pack(), { page, r } = await used(b, 'untrusted', yes(b)), p = r.play(card(), FOCUS)!; r.newPerson(yes(b)); assert.equal(runs(page), 0); assert.equal(await p.ended, 'stopped'); assert.ok(r.play(card(), FOCUS));
+  const t = await used(b, 'trusted'); t.r.play(card(), FOCUS); t.r.newPerson(); assert.equal(runs(t.page), 0, 'nor in a pack that needs no yes');
 });
 
 test('an app plays only what its profile has a place for, and is asked about nothing else', async () => {

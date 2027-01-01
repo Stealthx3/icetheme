@@ -19,7 +19,7 @@ import { lines } from '../../scripts/lines.mjs';
 
 const page = () => ({
   sheet: (text) => ({ text }), empty() {}, font: async () => ({}), dropFont() {}, address: (_, media) => `blob:${media}`, dropAddress() {},
-  show() {}, holds: () => false, now: () => 0, animate: () => ({ cancel() {}, over() {}, gone: () => false }), shows: () => false, reducedMotion: () => false, value: () => '', watch: () => () => {},
+  show() {}, holds: () => false, marks: () => () => {}, now: () => 0, animate: () => ({ cancel() {}, over() {}, gone: () => false }), shows: () => false, reducedMotion: () => false, value: () => '', watch: () => () => {},
 });
 const profile = { format: 'icetheme-app-profile', spec: '0.2.0', app: 'harness', receiver: 'web', version: '1.0.0', web: { scopes: [':root'] }, roles: {}, capabilities: { 'web-css': 1, fonts: 1, 'image-slots': 1 } };
 /** The pack's folder as a server would give it. */
@@ -76,9 +76,8 @@ const ops = {
     // each on an element of its own, so that none counts as started again
     const played = (receiver) => Object.fromEntries(ids.flatMap((id) => { const p = receiver.play({}, { id }); return p ? [[id, p.ids[0]]] : []; }));
     const receiver = await use(consent, reducedMotion === true, note === true), { counted, hooks: together } = receiver.state().animations;
-    const without = played(await use(null, false, false)), all = played(await use({ pack: doc.hash, animations: true }, false, false)); // what waits is what a yes changes
     return {
-      flashes: Object.fromEntries(counted.map((a) => [a.id, a.flashes])), refused: counted.filter((a) => a.never).map((a) => a.id), consent: ids.filter((id) => all[id] && !without[id]), plays: played(receiver),
+      flashes: Object.fromEntries(counted.filter((a) => a.flashes !== undefined).map((a) => [a.id, a.flashes])), refused: counted.filter((a) => a.never).map((a) => a.id), consent: receiver.state().waiting.find((w) => w.for === 'animations')?.animations.map((a) => a.id) ?? [], plays: played(receiver),
       hooks: Object.fromEntries(together.map(({ hook, flashes }) => [hook, { flashes, plays: receiver.play({}, { hook })?.ids ?? [] }])),
     };
   },

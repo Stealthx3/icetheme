@@ -29,7 +29,7 @@ Each level allows everything the levels before it allow. The policy and the regi
 | `svg` | The elements and attributes a drawing may use; what isn't listed is refused, so there is no `script`, `foreignObject`, `image` or link, and no `on*`. Addresses only as `#id`, in `href` and in CSS. Well-formed XML in UTF-8, with no DTD, entities or XML stylesheets, and no other namespace than SVG and XLink; ≤1 MiB, at most 256 elements inside one another. Its style sheets follow `css.strict`, but may have `@keyframes` and animations, without `linear()`, `offset` and `offset-distance`. At most `maxDrawn` elements once every reference is followed, and no element that can flash more than `motion.maxFlashesPerSecond` times a second, those around it counted in |
 | `preview` | The layout preview's rules ([layout preview](layout-preview.md)) |
 | `sound` | −16 LUFS, −1 dBTP, 3 s events, 600 s music |
-| `motion` | 3 flashes a second, 10 s per animation, infinite needs reduced; safe and heavy properties |
+| `motion` | 3 flashes a second, 10 s per animation, infinite needs reduced; safe and heavy properties. 0.2: at most 64 animations, how far one that stays may move and grow (`staying`), and how long one may take on a reserved command (`maxMarkedSeconds`) |
 | `actions` | Trusted minimum, 16 steps, 64 actions, 5 000 ms; targets; forbidden kinds of step |
 | `reservedCommands` | `back`, `home`, `menu`, `quit`, `power`, `accessibility` |
 | `checker` | Pack states and the rules with severity per state ([checker rules](checker-rules.md)) |

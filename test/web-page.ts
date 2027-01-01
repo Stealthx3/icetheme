@@ -55,6 +55,9 @@ export class FakePage implements Page {
   #n = 0;
   #call(m: Method) { this.on[m]?.(); if (this.failAt[m] !== undefined && --this.failAt[m]! <= 0) { delete this.failAt[m]; throw new Error(`the page fails at ${m}`); } }
   holds(element: unknown) { return this.holding.has(element); }
+  /** Tells the receiver that marked elements came or went, while it follows them. */
+  marksChanged: (() => void) | null = null;
+  marks(changed: () => void) { this.marksChanged = changed; return () => { this.marksChanged = null; }; }
   animate(element: unknown, frames: Frame[], timing: Timing) {
     this.#call('animate'); let over = (_: boolean) => {};
     const m = { element, frames, timing, on: true, end: (finished = true) => { m.on = finished && /forwards|both/.test(timing.fill); over(finished); } }; this.moving.push(m);

@@ -24,6 +24,11 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
   - **They stop at once** after the way out, an answer that is taken back, reduced motion, withdrawn trust, another person or another pack.
   - **A held key makes no strobe,** tried in Chrome and Firefox. Pictures that move aren't held still yet.
   - What the standard leaves open is in [one list](spec/open-in-0.2.md).
+- **A pack's animations can't take a reserved command away** (receiver standard R8, checker rule `motion-limits`, and built into the web receiver):
+  - **For authors:** a pack has at most 64 animations. One that repeats for ever, takes longer than 10 seconds or holds its last picture moves 32 pixels at most and grows to 1.1 times its size at most. The checker refuses others. No pack in `packs/` is refused by it: the farthest movement there is 8 pixels.
+  - **For receivers:** on a marked element, in one or around one, an animation is over within a second and is never held, and it stops when a marked element comes into it. Of a pack with more than 64 animations none plays.
+  - **Asked for by its id,** an animation plays only where its own hook would play something. The suite's `consent` now names what a person is asked about, as the fit report does.
+  - **The policy** has `motion.maxAnimations`, `motion.maxMarkedSeconds` and `motion.staying`.
 - **The checker's rule `flash` sees far more** (`src/flashes.ts`, [how it counts](spec/reference/motion.md#flashes)). It now counts colours by their relative luminance, saturated red, brightness together with opacity, sizes, and a change made in many small steps, as WCAG 2.3.1 defines them. Before, only single steps of half or more of opacity or brightness counted. No pack in `packs/` is refused by it. What it can't see is listed there too.
 - **R8 says what its trial showed** (receiver standard):
   - **For receivers:** a look never disturbs the app's animations and never scrolls the page. A second look follows every change, and scrolling is a reason to look.
@@ -35,7 +40,7 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
 - **The web receiver's core** (`receivers/web/`), not for use in an app yet:
   - It loads a compiled pack, checks all of it, writes the app's CSS variables and the pack's style sheets, and switches whole or not at all. It needs no package and runs without HTTPS.
   - It never asks the user. What needs a yes is named, the app passes the answer on, and an answer that is taken back takes the sheet out at once.
-  - Of the conformance core, 1140 checks pass and 11 are skipped: nine are for other receivers and two need symbolic links. The cases for app profiles are answered by the compiler's check. A check in a real browser runs in CI.
+  - Of the conformance core, 1547 checks pass and 11 are skipped: nine are for other receivers and two need symbolic links. The cases for app profiles are answered by the compiler's check. A check in a real browser runs in CI.
   - It follows the rules below: the last of two contexts counts and reduced motion wins, an app token that a mode lacks takes the default variant's value, and `ownFonts` comes before what the page says. `state().unknownFonts` names the targets whose own font list nobody knows.
   - What is missing stands in its README: the fit report, animations, effects, pictures in the app's own places, decoding pictures and licence texts.
   - **Reserved commands (R8):** while a pack's style sheet is in use, the receiver checks the app's marked buttons and shows a "Theme off" control above everything a sheet can reach. A sheet that breaks a button goes before anything is drawn, and stays off until the person asks for it again. `setFullScreen()` leaves the sheets out while something fills the screen.
