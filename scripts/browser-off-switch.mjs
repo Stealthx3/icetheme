@@ -129,7 +129,7 @@ ${JSON.stringify(cells.map(inner)).replace(/</g, '\\u003c')}.forEach((html, n) =
 if (firefox) hold(0);
 </script>`;
 
-/** Chrome's picture is taken once every small page has answered and drawn. With a clock of its own (`--virtual-time-budget`) it came too early on a busy machine, before the transitions ran. */
+/** Chrome's picture is taken once every small page has answered and drawn. A clock of the browser's own (`--virtual-time-budget`) runs ahead of what is drawn, so the picture could come before a transition had run. */
 async function chromePicture(file, shot, width, height) {
   const browser = await launchBrowser();
   try {
