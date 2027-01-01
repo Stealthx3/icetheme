@@ -123,6 +123,25 @@ test('a transition longer than a second could flash again and again, so it waits
   assert.match(sorted(waits[4]).motion[0].message, /write the time out/);
 });
 
+test('a time over a second in the pack\'s own tokens makes each sheet wait whose transition or custom property takes a variable', () => {
+  const { doc, read } = unpacked('.a{transition:opacity var(--ice-motion-duration-long)}'), waits = (d: any) => [...sortFiles(d, read, 'trusted').needs.keys()];
+  const at = (change: (d: any) => void) => { const d = structuredClone(doc); for (const map of maps(d)) for (const [k, t] of Object.entries<any>(map)) if (['duration', 'transition'].includes(t.type)) delete map[k]; change(d); return waits(d); };
+  const maps = (d: any): any[] => [d.variants, ...Object.values<any>(d.overlays)].flatMap((v) => Object.values(v));
+  const time = (value: number, unit = 'ms') => ({ type: 'duration', value: { value, unit } });
+  const slide = (duration: number, delay: number) => ({ type: 'transition', value: { duration: { value: duration, unit: 'ms' }, delay: { value: delay, unit: 'ms' }, timingFunction: [0, 0, 1, 1] } });
+  const last = (o: any): any => Object.values(o).at(-1);
+  for (const t of [time(1000), time(1, 's'), slide(1000, 1000)]) assert.deepEqual(at((d) => { d.variants.default['motion.x'] = t; }), [], JSON.stringify(t));
+  for (const t of [time(1001), time(30, 's'), slide(1001, 0), slide(0, 1001)]) {
+    assert.deepEqual(at((d) => { d.variants.default['motion.x'] = t; }), [MOVES], JSON.stringify(t));
+    assert.deepEqual(at((d) => { last(d.variants)['app.icerom.x'] = t; }), [MOVES], 'in the last variant');
+    assert.deepEqual(at((d) => { last(last(d.overlays))['motion.x'] = t; }), [MOVES], 'in an overlay');
+  }
+  // the checker tells the author which token it is; the full sample has one of 1.6 s
+  const said = built('.a{transition:opacity var(--ice-motion-duration-long)}', 'published', 'trusted').findings.filter((f) => f.rule === 'consent');
+  assert.deepEqual(said.map((f) => f.path), [`${MOVES}:1`]);
+  assert.match(said[0].message, /takes a variable, and the pack's token [\w.-]+ holds a time over 1s/);
+});
+
 test('only colours that WCAG counts are plainly too fast', () => {
   const blink = (a: string, b: string) => `@keyframes a{0%{color:${a}}to{color:${b}}}.a{animation:a .1s infinite}`;
   for (const [a, b] of [['#fff', '#f2f2f2'], ['#fff', '#e8e8e8'], ['#f00', '#008000'], ['#c00', '#00f']]) assert.deepEqual(asksFor(blink(a, b)), ['animation'], `${a} ${b}`);
@@ -131,13 +150,14 @@ test('only colours that WCAG counts are plainly too fast', () => {
 
 test('no sheet keeps the count of flashes busy', () => {
   const PROPS = policy.css.motion.plainlyTooFast.properties.filter((p: string) => !['visibility', 'filter', 'opacity'].includes(p));
-  const many = `@keyframes a{${Array.from({ length: 199 }, (_, i) => `${i / 1.98}%{${PROPS.map((p: string) => `${p}:${i % 2 ? '#fff' : '#ffe'}`).join(';')}}`).join('')}}`;
+  const many = `@keyframes a{${Array.from({ length: 199 }, (_, i) => `${i / 1.98}%{${PROPS.map((p: string) => `${p}:${i % 2 ? '#fff' : '#000'}`).join(';')}}`).join('')}}`;
   const sheets = {
     'one name, many keyframes': '@keyframes a{to{opacity:.95}}'.repeat(4000) + '.a{animation:a 1ms infinite}'.repeat(2000),
     'empty keyframes of one name': '@keyframes a{}'.repeat(18000) + '.a{animation:a 1ms infinite}',
-    'large keyframes, many animations': many + Array.from({ length: 2000 }, (_, i) => `.a{animation:a ${i % 40 + 1}ms infinite}`).join(''),
+    'large keyframes, many animations': many + Array.from({ length: 2000 }, (_, i) => `.a{animation:a ${i % 40 + 50}s infinite}`).join(''),
     'a long colour, many animations': `@keyframes a{50%{color:#fff}}.a{color:rgb(${'0 '.repeat(40000)});animation:${'a 1s,'.repeat(1999)}a 1s}`,
   };
+  // the large one has full contrast, 99 flashes in 50 seconds or more, so each animation is counted to the end
   // each takes well under a second; what this guards against took from 3 to 46
   for (const [what, css] of Object.entries(sheets)) { const from = Date.now(); assert.deepEqual(asksFor(css), ['animation'], what); assert.ok(Date.now() - from < 3000, `${what}: ${Date.now() - from} ms`); }
 });

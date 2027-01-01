@@ -12,7 +12,7 @@ import { contrast, composite, luminance, srgbColor, toSrgb, type Color } from '.
 import { fromWoff2, readSfnt } from '../fonts.ts';
 import { apps, policy, roles, vocabulary, ruleById, capabilitiesOf, type State, type Trust } from '../spec.ts';
 import { familiesUsed, minTrust } from '../families.ts';
-import { ANIMATION, EFFECT, durationMs, motionDifferences, type Mode } from '../motion.ts';
+import { ANIMATION, EFFECT, durationMs, longToken, motionDifferences, type Mode } from '../motion.ts';
 import { sortCss } from './css.ts';
 import { pictureProblem, movesIn, svgProblems, svgSize, pngSize, utf8Text } from './svg.ts';
 import { isAudio, parseWav, measurePcm, measureWithFfmpeg, type Loudness } from '../audio.ts';
@@ -72,11 +72,13 @@ export function check(model: PackModel, opts: CheckOptions): CheckFinding[] {
   guard('way-back', () => checkLayout(model, add));
 
   const moves = movesIn((x) => source.read(x).toString('utf8'));
+  let token: string | null | undefined; // worked out once, and only for a pack with style sheets
+  const long = () => (token === undefined ? token = longToken(resolutionsOf(model).map(({ resolution: r }) => [...new Set([...r.defs.keys(), ...roleById.keys()])].flatMap((p) => { const t = r.get(p); return t ? [[p, t] as [string, Resolved]] : []; }))) : token);
   const fontFiles = list((Array.isArray(m.fonts) ? m.fonts : []).map((f: any) => f?.src));
   for (const f of [...new Set(list(m.extensions?.web))].filter((f) => !leavesPack(f) && source.has(f))) guard('sanitize-css', () => {
     const src = utf8Text(source.read(f));
     if (src === null) { add('sanitize-css', 'not UTF-8', f); return; }
-    const { problems, motion, mixed } = sortCss(src, f, policy.trustLevels[opts.trust].css, (x) => source.has(x), fontFiles, moves);
+    const { problems, motion, mixed } = sortCss(src, f, policy.trustLevels[opts.trust].css, (x) => source.has(x), fontFiles, moves, long());
     for (const p of problems) add(p.rule, p.message, p.line ? `${f}:${p.line}` : f);
     if (problems.length) return;
     // a pack that ships with an app is the app's own

@@ -16,8 +16,9 @@ export interface SortedCss { problems: CssProblem[]; motion: { reason: MotionRea
  * @param has whether a pack path exists
  * @param fontFiles the pack paths `@font-face` may load (the manifest's `fonts[].src`)
  * @param moves whether an SVG of the pack is animated, by its path (`movesIn`, one for all sheets of a pack)
+ * @param long a token of the pack with a time over `maxTransition` (`longToken`), if it has one: then any variable may hold it
  */
-export function sortCss(src: string, file: string, mode: 'strict' | 'extended', has: (p: string) => boolean, fontFiles: string[], moves: (p: string) => boolean): SortedCss {
+export function sortCss(src: string, file: string, mode: 'strict' | 'extended', has: (p: string) => boolean, fontFiles: string[], moves: (p: string) => boolean, long: string | null = null): SortedCss {
   const out: CssProblem[] = [], motion: SortedCss['motion'] = [], sorted: SortedCss = { problems: out, motion, mixed: false };
   const max = (mode === 'extended' ? policy.css.extended.maxBytes : undefined) ?? policy.css.strict.maxBytes;
   if (Buffer.byteLength(src) > max) { out.push({ rule: 'sanitize-css', message: `larger than ${max} bytes; not read further` }); return sorted; }
@@ -40,7 +41,7 @@ export function sortCss(src: string, file: string, mode: 'strict' | 'extended', 
     },
   });
   if (out.length) return { ...sorted, motion: [] };
-  motionIn(s, ask); // the brackets are in order
+  motionIn(s, ask, long); // the brackets are in order
   const fast = motion.length ? plainlyTooFast(s) : null;
   if (fast) add(`the animation ${fast.name.slice(0, 80)} flashes ${fast.flashes} times a second, more than ${policy.motion.maxFlashesPerSecond}; nobody can allow that`);
   return { ...sorted, motion: out.length ? [] : motion, mixed: !out.length && motion.some((m) => m.reason === 'animation') && mixesMotion(s) };

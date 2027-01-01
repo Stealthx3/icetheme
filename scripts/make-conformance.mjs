@@ -704,6 +704,15 @@ sanitize('css-trust', { ...mixed, files: [
   [null, '.a{color:var(--ice-color-accent)}', 'A harmless style sheet'],
   [{ untrusted: '`@property`, which only trusted packs may use' }, "@property --a{syntax:'<color>';inherits:true;initial-value:red}.a{color:var(--a)}"],
 ], requests: [{ ...asked('untrusted', 'style-sheet'), why: 'A yes, before anyone trusted the pack' }, { ...asked('trusted'), why: 'Trusted, without an answer' }, { ...asked('untrusted'), why: 'Trust taken back: the old yes is gone too' }], why: 'Trust stands in for the yes to a style sheet, and ends with it' });
+// a time that the sheet only names, and the pack's own tokens hold
+const overSecond = { transition: { type: 'transition', value: { duration: { value: 200, unit: 'ms' }, delay: { value: 1.001, unit: 's' }, timingFunction: [0, 0, 1, 1] } }, duration: { type: 'duration', value: { value: 30, unit: 's' } } };
+const byToken = [
+  [null, '.a{transition:opacity .2s;color:var(--ice-color-accent)}', 'A plain time, and a variable that no transition takes'],
+  stirs('A transition that takes its time from a variable', 'body{background:repeating-linear-gradient(90deg,#000 0 2000px,#fff 2000px 4000px);background-position:400000px 0;transition:background-position var(--ice-motion-duration-long) linear}'),
+  stirs('A custom property that takes its value from one', ':root{--slow:VAR(--ice-motion-duration-long)}'),
+];
+sanitize('css-long-duration', { ...mixed, files: byToken, place: (d, assets) => { mixed.place(d, assets); d.variants.default['motion.duration.long'] = overSecond.duration; }, requests: [asked('trusted'), asked('trusted', 'motion')], why: 'A `duration` token of the pack is longer than a second, so a transition with a variable may be too' });
+sanitize('css-long-transition', { ...mixed, files: byToken, place: (d, assets) => { mixed.place(d, assets); ((d.overlays.web ??= {}).default ??= {})['app.icerom.slide'] = overSecond.transition; }, requests: [asked('trusted')], why: 'The same for the delay of a `transition` token, in an overlay' });
 const START = { png: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13], jpg: [0xff, 0xd8, 0xff, 0xe0], webp: [...Buffer.from('RIFF\0\0\0\0WEBP')] };
 /** Only the first bytes: whether a receiver can decode the rest is not asked here. */
 const picture = (kind) => Object.assign(Buffer.from(START[kind]), { kind });

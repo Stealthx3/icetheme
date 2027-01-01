@@ -4,6 +4,7 @@
 import { policy, type Trust } from './spec.ts';
 import { MEDIA } from './compile.ts';
 import { assetsOf } from './fit.ts';
+import { longToken } from './motion.ts';
 import { sortCss } from './check/css.ts';
 import type { MotionReason } from './check/css-motion.ts';
 import { movesIn, pictureProblem, svgProblems, utf8Text } from './check/svg.ts';
@@ -35,6 +36,7 @@ export function sortFiles(doc: any, read: (path: string) => Uint8Array, trust: T
   const assets = new Map(assetsOf(doc).map(({ asset }) => [asset.path as string, asset])), out: SortedFiles = { checked: [], declined: [], needs: new Map() };
   const fonts = (doc.fonts ?? []).map((f: any) => f.files?.web?.path).filter(Boolean);
   const moves = movesIn((p) => utf8Text(read(p)) ?? '');
+  const long = longToken([doc.variants, ...Object.values<any>(doc.overlays ?? {})].flatMap((v) => Object.values<any>(v ?? {})).map((tokens) => Object.entries<any>(tokens)));
   const sheets = new Set<string>((doc.extensions?.web ?? []).map((a: any) => a.path));
   const asks = (path: string, need: Need, reason: Reason) => {
     const of = out.needs.get(path) ?? new Map<Need, Set<Reason>>();
@@ -49,7 +51,7 @@ export function sortFiles(doc: any, read: (path: string) => Uint8Array, trust: T
     const src = utf8Text(read(path));
     if (src === null) { no(svg ? 'sanitize-svg' : 'sanitize-css', 'not UTF-8'); continue; }
     if (svg) { const [message] = svgProblems(src); if (message) no('sanitize-svg', message); continue; }
-    const { problems: [problem], motion } = sortCss(src, path, policy.trustLevels[trust].css, (p) => assets.has(p), fonts, moves);
+    const { problems: [problem], motion } = sortCss(src, path, policy.trustLevels[trust].css, (p) => assets.has(p), fonts, moves, long);
     if (problem) { no(problem.rule, problem.message); continue; }
     if (policy.consent['style-sheet'].trust.includes(trust)) asks(path, 'style-sheet', 'untrusted');
     for (const { reason } of motion) asks(path, 'motion', reason);

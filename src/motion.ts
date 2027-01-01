@@ -1,10 +1,21 @@
 // SPDX-License-Identifier: MIT
 // Animations and effects as the compiled pack holds them, built from one variant's tokens. The compiler writes the
 // default variant's; the checker builds every mode's and refuses a pack where they differ (rule `motion-modes`).
+import { policy } from './spec.ts';
 import { aliasTarget, type Resolution, type TokenDef } from './tokens.ts';
 
 export const ANIMATION = 'org.icesuite.animation', EFFECT = 'org.icesuite.effect';
 export const durationMs = (d: any): number | null => (d && typeof d.value === 'number' ? (d.unit === 's' ? d.value * 1000 : d.value) : null);
+
+/**
+ * The first token that holds a time longer than a transition may take without an answer (R7, policy `css.motion`): a
+ * `duration`, or the duration or delay of a `transition`. A style sheet names such a token only as a variable.
+ */
+export function longToken(maps: Iterable<Iterable<[string, { type: string; value: any }]>>): string | null {
+  const over = (d: unknown) => (durationMs(d) ?? 0) > policy.css.motion.maxTransition;
+  for (const tokens of maps) for (const [path, { type, value }] of tokens) if (type === 'duration' ? over(value) : type === 'transition' && (over(value?.duration) || over(value?.delay))) return path;
+  return null;
+}
 
 function resolveInline(r: Resolution, v: unknown): unknown {
   const t = aliasTarget(v);

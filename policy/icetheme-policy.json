@@ -93,7 +93,7 @@
       "note": "Trusted and built-in packs may register custom properties and ship larger CSS; the url, font and reserved-command rules still apply"
     },
     "motion": {
-      "note": "What makes a sheet need the `motion` answer, at every trust level: an at-rule, property or easing listed here; `animation`, every `animation-...` and `all`, unless `animation`, `animation-name` or `all` has one of `animationEnds`; a value whose written angles add up to more than `maxTurn` degrees (in a custom property without a function that turns, one that is larger); a time over `maxTransition` milliseconds in `transition...` or a custom property, and one there that can't be read (in a transition any function but `var()` and an easing; in a custom property `attr()`, and one of `maths` with a time or `var()` in it); an address of an SVG that moves. Other transitions need nothing",
+      "note": "What makes a sheet need the `motion` answer, at every trust level: an at-rule, property or easing listed here; `animation`, every `animation-...` and `all`, unless `animation`, `animation-name` or `all` has one of `animationEnds`; a value whose written angles add up to more than `maxTurn` degrees (in a custom property without a function that turns, one that is larger); a time over `maxTransition` milliseconds in `transition...` or a custom property, and one there that can't be read (in a transition any function but `var()` and an easing; in a custom property `attr()`, and one of `maths` with a time or `var()` in it); `var()` in the same places, when a `duration` token of the pack, or the duration or delay of a `transition` token, is over `maxTransition`; an address of an SVG that moves. Other transitions need nothing",
       "atRules": ["@keyframes", "@-webkit-keyframes"],
       "properties": ["offset", "offset-distance"],
       "easings": ["linear"],
@@ -107,7 +107,7 @@
         "minStep": 0.1,
         "maxDarker": 0.8,
         "maxKeyframes": 200,
-        "maxAnimations": 2000
+        "maxAnimations": 200
       }
     }
   },

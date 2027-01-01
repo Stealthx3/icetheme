@@ -12,8 +12,8 @@ import { declarationsIn, inOneSecond, writtenTurn } from './svg-limits.ts';
 export type MotionReason = 'animation' | 'moving-picture' | 'fast-change';
 type Ask = (reason: MotionReason, message: string, at?: number) => void;
 
-/** Tells `ask` about everything in a sheet that moves, or could change fast. @param s from `cssText()`; its brackets are in order */
-export function motionIn(s: string, ask: Ask): void {
+/** Tells `ask` about everything in a sheet that moves, or could change fast. @param s from `cssText()`; its brackets are in order @param token one of the pack's that holds a long time, if there is one */
+export function motionIn(s: string, ask: Ask, token: string | null): void {
   const { atRules, properties, easings, animationEnds: ends, maxTurn, maxTransition } = policy.css.motion, tokens = cssTokens(s);
   for (const t of tokens) {
     if (t.type === 'at' && atRules.includes(`@${t.value.toLowerCase()}`)) ask('animation', `@${t.value.slice(0, 80)}`, t.at);
@@ -27,18 +27,23 @@ export function motionIn(s: string, ask: Ask): void {
     if (/^animation(?:-|$)/.test(name) ? !/^animation(?:-name)?$/.test(name) || !ends.includes(one) : name === 'all' && !ends.includes(one)) ask('animation', /^animation-(?:duration|iteration-count|delay)$/.test(name) ? `${said}; to end an animation for reduced motion, write \`animation: none\`` : said, at);
     if (properties.includes(name)) ask('fast-change', `${said}, which can go round in circles`, at);
     if (writtenTurn(name, value) > maxTurn) ask('fast-change', `${said} turns more than once, which a transition could play in a moment`, at);
-    const long = longTime(name, value);
-    if (long) ask('fast-change', `${said} ${long === 'long' ? `holds a time over ${maxTransition / 1000}s` : 'holds maths that may give any time; write the time out'}, and a transition that long could flash again and again`, at);
+    const long = longTime(name, value, token !== null), over = `holds a time over ${maxTransition / 1000}s`, says = {
+      long: over, token: `takes a variable, and the pack's token ${token} ${over}`,
+      unread: `holds maths that may give any time; write the time out${name.startsWith('--') ? ', or if it is a length, put the maths where you use it' : ''}`,
+    };
+    if (long) ask('fast-change', `${said} ${says[long]}, and a transition that long could flash again and again`, at);
   }
 }
 
 /**
  * Whether a declaration holds a time longer than a transition may take without an answer, or one that can't be read: in
  * `transition…`, and in a custom property, from which any transition may take its time.
+ * @param tokens whether a token of the pack holds such a time, so that any variable may be it
  */
-function longTime(name: string, value: Token[]): 'long' | 'unread' | null {
+function longTime(name: string, value: Token[], tokens: boolean): 'long' | 'unread' | 'token' | null {
   const custom = /^(?:--.*|initial-value)$/.test(name), { maxTransition, maths } = policy.css.motion;
   if (!custom && !/^transition(?:-|$)/.test(name)) return null;
+  let named = false;
   const open: boolean[] = []; // for each open bracket, whether it is or stands inside maths
   for (const t of value) {
     const inside = open.at(-1) ?? false;
@@ -47,6 +52,7 @@ function longTime(name: string, value: Token[]): 'long' | 'unread' | null {
       // a transition takes no other function; a variable may hold anything, and what this sheet sets in one is read there
       if (!custom && !['var', 'cubic-bezier', 'steps', 'linear'].includes(f)) return 'unread';
       if (custom && (f === 'attr' || (inside && (f === 'var' || f === 'inherit')))) return 'unread';
+      if (f === 'var' || f === 'inherit') named = true;
       open.push(inside || maths.includes(f));
     } else if (is(t, '(') || is(t, '[')) open.push(inside);
     else if (is(t, ')') || is(t, ']')) open.pop();
@@ -57,7 +63,7 @@ function longTime(name: string, value: Token[]): 'long' | 'unread' | null {
       if (ms !== null && ms > maxTransition) return 'long';
     }
   }
-  return null;
+  return named && tokens ? 'token' : null;
 }
 
 /** Whether a sheet with animations holds something else as well, which waits for the same answer. */
