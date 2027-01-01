@@ -318,6 +318,8 @@ test('a file as large as the policy allows is read to the end', () => {
 
 test('both limits take time that grows with the file and not with its square', () => {
   const many = (n: number, one: (i: number) => string) => Array.from({ length: n }, (_, i) => one(i)).join('');
+  // the shapes that no other limit ends early at 16 times the size, or at 8
+  const FURTHER: Record<string, number> = { 'one name for many keyframes': 16, 'functions in one value': 16, 'groups in groups that all move': 16, 'markers on one line': 16, values: 16, 'animations of one element': 16, 'a chain of references': 16, 'properties of many keyframes': 8 };
   for (const [what, make] of Object.entries<(n: number) => string>({
     'style rules that all meet all elements': (n) => svg(`<style>${many(n / 40, () => '.a{mask:url(#m)}')}</style><mask id="m"/>${'<g class="a"/>'.repeat(n / 40)}`),
     'uses of one large keyframes': (n) => css('.a{animation:c 9s}'.repeat(n / 60), `@keyframes c{${many(n / 60, (i) => `${(i * 6000) / n}%{x:${i}}`)}}`),
@@ -332,6 +334,6 @@ test('both limits take time that grows with the file and not with its square', (
     'values': (n) => smil(`<animate attributeName="x" values="${many(n / 4, (i) => `${i % 10};`)}" dur=".1s" repeatCount="indefinite"/>`),
     'animations of one element': (n) => smil('<set attributeName="x" to="1" dur="1s"/>'.repeat(n / 40)),
     'a chain of references': (n) => svg(many(n / 40, (i) => `<g id="a${i}"><use href="#a${i + 1}"/></g>`)),
-  })) growsLinearly(what, 40000, (n) => svgProblems(make(n)));
+  })) growsLinearly(what, 40000, (n) => svgProblems(make(n)), FURTHER[what]);
   growsLinearly('addresses of one picture', 40000, (n) => sortCss(`.a{background:${'url(a.svg),'.repeat(n / 20)}none}`, 'a.css', 'strict', () => true, [], movesIn(() => svg('<rect/>'.repeat(n / 20)))));
 });

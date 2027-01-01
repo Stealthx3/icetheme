@@ -13,22 +13,24 @@ import { compile } from '../src/compile.ts';
 export const samples = path.join(ROOT, 'spec/samples');
 
 /**
- * Asserts that the work grows with the size of the input and not with its square: four times the input may cost at most
- * eight times as much, where a quadratic scan costs sixteen. It counts processor time and takes the best of three, so a
+ * Asserts that the work grows with the size of the input and not with its square: `by` times the input may cost at
+ * most halfway between `by` and its square, in ratio: 8 for 4 times, 23 for 8 times, 64 for 16 times. The further apart,
+ * the less a busy machine matters, so a shape that is still read in full at 16 times takes that. It counts processor time and takes the best of three, so a
  * busy or slow machine changes both sides alike. A short run is repeated until it takes 5 ms, since shorter ones measure
  * badly and would let a quadratic scan through. `size` is the smaller input. `run` returns what the check said, so an
  * input that was refused unread, which measures nothing, fails here.
  */
-export function growsLinearly(what: string, size: number, run: (n: number) => unknown) {
+export function growsLinearly(what: string, size: number, run: (n: number) => unknown, by = 4) {
+  const most = by ** 1.5;
   const once = (n: number, times: number) => { const from = process.cpuUsage(); for (let i = 0; i < times; i++) run(n); const { user, system } = process.cpuUsage(from); return (user + system) / 1000; };
   const cost = (n: number, times: number) => Math.min(...[1, 2, 3].map(() => once(n, times)));
-  for (const n of [size, 4 * size]) assert.doesNotMatch(JSON.stringify(run(n) ?? ''), /not read further/, `${what}: ${n} is over the limit, so nothing was read`);
+  for (const n of [size, by * size]) assert.doesNotMatch(JSON.stringify(run(n) ?? ''), by > 4 ? /not read further|rules, more than|angles in keyframes/ : /not read further/, `${what}: ${n} is over the limit, so nothing was read`);
   let times = 1;
   while (cost(size, times) < 5) times *= 2; // the fastest of three, since the first runs are slow until the engine has compiled them
-  let one = Infinity, four = Infinity;
+  let one = Infinity, many = Infinity;
   // on a busy machine a run can look slow; a quadratic scan looks so every time
-  for (let round = 0; round < 3 && !(four < 8 * one + 10); round++) { one = round ? Math.min(one, cost(size, times)) : cost(size, times); four = Math.min(four, cost(4 * size, times)); }
-  assert.ok(four < 8 * one + 10, `${what}: ${one.toFixed(1)} ms for ${size}, but ${four.toFixed(1)} ms for ${4 * size}${times > 1 ? `, ${times} times each` : ''}`); // 10 ms, for what else the process does
+  for (let round = 0; round < 3 && !(many < most * one + 10); round++) { one = round ? Math.min(one, cost(size, times)) : cost(size, times); many = Math.min(many, cost(by * size, times)); }
+  assert.ok(many < most * one + 10, `${what}: ${one.toFixed(1)} ms for ${size}, but ${many.toFixed(1)} ms for ${by * size}${times > 1 ? `, ${times} times each` : ''}`); // 10 ms, for what else the process does
 }
 
 const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
