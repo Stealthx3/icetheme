@@ -5,6 +5,11 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
 ## [Unreleased]
 
 ### Added
+- **The web receiver's core** (`receivers/web/`), not for use in an app yet:
+  - It loads a compiled pack, checks all of it, writes the app's CSS variables and the pack's style sheets, and switches whole or not at all. It needs no package and runs without HTTPS.
+  - It never asks the user. What needs a yes is named, the app passes the answer on, and an answer that is taken back takes the sheet out at once.
+  - It passes the whole conformance core, and a check in a real browser. What is missing stands in its README: the fit report, animations, effects, pictures in the app's own places, and the check of reserved commands.
+- **The parts of the compiler that a receiver shares run in a browser** (`src/data.ts`, `contexts.ts`, `targets.ts`, and the checks of CSS, SVG and pictures). Nothing they do has changed.
 - **A style sheet that nobody can judge needs a person's yes** (receiver standard R7, the owner's answer to the freeze questions):
   - **Two answers:** `style-sheet` for every sheet of an untrusted pack, and `motion` for every sheet with animations or other motion, at every trust level. Before, the first was used without a question and the second refused.
   - **The app asks, the receiver never does.** A receiver names what waits in the fit report's new `consent`, draws the rest of the pack, and takes the app's answer for that one hash. Reduced motion wins over a yes, and waiting is never "worse" (R9).

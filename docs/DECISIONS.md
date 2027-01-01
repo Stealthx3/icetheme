@@ -377,3 +377,11 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
   — _why:_ three reviews in a row found new ways round the count of flashes in a style sheet. A question needs no complete count: a new way round it ends there and not at a gap. It changes the ruling of 31 December that extension CSS has no animations in 0.2
 - **2026-12-31** · decision · Arcade, Baseline, Harbor, Mosaic and Orbit in one pull request, one commit each; Lumen after IceFin's R1; Baseline's colours in a script are listed for R1 and get no mechanism of their own (coordinating session)
   - **By claude:** the grounds these themes draw text on fall back to the pack's own colours in IceFin's profile, so any pack stays readable on their screens; coloured tiles keep the theme's own colour, together with the text on them
+- **2027-01-01** · decision · **The web receiver starts with its core**, while the freeze of 0.2 waits for the owner: loading, checking, variables, the two answers and the switch. No dependency, no question of its own, nothing published. IceRom's connection comes after it, as a piece of its own (coordinating session)
+  - **By claude:**
+    - Its checks of a pack (JSON, schema, hashes, limits, references) are written anew and held against the compiler's by tests, so the suite doesn't test one code twice. The reading of CSS and SVG is shared: it was reviewed many times, and a second one would be a second place for a gap.
+    - A small schema checker of its own in place of `ajv`: a hundred lines against a package that makes code from text, which a strict page policy forbids.
+    - Trust, answers and contexts are read in the moment the page changes and never before. Nothing waits between that reading and the switch.
+    - A picture over the pixel limit, or whose header gives no size, is left out and the pack applies (R2, decoding). The harness answers `sanitize` by R7 alone, as the protocol says, since the suite's pictures are only headers.
+    - When the page fails while a yes is taken back, the sheet is emptied anyway and the app gets the error.
+  — _why:_ a receiver written before the freeze shows whether a rule can be followed while it can still be changed

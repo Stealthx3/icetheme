@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Animations and effects as the compiled pack holds them, built from one variant's tokens. The compiler writes the
 // default variant's; the checker builds every mode's and refuses a pack where they differ (rule `motion-modes`).
-import { policy } from './spec.ts';
+import { policy } from './data.ts';
 import { aliasTarget, type Resolution, type TokenDef } from './tokens.ts';
 
 export const ANIMATION = 'org.icesuite.animation', EFFECT = 'org.icesuite.effect';

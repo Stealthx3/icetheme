@@ -8,6 +8,9 @@ export type TokenType = 'ident' | 'function' | 'at' | 'hash' | 'string' | 'bad-s
 /** `value` is decoded; for a function it is the name without its bracket, for a flaw what is wrong. `at` and `end` are places in the text with its line ends normalised. */
 export interface Token { type: TokenType; value: string; at: number; end: number }
 
+/** How many bytes a text has in UTF-8. */
+export const bytesIn = (text: string) => new TextEncoder().encode(text).length;
+
 /** §3.3: CR LF, CR and form feed are line ends; NUL and lone surrogates are U+FFFD. */
 export const cssText = (src: string) => src.replace(/\r\n?|\f/g, '\n').replace(/\0|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '\ufffd');
 
@@ -113,7 +116,7 @@ export interface CssRules {
   plainFunctions: Set<string>;
   maxRules: number;
   /** An address, from `url()` or a string in a function that takes one. */
-  address: (value: string, at: number, inFontFace: boolean) => void;
+  address: (value: string, at: number, inFontFace: boolean, end: number) => void;
   add: (message: string, at?: number, rule?: 'reserved') => void;
 }
 
@@ -150,10 +153,10 @@ export function walkCss(s: string, rules: CssRules): void {
     switch (t.type) {
       case 'flaw': add(v, t.at); break;
       case 'at': if (!rules.atRules.has(`@${low}`)) add(`@${low} not allowed`, t.at); break;
-      case 'url': rules.address(v, t.at, face); break;
+      case 'url': rules.address(v, t.at, face, t.end); break;
       case 'bad-url': add(`url(${v.slice(0, 80)} is not written as CSS`, t.at); break;
       case 'bad-string': add('a string that a line end cuts off', t.at); break;
-      case 'string': if (inside) rules.address(v, t.at, face); break;
+      case 'string': if (inside) rules.address(v, t.at, face, t.end); break;
       case 'function':
         if (low === 'expression') add('expression( not allowed', t.at);
         if (rules.functions.has(low)) add(`${low}() not allowed`, t.at);

@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Receiver rule R7 for a compiled pack: which of its files a receiver must not use, and which only after the app has
 // passed on a person's yes. The reference for receivers; the conformance suite's `sanitize` cases ask for the same lists.
-import { policy, type Trust } from './spec.ts';
-import { MEDIA } from './compile.ts';
-import { assetsOf } from './fit.ts';
+import { policy, type Trust } from './data.ts';
+import { assetsOf, MEDIA } from './compiled.ts';
 import { longToken } from './motion.ts';
 import { sortCss } from './check/css.ts';
 import type { MotionReason } from './check/css-motion.ts';

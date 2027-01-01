@@ -13,9 +13,8 @@
 // `data-ice-context-<modifier>="<context>"` the receiver itself sets on the root: where the profile gives
 // neither (a pack preferences page, reduced motion under R6, a platform setting the receiver reads in script),
 // and in a scope that can't carry the page's condition. So every scope gets every variant.
-import { selectableContexts, type ReceiverLike } from './fit.ts';
-import { isGeneric } from './check/index.ts';
-import { targetsOf, isDocumentTarget } from './profile.ts';
+import { selectableContexts, type ReceiverLike } from './contexts.ts';
+import { isDocumentTarget, isGeneric, targetsOf } from './targets.ts';
 import { modifiersOf, tokensAt, variantAt } from './compiled.ts';
 import { composite, derive, srgbColor, toSrgb, type Color } from './color.ts';
 

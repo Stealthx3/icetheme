@@ -118,3 +118,26 @@ export function referenceProblems(doc: any): string[] {
   }
   return out;
 }
+
+/** The media type each file name's ending means. */
+export const MEDIA: Record<string, string> = {
+  svg: 'image/svg+xml', png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg', jpeg: 'image/jpeg',
+  woff2: 'font/woff2', ttf: 'font/ttf', otf: 'font/otf', ogg: 'audio/ogg', opus: 'audio/opus', mp3: 'audio/mpeg', wav: 'audio/wav',
+  css: 'text/css', qml: 'text/x-qml', qsb: 'application/octet-stream', json: 'application/json',
+};
+
+/** Every asset a compiled pack names, with where it is named. */
+export function assetsOf(doc: any): { where: string; asset: any }[] {
+  const out: { where: string; asset: any }[] = [];
+  for (const [k, v] of Object.entries<any>(doc.slots ?? {})) for (const a of [v].flat()) out.push({ where: `slots.${k}`, asset: a });
+  for (const [k, v] of Object.entries<any>(doc.sounds ?? {})) out.push({ where: `sounds.${k}`, asset: v });
+  for (const f of doc.fonts ?? []) {
+    for (const [r, a] of Object.entries<any>(f.files ?? {})) out.push({ where: `fonts.${f.family}.${r}`, asset: a });
+    if (f.licenseFile) out.push({ where: `fonts.${f.family}.licenseFile`, asset: f.licenseFile });
+  }
+  (doc.licenseFiles ?? []).forEach((a: any, i: number) => out.push({ where: `licenseFiles.${i}`, asset: a }));
+  for (const [k, v] of Object.entries<any>(doc.extensions ?? {})) for (const a of v) out.push({ where: `extensions.${k}`, asset: a });
+  if (doc.preview?.layout) out.push({ where: 'preview.layout', asset: doc.preview.layout });
+  for (const [r, a] of Object.entries<any>(doc.preview?.layoutByReceiver ?? {})) out.push({ where: `preview.layoutByReceiver.${r}`, asset: a });
+  return out;
+}
