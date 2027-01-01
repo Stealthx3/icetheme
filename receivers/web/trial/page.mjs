@@ -5,7 +5,7 @@ import { Reserved, wayOut } from './check.mjs';
 
 const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
 const frames = async (win, n = 2) => { for (let i = 0; i < n; i++) await new Promise((done) => { win.requestAnimationFrame(done); }); };
-const scoped = (css) => `@scope (#app, dialog > .content) to (dialog) {${css}\n}`;
+const scoped = (css) => `@scope (#app, dialog > .content) to (dialog, :fullscreen) {${css}\n}`;
 const input = async (what) => { const r = await fetch('/input', { method: 'POST', body: JSON.stringify(what) }), said = await r.text(); if (!said.startsWith('ok')) throw new Error(`input: ${said}`); return said.slice(3); };
 
 const STYLE = `body{margin:0;font:14px/1.4 sans-serif}.bar{display:flex;gap:8px;min-height:40px;padding:4px;background:#eee}.back{min-width:30px;padding:4px 12px;border:1px solid #888;background:#fff;transition:opacity .2s}
@@ -54,7 +54,7 @@ async function one(c, n) {
         const was = [...doc.adoptedStyleSheets], seen = more.look(); doc.adoptedStyleSheets = was; more.stop();
         got[k] = seen.length ? seen[0].what : null;
       }
-      await wait(1250);
+      await wait(1250); while (c.act && r.ours.length && (r.second !== null || r.timer !== null)) await wait(50); // nothing is due any more, so what is found later is found by its own cause
       if (c.act && got.at === null) { await frames(win); got.acted = true; ACTS[c.act](doc, frame); await wait(1500); }
     }
     got.looks = r.looks; got.left = doc.adoptedStyleSheets.length;

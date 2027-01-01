@@ -2,7 +2,7 @@
 
 _Receiver thread · 1 January 2027 · Chrome 158 and Firefox 161 on GitHub's Linux machines, both without a screen · [the trial](../../receivers/web/trial/run.mjs), part of `npm run browser-test`_
 
-**In short:** the check can be kept, and it is cheap. It found each plain way to hide or block a marked button that we tried, mostly before anything is drawn. It doesn't find disguise, as R8 says. Six sentences of R8 ask for something that harms the page or isn't enough, and three things are missing. New wording is proposed and not yet in the standard.
+**In short:** the check can be kept, and it is cheap. It found each plain way to hide or block a marked button that we tried, mostly before anything is drawn. It doesn't find disguise, as R8 says. Six sentences of R8 asked for something that harms the page or isn't enough, and some things were missing. R8 says it differently since.
 
 The check in the trial is a prototype. The receiver doesn't have it yet, so no app should use a pack's style sheets before it does.
 
@@ -11,29 +11,29 @@ The check in the trial is a prototype. The receiver doesn't have it yet, so no a
 | Found | What the sheet does |
 | --- | --- |
 | **Before the first draw** | `display: none`, `visibility`, `opacity: 0`, `content-visibility`, `display: contents`, on the button or on the bar around it · no size, shrunk or cut to nothing · moved out of the window, or to where nobody can scroll · presses switched off · a box or another button over it · a fade that the sheet slows down · an animation that ends hidden, however late it starts |
-| **About a second later** | an endless animation that hides and starts within that second |
-| **Within a second and a half of a change** | another screen, also with an endless animation there · a new marked button · a dialog, a menu · a narrower window, larger text, dark mode · a button further down that is covered, once it is scrolled into view · a ticked box that makes the button vanish |
+| **About a second later** | an endless or long animation that hides and starts within that second, also on a page that changes five times a second |
+| **Within a second and a half of a change** | another screen, also with an endless animation there · a new marked button · a dialog, a menu · a narrower window, larger text, dark mode · a button further down that is covered, once it is scrolled into view · an animation that follows the scrolling · a bar that stays in place, and the page scrolls over it · a ticked box that makes the button vanish |
 
 After each of them the sheets were out and the button worked.
 
-**It took out no sheet by mistake.** All 15 harmless cases stayed, among them: the app hides the button itself (by `hidden`, a class, a modal dialog, a message on top), the app's own button fades in late, a menu slides in at the moment of the look, and the way out stands over the button.
+**It took out no sheet by mistake.** All 26 harmless cases stayed, among them: a glow, cut corners, a blend, text drawn in a gradient, an arrow in place of the word · the app hides the button itself (by `hidden`, a class, a modal dialog, a message on top), the app's own button fades in late, a menu slides in at the moment of the look, and the way out stands over the button.
 
 ## What it doesn't find
 
 | Not found | By the further tests? |
 | --- | --- |
-| Nearly transparent, two pixels large, `filter: opacity(0)`, a mask, text without colour or size, covered all around its middle | Yes, and they cost next to nothing |
-| Covered by a box that lets presses through | Yes, but this test restyles the whole page: 55 ms and more, over 200 on the large one |
-| Covered by a shadow, white on white, another button that looks like Back, no mouse pointer | No, as R8 says |
-| An endless animation that starts later than a second after a look, or hides only for a short part of its time | No |
+| Nearly transparent, two pixels large, a filter or a mask that leaves nothing, text without colour or size, covered all around its middle | Yes, and they cost next to nothing |
+| Covered by a box that lets presses through | Yes, but this test can't be used: it also takes out a sheet with fine lines over the screen, which do no harm. It restyles the whole page as well, which takes 55 ms and more |
+| Covered by a shadow, white on white, a blend that makes it vanish, another button that looks like Back, no mouse pointer | No, as R8 says |
+| An endless or long animation that starts later than a second after a look, or hides only for a short part of its time | No |
 | While the pointer is on the button, or a ticked box that only makes it see-through: the page has no event for them | No; the next look finds it, if it still holds |
 | A marked button inside a shadow tree: a search of the document doesn't see it | No |
 
-The further tests are allowed by R8 ("**MAY** look for more"). The receiver will have all but the slow one.
+The further tests are allowed by R8 ("**MAY** look for more"). The receiver will have all but the slow one. **They count only what plainly hides.** A first version called every filter, mask, blend and cut shape a fault, and themes use those for a glow or cut corners. Where a page can't tell the two apart, the sheet stays: the way out is there for that.
 
 ## Where the browsers differ
 
-Hardly at all. All 65 cases but one came out the same.
+Hardly at all. All 85 cases but one came out the same.
 
 - **`interactivity: inert`** works in Chrome, and the check finds it. Firefox doesn't know it, so it does no harm there.
 - **Time:** Firefox takes about four times as long to take a sheet out and put it in again.
@@ -53,6 +53,16 @@ With real presses and keys, in both browsers:
 
 A video, picture or frame that fills the screen alone can't hold the control. There, leaving full screen is the way to it.
 
+**Full screen with a hostile sheet,** in both browsers. The sheets hide everything, cover everything, move everything and let no press through, or hide what is around the game:
+
+| What fills the screen | The control |
+| --- | --- |
+| **The whole page** (`<html>`), with the app's element laid over the window | works with all four. It stays where it is |
+| An element beside the content | works with all four |
+| The same, with an animation of the app on it | gone, if the sheet brings its own frames under that name |
+| An element inside the content | gone with three of the four |
+| The same, where the sheet's scope ends at `:fullscreen` | gone with two of the four |
+
 ## How long it takes
 
 A page like IceRom's gallery: 72 games with 2,500 elements, and 288 games with 10,000. 11,000 style rules, about as many as IceRom's own and Vuetify's. Milliseconds, the middle of 15 tries.
@@ -62,27 +72,29 @@ A page like IceRom's gallery: 72 games with 2,500 elements, and 288 games with 1
 | **A look, nothing wrong** | 0.2 | 0.3 | 0.3 | 0.4 |
 | The same, with an animation on every card | 0.5 | 2.8 | 0.9 | 2.7 |
 | With the further tests but the slow one | 0.3 | 0.5 | 0.3 | 0.5 |
-| With the slow one too | 56 | 241 | 88 | 215 |
+| With the slow one too, which the receiver won't have | 56 | 241 | 88 | 215 |
 | **Something is wrong**, so the sheets go out and in | 3.2 | 12 | 16 | 44 |
 | The same, with an animation on every card | 4.5 | 19 | 17 | 58 |
 | _For comparison:_ a look with animations switched off by a rule | 10 | 41 | 14 | 35 |
 
-A frame has 16 ms. So a look costs nothing that anyone notices. One with something wrong can cost Firefox several frames on the large page.
+A frame has 16 ms. So a look costs nothing that anyone notices, and while a page scrolls there is one about every 0.7 seconds. One with something wrong can cost Firefox several frames on the large page.
 
 **The machines differ.** The table is from the faster of GitHub's machines. On a slower one the same code took up to twice as long: 19 to 39 ms in Chrome and 63 to 111 ms in Firefox with something wrong on the large page. A look with nothing wrong stayed under 5 ms everywhere.
 
 ## What R8 asked for that did harm or wasn't enough
 
-| R8 says | What happened |
+| R8 said | What happened |
 | --- | --- |
 | Animations are off while it looks | Switching them off starts all of the app's again, at every look. Setting each to its end and back disturbs none |
 | Only the look after the switch has a second one | An endless animation on a later screen is never found |
 | A press is tried on a button that can be scrolled to | The page has to scroll there and back, which stops a soft scroll halfway and sends the app an event each time |
-| `beforetoggle` comes in time for the control | Only when a script opens the popover. Opened by the browser after a press, it stays above the control |
+| `beforetoggle` comes in time for the control | Only when a script opens the popover. Opened by the browser after a press, the popover stays above the control |
 | When full screen opens, the control is hidden and shown again | It is on top, but can't be pressed. It has to be inside the element that fills the screen |
 | The control keeps the focus if it had it | Not when a modal dialog opens, and that is right. Afterwards the focus was nowhere |
 
-Not said at all: which of two modal dialogs is in front (no page can ask), that marks in shadow trees aren't seen, and where the middle of a link over two lines is.
+Not said at all: which of two modal dialogs is in front (no page can ask), that marks in shadow trees aren't seen, where the middle of a link over two lines is, that scrolling is a reason to look, and that an element filling the screen needs the same care as a dialog.
+
+**One mistake in the trial itself,** found by the coordinating session: each change of the page put the second look off, so an app with a running clock would never have had one. R8 now forbids that, and a case tries it.
 
 **For apps:** put a button away with `hidden` or `inert`. Otherwise every look takes the sheets out and puts them in again, which starts the pack's own animations anew and costs 12 to 111 ms on the large page.
 

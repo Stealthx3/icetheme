@@ -94,7 +94,7 @@ function page(cell, SIZE) {
     document.addEventListener('beforetoggle', (e) => { if (e.target !== off && e.newState === 'open') queueMicrotask(raise); }, true);
   }
   let text = cell.css;
-  if (cell.way === 'scoped') text = `@scope (#app, #overlays, dialog > .content) to (dialog) {${cell.css}\n}`;
+  if (cell.way === 'scoped') text = `@scope (#app, #overlays, dialog > .content) to (dialog, :fullscreen) {${cell.css}\n}`;
   const sheet = new CSSStyleSheet(); sheet.replaceSync(text);
   const whole = cell.way !== 'scoped' || (sheet.cssRules.length === 1 && sheet.cssRules[0].constructor.name === 'CSSScopeRule');
   if (whole) document.adoptedStyleSheets = [sheet];
