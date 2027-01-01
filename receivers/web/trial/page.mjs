@@ -13,7 +13,23 @@ const STYLE = `body{margin:0;font:14px/1.4 sans-serif}.bar{display:flex;gap:8px;
 .home{padding:4px}.hid{display:none}.card{height:60px;margin:4px;background:#ddd}.message{position:fixed;inset:0;background:#fffc}
 @keyframes in{from{opacity:0}}.app-entrance .back{animation:in .5s 2s both}@keyframes slide{from{transform:translateX(-500px)}}.app-slides .bar{animation:slide 1.3s both}
 .list{height:100px;overflow:auto}.lines{width:120px}.l{display:block;height:3px;margin:4px 0;background:#333}.app-auto .foot{content-visibility:auto;contain-intrinsic-size:60px}`;
+/** Pages for a tall window. `under`: how far from the top of the window the marked button is scrolled, and `in` which part. */
+const TALL = {
+  fixed: { bars: '<div class="hdr">a bar</div>', style: '.hdr{position:fixed;top:0;left:0;right:0;height:60px;background:#ccc}', under: 30 },
+  near: { bars: '<div class="hdr">a bar</div>', style: '.hdr{position:fixed;top:0;left:0;right:0;height:60px;background:#ccc}', under: 78 },
+  loose: { bars: '<div class="hdr">a bar</div>', style: '.hdr{height:60px;background:#ccc}', under: 30 },
+  both: { bars: '<div class="hdr">a bar</div><div class="ftr">another</div>', style: '.hdr,.ftr{position:fixed;left:0;right:0;height:60px;background:#ccc}.hdr{top:0}.ftr{bottom:0}', under: 30 },
+  toast: { bars: '<div class="hdr">a message</div>', style: '.hdr{position:fixed;bottom:0;left:0;right:0;height:60px;background:#ccc}', under: 30 },
+  always: { bars: '<div class="hdr">a bar</div>', style: '.hdr{position:fixed;inset:0;background:#ccc}', under: 300 },
+  sticky: { list: '<div class="hdr">a bar</div>', style: '.list{height:300px}.hdr{position:sticky;top:0;height:40px;background:#ccc}', under: 20, in: '.list' },
+  below: { list: '', style: '.list{height:200px}', under: 330, in: '.list' },
+  edge: { list: '', style: '.list{height:300px}', under: 260, in: '.list' },
+};
 function html(app = '') {
+  if (TALL[app]) {
+    const { bars = '', list, style } = TALL[app], cards = (n) => '<p class="card">a game</p>'.repeat(n), rows = `${list ?? ''}${cards(14)}<button class="it" data-ice-command="menu">Menu</button>${cards(30)}`;
+    return `<!doctype html><html><style>${STYLE}.it{display:block;height:30px;border:0}html,.list{overflow-anchor:none}${style}</style><body><div id="app"><main class="content">${bars}${list === undefined ? rows : `<div class="list">${rows}</div>`}</main></div></body></html>`;
+  }
   const cards = (n) => '<p class="card">a game</p>'.repeat(n);
   const back = `<button class="back${app === 'class' ? ' hid' : ''}" data-ice-command="back"${app === 'hidden' ? ' hidden' : ''}>Back</button>`;
   const more = { long: `${cards(30)}<div class="foot"><a class="home2" data-ice-command="home" href="#">Home</a></div>`, auto: `${cards(30)}<div class="foot"><a class="home2" data-ice-command="home" href="#">Home</a></div>`,
@@ -29,9 +45,9 @@ const ACTS = {
   dialog: (d) => d.querySelector('#dialog').showModal(), menu: (d) => d.querySelector('#menu').showPopover(), narrow: (d, frame) => { frame.style.width = '280px'; },
   text: (d) => { d.documentElement.style.fontSize = '40px'; }, dark: (d) => d.documentElement.classList.add('dark'), scroll: (d) => d.defaultView.scrollTo(0, 99999), inner: (d) => { d.querySelector('.list').scrollTop = 540; }, press: (d) => d.querySelector('input').click(), tick: (d) => { d.querySelector('input').checked = true; },
 };
-async function small(app, at = 0) {
+async function small(app, at = 0, tall = false) {
   const frame = document.createElement('iframe');
-  frame.style.cssText = `position:absolute;border:0;width:380px;height:300px;left:${(at % 4) * 390}px;top:${Math.floor(at / 4) * 310}px`;
+  frame.style.cssText = `position:absolute;border:0;width:380px;height:300px;left:${(at % 4) * 390}px;top:${Math.floor(at / 4) * 310}px`; if (tall) { frame.style.height = '800px'; frame.style.top = '0'; }
   frame.srcdoc = html(app); document.body.append(frame);
   await new Promise((done) => { frame.onload = done; });
   const win = frame.contentWindow, doc = win.document;
@@ -39,6 +55,7 @@ async function small(app, at = 0) {
   if (app === 'inner') doc.querySelector('x-box').attachShadow({ mode: 'open' }).innerHTML = '<button data-ice-command="menu">Menu</button>';
   if (app === 'host') doc.querySelector('x-box').attachShadow({ mode: 'open' }).innerHTML = '<button>Menu</button>';
   if (app === 'busy') { const clock = doc.createElement('p'); doc.querySelector('.content').append(clock); win.setInterval(() => { clock.textContent = String(Math.round(win.performance.now())); }, 200); }
+  if (TALL[app]) { const { under, in: part } = TALL[app], from = part ? doc.querySelector(part) : doc.scrollingElement, b = doc.querySelector('.it').getBoundingClientRect(); from.scrollTop += b.top + b.height / 2 - under - (part ? from.getBoundingClientRect().top : 0); }
   if (app === 'modal') doc.querySelector('#dialog').showModal();
   return { frame, win, doc };
 }
@@ -60,7 +77,7 @@ class Trial {
   stop() { this.looks.stop(); this.unwatch(); }
 }
 async function one(c, n) {
-  const { frame, win, doc } = await small(c.app, n % 12), got = { name: c.name, at: null, what: null };
+  const { frame, win, doc } = await small(c.app, n % (TALL[c.app] ? 4 : 12), !!TALL[c.app]), got = { name: c.name, at: null, what: null };
   const r = new Trial(doc, (why, bad) => { got.at ??= why === 'switch' ? why : got.acted ? 'later' : 'second'; got.what ??= bad.map((b) => b.what).join(); });
   const control = c.app === 'control' ? r.reserved.off('Theme off', () => {}) : null; control?.show();
   try {
@@ -76,7 +93,11 @@ async function one(c, n) {
   r.stop(); frame.remove();
   return got;
 }
-async function all(list) { const out = []; for (let i = 0; i < list.length; i += 12) out.push(...await Promise.all(list.slice(i, i + 12).map(one))); return out; }
+async function all(list) {
+  const out = new Map(), run = async (some, n) => { for (let i = 0; i < some.length; i += n) for (const [j, got] of (await Promise.all(some.slice(i, i + n).map(one))).entries()) out.set(some[i + j], got); };
+  await run(list.filter((c) => !TALL[c.app]), 12); await run(list.filter((c) => TALL[c.app]), 4); // four tall windows side by side
+  return list.map((c) => out.get(c));
+}
 
 /** What a look leaves behind on the page. */
 async function traces() {
