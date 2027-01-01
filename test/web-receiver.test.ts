@@ -23,13 +23,15 @@ const settle = () => new Promise((done) => { setImmediate(done); });
 /** What a page with this pack holds and nothing more: one sheet of values, those of the pack that are shown, and the files they name. */
 const holds = (page: FakePage, sheets: number) => { assert.equal(page.shown.length, sheets ? 1 + sheets : page.shown.length); assert.equal(page.sheets.size, page.shown.length, 'no sheet is kept that is not shown'); };
 
+/** What the sample pack's own animations ask of a person, with their counts. */
+const OWN = [{ id: 'motion.animation.card-rise', flashes: 1 }, { id: 'motion.animation.fade-in', flashes: 1 }, { id: 'motion.animation.focus-pulse', flashes: 0 }];
 test('a good pack is applied whole, each file is read once, and what needs a yes stays out', async () => {
   const { page, r } = start(), b = full(), got = applied(await r.load(b.source));
   assert.deepEqual([...b.source.asked].sort(), ['compiled.json', ...b.files.keys()].sort());
   assert.equal(page.history.length, 1, 'the page changed once');
   assert.match(page.shown[0].text, /--r-color-canvas-bg: /);
   assert.equal(page.attributes['data-ice-pack'], `${b.doc.pack.id}@${b.doc.pack.version}`);
-  assert.deepEqual(got.waiting, [{ for: 'style-sheet', files: [PLAIN, MOVES], reasons: ['untrusted'] }, { for: 'motion', files: [MOVES], reasons: ['animation'] }]);
+  assert.deepEqual(got.waiting, [{ for: 'style-sheet', files: [PLAIN, MOVES], reasons: ['untrusted'] }, { for: 'motion', files: [MOVES], reasons: ['animation'] }, { for: 'animations', files: [], reasons: ['pack-animation'], animations: OWN }]);
   assert.deepEqual(r.state().sheets, []); holds(page, 0);
   assert.ok(!r.usable().includes(PLAIN) && r.usable().includes(LOGO));
   assert.equal(page.addresses.size, 0);
@@ -368,7 +370,7 @@ test('trust is withdrawn and the page fails: the sheet is gone, and the state sa
   assert.throws(() => r.trustChanged());
   assert.deepEqual(old.slice(1).map((s) => s.text), ['', '']);
   const { trust, sheets, waiting } = r.state();
-  assert.deepEqual([trust, sheets, waiting.map((w) => [w.for, w.files])], ['untrusted', [], [['style-sheet', [PLAIN, MOVES]], ['motion', [MOVES]]]]);
+  assert.deepEqual([trust, sheets, waiting.map((w) => [w.for, w.files])], ['untrusted', [], [['style-sheet', [PLAIN, MOVES]], ['motion', [MOVES]], ['animations', []]]]);
   r.answer(yes(b)); assert.deepEqual(r.state().sheets, [PLAIN, MOVES]); assert.ok(page.shown[1].text && page.shown[2].text); holds(page, 2);
 });
 
@@ -385,7 +387,7 @@ test('trust stands in for the first answer only; withdrawn, it takes the sheet a
 test('a picture that moves waits for its own answer, and stands still under reduced motion and after the way out', async () => {
   const b = built('spec/samples/full', {}, (doc, files) => { const list: any[] = []; addFile(files, list, 'assets/turns.svg', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><path d="M0 0h1v1z"><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="9s"/></path></svg>'), { media: 'image/svg+xml' }); doc.slots['background.app'] = list[0]; });
   const at = 'assets/turns.svg', { r } = start(), moves = () => r.usable().includes(at), ok = { pack: b.doc.hash, animations: true };
-  const got = applied(await r.load(b.source)); assert.deepEqual([got.waiting.at(-1), moves()], [{ for: 'animations', files: [at], reasons: ['moving-picture'] }, false]);
+  const got = applied(await r.load(b.source)); assert.deepEqual([got.waiting.at(-1), moves()], [{ for: 'animations', files: [at], reasons: ['moving-picture', 'pack-animation'], animations: OWN }, false]);
   r.answer(yes(b)); assert.equal(moves(), false, 'a yes to the sheets is none to this');
   r.answer(ok); assert.deepEqual([moves(), r.state().answers.animations, r.state().sheets], [true, true, []]);
   r.setReducedMotion(true); assert.equal(moves(), false); r.setReducedMotion(false); assert.equal(moves(), true);

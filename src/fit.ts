@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { packHash, sha256 } from './hash.ts';
-import { perSecond, sortAnimations, startedBy } from './animations.ts';
+import { couldPlay, perSecond, sortAnimations, startedBy } from './animations.ts';
 import { consentNeeds, sortFiles, type ConsentNeed, type Need, type Reason } from './sanitize.ts';
 import { validate, compiledSchemaFor, SPEC_VERSION, SPEC_MINORS, roles, registry, vocabulary, trustAtLeast, capabilitiesOf, policy, ruleById, type Trust, type State } from './spec.ts';
 import { contrast, composite, type Color } from './color.ts';
@@ -348,17 +348,14 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
     const together = new Map<string, number>(), moving = sortAnimations(doc, opts.trust), tooFast = new Map(moving.refused.map((r) => [r.id, r]));
     /** Why an animation doesn't play for everyone (R7): it flashes too fast, or it waits for a yes. */
     const still = (id: string) => (tooFast.has(id) ? { why: tooFast.get(id)!.message, rule: 'flash' } : moving.waiting.includes(id) ? { why: "left out for everyone who hasn't said yes to `animations`", rule: 'consent' } : null);
-    const waits = new Set<string>(), wait = (...ids: string[]) => { for (const x of ids) if (x !== 'none' && still(x)?.rule === 'consent') waits.add(x); };
+    const flash = (hook: string) => { if (!together.has(hook)) together.set(hook, startedBy(doc, moving, hook).flashes); return together.get(hook)!; };
     for (const [k, a] of Object.entries<any>(doc.animations ?? {})) push('animation', k, 'animations', () => {
       const no = still(k);
       const missing = profile && a.trigger && !(profile.animationHooks ?? []).includes(a.trigger);
-      if (!missing) wait(a.reduced); // it plays under reduced motion, whatever hook it names itself and however fast this one is
       if (no?.rule === 'flash') return { kind: 'animation', id: k, status: 'declined', why: no.why, family: 'animations', rule: no.rule };
       if (missing) return { kind: 'animation', id: k, status: 'declined', why: `${app} has no ${a.trigger} hook`, family: 'animations' };
-      if (a.trigger && !together.has(a.trigger)) together.set(a.trigger, startedBy(doc, moving, a.trigger).flashes);
-      const all = a.trigger ? together.get(a.trigger)! : 0;
+      const all = a.trigger ? flash(a.trigger) : 0;
       if (all > policy.motion.maxFlashesPerSecond) return { kind: 'animation', id: k, status: 'declined', why: `the pack's animations for ${a.trigger} flash ${perSecond(all)}, when they play together`, family: 'animations', rule: 'flash' };
-      wait(k);
       return no && { kind: 'animation', id: k, status: 'declined', why: no.why, family: 'animations', rule: no.rule };
     });
     // an effect this receiver may not or can't draw gives way to its fallback, whatever the reason (R5)
@@ -369,9 +366,6 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
       const lacks = new Map(effects.map(([, e]) => [e, lostParameters(doc, e, rid)])); // once each: a long chain asks again and again
       for (const [k, e] of effects) {
         const gone = lacks.get(e)!, to = standInFor(doc, k, rid, draws, { lost: (x) => lacks.get(x)!.length > 0 });
-        // what stands at the end of its fallbacks plays under reduced motion, also where the effect itself is drawn
-        const end = blocked('animations') ? null : standInFor(doc, k, rid, () => false, { lost: (x) => lacks.get(x)!.length > 0 });
-        if (end && 'animation' in end) wait(end.animation, doc.animations[end.animation].reduced);
         if (to && 'effect' in to && to.effect === k) { items.push({ kind: 'effect', id: k, status: 'applied', family: 'effects' }); continue; }
         const plays = to && ('effect' in to ? to.effect : blocked('animations') || still(to.animation) ? null : to.animation), held = to && 'animation' in to && !blocked('animations') ? still(to.animation) : null;
         // a parameter that names a token some variant lacks has no value to give the effect
@@ -379,7 +373,7 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
         items.push({ kind: 'effect', id: k, status: plays ? 'adapted' : 'declined', ...(plays ? { how: `fallback ${plays}` } : {}), why, family: 'effects', ...(held?.rule === 'consent' ? { rule: 'consent' } : b?.rule ? { rule: b.rule } : {}) });
       }
     }
-    const waiting = Object.keys(doc.animations ?? {}).filter((id) => waits.has(id)).map((id) => ({ id, flashes: moving.flashes.get(id)! }));
+    const waiting = moving.waiting.length && !blocked('animations') ? couldPlay(doc, moving, rid, profile && (profile.animationHooks ?? []), flash) : [];
     // scripted actions: what the app has no screen, region, state, sound event or slot for (reserved commands never)
     for (const a of doc.actions ?? []) push('action', a.id, 'scripted-actions', () => {
       if (!profile) return null;

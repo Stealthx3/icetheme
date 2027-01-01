@@ -248,7 +248,7 @@ test('the checker warns of moving pictures, and refuses what flashes too often t
   const slow = (x: any) => { if (x && typeof x === 'object') { if (x.$value?.duration) x.$value.duration = { value: 450, unit: 'ms' }; Object.values(x).forEach(slow); } }; slow(tokens);
   fs.writeFileSync(file, JSON.stringify(tokens));
   const flash = compile(directorySource(dir), { state: 'published', trust: 'trusted', audio: false }).findings.filter((f) => f.rule === 'flash');
-  assert.deepEqual(flash.map((f) => [f.path, f.severity]), [['focus.enter', 'error']]); assert.match(flash[0].message, /^the 3 animations for focus\.enter flash 5 times a second, more than 3, when they play together$/);
+  assert.deepEqual(flash.map((f) => [f.path, f.severity]), [['focus.enter', 'error']]); assert.match(flash[0].message, /^the 3 animations for focus\.enter flash 5 times a second, more than 3, when they play together; in one animation, changes at the same moments count once$/);
 });
 
 test('the checker counts the alternatives of one hook together too', () => {
@@ -262,7 +262,7 @@ test('the checker counts the alternatives of one hook together too', () => {
     own(`slide-${n}`).trigger = 'focus.enter';
   }
   const said = () => { fs.writeFileSync(file, JSON.stringify(tokens)); return compile(directorySource(dir), { state: 'published', trust: 'trusted', audio: false }).findings.filter((f) => f.rule === 'flash').map((f) => [f.path, f.message]); };
-  assert.deepEqual(said(), [['focus.enter', 'the 2 reduced alternatives for focus.enter flash 6 times a second, more than 3, when they play together']]);
+  assert.deepEqual(said(), [['focus.enter', 'the 2 reduced alternatives for focus.enter flash 6 times a second, more than 3, when they play together; in one animation, changes at the same moments count once']]);
   own('slide-b').reduced = own('slide-a').reduced; assert.deepEqual(said(), [], 'one alternative for both plays once');
 });
 

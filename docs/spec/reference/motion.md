@@ -42,6 +42,7 @@ The checker and every receiver count in the same way: [receiver standard R7](../
 - several parts of an element, or several elements, that flash in turn, though each is calm. That includes an element and one inside it
 - animations of different hooks that meet on one element: the count looks at each hook alone, and only the receiver's limit on starts sees them together
 - what an app shows in the element, such as a moving picture
+- the moment at which an animation without an end is stopped. Only the limit on starting again counts that jump
 - a striped or finely patterned ground
 
 So passing means that no fault was found. It is no promise, and nobody may tell a person that a theme is safe for people with photosensitive epilepsy.

@@ -2,6 +2,7 @@
 // What the receiver needs of a page, and how a browser gives it. All that touches the document is here, so the rest can be
 // tested without a browser, with a page that fails where a test wants it to.
 
+import type { Frame, Moving, Timing } from './animations.ts';
 import { browserReserved, type ReservedPage } from './reserved.ts';
 
 /** A style sheet that isn't on the page until `show()` puts it there. */
@@ -34,6 +35,8 @@ export interface Page extends ReservedPage {
   reducedMotion(): boolean;
   /** What a custom property holds on the root element. */
   value(name: string): string;
+  /** Starts an animation on an element of the page. */
+  animate(element: unknown, frames: Frame[], timing: Timing): Moving;
   /** Tells when `shows()` or `reducedMotion()` may have changed. Gives back what ends it. */
   watch(media: string[], changed: () => void): () => void;
 }
@@ -63,9 +66,9 @@ export function browserPage(given: BrowserDocument): Page {
   let ours: Sheet[] = [];
   const put = (name: string, value: string | null) => { if (root.getAttribute(name) !== value) { if (value === null) root.removeAttribute(name); else root.setAttribute(name, value); } };
   const control_ = all.createElement('div'); control_.setAttribute('popover', 'manual'); // what the control looks like to a selector
-  const { marked, look, follow, control, later, now } = reserved;
+  const { marked, holds, look, follow, control, later, now } = reserved;
   return {
-    marked, look, follow, control, later, now,
+    marked, holds, look, follow, control, later, now,
     scopes: typeof window.CSSScopeRule === 'function' && 'popover' in root,
     contains(roots) { for (const r of roots) { if (!r.trim()) throw new Error('an empty selector'); all.querySelector(r); } return roots.length > 0 && !roots.some((r) => root.matches(r) || all.body?.matches(r) || control_.matches(r)); },
     extension(text, roots) {
@@ -98,6 +101,10 @@ export function browserPage(given: BrowserDocument): Page {
     shows: ({ condition, media }) => (condition !== undefined || media !== undefined) && (condition === undefined || root.matches(condition)) && (media === undefined || [media].flat().some((q) => window.matchMedia(q).matches)),
     reducedMotion: () => window.matchMedia(REDUCED).matches,
     value: (name) => window.getComputedStyle(root).getPropertyValue(name),
+    animate(element, frames, timing) {
+      const e = element as { isConnected: boolean; animate(frames: Frame[], timing: Timing): { cancel(): void; onfinish: (() => void) | null; oncancel: (() => void) | null } }, a = e.animate(frames, timing);
+      return { cancel: () => a.cancel(), over: (f) => { a.onfinish = () => f(true); a.oncancel = () => f(false); }, gone: () => !e.isConnected };
+    },
     watch(media, changed) {
       const queries = [...new Set([REDUCED, ...media])].map((q) => window.matchMedia(q)), seen = new window.MutationObserver(changed), unfollow = reserved.watch();
       for (const q of queries) q.addEventListener('change', changed);

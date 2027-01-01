@@ -19,6 +19,8 @@ export interface Control {
 export interface ReservedPage {
   /** Whether any marked element is on the page. */
   marked(): boolean;
+  /** Whether this element is marked, or stands around one that is. */
+  holds(element: unknown): boolean;
   /**
    * Looks at the marked elements with these sheets, which are on the page, and where something is wrong also without them.
    * Nothing is drawn in between. Afterwards they are on the page again, unless one of them broke a command: then all are out.
@@ -501,6 +503,7 @@ export function browserReserved(doc: Node): ReservedPage & { watch(): () => void
     watch: () => fronts.follow(),
     faults: () => look.faults(),
     marked: () => doc.querySelector(MARKED) !== null,
+    holds: (e) => (e as Node).matches(MARKED) || (e as Node).querySelector(MARKED) !== null,
     look(sheets, moving) { for (const c of controls) { c.onTop(); c.fits(); } return look.broken(sheets, moving); },
     off, control: off,
     later(ms, f) { const t = win.setTimeout(f, ms); return () => win.clearTimeout(t); },

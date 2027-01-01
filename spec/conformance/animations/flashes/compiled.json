@@ -12,7 +12,7 @@
   "author": "IceSuite",
   "license": "CC0-1.0"
  },
- "hash": "sha256:14cdda049ebf181f803e1df987d90702cab1d7f5afae8daeb6ed9322d1e99bf3",
+ "hash": "sha256:ab7ef9a07ec9d8bfcf07b22c0dbcc0f7317bb5bd47ccc79c8c5ed063c30b36ff",
  "modifiers": {},
  "variants": {
   "default": {
@@ -2693,6 +2693,29 @@
    "reduced": "none"
   },
   "motion.animation.a60": {
+   "duration": 0,
+   "delay": 0,
+   "timingFunction": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "iterations": 1,
+   "cost": "light",
+   "keyframes": [
+    {
+     "offset": 0,
+     "brightness": 0.3
+    },
+    {
+     "offset": 1,
+     "brightness": 0.3
+    }
+   ],
+   "reduced": "none"
+  },
+  "motion.animation.a61": {
    "duration": 200,
    "delay": 0,
    "timingFunction": [

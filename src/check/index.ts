@@ -363,7 +363,7 @@ function checkMotion(model: PackModel, add: Add) {
     const own = anims.filter((d) => d.ext[ANIMATION].trigger === hook);
     for (const [what, ids] of [['animations', own.map((d) => d.path)], ['reduced alternatives', own.map((d) => aliasTarget(d.ext[ANIMATION].reduced))]] as const) {
       const all = [...new Set(ids)].flatMap((id) => (id && calm.has(id) ? [calm.get(id)!] : [])), flashes = flashesOf(all);
-      if (all.length > 1 && flashes > max) add('flash', `the ${all.length} ${what} for ${hook} flash ${perSecond(flashes)}, when they play together`, hook);
+      if (all.length > 1 && flashes > max) add('flash', `the ${all.length} ${what} for ${hook} flash ${perSecond(flashes)}, when they play together; in one animation, changes at the same moments count once`, hook);
     }
   }
   for (const d of [...model.union.values()].filter((x) => x.ext['org.icesuite.effect'])) {

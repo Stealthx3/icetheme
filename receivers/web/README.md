@@ -10,6 +10,7 @@ It needs a browser and nothing else: no package, no build step of its own, no `e
 - **Writes the pack's values** as CSS variables, by the app's profile (R4, R5), with the pack's fonts under names of its own (R7).
 - **Sorts the pack's style sheets** into fine, refused, and waiting for a yes (R7), and loads the ones it may as style sheets of their own.
 - **Looks after the reserved commands** (R8). While a sheet is in use, it checks the app's marked buttons and shows a control that switches the sheets off.
+- **Plays a pack's animations** where the app asks for it (R6, R7), counts how often they flash, and stops them when they may no longer play.
 - **Never asks anyone anything.** It names what waits, and the app asks. Without an app's answer everything that needs one stays out.
 
 ## Use
@@ -38,12 +39,13 @@ const result = await receiver.load(httpSource('https://app.example/themes/glacie
 | `newPerson(answer, off)` | Forgets every answer and every note that sheets are off; `off` is this person's list. Call it before the next person sees the page. `off` of `styleSheets` is called just after `sheetsOff()` has returned, so an app that calls both in one step has to keep who pressed: `off: (note) => store(whoPressed, …)`. Else the note lands with the new person |
 | `trustChanged()` | Asks `trustOf` again. Where trust was withdrawn, the sheets and every answer for that pack go at once. **Call it the moment trust changes:** the receiver looks at trust only when something calls it, so until then the sheets stay |
 | `setContexts({ preset: … })` | The contexts that the app itself chooses, such as a preset from its preferences. Where the profile ties a context to a class or a system setting, the page decides, and one that the profile can't select is ignored. `motion: 'reduced'` always counts, like `setReducedMotion(true)` |
+| `play(element, { hook })` or `play(element, { id })` | Plays what the pack has for one of the app's hooks, or one animation or effect by its id, on this element. **Nothing plays unless the app calls this.** Gives back `{ ids, cancel(), ended }`, or `null` when nothing starts. While the same still runs on the element, it goes on and is given back |
 | `setReducedMotion(on)` | The app's own switch. The system's setting counts beside it |
-| `sheetsOff()` | The way out: every style sheet is gone before the next draw and stays away, for the pack in use and the one on its way. Where that one never arrives, or no pack is there yet, it holds for the next that does, even if that is another pack. The receiver's control calls it. An app with a way out of its own calls it too. It never throws |
-| `sheetsAgain(pack)` | Lifts that note. **Only when the person asks for the style sheets again** |
+| `sheetsOff()` | The way out: every style sheet is gone and every animation of the pack has stopped before the next draw, and they stay away, for the pack in use and the one on its way. Where that one never arrives, or no pack is there yet, it holds for the next that does, even if that is another pack. The receiver's control calls it. An app with a way out of its own calls it too. It never throws |
+| `sheetsAgain(pack)` | Lifts that note. **Only when the person asks for the style sheets or animations again** |
 | `keepSheetsOff(packs)` | The packs whose sheets are off for this person, by their hashes, as the app stored them. Call it before the first `load()` |
 | `setFullScreen(on)` | No style sheet, and so no control, while something of the app's fills the screen. Call it with `true` before the screen is filled, and with `false` when it is free again. An app that fills the screen with the whole page doesn't need it |
-| `state()` | What is in use, what waits and why, what was refused, which answers hold, why sheets stay out although the answers allow them (`withheld`), and for which font targets nobody knows the app's own list (`unknownFonts`) |
+| `state()` | What is in use, what waits and why, what was refused, which answers hold, why sheets stay out although the answers allow them (`withheld`), what was counted of the animations (`animations`), whether the note stands (`off`), and for which font targets nobody knows the app's own list (`unknownFonts`) |
 | `remove()`, `close()` | Takes the pack off the page; `close()` also stops following the page. When `remove()` throws, the page failed: the pack's sheets are empty, and another call takes the rest away |
 
 **For style sheets, the app passes `styleSheets`:**
@@ -54,6 +56,17 @@ const result = await receiver.load(httpSource('https://app.example/themes/glacie
 - **`away`** (optional): called with the pack and `no-place` or `too-many` when sheets were on the page and went for now. `no-place`: the control has no place left. `too-many`: more marked buttons are covered than one look can check, and the receiver tries again every ten seconds. Nothing is known to be broken and there is nothing to store, but the look changes in the middle of use. Tell the person if that would surprise them.
 - **`shipped`:** says whether the pack with this hash ships inside the app and was tested with it. Only such a pack's sheets come in on a screen without a marked button.
 
+**A pack's own animations:**
+
+- **The profile lists the hooks** (`animationHooks`, such as `card.appear`) and the family `animations`. Without the family none plays and nobody is asked.
+- **A stranger's animations wait for the person's `animations` answer.** The entry `animations` in `state().waiting` names them, each with its count, and the app words its question by that ([guide](../../docs/spec/guide.md#extensions)).
+- **What flashes more than three times a second never plays,** alone or together with the others of its hook. `state().animations` says what was counted, and why something `never` plays. A count is no promise: never call a theme safe for it.
+- **A held key makes no strobe.** What could bring more than three flashes in a second on one element isn't started. Elements inside each other are counted apart, so play on one of them only.
+- **What may no longer play stops at once:** after the way out, an answer that is taken back, reduced motion, withdrawn trust, another person or another pack. An animation without an end doesn't start again by itself; the app calls `play()` once more.
+- **Reduced motion and low power** (`setContexts({ motion: 'low' })`) play the pack's alternative. This receiver draws no effect, so one that is asked for by its id gives way to its fallback.
+- **On a marked button, or around one,** an animation that could hide it is over within 10 seconds and isn't held after its end. One that can't be over by then doesn't play there.
+- **An app that passes a yes to `animations` needs a way out for it:** a control that can be seen for as long as something may move, says what it does ("Theme animations off") and calls `sheetsOff()`. The receiver's own control is there only while a style sheet is in use.
+
 **What the app must do:**
 
 - Mark Back, Home, menu, quit, power and accessibility controls with `data-ice-command="<id>"`, on every screen, and put one away with `hidden` or `inert`. Otherwise each look takes the sheets out and puts them in again.
@@ -62,7 +75,7 @@ const result = await receiver.load(httpSource('https://app.example/themes/glacie
 - Start without the sheets when the last start with them never got to the end of `load()`, since a sheet can make a page too slow to answer (R8).
 - Have no animation of its own on `<html>`, on a `<dialog>` or on an element that fills the screen: a sheet can bring frames under the same name.
 
-- Ask the two questions, store each person's answers and pass them on (R7, "what the app does"; example texts in the [guide](../../docs/spec/guide.md)).
+- Ask the three questions, store each person's answers and pass them on (R7, "what the app does"; example texts in the [guide](../../docs/spec/guide.md)).
 - Have a content security policy of its own, with `blob:` in `img-src`, and in `font-src` where style sheets bring fonts: what a sheet names is drawn from the checked bytes through such addresses. Without it the picture or font is missing and nothing says so. `browser-check.mjs` has a policy that works.
 - Give its own font list beside a target in its profile (`ownFonts`) where the root element doesn't have it, such as a target set on another element or one that takes a whole `font`. `state().unknownFonts` names those that have none (and a few too many: every alias of a font role, and targets where this pack writes nothing); there, a letter that no font of the pack has may lose its font.
 - Serve every file of a pack, also those that were declined, as `application/octet-stream` (R7): the receiver checks them all itself and refuses a pack with one missing.
@@ -79,17 +92,19 @@ The conformance suite is made with the compiler, so where the receiver runs the 
 | Strict JSON and its canonical form, SHA-256 | The reading of CSS, SVG and pictures, and the sorting by R7 (`sanitize.ts`, `check/`) |
 | The schema check, without `ajv` | The order of blocks and their selectors, font lists (`webplan.ts`, `contexts.ts`) |
 | The references, limits, paths and files of R2 | Which targets a profile has (`targets.ts`) and which files a pack mentions for R7 (`compiled.ts`) |
-| How a variant is found; each value as CSS | Colour conversion (`color.ts`) |
+| How a variant is found; each value and keyframe as CSS | Colour conversion (`color.ts`) |
+| What plays on which element, and when it stops | How often an animation flashes, and which may play (`flashes.ts`, `animations.ts`) |
 | What the answers, trust and reduced motion allow, and the switch | The policy, roles and vocabulary as data (`data.ts`) |
 
-`test/web-receiver-parts.test.ts` holds its own parts against the compiler's on thousands of spoilt documents, and `test/web-receiver.test.ts` tests what the suite can't see: packs that change while they load, switches that break off, and answers that come late or are taken back. `test/web-reserved.test.ts` tests when it looks at the marked buttons, the note and the way out. Two tests have their expected result written by hand, because the code behind it is partly shared: every place where a pack can name a file, and one whole style sheet.
+`test/web-receiver-parts.test.ts` holds its own parts against the compiler's on thousands of spoilt documents, and `test/web-receiver.test.ts` tests what the suite can't see: packs that change while they load, switches that break off, and answers that come late or are taken back. `test/web-reserved.test.ts` tests when it looks at the marked buttons, the note and the way out, and `test/web-animations.test.ts` what stops an animation and how often one may start. Two tests have their expected result written by hand, because the code behind it is partly shared: every place where a pack can name a file, and one whole style sheet.
 
 ## What is missing
 
 **It doesn't conform yet, and its declaration may not name a suite version.** Still to come:
 
 - the full fit report, and the confirmation that depends on it (section 6 of the standard);
-- animations, effects and scripted actions;
+- pictures of the pack that move, and holding them still: `usable()` names those that may be drawn as they are;
+- effects and scripted actions;
 - decoding pictures: only their size is read from the header, so a file that is a header and nothing more is reported as fine;
 - a pack's licence texts for the app to show (R7);
 - a font list that the app passes while it runs (R5), in place of the profile's or the page's;
@@ -104,8 +119,8 @@ The conformance suite is made with the compiler, so where the receiver runs the 
 | Command | What |
 | --- | --- |
 | `npm test` | The tests above, without a browser |
-| `npm run conformance -- --harness "node receivers/web/harness.mjs" --receiver web` | The conformance core: 639 checks pass and 11 are skipped, nine because they are for other receivers and two because they need symbolic links, which a page can't see. The `profile` cases are answered by the compiler's check, which an app runs when it is built, so they say nothing about the receiver |
-| `npm run browser-test` | `browser-check.mjs`: the same receiver in a real browser, under a strict page policy, and `trial/`: its look at marked buttons and its control, against sheets that hide them, with [what that finds and misses](../../docs/spec/reserved-commands-trial.md). Runs in CI |
+| `npm run conformance -- --harness "node receivers/web/harness.mjs" --receiver web` | The conformance core: 1140 checks pass and 11 are skipped, nine because they are for other receivers and two because they need symbolic links, which a page can't see. The `profile` cases are answered by the compiler's check, which an app runs when it is built, so they say nothing about the receiver |
+| `npm run browser-test` | `browser-check.mjs`: the same receiver in a real browser, under a strict page policy; `motion-check.mjs`: in Chrome and Firefox, that an animation is drawn as it was counted, stops at once, and makes no strobe under a held key; and `trial/`: its look at marked buttons and its control, against sheets that hide them, with [what that finds and misses](../../docs/spec/reserved-commands-trial.md). Runs in CI |
 
 ---
 

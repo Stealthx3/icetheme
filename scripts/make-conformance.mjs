@@ -892,6 +892,7 @@ animations('flashes', { list: [
   [3, 'With `fill` the first picture stands there from the start, so the jump in comes long before the others', { ...frames('opacity', 0, 1, 0), iterations: 3, delay: 900, fill: 'backwards' }],
   [4, 'The same with a short delay', { ...frames('opacity', 0, 1, 0), iterations: 3, delay: 300, fill: 'both' }],
   [4, 'With `fill` the last picture stays, and can be taken away at once', { ...frames('opacity', 0, 1, 0), iterations: 3, fill: 'forwards' }],
+  [0, 'No time at all, and it never changes: it has no jumps', { ...HELD, duration: 0 }],
   [0, 'Movement and turning are not counted', { keyframes: [{ offset: 0, translateX: px(0), rotate: 0 }, { offset: 0.5, translateX: px(900), rotate: 180 }, { offset: 1, translateX: px(0), rotate: 0 }] }],
 ], requests: [{ trust: 'trusted' }, { trust: 'built-in' }, { trust: 'untrusted', yes: ['animations'], why: 'A yes lifts no refusal' }], why: 'How often each animation flashes in its worst second; more than three times is never played, whatever the trust or the answer' });
 

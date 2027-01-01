@@ -553,3 +553,11 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
   - **By claude:**
     - With `fill` the first picture stands there during the delay, so the jump in comes earlier. The last picture can be taken away at any moment, so the jump out counts at the end
     - For the limit on starting again one change left over still counts as a flash, since a start can be stopped at any moment
+- **2027-01-01** · action · **The web receiver plays a pack's own animations** (coordinating session; the owner's veto is open)
+  - **In two parts:** first playing, stopping, the count per hook and the limit on starting again. Holding moving pictures still comes next
+  - **An animation that takes no time has no jumps,** so one that never changes counts as none. The code did so already, and the standard says it now
+  - **By claude:**
+    - While an animation runs on an element, asking for it again gives back the one that runs
+    - A last picture that is held counts as one more flash where it differs from the element at rest, since something will take it away
+    - On a marked button, or around one, an animation that could hide it has to be over within the policy's 10 seconds and is never held
+    - An animation whose hook the app lacks can't be asked for by its id either, since the report says that it doesn't play there and nobody was asked about it
