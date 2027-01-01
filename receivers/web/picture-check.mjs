@@ -35,10 +35,11 @@ async function run() {
   const receiver = new WebReceiver({ page: browserPage(document), profile }), source = () => httpSource(new URL('/pack/', location.href).href);
   const strict = location.pathname === '/strict', all = [], NAMES = { '0,170,0': 'green', '255,0,0': 'red', '0,0,255': 'blue', '204,204,204': 'own' };
   /** An <img> with the app's own grey picture, in a place of its own. */
-  const image = async (to = document.body) => { const e = new Image(); e.src = '/own.svg'; Object.assign(e.style, { position: 'fixed', top: '100px', left: `${100 + all.length * 80}px`, width: '60px', height: '60px' }); e.at = [130 + all.length * 80, 130]; all.push(e); to.append(e); await e.decode(); return e; };
+  const image = async (to = document.body, own = '/own.svg') => { const e = new Image(), x = 100 + (all.length % 7) * 80, y = 100 + Math.floor(all.length / 7) * 80; e.src = own; Object.assign(e.style, { position: 'fixed', top: `${y}px`, left: `${x}px`, width: '60px', height: '60px' }); e.at = [x + 30, y + 30]; all.push(e); to?.append(e); if (own === '/own.svg') await e.decode(); return e; };
   const see = async (...list) => { await frame(); const said = await (await fetch('/input', { method: 'POST', body: JSON.stringify({ colours: list.map((e) => e.at) }) })).text(); return said.startsWith('ok ') ? said.slice(3).split(' ').map((c) => NAMES[c] ?? c) : [said]; };
   /** All that is seen of each in two and a half seconds. */
-  const watch = async (...list) => { const seen = list.map(() => new Set()), from = performance.now(); while (performance.now() - from < 2500) { (await see(...list)).forEach((c, i) => seen[i].add(c)); await wait(150); } return seen.map((s) => [...s].sort().join()); };
+  const watchFor = async (ms, ...list) => { const seen = list.map(() => new Set()), from = performance.now(); while (performance.now() - from < ms) { (await see(...list)).forEach((c, i) => seen[i].add(c)); await wait(150); } return seen.map((s) => [...s].sort().join()); };
+  const watch = (...list) => watchFor(2500, ...list);
   const shown = (e) => e.complete && e.naturalWidth === 60 && e.currentSrc === e.src, until = async (f) => { for (let i = 0; i < 200 && !f(); i++) await wait(10); return f(); };
   const smil = await image(), css = await image(), back = document.querySelector('.back'), marked = await image(back), one = await image(), two = await image();
   receiver.show(smil, 'background.signin'); receiver.show(css, 'brand.logo'); receiver.show(marked, 'brand.logo'); receiver.show(one, 'cover.missing', 0); receiver.show(two, 'cover.missing', 1);
@@ -59,14 +60,24 @@ async function run() {
   got.freed = await fetch(moving).then(() => 'still there', () => 'gone');
   back.append(css); await Promise.resolve(); got.moved = [shown(css), ...await watch(css)];
   smil.src = '/own.svg'; await smil.decode(); receiver.setReducedMotion(true); receiver.setReducedMotion(false); await wait(300); got.mine = [new URL(smil.src).pathname, receiver.state().pictures.length];
-  const last = [one.src, two.src]; receiver.remove(); got.after = [all.map((e) => new URL(e.src).pathname), await Promise.all(last.map((a) => fetch(a).then(() => 'still there', () => 'gone')))]; await wait(200); got.ownAgain = await see(one, two);
+  // the app's own picture takes four seconds to come, or to fail: what moved has to end all the same, and at once
+  const late = [await image(document.body, '/slow.svg?1'), await image(document.body, '/dead.svg?1'), await image(document.body, '/slow.svg?2'), await image(document.body, '/dead.svg?2')]; for (const e of late) receiver.show(e, 'background.signin');
+  got.late = [await until(() => late.every(shown)), await watch(...late)];
+  receiver.show(late[0], null); receiver.show(late[1], null); got.late.push(await watchFor(1500, late[0], late[1]));
+  // a marked element with a shadow tree, which a page hears nothing from
+  const tree = (mark) => { const e = document.createElement('div'); if (mark) e.dataset.iceCommand = 'menu'; document.body.append(e); return e.attachShadow({ mode: 'open' }); }, plain = tree(false), menu = tree(true);
+  const inside = await image(plain); receiver.show(inside, 'background.signin'); got.tree = [await until(() => shown(inside)), (await watch(inside))[0]];
+  const loose = await image(null); receiver.show(loose, 'background.signin'); await until(() => shown(loose)); menu.append(inside, loose); await Promise.resolve(); got.tree.push(...await watch(inside, loose));
+  // no check, but worth knowing: does a transition inside an <img> run when its size changes?
+  const wide = new Image(); wide.src = '/wide.svg'; Object.assign(wide.style, { position: 'fixed', top: '400px', left: '100px', width: '60px', height: '60px' }); wide.at = [145, 430]; document.body.append(wide); await wide.decode(); await see(wide); wide.style.width = '120px'; got.wide = (await see(wide))[0];
+  const last = [one.src, two.src]; receiver.remove(); got.late.push(await watchFor(1500, late[2], late[3])); got.after = [all.slice(0, 7).map((e) => new URL(e.src).pathname), await Promise.all(last.map((a) => fetch(a).then(() => 'still there', () => 'gone')))]; await wait(200); got.ownAgain = await see(one, two);
   const f = document.createElement('iframe'), said = new Promise((done) => { addEventListener('message', (m) => done(m.data)); }); f.src = '/strict'; document.body.append(f); got.strict = await Promise.race([said, wait(10000).then(() => 'never answered')]);
   return got;
 }
 const script = `(${run})().then((got) => ({ got }), (e) => ({ error: String(e?.stack ?? e) })).then((body) => (parent !== window ? parent.postMessage(body, '*') : fetch('/result', { method: 'POST', body: JSON.stringify(body) })));`;
 const html = '<!doctype html><html class="r-v2 r-v2-dark"><meta charset="utf-8"><title>a</title><body><button class="back" data-ice-command="back">Back</button><script type="module" src="/run.js"></script></html>';
 const profile = { ...JSON.parse(fs.readFileSync(path.join(DIST, '../spec/examples/app-profile.icerom.json'), 'utf8')) };
-const fixed = { '/': ['text/html', html], '/strict': ['text/html', html], '/run.js': ['text/javascript', script], '/own.svg': ['image/svg+xml', svg('<rect width="60" height="60" fill="#ccc"/>')], '/given.json': ['application/json', JSON.stringify({ profile, hash: pack.doc.hash })] };
+const fixed = { '/': ['text/html', html], '/strict': ['text/html', html], '/run.js': ['text/javascript', script], '/own.svg': ['image/svg+xml', svg('<rect width="60" height="60" fill="#ccc"/>')], '/wide.svg': ['image/svg+xml', '<svg xmlns="http://www.w3.org/2000/svg"><style>rect{fill:#0a0;height:60px;width:50vw;transition:width 9s linear}</style><rect/></svg>'], '/given.json': ['application/json', JSON.stringify({ profile, hash: pack.doc.hash })] };
 
 async function check(browser, name) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ice-picture-')), own = path.join(dir, 'profile'); fs.mkdirSync(own);
@@ -76,6 +87,7 @@ async function check(browser, name) {
     const body = (f) => { let b = ''; req.on('data', (d) => { b += d; }).on('end', () => f(JSON.parse(b))); };
     if (url === '/result') { body((b) => { res.end(); answer(b); }); return; }
     if (url === '/input') { body((b) => { (input ??= inputOf(name, own, () => child.said())).then((i) => i.act(b)).then((said) => send('text/plain', `ok ${said}`), (e) => send('text/plain', String(e))); }); return; }
+    if (/^\/(?:slow|dead)\./.test(url)) { setTimeout(() => { if (url.startsWith('/slow')) send(...fixed['/own.svg']); else res.writeHead(404).end(); }, 4000); return; }
     if (fixed[url]) { send(...fixed[url]); return; }
     const file = /^\/pack\/(.+)$/.exec(url)?.[1], bytes = file && (file === 'compiled.json' ? pack.source.compiled : pack.files.get(file)), code = /^\/dist\/([\w/.-]+\.(js|json))$/.exec(url);
     if (bytes) send('application/octet-stream', bytes);
@@ -101,13 +113,15 @@ async function check(browser, name) {
     'an address that is no longer shown is given back': [[got?.fetched, got?.freed], [true, 'gone']],
     'a picture that is moved into a marked button stops': [got?.moved, [true, 'green']],
     'a picture that the app puts there itself stays': [got?.mine, ['/own.svg', 6]],
+    "it ends at once too where the app's own one is slow or gone": [got?.late, [true, Array(4).fill('blue,red'), ['green', 'green'], ['green', 'green']]],
+    'in the shadow tree of a marked element it stands still, wherever it was before': [got?.tree, [true, 'blue,red', 'green', 'green']],
     "without the pack the app's own are back, and no address is left": [[got?.after, got?.ownAgain], [[Array(7).fill('/own.svg'), ['gone', 'gone']], ['own', 'own']]],
     "where the page's policy forbids blob: the app's own stay, and the pack is used all the same": [got?.strict, { got: { loaded: 'applied', src: Array(5).fill('/own.svg'), files: Array(5).fill(null) } }],
   };
   const failed = Object.entries(checks).filter(([, [is, want]]) => JSON.stringify(is) !== JSON.stringify(want));
   for (const [what, [is, want]] of failed) console.log(`FAIL ${name}, ${what}: ${JSON.stringify(is)}, not ${JSON.stringify(want)}`);
   if (error) console.log(child.said().slice(-800));
-  console.log(`a pack's pictures in ${child.version}: ${Object.keys(checks).length} checks, ${failed.length} failures; a second element with the same address, after the first has turned blue: by <set> ${got?.shared?.[1]}, by CSS ${got?.shared?.[2]} (blue: they share a clock)`);
+  console.log(`a pack's pictures in ${child.version}: ${Object.keys(checks).length} checks, ${failed.length} failures; a second element with the same address, after the first has turned blue: by <set> ${got?.shared?.[1]}, by CSS ${got?.shared?.[2]} (blue: they share a clock); a transition inside an <img> when its size changes: ${got?.wide === 'green' ? 'not seen' : 'runs'}`);
   return failed.length;
 }
 
