@@ -15,14 +15,17 @@ export interface Control {
   fits(): boolean;
 }
 
+/** Follows what `holds()` looks at, until `end()`. Of a shadow tree the page hears nothing by itself, so `around()` names each element that matters. */
+export interface Marks { around(element: unknown): void; end(): void }
+
 /** What the receiver needs of a page for R8. */
 export interface ReservedPage {
   /** Whether any marked element is on the page. */
   marked(): boolean;
-  /** Whether this element is marked, or stands in or around one that is. */
+  /** Whether this element is marked, or stands in or around one that is. It is taken for one while it is on no page, since nothing tells where it will be put. */
   holds(element: unknown): boolean;
-  /** Tells, before the next draw, when `holds()` may have changed. Gives back what ends it. */
-  marks(changed: () => void): () => void;
+  /** Tells, before the next draw, when `holds()` may have changed. */
+  marks(changed: () => void): Marks;
   /**
    * Looks at the marked elements with these sheets, which are on the page, and where something is wrong also without them.
    * Nothing is drawn in between. Afterwards they are on the page again, unless one of them broke a command: then all are out.
@@ -506,8 +509,13 @@ export function browserReserved(doc: Node): ReservedPage & { watch(): () => void
     faults: () => look.faults(),
     marked: () => doc.querySelector(MARKED) !== null,
     // by what is drawn in what, so also for a marked element that stands in a slot of the animated one
-    holds: (e) => (e as Node).querySelector(MARKED) !== null || [...outwards(e as Node)].some((n) => n.matches(MARKED)) || [...doc.querySelectorAll(MARKED)].some((m) => within(m, e as Node)),
-    marks(changed) { const seen = new win.MutationObserver(changed); seen.observe(doc, { subtree: true, childList: true, attributes: true, attributeFilter: [MARK, 'slot'] }); return () => seen.disconnect(); },
+    holds: (e) => !(e as Node).isConnected || (e as Node).querySelector(MARKED) !== null || [...outwards(e as Node)].some((n) => n.matches(MARKED)) || [...doc.querySelectorAll(MARKED)].some((m) => within(m, e as Node)),
+    marks(changed) {
+      const seen = new win.MutationObserver(changed), roots = new WeakSet<object>();
+      const watch = (root: Node) => { if (!roots.has(root)) { roots.add(root); seen.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: [MARK, 'slot', 'name'] }); } };
+      watch(doc);
+      return { end: () => seen.disconnect(), around(e) { for (let n = e as Node, up; n; n = up) { up = n.assignedSlot ?? n.parentNode; if (!up) { watch(n); up = n.host; } } } }; // the document hears nothing from inside a shadow tree
+    },
     look(sheets, moving) { for (const c of controls) { c.onTop(); c.fits(); } return look.broken(sheets, moving); },
     off, control: off,
     later(ms, f) { const t = win.setTimeout(f, ms); return () => win.clearTimeout(t); },

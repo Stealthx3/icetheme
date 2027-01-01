@@ -426,7 +426,7 @@ colors('overlay', mutate((d) => {
  * in none (`null` in front), and is a result of its own. A fourth part names what a file needs a yes for beside the
  * `style-sheet` that every sheet of an untrusted pack needs, and `{ untrusted: why }` in front refuses it only there.
  * An SVG with one of the four things that make it move needs `animations` in an untrusted pack, and stands still under
- * reduced motion and the note.
+ * reduced motion, in low-power mode and under the note.
  * The pack is asked about once for each of `requests`, in this order.
  */
 const asked = (trust, ...needs) => ({ trust, ...(needs.length ? { yes: needs } : {}) });
@@ -436,16 +436,16 @@ function sanitize(id, { files, at, place, why, receiver, stamp = SPEC_VERSION, r
   const doc = (stamp === SPEC_VERSION ? mutate2 : mutate)((d) => place(d, extra.map(([p, buf], i) => ({ path: p, hash: `sha256:${sha(buf)}`, bytes: buf.length, ...(files[i][1].unnamed ? {} : { media: MEDIA[path.extname(p)] }) }))));
   const listed = Object.fromEntries(files.map(([bad, , good], i) => [extra[i][0], bad?.untrusted ?? bad ?? good]));
   // what each request must bring, from what is written beside each file and not from any receiver
-  const expected = (d) => requests.map(({ trust, yes, no = [], raw, hash, reducedMotion, note, why: about }) => {
+  const expected = (d) => requests.map(({ trust, yes, no = [], raw, hash, reducedMotion, lowPower, note, why: about }) => {
     const consent = raw ? { pack: hash ?? d.hash, ...raw } : yes ? { pack: hash ?? d.hash, ...Object.fromEntries(NEEDS.filter((n) => [...yes, ...no].includes(n)).map((n) => [n, yes.includes(n)])) } : null;
     const out = { refused: [], consent: {}, used: [] };
     files.forEach(([bad, data, , more = []], i) => {
       const f = extra[i][0], sheet = f.endsWith('.css'), moves = f.endsWith('.svg') && /<(?:\w+:)?(?:animate|animateTransform|set)\b|@(?:-webkit-)?keyframes/.test(data), needs = NEEDS.filter((n) => more.includes(n) || (n === 'animations' && trust === 'untrusted' && moves) || (n === 'style-sheet' && trust === 'untrusted' && f.endsWith('.css')));
       if (bad?.untrusted ? trust === 'untrusted' : bad !== null) { out.refused.push(f); return; }
       if (needs.length) out.consent[f] = needs;
-      if (needs.every((n) => consent?.pack === d.hash && consent[n] === true && !(n === 'motion' && reducedMotion)) && !(moves && (reducedMotion || note)) && !(sheet && note)) out.used.push(f);
+      if (needs.every((n) => consent?.pack === d.hash && consent[n] === true && !(n === 'motion' && reducedMotion)) && !(moves && (reducedMotion || lowPower || note)) && !(sheet && note)) out.used.push(f);
     });
-    return { ...(about ? { why: about } : {}), ask: { trust, ...(consent ? { consent } : {}), ...(reducedMotion ? { reducedMotion } : {}), ...(note ? { note } : {}) }, answer: out };
+    return { ...(about ? { why: about } : {}), ask: { trust, ...(consent ? { consent } : {}), ...(reducedMotion ? { reducedMotion } : {}), ...(lowPower ? { lowPower } : {}), ...(note ? { note } : {}) }, answer: out };
   });
   emit(id, minimal, { doc, extra, dir: path.join(OUT, 'sanitize', id), expect: (d) => ({ ...(receiver ? { receiver } : {}), since: '0.2', files: listed, requests: expected(d), why }) });
 }
@@ -554,7 +554,9 @@ drawings('svg-flashes', [
   ['Three turns a second in space, each edge-on twice', moves('.a{animation:a 1s linear infinite alternate}', '@keyframes a{from{transform:rotateY(0deg)}to{transform:rotateY(1080deg)}}')],
   ['The same with `rotate` and an axis', moves('.a{animation:a 1s linear infinite alternate}', '@keyframes a{from{rotate:y 0deg}to{rotate:y 1080deg}}')],
   ['An angle behind `calc()` in a keyframe', moves('.a{animation:a 5s infinite}', '@keyframes a{to{transform:rotate(calc(1deg * 9))}}')],
-  [null, moves('.a{transform:rotate(calc(360deg / 7));transition:transform .2s cubic-bezier(.34,1.56,.64,1)}.a:hover{transform:rotate(99turn)}', ''), 'Without keyframes no angle counts, and a transition counts nothing'],
+  [null, moves('.a{transform:rotate(calc(360deg / 7))}.a:hover{transform:rotate(99turn)}', ''), 'Without keyframes no angle counts'],
+  ['A transition, which runs each time the app changes the size of the picture', svg('<style>rect{width:50vw;transition:width 9s}</style><rect height="9"/>')],
+  ['The same by a longhand, with a prefix and an escape, in `style`', svg('<rect height="9" style="width:50vw;-webkit-tr\\61nsition-duration:9s"/>')],
   ['Many turns back to where the shape stands', moves('.a{transform:rotate(36000deg);animation:a 5s linear infinite}', '@keyframes a{to{transform:none}}')],
   ['A small angle, and a curve that goes a thousand times as far', moves('.a{animation:a 5s cubic-bezier(.5,999,.5,1) infinite}', '@keyframes a{to{transform:rotate(9deg)}}')],
   [null, moves('.a{transform:rotate(190deg);animation:a 1s linear infinite alternate}', '@keyframes a{from{transform:rotate(0deg) skewX(0deg) rotate(0deg) skewX(0deg)}to{transform:rotate(190deg) skewX(190deg) rotate(190deg) skewX(190deg)}}'), 'Four angles that change by 760 degrees together: five half turns, not two for each'],
@@ -750,10 +752,11 @@ const living = [
   [null, svg('<style>@keyframes a{50%{opacity:.5}}rect{animation:a 4s infinite}</style><rect width="4" height="4"/>'), 'A slow pulse by CSS'],
   ['A drawing that flashes', svg('<rect width="9" height="9"><animate attributeName="opacity" values="1;0;1" dur="0.1s" repeatCount="indefinite"/></rect>')],
 ];
-drawings('moving-pictures', living, "A stranger's picture that moves waits for a yes to `animations`; under reduced motion and while the note stands, anyone's stands still", [
+drawings('moving-pictures', living, "A stranger's picture that moves waits for a yes to `animations`; under reduced motion and in low-power mode and while the note stands, anyone's stands still", [
   { ...asked('untrusted'), why: 'No answer is a no' }, asked('untrusted', 'animations'), { ...asked('untrusted', 'motion'), why: 'A yes to something else' },
   { ...asked('untrusted', 'animations'), reducedMotion: true, why: 'Reduced motion wins over a yes' }, { ...asked('untrusted', 'animations'), note: true, why: 'The note wins over a yes' },
-  asked('trusted'), { ...asked('trusted'), reducedMotion: true, why: 'Trust does not win over reduced motion' }, { ...asked('built-in'), note: true, why: 'Nor over the note' }, { ...asked('untrusted'), why: 'The yes is taken back' },
+  asked('trusted'), { ...asked('trusted'), reducedMotion: true, why: 'Trust does not win over reduced motion' }, { ...asked('built-in'), note: true, why: 'Nor over the note' },
+  { ...asked('untrusted', 'animations'), lowPower: true, why: 'In low-power mode it stands still after a yes too, and the question stays the same' }, { ...asked('trusted'), lowPower: true, why: 'At every trust level' }, { ...asked('untrusted'), why: 'The yes is taken back' },
 ]);
 sanitize('note', { ...mixed, files: [
   [null, Object.assign(Buffer.from(svg(turning)), { kind: 'svg' }), 'A drawing that turns, in a slot'],

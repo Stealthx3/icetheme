@@ -134,7 +134,12 @@
   "svg": {
     "note": "An allow-list: the drawing is parsed as XML, and what isn't named here is refused",
     "allowedAtRules": ["@keyframes"],
-    "forbiddenProperties": ["offset", "offset-distance"],
+    "forbiddenProperties": [
+      "offset", "offset-distance",
+      "transition", "transition-property", "transition-duration", "transition-delay", "transition-timing-function", "transition-behavior",
+      "-webkit-transition", "-webkit-transition-property", "-webkit-transition-duration", "-webkit-transition-delay", "-webkit-transition-timing-function", "-webkit-transition-behavior",
+      "-moz-transition", "-moz-transition-property", "-moz-transition-duration", "-moz-transition-delay", "-moz-transition-timing-function", "-moz-transition-behavior"
+    ],
     "forbiddenEasings": ["linear"],
     "elements": [
       "svg", "g", "defs", "symbol", "use", "title", "desc", "style",
@@ -226,6 +231,7 @@
       { "id": "contrast-app", "meaning": "Each fixed pair an app profile declares (a role drawn against one of the app's own colours) meets its contrast in every variant", "severity": { "draft": "warning", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Change the role's colour for the variants the report names, or have the app read a role there instead of its own colour" },
       { "id": "flash", "meaning": "No animation flashes more than three times a second by its opacity, brightness, colours or size (WCAG 2.3.1). Passing is no promise: what isn't counted stands in docs/spec/reference/motion.md", "severity": { "draft": "error", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Slow the animation, or make its change of light smaller" },
       { "id": "motion-limits", "meaning": "At most 64 animations. One that moves further than 32 pixels or grows to more than 1.1 times its size is over within a second, its delay included, and doesn't hold its last picture that far out, so that no card is carried over a reserved command for longer", "severity": { "draft": "error", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Let the animation end within a second and where the element stands, or make the movement smaller. Leave out animations the pack doesn't need" },
+      { "id": "still-picture", "meaning": "A picture that moves is complete without its animations, or its slot has a still one (`background.signin.still`). That is a hint and no proof: only the plainest ways to hide a part are seen", "severity": { "draft": "warning", "submitted": "warning", "published": "warning", "built-in": "warning" }, "fix": "Draw each part as it should look when nothing moves, and let the animation change it from there" },
       { "id": "loudness", "meaning": "Sounds and music within the loudness limits", "severity": { "draft": "warning", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Normalise the file to the limit shown" },
       { "id": "motion-reduced", "meaning": "Every animation names a reduced alternative", "severity": { "draft": "warning", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Add `reduced` (another animation, or `none`)" },
       { "id": "motion-cost", "meaning": "Every animation is marked light or heavy, and heavy ones use only what the policy allows", "severity": { "draft": "warning", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Add `cost: light` or `cost: heavy`" },

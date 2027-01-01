@@ -1,1 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><style>.a{transform:rotate(calc(360deg / 7));transition:transform .2s cubic-bezier(.34,1.56,.64,1)}.a:hover{transform:rotate(99turn)}</style><rect class="a"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><style>.a{transform:rotate(calc(360deg / 7))}.a:hover{transform:rotate(99turn)}</style><rect class="a"/></svg>

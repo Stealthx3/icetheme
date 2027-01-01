@@ -8,6 +8,8 @@ import { browserReserved, type ReservedPage } from './reserved.ts';
 /** A style sheet that isn't on the page until `show()` puts it there. */
 export type Sheet = object;
 export type Font = object;
+/** An `<img>`'s own attributes that say what it shows; null for one it doesn't have. */
+export type Stood = Record<string, string | null>;
 export interface Selected { condition?: string; media?: string | string[] }
 
 export interface Page extends ReservedPage {
@@ -27,6 +29,14 @@ export interface Page extends ReservedPage {
   /** An address for a file that passed R7. */
   address(bytes: Uint8Array<ArrayBuffer>, media: string): string;
   dropAddress(address: string): void;
+  /** What stands on an `<img>` of the app's, to give it back later. Throws for any other element, and for one in a `<picture>`, which chooses by itself. */
+  picture(element: unknown): Stood;
+  /** Shows a picture that `loadPicture()` has loaded, in the same step, or gives back what stood there. */
+  putPicture(element: unknown, what: string | Stood): void;
+  /** Whether the app has left this address on it. */
+  keepsPicture(element: unknown, address: string): boolean;
+  /** Loads a picture beside the page, and tells whether it can be shown: a page policy may forbid its address. Gives back what lets it go. */
+  loadPicture(address: string, done: (ok: boolean) => void): () => void;
   /** Puts exactly these sheets in place of the ones shown before, in this order and after the app's own, together with the attributes on the root element (`null` takes one away). All of it or, when it throws, nothing. */
   show(sheets: Sheet[], attributes: Record<string, string | null>): void;
   /** Whether the page shows a context now: its root element meets the condition, and one of the media queries holds. */
@@ -44,7 +54,9 @@ export interface Page extends ReservedPage {
 /** Just what is used of the browser, so that the library needs no types of a browser to compile. */
 interface Query { matches: boolean; addEventListener(type: 'change', f: () => void): void; removeEventListener(type: 'change', f: () => void): void }
 interface Root { matches(selector: string): boolean; getAttribute(name: string): string | null; setAttribute(name: string, value: string): void; removeAttribute(name: string): void }
+interface Img extends Root { tagName: string; parentNode: { nodeName: string } | null }
 interface Window {
+  Image: new () => { src: string; onload: (() => void) | null; onerror: (() => void) | null };
   CSSStyleSheet: new () => { replaceSync(text: string): void; cssRules: ArrayLike<object> };
   CSSScopeRule?: new () => object;
   FontFace: new (name: string, bytes: ArrayBuffer, face: object) => { load(): Promise<unknown> };
@@ -56,6 +68,8 @@ interface Window {
 }
 export interface BrowserDocument { defaultView: unknown; documentElement: unknown; adoptedStyleSheets: unknown[]; fonts: unknown }
 
+/** What decides which picture an `<img>` shows. `src` comes last, so that the others hold when it is read. */
+const SHOWS = ['crossorigin', 'sizes', 'srcset', 'src'];
 const REDUCED = '(prefers-reduced-motion: reduce)';
 
 /** What a pack's sheets never reach by themselves: what is in front of the content, and the control in it. */
@@ -86,6 +100,21 @@ export function browserPage(given: BrowserDocument): Page {
     dropFont(font) { document.fonts.delete(font); },
     address: (bytes, media) => window.URL.createObjectURL(new window.Blob([bytes], { type: media === 'image/svg+xml' ? `${media};charset=utf-8` : media })),
     dropAddress(address) { window.URL.revokeObjectURL(address); },
+    picture(element) {
+      const e = element as Img;
+      if (e?.tagName !== 'IMG' || e.parentNode?.nodeName === 'PICTURE') throw new TypeError('a picture of the pack goes into an <img> that stands in no <picture>');
+      return Object.fromEntries(SHOWS.map((n) => [n, e.getAttribute(n)]));
+    },
+    putPicture(element, what) {
+      const e = element as Img, to: Stood = typeof what === 'string' ? { src: what } : what;
+      for (const n of SHOWS) { const v = to[n] ?? null; if (v !== e.getAttribute(n)) { if (v === null) e.removeAttribute(n); else e.setAttribute(n, v); } }
+    },
+    keepsPicture: (element, address) => (element as Img).getAttribute('src') === address && (element as Img).getAttribute('srcset') === null,
+    loadPicture(address, done) {
+      const image = new window.Image(); // held as long as the picture may be shown, so that the browser has it at hand
+      image.onload = () => done(true); image.onerror = () => done(false); image.src = address;
+      return () => { image.onload = image.onerror = null; };
+    },
     show(sheets, attributes) {
       const before = [...document.adoptedStyleSheets], was = Object.keys(attributes).map((n) => [n, root.getAttribute(n)] as const);
       try {

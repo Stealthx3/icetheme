@@ -578,3 +578,23 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
     - In a marked element counts like on it: a button's own label can fade away too
     - Between two stops an easing counts as far as its handles go. That is a little too strict, and a sum that every receiver gets the same
     - One checker rule, `motion-limits`, for all limits, always an error
+- **2027-01-01** · decision · **Where a pack's pictures that move stand still** (coordinating session; the owner's veto is open). All of it is in the standard (R6 to R8), before the freeze
+  - **On or in a marked element always,** also after a yes and at every trust level. It leaves uncovered that a moving picture behind Back can take on the colour of its text for a while, and that one which the app itself lays over Back can cover it
+  - **In low-power mode too:** drawing one anew for every frame, often over the whole screen, is among the dearest things a weak device can do, and nobody can mark it as light. To let them move there later breaks nobody. What a person is asked stays the same
+  - **The pack's own still picture counts** where a profile lists only `background.signin`, and the fit report says that it was used
+  - **The web receiver** cuts the animations out of the checked bytes and checks the rest again; it changes an address only when the picture changes and gives back those no longer shown; where the page's policy forbids `blob:`, the app's own picture stays without an error; an app that sets the picture itself isn't fought, and elements that were thrown away aren't kept
+  - **After the review** (coordinating session; the owner's veto is open):
+    - Having a low-power mode stays optional; a receiver that has one must show these pictures still in it
+    - R6's and R8's rules on pictures are for the pack's slots. An SVG that a style sheet names needed the yes to `motion` and goes with its sheet; the standard lists it under what stays uncovered
+    - A later picture in the fallback that moves is made still too, and not skipped
+    - The drawing's names, styles and scripts never reach the app's page or scene. Qt's `VectorImage` is fine where that holds and the receiver can show it still
+    - `transition` is refused inside an SVG, since a change of its size starts it, under reduced motion too (seen in Chrome 158 and Firefox 161)
+  - **By claude:**
+    - Apps hand over `<img>` elements only (`show()`). Backgrounds in the app's own CSS need another way, which comes later
+    - What ends a moving picture is always a still one of the pack that is loaded and held, and the app's own comes after it. So the app's own needn't be loaded beforehand, which could pick another size than the element does (`srcset`). A picture for which there is no still one never moves
+    - An element that is on no page yet counts as standing on a marked one, for pictures and for animations without an end: nothing tells a page what is put into a shadow tree
+    - An element belongs to the receiver that was asked last
+    - A moving picture is shown only once the one that takes its place has loaded, so that it can be stopped in one step
+    - An app that sets `src` itself keeps its element until it calls `show()` again
+    - **A new checker rule, `still-picture`,** always a warning: it sees only the plainest ways to hide a part, so an error would be unfair
+    - `browser-check.mjs` asked whether an address was gone under a policy that forbids the question, so it would always have said yes. The policy allows it now, and it asks before as well

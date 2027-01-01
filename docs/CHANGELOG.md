@@ -22,7 +22,7 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
 - **The web receiver plays a pack's animations,** where the app asks for it (`play()`). It starts none by itself.
   - **For apps:** a stranger's animations need the person's `animations` answer, and a control that turns them off (`sheetsOff()`). `state().animations` says what was counted. The [README](../receivers/web/README.md) has the rest.
   - **They stop at once** after the way out, an answer that is taken back, reduced motion, withdrawn trust, another person or another pack.
-  - **A held key makes no strobe,** tried in Chrome and Firefox. Pictures that move aren't held still yet.
+  - **A held key makes no strobe,** tried in Chrome and Firefox.
   - What the standard leaves open is in [one list](spec/open-in-0.2.md).
 - **A pack's animations can't take a reserved command away** (receiver standard R8, checker rule `motion-limits`, and built into the web receiver):
   - **For authors:** a pack has at most 64 animations. One that moves further than 32 pixels or grows to more than 1.1 times its size is over within a second, and doesn't hold its last picture that far out. A size that an easing swings below zero counts as well. The checker refuses others. No pack in `packs/` is refused by it: the farthest movement there is 8 pixels.
@@ -31,6 +31,14 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
   - **The question names what plays in low-power mode too,** such as a light animation that plays only once a heavy one beside it gives way. The suite asks this with `lowPower`, and a harness without such a mode says `lowPower: false`.
   - **Asked for by its id,** an animation plays only where its own hook would play something. The suite's `consent` now names what a person is asked about, as the fit report does.
   - **The policy** has `motion.maxAnimations`, `motion.maxCoveringSeconds` and `motion.staying`.
+- **The web receiver shows a pack's pictures in the app's own elements,** and holds still what may not move (`show()`, receiver standard R6 to R8):
+  - **For apps:** give it an `<img>` and a slot. The page's policy needs `blob:` in `img-src`; without it the app's own picture stays. A stranger's pictures move only after the yes to `animations`. The [README](../receivers/web/README.md) has the rest.
+  - **For receivers:** a picture that may not move is the slot's own still one, else the same drawing without its animations, checked again after they were cut out (`src/still.ts`), else the slot falls back. It always stands still on or in a marked element, and in low-power mode. The suite's `sanitize` asks with `lowPower` too.
+  - **It ends at once,** also where the app's own picture is slow or gone: a picture moves only while a still one of the pack is loaded and held. One that can't be drawn still, in a slot without a still one, never moves.
+  - **Low-power mode stays optional.** A receiver that has one must show these pictures still in it. What a style sheet names isn't meant by these rules: it goes with its sheet.
+  - **No `transition` in an SVG any more** (`sanitize-svg`, `svg.forbiddenProperties`): a change of the picture's size could start it, also where nothing may move. No pack in `packs/` has one. Two new cases in the suite.
+  - **The checker stays quick** on files made to keep it busy, such as a long comment, a number of a million digits or an address full of spaces (`test/check-time.test.ts`).
+  - **For authors:** the still picture counts also in an app that lists only `background.signin`, and the fit report says so. The new checker rule `still-picture` warns when nothing of a moving picture seems to be there without its animations. No pack in `packs/` is named by it.
 - **The checker's rule `flash` sees far more** (`src/flashes.ts`, [how it counts](spec/reference/motion.md#flashes)). It now counts colours by their relative luminance, saturated red, brightness together with opacity, sizes, and a change made in many small steps, as WCAG 2.3.1 defines them. Before, only single steps of half or more of opacity or brightness counted. No pack in `packs/` is refused by it. What it can't see is listed there too.
 - **R8 says what its trial showed** (receiver standard):
   - **For receivers:** a look never disturbs the app's animations and never scrolls the page. A second look follows every change, and scrolling is a reason to look.

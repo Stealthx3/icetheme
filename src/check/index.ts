@@ -17,6 +17,7 @@ import { staysFar } from '../staying.ts';
 import { flashesOf } from '../flashes.ts';
 import { ANIMATION, EFFECT, animationOf, durationMs, longToken, motionDifferences, type Mode } from '../motion.ts';
 import { sortCss } from './css.ts';
+import { looksEmpty, stillDrawing } from '../still.ts';
 import { pictureProblem, movesIn, svgProblems, svgSize, pngSize, utf8Text } from './svg.ts';
 import { isAudio, parseWav, measurePcm, measureWithFfmpeg, type Loudness } from '../audio.ts';
 import { MAX_VARIANTS } from '../resolver.ts';
@@ -96,6 +97,13 @@ export function check(model: PackModel, opts: CheckOptions): CheckFinding[] {
     if (own.length) add('consent', `${own.length > 1 ? `the pack's ${own.length} animations need` : "the pack's animation needs"} the \`animations\` answer: until an administrator trusts this pack, each person is asked before one is played`, own[0].file);
     for (const f of new Set(list(Object.values(m.slots ?? {}).flat()))) if (/\.svg$/i.test(f) && source.has(f) && moves(f)) add('consent', 'this picture moves, so it needs the `animations` answer: until an administrator trusts this pack, it stands still for each person who has not said yes', f);
   }
+  // still-picture: what may not move is drawn without its animations (R7), unless its slot has a still picture of its own
+  for (const [k, v] of Object.entries<any>(m.slots ?? {})) if (k.endsWith('.still') || !(`${k}.still` in m.slots)) for (const f of new Set(list([v].flat()))) if (/\.svg$/i.test(f) && source.has(f)) guard('still-picture', () => {
+    const src = utf8Text(source.read(f));
+    if (src === null || svgProblems(src).length || !moves(f)) return;
+    const still = stillDrawing(src);
+    if (still === null || looksEmpty(still)) add('still-picture', `${still === null ? "this picture can't be drawn without its animations" : 'without its animations nothing of this picture seems to be there'}, and that is how everyone sees it who hasn't said yes, or has reduced motion on`, f);
+  }, f);
   for (const f of source.files.filter((x) => x.rel.toLowerCase().endsWith('.svg') && source.has(x.rel))) guard('sanitize-svg', () => {
     if (f.bytes > policy.svg.maxBytes) { add('sanitize-svg', `larger than ${policy.svg.maxBytes} bytes`, f.rel); return; }
     const src = utf8Text(source.read(f.rel));

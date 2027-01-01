@@ -113,6 +113,7 @@ enum class Rule(val id: String) {
     CONTRAST_APP("contrast-app"),
     FLASH("flash"),
     MOTION_LIMITS("motion-limits"),
+    STILL_PICTURE("still-picture"),
     LOUDNESS("loudness"),
     MOTION_REDUCED("motion-reduced"),
     MOTION_COST("motion-cost"),

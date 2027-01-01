@@ -192,9 +192,40 @@ test("a stranger's picture that moves waits like the animations, and the report 
   const [waits, item] = report('untrusted'), [none, free] = report('trusted');
   assert.deepEqual([waits, item.status, item.how, item.rule], [[{ for: 'animations', files: [at], reasons: ['moving-picture'] }], 'adapted', 'standing still, or as if it were missing', 'consent']);
   assert.deepEqual([none, free.status], [undefined, 'applied']);
-  const used = (trust: Trust, ...now: [any?, boolean?, boolean?]) => usedFiles(sortFiles(doc, read, trust), doc.hash, ...now).includes(at), yes = { pack: doc.hash, animations: true };
+  const used = (trust: Trust, ...now: [any?, boolean?, boolean?, boolean?]) => usedFiles(sortFiles(doc, read, trust), doc.hash, ...now).includes(at), yes = { pack: doc.hash, animations: true };
   assert.deepEqual([used('untrusted'), used('untrusted', { pack: doc.hash, 'style-sheet': true, motion: true }), used('untrusted', yes), used('trusted')], [false, false, true, true]);
   assert.deepEqual([used('untrusted', yes, true), used('trusted', null, true), used('untrusted', yes, false, true), used('trusted', null, false, true)], [false, false, false, false], 'reduced motion and the note win');
+  assert.deepEqual([used('untrusted', yes, false, false, true), used('built-in', null, false, false, true)], [false, false], 'and so does low-power mode');
+});
+
+test("the report says when a slot's own still picture is used, also where the app lists only the slot that moves", () => {
+  const { doc, dir } = unpacked(undefined), STAYS = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><path d="M0 0h1v1z"/></svg>', file = (at: string, text: string) => { fs.writeFileSync(path.join(dir, at), text); return { path: at, hash: sha256(Buffer.from(text)), bytes: Buffer.byteLength(text), media: 'image/svg+xml' }; };
+  doc.extensions = {}; doc.animations = {}; doc.effects = {}; doc.actions = [];
+  const profile = (...slots: string[]) => ({ ...JSON.parse(fs.readFileSync(path.join(ROOT, 'spec/examples/app-profile.icerom.json'), 'utf8')), slots });
+  const items = (text: string, trust: Trust, ...slots: string[]) => {
+    doc.slots = { 'background.signin': file('assets/a.svg', text), 'background.signin.still': file('assets/b.svg', STAYS) }; doc.hash = packHash(doc);
+    const r = fitReport(doc, receiver('web'), { profile: profile(...slots), trust, assetsDir: dir }) as any; assert.deepEqual(validate('fit-report.schema.json', r), []);
+    return ['background.signin', 'background.signin.still'].map((id) => { const i = r.items.find((x: any) => x.kind === 'slot' && x.id === id); return `${i.status}: ${i.how ?? i.why ?? ''}`; });
+  };
+  const both = ['background.signin', 'background.signin.still'], used = 'applied: in background.signin, while the picture there may not move';
+  assert.deepEqual(items(TURNS, 'untrusted', 'background.signin'), ["adapted: the pack's background.signin.still", used]);
+  assert.deepEqual(items(TURNS, 'trusted', 'background.signin'), ['applied: ', used], 'reduced motion may still ask for it');
+  assert.deepEqual(items(TURNS, 'untrusted', ...both), ["adapted: the pack's background.signin.still", 'applied: ']);
+  assert.deepEqual(items(STAYS, 'untrusted', 'background.signin')[1], 'declined: icerom has no background.signin.still slot', 'a picture that stands still needs no other');
+  assert.match(items(TURNS, 'untrusted', 'brand.logo')[1], /^declined: /);
+});
+
+test('the checker tells an author whose moving picture is empty without its animations', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ice-consent-')); fs.cpSync(path.join(samples, 'full'), dir, { recursive: true });
+  const at = path.join(dir, 'theme.json'), m = JSON.parse(fs.readFileSync(at, 'utf8')), logo = m.slots['brand.logo'];
+  const said = (text: string, trust: Trust = 'trusted') => { fs.writeFileSync(path.join(dir, logo), text); return compile(directorySource(dir), { state: 'published', trust, audio: false }).findings.filter((f) => f.rule === 'still-picture').map((f) => [f.severity, f.path ?? '', f.message]); };
+  const comes = TURNS.replace('<path ', '<path opacity="0" ').replace(/<animateTransform[^>]*>/, '<animate attributeName="opacity" from="0" to="1" dur="2s" fill="freeze"/>');
+  assert.deepEqual([said(TURNS), said(comes.replace(/<animate [^>]*>/, ''))], [[], []], 'complete without them, or not moving at all');
+  assert.deepEqual(said(comes), [['warning', logo, "without its animations nothing of this picture seems to be there, and that is how everyone sees it who hasn't said yes, or has reduced motion on"]]);
+  assert.match(said(TURNS.replace('<path ', '<style>@keyframes a{}.b{fill:u@keyframes x{}rl(x)}</style><path '))[0][2], /^this picture can't be drawn without its animations/);
+  fs.writeFileSync(path.join(dir, 'assets/signin.svg'), comes); fs.writeFileSync(path.join(dir, 'assets/still.svg'), TURNS.replace(/<animateTransform[^>]*>/, ''));
+  m.slots = { 'brand.logo': logo, 'background.signin': 'assets/signin.svg', 'background.signin.still': 'assets/still.svg' }; fs.writeFileSync(at, JSON.stringify(m));
+  assert.deepEqual(said(TURNS), [], 'its slot has a still one');
 });
 
 test('whatever could play is asked about: alternatives on a hook the app lacks, of what is too fast, and at the end of an effect', () => {

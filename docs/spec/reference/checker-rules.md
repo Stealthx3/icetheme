@@ -20,6 +20,7 @@ Every check the compiler runs has an **id, a severity per pack state and a fix h
 | `contrast-app` | 0.2: each fixed pair an app profile declares (a role drawn against one of the app's own colours) meets its contrast in every variant the app can show in the pair's `when` state, composited in the pair's `layer` order; run by `icetheme fit` with the profile | warning | error |
 | `flash` | None of the pack's own animations flashes more than 3 times a second, by opacity, brightness, colours or size (WCAG 2.3.1, [how it is counted](motion.md#flashes)); those inside an SVG are `sanitize-svg`'s, those in extension CSS `consent`'s and `sanitize-css`'s | error | error |
 | `motion-limits` | 0.2: at most 64 animations, and one that moves further than 32 px or grows to more than 1.1 times its size is over within a second, its delay included, and doesn't hold its last picture that far out, so that no card is carried over a reserved command for longer (receiver standard R8) | error | error |
+| `still-picture` | 0.2, always a warning: a picture in a slot that moves is complete without its animations, since that is how it is seen where it may not move (receiver standard R7), or its slot has a still one. It sees only the plainest ways to hide a part: `opacity`, `display`, `visibility`, and a size of zero | warning | warning |
 | `loudness` | Sounds and music within the limits: integrated loudness ≤ −16 LUFS, true peak ≤ −1 dBTP, events ≤ 3 s, music ≤ 600 s (EBU R 128; audio that can't be measured, for want of ffmpeg for example, is a finding that says so) | warning | error |
 | `motion-reduced` | Every animation names a reduced alternative, and that alternative does not move, repeat forever or cost heavy | warning | error |
 | `motion-cost` | Every animation and effect is marked light or heavy; a light animation does not animate blur; finite animations run at most 10 s | warning | error |
@@ -63,6 +64,7 @@ Every hostile sample's `expect.json` names the rule ids that must fail (`fails`)
 | `sanitize-svg` | `svg-script`, `svg-onload` |
 | `archive` | `hidden-file`, `symlink`, `path-traversal`, `remote-asset` |
 | `preview-layout` | `no-preview`, `preview-text`, `svg-script`, `svg-onload` |
+| `still-picture` | none: it only warns. `test/consent.test.ts` covers it |
 | `loudness` | `loudness` |
 | `motion-reduced` | `motion-reduced` |
 | `motion-cost` | `motion-cost` |
