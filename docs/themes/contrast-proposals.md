@@ -19,8 +19,9 @@ The checker refuses 16 packs when they are submitted. This page gives a new valu
 
 1. **Dark text instead of white on bright buttons** (IceBreaker in dark mode, Plaza's accent, Arcade, Baseline). The accent itself stays. To keep white, the accent would have to get much darker: IceBreaker's `#40c6d6` would become `#1a828f`, Plaza's `#34bdf2` `#117fa9` and Arcade's `#1a9fff` `#0279ce`.
 2. **Plaza's focus blue** gets clearly darker in light mode, `#027ea8`, and the text on it stays white. (The first version of this page had `#1292c2` with dark text. That fails on the screen itself, see [Plaza](#plaza).)
-3. **Orbit's text gets a panel under it** where it stands on the bright sky. Without one, either the sky or the text would have to turn dark.
-4. **IceRom's green and amber** get clearly darker in light mode. No lighter shade of them can be read on its pages.
+3. **Mosaic's focused home tiles** get a thin dark line around their white ring. It shows in light mode only.
+4. **Orbit's text gets a panel under it** where it stands on the bright sky. Without one, either the sky or the text would have to turn dark.
+5. **IceRom's green and amber** get clearly darker in light mode. No lighter shade of them can be read on its pages.
 
 ## IceBreaker
 
@@ -150,6 +151,7 @@ White on the cyan asks for a darker cyan, and the backdrop asks for a lighter on
 | White on green ✓ | both | ground `#009a00` | 3.74 | ground `#008a00` | 4.53 | 5 | green |
 | Text on the focus colour | dark | `#ffffff` | 3.74 | `#111315` | 4.99 | 81 | onFocus takes the page's own near-black; focus keeps #009a00, as a value of its own |
 | Focus ring | light | `#009a00` | 1.45 | `#106000` | 3.03 | 18 | focus, in light mode; the rings read focus instead of tile |
+| Ring of a focused home tile | light | `#ffffff` | 1.34 | `#1f2326` | 5.80 | 75 | line 543: the white ring stays, with a thin line in the theme's own charcoal outside it |
 | Error ✓ | dark | `#c8372d` | 2.60 | `#f16c5b` (`#e45e4e`) | 4.53 | 14 | error, a value of its own for dark |
 
 <!-- end -->
@@ -157,7 +159,13 @@ White on the cyan asks for a darker cyan, and the backdrop asks for a lighter on
 - **Dark mode's focus gets a value of its own: today's `#009a00`.** The new, darker green is only 2.99 on raised panels, where `#009a00` is 3.62. No green is both 3 there and dark enough for white text, so the text on it turns dark (4.99).
 - **Focus has to use the focus colour.** Lines 690 to 911 draw most of it with `tile` and a hard-coded white. Those lines take `focus` and `onFocus`, or the value above never reaches the screen. The white text over video can stay as it is.
 - **New: light mode's ring is too weak low on the page.** The field darkens from `#ececee` to `#a2a1a4` at 82% of the height. Today's ring falls to 1.45 there, and Mosaic's own darker green `#007a00` to 2.16. `#106000` holds to that point. The last strip below it gets darker still, and only hints stand there.
-- **Open: a focused home tile has a white ring** (`--ms-lift`, line 543). On the light field that is 1.37, so only the tile's growth and its shadow show the focus. Changing it alters the look of the home screen, so no value is proposed here.
+- **New: a second, thin line around a focused home tile.** Its white ring is 1.34 to 2.73 on the light field, so only the tile's growth and its shadow show the focus. The ring stays, and a dark line goes around it in the theme's own charcoal `#1f2326`: 5.80 or more against the field, 15.83 against the white. In `--ms-lift` (line 543), which also serves the buttons of a title's page:
+
+  ```css
+  --ms-lift: 0 0 0 0.35vh #ffffff, 0 0 0 calc(0.35vh + max(0.2vh, 2px)) #1f2326, 0 1.2vh 2.6vh rgb(0 0 0 / 0.28);
+  ```
+
+  The line is about 2 pixels wide up to 1080p, and wider on larger screens. In dark mode it nearly vanishes into the field (1.18), and the white ring shows the focus as today.
 
 ### Orbit
 

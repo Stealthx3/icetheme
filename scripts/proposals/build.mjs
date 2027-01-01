@@ -28,9 +28,9 @@ export const grounds = (theme) => {
   return { page: on('color.background'), card: on('color.surface'), raised: on('color.surface.raised') };
 };
 
-const swatch = (x, y, side, { mark, large }, g = worstOn(side)) => {
+const swatch = (x, y, side, { mark, large }, g = worstOn(side), inner) => {
   const c = shown(side.fg, g);
-  const what = large ? `<text x="${x + 14}" y="${y + 33}" font-size="30" font-weight="bold" fill="${c}">Movies</text>` : mark
+  const what = inner ? `<rect x="${x + 14}" y="${y + 10}" width="64" height="24" fill="#008a00" stroke="${c}" stroke-width="9"/><rect x="${x + 14}" y="${y + 10}" width="64" height="24" fill="#008a00" stroke="${inner}" stroke-width="5"/>` : large ? `<text x="${x + 14}" y="${y + 33}" font-size="30" font-weight="bold" fill="${c}">Movies</text>` : mark
     ? `<rect x="${x + 14}" y="${y + 10}" width="64" height="24" rx="6" fill="none" stroke="${c}" stroke-width="5"/><circle cx="${x + 100}" cy="${y + 22}" r="8" fill="${c}"/>`
     : `<text x="${x + 14}" y="${y + 29}" font-size="20" fill="${c}">Sample text</text>`;
   return `<rect x="${x}" y="${y}" width="140" height="44" rx="6" fill="${g}" stroke="#c8c8c8"/>${what}<text x="${x + 148}" y="${y + 28}" font-size="15">${fix(lowest(side))}</text>`;
@@ -42,7 +42,7 @@ function pairsPicture(list, title) {
   for (const p of list) {
     out.push(`<text x="16" y="${y + 20}" font-size="18" font-weight="bold">${xml(p.name)}</text><text x="380" y="${y + 20}">Today</text><text x="590" y="${y + 20}">Proposed</text>`);
     y += 32;
-    for (const r of p.rows) { out.push(`<text x="16" y="${y + 20}">${xml(r.pair)}</text><text x="16" y="${y + 38}" font-size="13" fill="#555555">${r.mode}, needs ${r.need}</text>`, swatch(380, y, r.before, r), swatch(590, y, r.after, r, String(r.before.on) === String(r.after.on) ? worstOn(r.before) : undefined)); y += 54; }
+    for (const r of p.rows) { out.push(`<text x="16" y="${y + 20}">${xml(r.pair)}</text><text x="16" y="${y + 38}" font-size="13" fill="#555555">${r.mode}, needs ${r.need}</text>`, swatch(380, y, r.before, r, undefined, r.inner), swatch(590, y, r.after, r, String(r.before.on) === String(r.after.on) ? worstOn(r.before) : undefined, r.inner)); y += 54; }
     y += 14;
   }
   return frame(800, y, title, 'Each weak colour pair on the ground where it is weakest today, as it is and as proposed, with its lowest contrast on any ground. Samples, not screens.', out);
