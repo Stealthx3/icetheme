@@ -37,6 +37,17 @@ test('the example, whose effect colours follow the mode through parameters, is a
   assert.deepEqual(errors(() => {}, 'submitted'), []);
 });
 
+test('an animation flashes by the colours it names, and a slower one may', () => {
+  const pulse = (ms: number) => errors((edit) => edit(MOTION, (j) => {
+    const a = 'card-rise', colour = (v: number) => ({ colorSpace: 'srgb', components: [v, v, v] });
+    j.motion.animation[a].$value.duration = { value: ms, unit: 'ms' };
+    Object.assign(anim(j, a), { iterations: Math.min(30, 4000 / ms), keyframes: [0, 1, 0].map((v, i) => ({ offset: i / 2, backgroundColor: colour(v) })) });
+  }));
+  only(pulse(100), 'flash', /^10 flashes in one second, more than 3$/);
+  only(pulse(10), 'flash', /^12 or more flashes in one second, more than 3$/);
+  assert.deepEqual(pulse(500), []);
+});
+
 test('an animation is refused when a colour or time it names changes with the mode, and the message names the token', () => {
   const glow = (e: Edit) => e(MOTION, (j) => { for (const k of anim(j, 'fade-in').keyframes) k.borderColor = '{color.accent}'; });
   only(errors(glow), 'motion-modes', /its keyframes are different in .*light.* because \{color\.accent\} changes there/, '#motion.animation.fade-in');

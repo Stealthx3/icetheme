@@ -480,3 +480,8 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
 - **2027-01-01** · decision · **Menu and guide music keeps its distance to the goodbye** (coordinating session; the owner's veto is open). Work order W1 now has one set of levels: Arcade −26.3, Harbor −25.7, Mosaic −26.3, Orbit −23.4 and Lumen −26.1
   - **By claude:** the distance is the one that is heard, in LUFS, not the one in the recipes. That matters for Lumen only: 0.3 instead of 5.
   - Mosaic's focused home tiles: a thin dark line around the white ring is proposed (coordinating session's idea). The owner decides.
+- **2027-01-01** · decision · **The rule `flash` counts colours, red, brightness, size and small steps** (coordinating session; the owner's veto is open). Until now it saw only single steps of 0.5 or more of opacity and brightness, so a ground that changed between black and white 15 times a second counted as 0
+  - It follows WCAG 2.3.1, read from the W3C's pages. Receivers will count the same way, so `src/flashes.ts` is shared. The standard says so in a pull request of its own.
+  - An animation that flashes more than 3 times a second is never played, whatever anyone answers. A stranger's animations wait for a person's yes, as the owner asked on 2026-12-31. Both come with the standard.
+  - **By claude:** sizes count by a quarter of the area, WCAG's own share, with the element taken as filling the screen. Seven moments between two stops are looked at.
+  - No pack in `packs/` and no sample is refused, apart from the one made for this rule.

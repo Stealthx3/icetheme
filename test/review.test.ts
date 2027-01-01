@@ -9,7 +9,8 @@ import { svgProblems } from '../src/check/svg.ts';
 import { memorySource } from '../src/source.ts';
 import { archiveSource } from '../src/archive.ts';
 import { loadModel } from '../src/model.ts';
-import { check, flashesPerSecond } from '../src/check/index.ts';
+import { check } from '../src/check/index.ts';
+import { animationFlashes } from '../src/flashes.ts';
 import { compile } from '../src/compile.ts';
 import { drawPreview } from '../src/preview.ts';
 import { asSrgb } from '../src/color.ts';
@@ -151,6 +152,7 @@ test('11. surround channels count, the LFE does not', () => {
 });
 
 test('12. flashes are counted in one-second windows', () => {
+  const flashesPerSecond = (keyframes: object[], duration: number, iterations: number | 'infinite') => animationFlashes({ keyframes, duration, iterations });
   const kf = [{ offset: 0, opacity: 1 }];
   for (let i = 1; i <= 12; i++) kf.push({ offset: i * 0.02, opacity: i % 2 ? 0 : 1 });
   kf.push({ offset: 1, opacity: 1 });

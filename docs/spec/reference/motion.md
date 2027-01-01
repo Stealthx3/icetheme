@@ -23,7 +23,30 @@ A keyframe animation **rides on a `transition` token**: the token's value gives 
 | `direction`, `fill` | no | As in CSS and the Web Animations API |
 | `trigger` | no | Where the app plays it, from the app profile's `animationHooks` (`focus.enter`, `screen.enter`, `card.appear`). 0.2: written like a token path |
 
-Policy limits: at most 3 flashes a second (WCAG 2.3.1, rule `flash`), at most 10 seconds per animation. Family `animations`, all trust levels.
+Policy limits: at most 3 flashes a second (WCAG 2.3.1, rule `flash`, [below](#flashes)), at most 10 seconds per animation. Family `animations`, all trust levels.
+
+### Flashes
+
+_The checker counts this way today. That receivers do too is planned for the receiver standard._
+
+The count follows [WCAG 2.2, SC 2.3.1](https://www.w3.org/TR/WCAG22/#dfn-general-flash-and-red-flash-thresholds) and its [Understanding page](https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html). The numbers are policy `motion.flash`.
+
+1. **Moments.** Look at each stop and at 7 moments evenly between two stops. A value between two stops follows the easing of the first one, or `timingFunction` where it has none, and is held to what the property allows. A stop that leaves a property out doesn't count for it. Opacity, brightness and scale are 1 where no stop says otherwise. Nobody knows an element's own colour, so there the ground shows.
+2. **Light.** Each part is looked at alone: the element's content if opacity or brightness changes, and each colour that is animated. Work out the colour that is seen, with brightness and opacity applied, over black and over white. Content counts as white, as black and, where brightness goes above 1, as the grey that just reaches white.
+3. **A change** runs from one turning point to the next, however many stops lie between. It counts when the relative luminance changes by 0.1 or more and the darker end is below 0.8.
+4. **Red** is counted by itself: a change counts when one end is a saturated red (R / (R + G + B) is 0.8 or more, in linear light) and the two ends are more than 0.2 apart in the CIE 1976 diagram. Black has no place there and counts as neutral. Of each stretch the colour nearest to pure red is compared with the one farthest from it.
+5. **Size.** A pack doesn't know how large an element will be, so it counts as filling the screen. WCAG passes flashes on less than a quarter of the central field, so a change of `scale` counts when it covers or uncovers a quarter of the screen: `min(1, scale²)` changes by 0.25 or more.
+6. **Flashes.** Lay the passes one after the other, with the jump back at each repeat, and take the second with the most changes. Two are one flash. The worst part counts, and more than 3 flashes are refused.
+
+**What the count can't see:**
+
+- movement, turning, blur and saturation, and a small element that grows within the screen
+- several parts of an element, several animations or several elements that flash in turn, though each is calm
+- the jump into the first pass and out of the last
+- what an app shows in the element, such as a moving picture, and how often it starts the animation
+- a striped or finely patterned ground
+
+So passing means that no fault was found. It is no promise.
 
 ## 3. Named engine effects
 
@@ -63,7 +86,6 @@ Under reduced motion a receiver plays `reduced` alternatives, once and never fur
 - Spring animations: the plan says they are "described in `$extensions`"; 0.1 has no spring form yet.
 - A reverse-domain library id contains dots, so `{org.icesuite.motion.card-rise}` is ambiguous on its own; the compiler matches the longest imported id first. Confirm in Phase 2.
 - The registered effect names and their parameters need a list of their own (Phase 2, with the receivers' declarations).
-- `flash` is measured on luminance change from keyframe colours and opacity; the exact method follows WCAG's general flash threshold in Phase 2.
 
 ---
 
