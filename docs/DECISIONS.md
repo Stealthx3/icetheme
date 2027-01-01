@@ -438,3 +438,12 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
     - When `remove()` fails because the page does, the app calls it again. The receiver doesn't try by itself.
     - Two tests have expected results written by hand, since the compiler's code is on both sides of every other one.
   — _why:_ the first review of a receiver, by someone who hadn't written it, found what the suite can't see
+- **2027-01-01** · decision · **A part of an empty shadow is unset** (coordinating session; the owner's veto is open): the web receiver writes `initial`, and R4 says what that means for an app
+  — _why:_ the variable kept the other mode's value, so the light page drew the dark mode's shadow
+- **2027-01-01** · action · **R8's check was tried in full before the freeze** (coordinating session), in Chrome and Firefox on GitHub: [what it finds, misses and costs](spec/reserved-commands-trial.md)
+  - **By claude:**
+    - The trial is a prototype beside the receiver, so the rule can still change before the receiver has to follow it.
+    - It uses no package: presses and keys go through each browser's own remote control.
+    - New wording for R8 is proposed to the coordinating session. The standard's R8 is unchanged until they answer.
+    - The tests of linear growth compare the fastest of up to eight runs, since they failed on a busy GitHub machine.
+  — _why:_ R8 puts duties on every app, and after the freeze a duty that can't be kept could only change with 0.3

@@ -48,10 +48,10 @@ function partOf(t: Token, part: string): Token | null {
   return value === undefined ? null : { type: type[part] ?? 'dimension', value };
 }
 
-/** A token as CSS for one target; null where CSS has nothing for it, and the app keeps its own value. */
+/** A token as CSS for one target; null where CSS has nothing for it, and the app keeps its own value. A part of an empty shadow is unset (R4): left out, the target would keep another variant's value. */
 export function cssValue(token: Token, target: Pick<Target, 'name' | 'part' | 'format' | 'angle' | 'relative' | 'ownFonts'>, fonts: Fonts): string | null {
   const t = target.part ? partOf(token, target.part) : token;
-  if (!t) return null;
+  if (!t) return token.type === 'shadow' && ![token.value].flat().length ? 'initial' : null;
   const v = t.value;
   /** The pack's list and then the app's own (R5), from the profile or from the page. The page has a whole `font` where a target takes a typography token, so that is no list. */
   const family = (list: unknown, whole = false) => {

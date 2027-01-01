@@ -158,6 +158,8 @@ A receiver **MUST** build the values it applies in this order, each layer overri
 
    **An app token that the active variant lacks,** the receiver's overlay included, takes the profile's `fallback`. Without one it takes the value of the pack's `default` variant, and without that the app's own. A web receiver writes that value in each block whose variant lacks it, or a light page would show the dark value there. A pin's `values` and effect parameters keep their own rules.
 
+   **A target that takes a part of a shadow** (`part`) is left unset in a variant whose shadow is an empty list. On the web the receiver **MUST** write `initial` there, or the target keeps another variant's value. For the app this means that `var(--x, …)` takes its second value, and that a declaration which uses the variable without one becomes invalid, so there is no shadow. In QML and Compose the target goes back to the app's own value.
+
    **A web receiver MUST write its blocks in this order:**
 
    1. **The base block**, unconditional: the pack's `default` variant with every `fixed` context applied. A `{name}` placeholder is the page's own state, whether or not the pack has that modifier. In every block it expands to the app's fixed context, or else to every value the profile lists, except that a block for one context of `name` takes only that one. A pack therefore never disappears under a context it doesn't define, and an app fixed at light is drawn light.

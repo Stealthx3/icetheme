@@ -79,7 +79,7 @@ The conformance suite is made with the compiler, so where the receiver runs the 
 | --- | --- |
 | `npm test` | The tests above, without a browser |
 | `npm run conformance -- --harness "node receivers/web/harness.mjs" --receiver web` | The conformance core: 639 checks pass and 11 are skipped, nine because they are for other receivers and two because they need symbolic links, which a page can't see. The `profile` cases are answered by the compiler's check, which an app runs when it is built, so they say nothing about the receiver |
-| `npm run browser-test` | `browser-check.mjs`: the same receiver in a real browser, under a strict page policy. Runs in CI |
+| `npm run browser-test` | `browser-check.mjs`: the same receiver in a real browser, under a strict page policy, and `trial/`: a prototype of R8's check and way out, with [what it found](../../docs/spec/reserved-commands-trial.md). Runs in CI |
 
 ---
 

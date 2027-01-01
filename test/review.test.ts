@@ -124,8 +124,8 @@ test('9. pathological inputs stay fast', () => {
 test('the check on growth passes a linear scan and catches a quadratic one, however fast, and one that reads nothing', () => {
   let sum = 0;
   growsLinearly('linear', 200000, (n) => { for (let i = 0; i < n; i++) sum += i % 7; });
-  for (const size of [100, 5000]) assert.throws(() => growsLinearly('quadratic', size, (n) => { for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) sum += j % 7; }), /quadratic: .* ms for \d+, but .* ms for \d+/);
-  for (const by of [8, 16]) assert.throws(() => growsLinearly('quadratic', 1000, (n) => { for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) sum += j % 7; }, by), /quadratic: /, `${by} times`);
+  for (const size of [100, 5000]) assert.throws(() => growsLinearly('quadratic', size, (n) => { for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) sum += j % 7; }, 4, 3), /quadratic: .* ms for \d+, but .* ms for \d+/);
+  for (const by of [8, 16]) assert.throws(() => growsLinearly('quadratic', 1000, (n) => { for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) sum += j % 7; }, by, 3), /quadratic: /, `${by} times`);
   assert.throws(() => growsLinearly('unread', 100000, (n) => css('a'.repeat(n)).length && cssProblems('a'.repeat(n), 'a.css', 'strict', () => false, [], () => false).map((p) => p.message)), /unread: 400000 is over the limit/);
   assert.ok(sum > 0);
 });
