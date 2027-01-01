@@ -23,7 +23,7 @@ After each of them the sheets were out and the button worked.
 | Not found | By the further tests? |
 | --- | --- |
 | Nearly transparent, two pixels large, `filter: opacity(0)`, a mask, text without colour or size, covered all around its middle | Yes, and they cost next to nothing |
-| Covered by a box that lets presses through | Yes, but this test restyles the whole page: 55 to 270 ms |
+| Covered by a box that lets presses through | Yes, but this test restyles the whole page: 55 ms and more, over 200 on the large one |
 | Covered by a shadow, white on white, another button that looks like Back, no mouse pointer | No, as R8 says |
 | An endless animation that starts later than a second after a look, or hides only for a short part of its time | No |
 | While the pointer is on the button, or a ticked box that only makes it see-through: the page has no event for them | No; the next look finds it, if it still holds |
@@ -67,7 +67,9 @@ A page like IceRom's gallery: 72 games with 2,500 elements, and 288 games with 1
 | The same, with an animation on every card | 4.5 | 19 | 17 | 58 |
 | _For comparison:_ a look with animations switched off by a rule | 10 | 41 | 14 | 35 |
 
-A frame has 16 ms. So a look costs nothing that anyone notices. One with something wrong can cost Firefox up to four frames on the large page.
+A frame has 16 ms. So a look costs nothing that anyone notices. One with something wrong can cost Firefox several frames on the large page.
+
+**The machines differ.** The table is from the faster of GitHub's machines. On a slower one the same code took up to twice as long: 19 to 39 ms in Chrome and 63 to 111 ms in Firefox with something wrong on the large page. A look with nothing wrong stayed under 5 ms everywhere.
 
 ## What R8 asked for that did harm or wasn't enough
 
@@ -82,7 +84,7 @@ A frame has 16 ms. So a look costs nothing that anyone notices. One with somethi
 
 Not said at all: which of two modal dialogs is in front (no page can ask), that marks in shadow trees aren't seen, and where the middle of a link over two lines is.
 
-**For apps:** put a button away with `hidden` or `inert`. Otherwise every look takes the sheets out and puts them in again, which starts the pack's own animations anew and costs 12 to 58 ms on the large page.
+**For apps:** put a button away with `hidden` or `inert`. Otherwise every look takes the sheets out and puts them in again, which starts the pack's own animations anew and costs 12 to 111 ms on the large page.
 
 ## Not tried
 
