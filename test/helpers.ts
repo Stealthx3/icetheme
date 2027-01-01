@@ -18,11 +18,12 @@ export const samples = path.join(ROOT, 'spec/samples');
  * the less a busy machine matters, so a shape that is still read in full at 16 times takes that. It counts processor time and takes the best of three, so a
  * busy or slow machine changes both sides alike. A short run is repeated until it takes 5 ms, since shorter ones measure
  * badly and would let a quadratic scan through. `size` is the smaller input. `run` returns what the check said, so an
- * input that was refused unread, which measures nothing, fails here.
+ * input that was refused unread, which measures nothing, fails here. `clock` gives milliseconds, in place of the processor's time.
  */
-export function growsLinearly(what: string, size: number, run: (n: number) => unknown, by = 4, rounds = 8) {
+const spent = () => { const { user, system } = process.cpuUsage(); return (user + system) / 1000; };
+export function growsLinearly(what: string, size: number, run: (n: number) => unknown, by = 4, rounds = 8, clock = spent) {
   const most = by ** 1.5;
-  const once = (n: number, times: number) => { const from = process.cpuUsage(); for (let i = 0; i < times; i++) run(n); const { user, system } = process.cpuUsage(from); return (user + system) / 1000; };
+  const once = (n: number, times: number) => { const from = clock(); for (let i = 0; i < times; i++) run(n); return clock() - from; };
   const cost = (n: number, times: number) => Math.min(...[1, 2, 3].map(() => once(n, times)));
   for (const n of [size, by * size]) assert.doesNotMatch(JSON.stringify(run(n) ?? ''), by > 4 ? /not read further|rules, more than|angles in keyframes/ : /not read further/, `${what}: ${n} is over the limit, so nothing was read`);
   let times = 1;
@@ -30,7 +31,7 @@ export function growsLinearly(what: string, size: number, run: (n: number) => un
   let one = Infinity, many = Infinity;
   // On a busy machine either run can look slow, so the fastest of each counts: a clearly good result ends it at once, one
   // that is only just good is looked at twice more, and one that isn't good eight times. A quadratic scan stays slow.
-  for (let round = 0; round < rounds && !(many < (round < 2 ? by * 1.5 : most) * one + 10); round++) { one = Math.min(one, cost(size, times)); many = Math.min(many, cost(by * size, times)); }
+  for (let round = 0; round < rounds && !(many < (round < 2 ? by * 1.5 : most) * one + 10); round++) { many = Math.min(many, cost(by * size, times)); one = Math.min(one, cost(size, times)); } // the small one after the large, when the engine has compiled what both run: else a slow first look at it lets a quadratic scan through
   assert.ok(many < most * one + 10, `${what}: ${one.toFixed(1)} ms for ${size}, but ${many.toFixed(1)} ms for ${by * size}${times > 1 ? `, ${times} times each` : ''}`); // 10 ms, for what else the process does
 }
 

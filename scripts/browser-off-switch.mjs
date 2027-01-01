@@ -103,7 +103,7 @@ function page(cell, SIZE) {
   if (cell.opens === 'dialog') by('dialog').showModal();
   if (cell.opens === 'apart') by('apart').showModal();
   if (cell.opens === 'closing') { by('menu').getBoundingClientRect(); queueMicrotask(() => { off.getBoundingClientRect(); by('menu').hidePopover(); }); }
-  if (cell.opens === 'transition') addEventListener('load', () => { const run = () => document.startViewTransition(() => {}).ready.then(() => { say(true); parent.done(); }, () => { if (parent.time()) setTimeout(run, 200); else { say(false); parent.done(); } }); run(); }); // a busy machine can skip one, so it is asked for again
+  if (cell.opens === 'transition') addEventListener('load', () => parent.next((end) => { const run = () => document.startViewTransition(() => {}).ready.then(() => { say(true); end(); }, (e) => { parent.refused(cell.at, String(e)); if (parent.time()) setTimeout(run, 200); else { say(false); end(); } }); run(); })); // the browser may skip one, so it is asked for again
   // at the load event: the picture is taken only after that of every small page
   addEventListener('load', () => {
     if (cell.opens === 'transition') return;
@@ -119,7 +119,10 @@ const inner = (cell, at) => `<!doctype html><html class="light"><style>${cell.ap
 /** Beside each small page stands a square with its answer: green for yes, red for no, blue as long as there is none. */
 const all = (forced) => `<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#fff}iframe{position:absolute;border:0;width:${W - 20}px;height:${H - 10}px}i{position:absolute;width:10px;height:10px;background:#00f;forced-color-adjust:none}</style><body><script>
 var forced = ${forced}, waits = ${SLOW}, left = ${cells.length}, since = Date.now(), firefox = navigator.userAgent.includes('Firefox');
-function done() { waits--; }
+// one transition starts after the other, and the browser's reason is kept where it skips one
+var turn = Promise.resolve(), why = {};
+function next(start) { turn = turn.then(() => new Promise((ok) => { start(ok); })).then(() => { waits--; }); }
+function refused(at, reason) { (why[at] ??= []).push(reason); }
 // whether a page may try once more
 function time() { return Date.now() - since < (firefox ? 6000 : 30000); }
 // as long as another frame loads, the page's own load event waits
@@ -129,7 +132,7 @@ ${JSON.stringify(cells.map(inner)).replace(/</g, '\\u003c')}.forEach((html, n) =
 if (firefox) hold(0);
 </script>`;
 
-/** Chrome's picture is taken once every small page has answered and drawn. A clock of the browser's own (`--virtual-time-budget`) runs ahead of what is drawn, so the picture could come before a transition had run. */
+/** Chrome's picture is taken once every small page has answered and drawn. Gives back why transitions were skipped. A clock of the browser's own (`--virtual-time-budget`) runs ahead of what is drawn, so the picture could come before a transition had run. */
 async function chromePicture(file, shot, width, height) {
   const browser = await launchBrowser();
   try {
@@ -138,7 +141,8 @@ async function chromePicture(file, shot, width, height) {
     await tab.send('Page.navigate', { url: pathToFileURL(file).href });
     await tab.until("document.readyState === 'complete' && window.left === 0", 'an answer from every small page', 60000);
     await tab.eval('Promise.all(Array.from({ length: frames.length }, (_, i) => frames[i].document.fonts.ready)).then(() => new Promise((ok) => { requestAnimationFrame(() => requestAnimationFrame(() => ok())); }))'); await sleep(300);
-    fs.writeFileSync(shot, await tab.picture()); cdp.close();
+    fs.writeFileSync(shot, await tab.picture()); const why = await tab.eval('why'); cdp.close();
+    return why;
   } finally { await browser.close(); }
 }
 
@@ -149,8 +153,8 @@ async function run(browser, name, forced = false) {
     const file = path.join(dir, 'page.html'), shot = path.join(dir, 'shot.png'), size = `${W * ACROSS},${H * ROWS}`, profile = path.join(dir, 'profile');
     fs.writeFileSync(file, all(forced)); fs.mkdirSync(profile);
     if (forced) fs.writeFileSync(path.join(profile, 'user.js'), 'user_pref("browser.display.document_color_use", 2);\n');
-    let why = '';
-    if (name === 'chrome') try { await chromePicture(file, shot, W * ACROSS, H * ROWS); } catch (e) { why = String(e?.stack ?? e); }
+    let why = '', refused = null;
+    if (name === 'chrome') try { refused = await chromePicture(file, shot, W * ACROSS, H * ROWS); } catch (e) { why = String(e?.stack ?? e); }
     else {
       const r = spawnSync(browser, ['--headless', '--no-remote', '--profile', profile, '--screenshot', shot, `--window-size=${size}`, pathToFileURL(file).href], { encoding: 'utf8', timeout: 90000 });
       why = `exit ${r.status}\n${r.stderr ?? ''}`;
@@ -178,7 +182,7 @@ async function run(browser, name, forced = false) {
       let seen = 0;
       for (let i = 2; i < SIZE; i += 4) for (let j = 2; j < SIZE; j += 4) if (at(right - i, bottom - j) === '255,0,255' || (c.opens === 'transition' && near(at(right - i, bottom - j)))) seen++;
       const whole = seen === 100, good = c.works ? answer === true : whole && answer === true;
-      if (c.opens === 'transition' && answer !== true) { failed++; console.log(`FAIL ${name}: ${c.name} (${c.way}): ${answer === false ? 'the browser skipped the transition every time' : 'the picture came before the transition'}`); return; }
+      if (c.opens === 'transition' && answer !== true) { failed++; console.log(`FAIL ${name}: ${c.name} (${c.way}): ${answer === false ? `the browser skipped the transition every time${refused ? `, ${refused[n]?.length} times: ${[...new Set(refused[n])].join('; ')}` : ''}` : 'the picture came before the transition'}`); return; }
       const want = c.works ? true : c.way === 'button' ? c.harmless ?? (c.harmless === null ? null : false) : c.way === 'control' ? c.bare === undefined ? true : c.bare : c.scoped === undefined ? true : c.scoped;
       if (c.label) {
         if (!c.css) return; // the picture to compare with
@@ -195,6 +199,7 @@ async function run(browser, name, forced = false) {
       if (good !== want) { failed++; console.log(`FAIL ${name}: ${c.name} (${c.way}): ${seen} of 100 points seen, ${at(right - 20, bottom - 20)} in the middle, the page says ${answer}; ${want ? 'it must hold' : 'the sheet was known to win, and no longer does'}`); }
     });
     console.log(`browser-off-switch (${name}, ${spawnSync(browser, ['--version'], { encoding: 'utf8' }).stdout.trim()}): ${cells.length} pages, ${harm} of ${SHEETS.length} sheets defeat an ordinary button, ${failed} failures`);
+    for (const [n, list] of Object.entries(refused ?? {})) console.log(`  for information, ${cells[n].name} (${cells[n].way}): skipped ${list.length} times before it ran or was given up: ${[...new Set(list)].join("; ")}`);
     for (const d of differs) console.log(`  for information, ${d}`);
     return failed;
   } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
