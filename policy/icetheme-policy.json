@@ -178,6 +178,15 @@
 
   "motion": {
     "maxFlashesPerSecond": 3,
+    "flash": {
+      "note": "What counts as a flash in an animation from tokens, after WCAG 2.3.1 (docs/spec/reference/motion.md): two opposing changes of relative luminance by `minStep` or more with the darker end below `maxDarker`; or two that lead to and from a red of at least `saturatedRed` by more than `redStep` in the CIE 1976 diagram. WCAG's area rule takes the element to fill the screen, so that a change of `area` of its size counts as one of light. Between two stops `between` moments are looked at",
+      "minStep": 0.1,
+      "maxDarker": 0.8,
+      "saturatedRed": 0.8,
+      "redStep": 0.2,
+      "area": 0.25,
+      "between": 7
+    },
     "maxAnimationSeconds": 10,
     "infiniteNeedsReduced": true,
     "safeProperties": ["opacity", "transform", "translate", "scale", "rotate", "filter:blur", "filter:brightness", "filter:saturate", "color", "background-color", "border-color", "box-shadow", "outline-color"],
@@ -202,7 +211,7 @@
       { "id": "refs", "meaning": "Every reference resolves; no cycles; app namespaces never referenced from shared roles", "severity": { "draft": "error", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Point the reference at an existing token of the same type" },
       { "id": "contrast", "meaning": "Text roles reach WCAG AA (4.5:1) on their surfaces; `color.focus` reaches 3:1 against `color.background` and `color.surface`; status colours reach 4.5:1 on `color.surface`", "severity": { "draft": "warning", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Darken or lighten the colour the report names until it reaches the ratio shown" },
       { "id": "contrast-app", "meaning": "Each fixed pair an app profile declares (a role drawn against one of the app's own colours) meets its contrast in every variant", "severity": { "draft": "warning", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Change the role's colour for the variants the report names, or have the app read a role there instead of its own colour" },
-      { "id": "flash", "meaning": "No animation flashes more than three times a second (WCAG 2.3.1)", "severity": { "draft": "error", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Slow the animation or reduce its luminance change" },
+      { "id": "flash", "meaning": "No animation flashes more than three times a second by its opacity, brightness, colours or size (WCAG 2.3.1). Passing is no promise: what isn't counted stands in docs/spec/reference/motion.md", "severity": { "draft": "error", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Slow the animation, or make its change of light smaller" },
       { "id": "loudness", "meaning": "Sounds and music within the loudness limits", "severity": { "draft": "warning", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Normalise the file to the limit shown" },
       { "id": "motion-reduced", "meaning": "Every animation names a reduced alternative", "severity": { "draft": "warning", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Add `reduced` (another animation, or `none`)" },
       { "id": "motion-cost", "meaning": "Every animation is marked light or heavy, and heavy ones use only what the policy allows", "severity": { "draft": "warning", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Add `cost: light` or `cost: heavy`" },

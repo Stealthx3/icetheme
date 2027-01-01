@@ -500,3 +500,8 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
   - **A look that runs out of questions sets no note.** The sheets go and are tried again after ten seconds (the time by claude)
   - **By claude:** where only the pack's own sheets leave the control no place, they stay out until the pack is loaded anew or the person asks for them. That is no note, since no command broke. A root such as `div`, which takes in the control, counts like one that takes in the page
   - _why:_ the review found buttons in short lists judged wrongly both ways, an endless animation that switched tests off, and a control that could stand on a marked button
+- **2027-01-01** · decision · **The rule `flash` counts colours, red, brightness, size and small steps** (coordinating session; the owner's veto is open). Until now it saw only single steps of 0.5 or more of opacity and brightness, so a ground that changed between black and white 15 times a second counted as 0
+  - It follows WCAG 2.3.1, read from the W3C's pages. Receivers will count the same way, so `src/flashes.ts` is shared. The standard says so in a pull request of its own.
+  - An animation that flashes more than 3 times a second is never played, whatever anyone answers. A stranger's animations wait for a person's yes, as the owner asked on 2026-12-31. Both come with the standard.
+  - **By claude:** sizes count by a quarter of the area, WCAG's own share, with the element taken as filling the screen. Seven moments between two stops are looked at.
+  - No pack in `packs/` and no sample is refused, apart from the one made for this rule.

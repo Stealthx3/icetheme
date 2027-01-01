@@ -6,6 +6,7 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
 
 ### Added
 - **R8's check on reserved commands, tried in Chrome and Firefox** (`receivers/web/trial/`, part of `npm run browser-test`). [What it finds, misses and costs](spec/reserved-commands-trial.md).
+- **The checker's rule `flash` sees far more** (`src/flashes.ts`, [how it counts](spec/reference/motion.md#flashes)). It now counts colours by their relative luminance, saturated red, brightness together with opacity, sizes, and a change made in many small steps, as WCAG 2.3.1 defines them. Before, only single steps of half or more of opacity or brightness counted. No pack in `packs/` is refused by it. What it can't see is listed there too.
 - **R8 says what its trial showed** (receiver standard):
   - **For receivers:** a look never disturbs the app's animations and never scrolls the page. A second look follows every change, and scrolling is a reason to look.
   - **What is scrolled away isn't broken:** a button scrolled out of a list, or under the app's own fixed header, doesn't count against a sheet as long as a person can scroll to it, in the same way as without the sheet.

@@ -12,7 +12,8 @@ import { contrast, composite, luminance, srgbColor, toSrgb, type Color } from '.
 import { fromWoff2, readSfnt } from '../fonts.ts';
 import { apps, policy, roles, vocabulary, ruleById, capabilitiesOf, type State, type Trust } from '../spec.ts';
 import { familiesUsed, minTrust } from '../families.ts';
-import { ANIMATION, EFFECT, durationMs, longToken, motionDifferences, type Mode } from '../motion.ts';
+import { animationFlashes } from '../flashes.ts';
+import { ANIMATION, EFFECT, animationOf, durationMs, longToken, motionDifferences, type Mode } from '../motion.ts';
 import { sortCss } from './css.ts';
 import { pictureProblem, movesIn, svgProblems, svgSize, pngSize, utf8Text } from './svg.ts';
 import { isAudio, parseWav, measurePcm, measureWithFfmpeg, type Loudness } from '../audio.ts';
@@ -327,9 +328,9 @@ function checkMotion(model: PackModel, add: Add) {
     const tv = r.get(d.path)?.value as any;
     const dur = durationMs(tv?.duration);
     const kf: any[] = Array.isArray(an.keyframes) ? an.keyframes : [];
-    // flash (WCAG 2.3.1): count large opacity or brightness swings in every one-second window of the timeline
-    const flashes = flashesPerSecond(kf, dur, an.iterations);
-    if (flashes > policy.motion.maxFlashesPerSecond) add('flash', `${flashes} flashes in one second, more than ${policy.motion.maxFlashesPerSecond}`, where);
+    // flash (WCAG 2.3.1): what a receiver will count in the compiled pack
+    const flashes = tv && kf.length > 1 ? animationFlashes(animationOf(r, d)) : 0;
+    if (flashes > policy.motion.maxFlashesPerSecond) add('flash', `${flashes === Infinity ? 'it takes no time, so all its changes come at once' : `${flashes >= 12 ? '12 or more' : flashes} flashes in one second`}, more than ${policy.motion.maxFlashesPerSecond}`, where);
     // motion-reduced: the alternative exists, is an animation, and is itself calm
     if (an.reduced === undefined) add('motion-reduced', 'no reduced alternative', where);
     else if (an.reduced !== 'none') {
@@ -372,25 +373,6 @@ function checkMotionModes(model: PackModel, add: Add) {
     if (model.receiverOrder) for (const r of ['web', 'qml', 'compose']) modes.push({ name: `${name} on ${r}`, resolution: resolutionFor(model, model.receiverOrder(r, v.ctx)) });
   }
   for (const d of motionDifferences(modes)) add('motion-modes', d.message, `${d.file}#${d.path}`);
-}
-
-/** The most flashes (pairs of large swings) in any one-second window, over enough of the timeline to see it repeat. */
-export function flashesPerSecond(kf: any[], dur: number | null, iterations: unknown): number {
-  const big = (a: any, b: any) => Math.abs((b?.opacity ?? 1) - (a?.opacity ?? 1)) >= 0.5 || Math.abs((b?.brightness ?? 1) - (a?.brightness ?? 1)) >= 0.5;
-  const steps: number[] = []; // offsets (0..1) within one cycle where a large swing ends
-  for (let i = 1; i < kf.length; i++) if (big(kf[i - 1], kf[i])) steps.push(Number(kf[i].offset) || 0);
-  const infinite = iterations === 'infinite';
-  const cycles = infinite ? Infinity : Math.max(1, Math.min(1000, Number(iterations) || 1));
-  const wrap = cycles > 1 && kf.length > 1 && big(kf[kf.length - 1], kf[0]); // the jump back at each restart
-  if (!steps.length && !wrap) return 0;
-  if (!dur || dur <= 0) return Infinity; // every swing at once
-  const n = Math.min(cycles, Math.ceil(2000 / dur) + 2, 10000);
-  const times: number[] = [];
-  for (let k = 0; k < n; k++) { for (const o of steps) times.push((k + o) * dur); if (wrap && k + 1 < Math.min(cycles, n + 1)) times.push((k + 1) * dur); }
-  times.sort((a, b) => a - b);
-  let most = 0;
-  for (let i = 0, j = 0; i < times.length; i++) { while (times[i] - times[j] >= 1000) j++; most = Math.max(most, i - j + 1); }
-  return Math.floor(most / 2);
 }
 
 // ---------------------------------------------------------------- trust

@@ -78,7 +78,7 @@ interface Block { kind: 'rule' | 'at' | 'keyframes' | 'frame'; /** For keyframes
 /** One animation as its rule plainly writes it. */
 interface Played { name: string; duration: number; cycles: number; direction: string }
 /** A point of an animation: when, and how bright or how much there. */
-type Point = [at: number, value: number];
+export type Point = [at: number, value: number];
 
 const is = (t: Token | undefined, c: string) => t?.type === 'delim' && t.value === c;
 const word = (t: Token) => (t.type === 'ident' ? t.value.toLowerCase() : '');
@@ -228,7 +228,7 @@ function passes(lit: Lit[], base: (name: string) => number[] | null): Pass[] {
 }
 
 /** When a row of values has risen or fallen by at least `step` before it turns: the time at which each such stretch ends, where its darker end is below `dark`. */
-function swings(points: Point[], step: number, dark: number): number[] {
+export function swings(points: Point[], step: number, dark: number): number[] {
   const out: number[] = [], ends = (at: number) => { if (low[1] < dark) out.push(at); };
   let low = points[0], high = points[0], way = 0; // the lowest and highest since the last turn, and where it is going
   for (const p of points) {
