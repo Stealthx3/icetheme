@@ -116,6 +116,25 @@ test('on a screen without a marked element no sheet comes in, and once one is th
   r.remove(); assert.deepEqual([page.changed, page.timers.size], [null, 0]);
 });
 
+test('where the control would stand on a marked element wherever it is put, no sheet comes in until a place is free', async () => {
+  const b = full(), s = await used(b, {}, (p) => { p.room = () => false; }), { page, r, told } = s;
+  assert.deepEqual([r.state().sheets, r.state().withheld, page.control_, page.looks.length, page.history.map((h) => h.length)], [[], 'no-place', null, 0, [1]], 'never shown');
+  page.changed!('change'); page.pass(250); assert.deepEqual([r.state().sheets, page.control_], [[], null]);
+  page.room = () => true; page.changed!('change'); page.pass(250); assert.deepEqual([r.state().sheets, r.state().withheld, page.control_], [[PLAIN, MOVES], null, 'Theme off']); assert.ok(page.looks.length);
+  page.room = () => false; page.changed!('change'); page.pass(250); assert.deepEqual([r.state().sheets, r.state().withheld, page.control_, page.shown.length], [[], 'no-place', null, 1], 'taken later, they go');
+  page.room = () => true; page.changed!('change'); page.pass(250); assert.equal(r.state().sheets.length, 2, 'and come back');
+  const own = await used(b, { control: null }, (p) => { p.room = () => false; }); assert.equal(own.r.state().sheets.length, 2, 'an app with its own way out places it itself');
+  await settle(); assert.equal(told.length, 0, 'no note, as no command broke');
+});
+
+test('sheets that leave the control no place stay out, without coming in and out at every change', async () => {
+  const b = full(), s = await used(b, {}, (p) => { p.room = (texts) => texts.length < 2; }), { page, r, told } = s, out = () => assert.deepEqual([r.state().sheets, r.state().withheld, page.control_, page.shown.length, page.timers.size], [[], 'no-place', null, 1, 0]);
+  out(); const n = page.history.length; r.setContexts({}); r.setFullScreen(true); r.setFullScreen(false); page.watched!(); out(); assert.equal(page.history.length, n);
+  page.room = () => true; r.setContexts({}); out(); r.sheetsAgain(); assert.equal(r.state().sheets.length, 2); await settle(); assert.equal(told.length, 0);
+  page.room = (texts) => texts.length < 2; page.changed!('change'); page.pass(250); out(); page.room = () => true; await r.load(b.source, { answer: yes(b) }); assert.equal(r.state().sheets.length, 2, 'a new load tries again');
+  page.room = (texts) => texts.length < 2; page.breaks = [{ text: 'turn', command: 'back' }]; page.changed!('change'); page.pass(250); off(s); await settle(); assert.deepEqual(told.map((t) => t.because), ['command'], 'a broken command counts first');
+});
+
 test('only a pack that the app says it ships comes in without a marked element', async () => {
   const b = full(), none = (p: FakePage) => { p.commands = []; };
   assert.equal((await used(b, { shipped: (hash) => hash === b.doc.hash }, none)).r.state().sheets.length, 2);
@@ -205,6 +224,15 @@ test('the note belongs to a person, and the app can pass it on before the first 
   await r.load(b.source, { answer: yes(b) }); off({ page, r }); assert.deepEqual(page.history.map((h) => h.length), [1], 'never shown');
   r.newPerson(yes(b)); assert.equal(r.state().sheets.length, 2);
   r.newPerson(yes(b), [b.doc.hash]); off({ page, r }); await settle(); assert.equal(told.length, 0, 'what the app said itself it is not told');
+});
+
+test('another person while a pack is on its way: neither the answer nor the way out of the one before counts for it', async () => {
+  for (const [answer, notes, sheets, withheld] of [[false, false, 0, null], [true, false, 2, null], [true, true, 0, 'note']] as [boolean, boolean, number, string | null][]) {
+    const b = full(), { page, r, told } = start(); let go!: () => void; const wait = new Promise<void>((done) => { go = done; }); b.source.hold = () => wait;
+    const loading = r.load(b.source, { answer: yes(b) }); await settle(); r.sheetsOff(); r.newPerson(answer ? yes(b) : null, notes ? [b.doc.hash] : []); go();
+    assert.equal((await loading).outcome, 'applied'); await settle();
+    assert.deepEqual([r.state().sheets.length, r.state().withheld, page.control_, told.length], [sheets, withheld, sheets ? 'Theme off' : null, 0]);
+  }
 });
 
 test('while something fills the screen no sheet and no control is there, and afterwards they come back with a look', async () => {

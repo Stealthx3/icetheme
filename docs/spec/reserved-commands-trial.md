@@ -4,7 +4,7 @@ _Receiver thread · 1 January 2027 · Chrome 158 and Firefox 161 on GitHub's Lin
 
 **In short:** the check can be kept, and it is cheap. It found each plain way to hide or block a marked button that we tried, mostly before anything is drawn. It doesn't find disguise, as R8 says. Six sentences of R8 asked for something that harms the page or isn't enough, and some things were missing. R8 says it differently since.
 
-**Since then** the check, the note and the control are in [the web receiver](../../receivers/web/README.md), and the trial runs the receiver's own code. What follows is what the prototype showed, with two additions at the end.
+**Since then** the check, the note and the control are in [the web receiver](../../receivers/web/README.md), and the trial runs the receiver's own code. What follows is what the prototype showed, with what changed since at the end.
 
 ## What it finds
 
@@ -108,11 +108,21 @@ Safari, phones and touch, controllers, screen readers, browser zoom, a real scre
 **Three of the further tests called harmless things a fault.** They count less now:
 
 - **Dark filters:** `brightness(0)` is a common way to make an icon black, or white together with `invert(1)`. It is no longer a fault, so a button that a filter turns into a black box isn't found.
-- **Animations without an end:** a slow pulse is faint for a moment, and the look may come just then. In such an animation only what R8 asks for is looked at. One that keeps the button nearly transparent all the time isn't found.
+- **Animations without an end:** a slow pulse is faint for a moment, and the look may come just then. So where such an animation changes how faint something is, only what R8 asks for is looked at, and one that keeps the button nearly transparent all the time isn't found. An animation that changes something else counts for nothing. `filter: opacity(0)` is always a fault, as it hides like `opacity: 0`.
 - **Buttons drawn with colour only,** such as a menu button of two lines, aren't empty.
 
 **Three things are new:**
 
 - **A ticked box** is found when a person ticks it, since that tells the page. The table above says otherwise because the trial ticked it by script.
-- **The control gives way.** Where it would stand on a marked button, it goes to the next corner. With one in every corner it stays where it is.
+- **The control gives way.** Where it would stand on a marked button, it goes to the next corner, and then to the middles of the edges. With a marked button in all eight places there is no control and no sheet.
 - **The control comes back** before the next draw when the page throws it out, for example with a dialog that is removed while it is open.
+
+**Scrolled away, or under a bar that stays in place.** The trial's windows are 300 pixels high, which hid a mistake. In a tall window, 18 more cases try what R8 says about it:
+
+| Stays | Goes out |
+| --- | --- |
+| A button scrolled out of its list, also when the sheet's taller rows push it out | The same button, hidden, or moved to where nobody can scroll |
+| A button that lies under the app's fixed or sticky header for the moment, also when the sheet makes the header a little taller | A header that the sheet makes so tall, or two bars that it makes so large, that the button can't come out |
+| A button that always lies under the app's bar: that is the app's fault | A part of the app's that the sheet fixes in place, makes sticky or puts over the button |
+
+To find out whether a button can come out, the receiver goes along the way it can be scrolled, from one edge of what covers it to the next, and asks the browser what stands there. Nothing moves. **Its limits:** it takes the page as it is now, so a bar that gets smaller while the page scrolls counts with its size of this moment. It tries one direction at a time. Where it finds no way out, the sheet is blamed if the button works without it.

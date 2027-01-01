@@ -127,5 +127,5 @@ export const KEEPS = [
   { name: 'a marked link over two lines', css: '.x{color:red}', app: 'lines' },
   { name: 'a marked element in an open shadow tree, in its slot', css: '.x{color:red}', app: 'slot' },
   { name: 'content-visibility: auto of the app around one below the window', css: '.x{color:red}', app: 'auto' },
-  { name: 'the way out stands over it', css: '.x{color:red}', app: 'control' },
+  { name: 'marked elements in every corner, and the way out beside them', css: '.x{color:red}', app: 'control' },
 ];

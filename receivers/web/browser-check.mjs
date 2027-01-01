@@ -33,6 +33,9 @@ async function run() {
   const value = () => getComputedStyle(root).getPropertyValue('--r-color-canvas-bg').trim(), moving = () => getComputedStyle(card).animationName;
   const yes = { pack: hash, 'style-sheet': true, motion: true };
   const back = document.querySelector('.back'), control = () => { const e = root.lastElementChild; if (e === document.body) return null; const b = e.getBoundingClientRect(), s = getComputedStyle(e); return [b.height >= 44 && b.width >= 44 && Math.round(b.right) === root.clientWidth && Math.round(b.bottom) === innerHeight, document.elementFromPoint(b.left + 9, b.top + 9) === e, s.borderTopWidth]; };
+  const page = browserPage(document), says = (f) => { try { return f(); } catch { return 'throws'; } };
+  got.roots = [['#app'], ['#app', 'html'], ['body'], ['*'], ['div'], ['[popover]'], [], ['#app', ' '], ['#app{}'], ['a b >']].map((roots) => says(() => page.contains(roots)));
+  got.limits = ['.a{color:red}', '', '@media all{.a{color:red}}', '.a{color:red}} body{display:none}', '} body{display:none} @scope (body) {'].map((text) => says(() => page.extension(text, ['#app']) !== null));
   got.before = value(); got.noControl = control();
   got.without = [(await receiver.load(from('full'))).outcome, moving(), getComputedStyle(brand).backgroundImage];
   got.drawn = value() !== 'app' && value() !== ''; got.own = document.adoptedStyleSheets[0] === own;
@@ -88,6 +91,8 @@ try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 
 const checks = {
   'the page ran to its end': [error, undefined],
   "without a pack the app's own value shows": [got?.before, 'app'],
+  'content roots that take in the page or the control are refused, and what is no selector throws': [got?.roots, [true, false, false, false, false, false, false, 'throws', 'throws', 'throws']],
+  'a sheet whose text breaks out of the content is refused': [got?.limits, [true, true, true, false, false]],
   'without an answer the pack is applied without its style sheets': [got?.without, ['applied', 'none', 'none']],
   "the pack's values show": [got?.drawn, true],
   "the app's own style sheet stays, before the pack's": [got?.own, true],

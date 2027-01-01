@@ -463,6 +463,13 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
     - Without `styleSheets` no sheet of any pack is used, also in an app that used them before: R8 forbids it without a way out
     - The receiver draws the control itself, with the app's label. It isn't a prompt, and an app with another way out passes `null`
     - Where a look fails, the sheets go and stay off, as if one had broken a command
-    - The control moves to another corner where it would stand on a marked button, since R8 forbids that and the app can't know where it stands
+    - The control moves to another place where it would stand on a marked button, since R8 forbids that and the app can't know where it stands
     - Every sheet stays inside the app's content, a shipped pack's too, although R8 would let those out
   - _why:_ no app may use a pack's style sheets before this is in place
+- **2027-01-01** · decision · **The web receiver's part of R8 after its review** (coordinating session; the owner's veto is open)
+  - **The control's places:** the corners, then the middles of the edges. With a marked button in each, the pack gets no sheet and the app is told why, so the control never stands on one
+  - **A look that fails** sets the note as well. That is the safe side
+  - **A shipped pack's sheets** stay inside the app's content, and without `styleSheets` no sheet is used
+  - **Scrolled away, or under a part of the app's that stays in place,** is judged as R8 says it now. Where that can't be worked out, the sheet goes: a harmless sheet that goes is a smaller mistake than a Back button that is hidden
+  - **By claude:** where only the pack's own sheets leave the control no place, they stay out until the pack is loaded anew or the person asks for them. That is no note, since no command broke. A root such as `div`, which takes in the control, counts like one that takes in the page
+  - _why:_ the review found buttons in short lists judged wrongly both ways, an endless animation that switched tests off, and a control that could stand on a marked button

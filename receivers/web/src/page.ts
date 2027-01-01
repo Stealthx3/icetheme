@@ -14,7 +14,7 @@ export interface Page extends ReservedPage {
   sheet(text: string): Sheet;
   /** Whether a pack's style sheets can be kept inside the app's content here (R8). */
   scopes: boolean;
-  /** Throws for a list that isn't one of selectors. Says whether none of them takes in the whole page now. */
+  /** Throws for a list that isn't one of selectors. Says whether none of them takes in the whole page now, or the control. */
   contains(roots: string[]): boolean;
   /** A style sheet of the pack, kept inside these elements and out of every dialog and of what fills the screen (R8). `null` when its text breaks out of that. */
   extension(text: string, roots: string[]): Sheet | null;
@@ -59,14 +59,15 @@ const REDUCED = '(prefers-reduced-motion: reduce)';
 const LIMIT = 'dialog, :fullscreen';
 
 export function browserPage(given: BrowserDocument): Page {
-  const document = given as BrowserDocument & { documentElement: Root; fonts: { add(f: object): void; delete(f: object): void } }, window = given.defaultView as Window, root = document.documentElement, reserved = browserReserved(given), all = given as unknown as { body: Root | null; querySelector(s: string): unknown };
+  const document = given as BrowserDocument & { documentElement: Root; fonts: { add(f: object): void; delete(f: object): void } }, window = given.defaultView as Window, root = document.documentElement, reserved = browserReserved(given), all = given as unknown as { body: Root | null; querySelector(s: string): unknown; createElement(name: string): Root };
   let ours: Sheet[] = [];
   const put = (name: string, value: string | null) => { if (root.getAttribute(name) !== value) { if (value === null) root.removeAttribute(name); else root.setAttribute(name, value); } };
+  const control_ = all.createElement('div'); control_.setAttribute('popover', 'manual'); // what the control looks like to a selector
   const { marked, look, follow, control, later, now } = reserved;
   return {
     marked, look, follow, control, later, now,
     scopes: typeof window.CSSScopeRule === 'function' && 'popover' in root,
-    contains(roots) { for (const r of roots) { if (!r.trim()) throw new Error('an empty selector'); all.querySelector(r); } return roots.length > 0 && !roots.some((r) => root.matches(r) || all.body?.matches(r)); },
+    contains(roots) { for (const r of roots) { if (!r.trim()) throw new Error('an empty selector'); all.querySelector(r); } return roots.length > 0 && !roots.some((r) => root.matches(r) || all.body?.matches(r) || control_.matches(r)); },
     extension(text, roots) {
       const s = new window.CSSStyleSheet(); s.replaceSync(`@scope (${roots.join(', ')}) to (${LIMIT}) {${text}\n}`);
       return s.cssRules.length === 1 && s.cssRules[0] instanceof window.CSSScopeRule! ? s : null;

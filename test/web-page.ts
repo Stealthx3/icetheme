@@ -59,7 +59,9 @@ export class FakePage implements Page {
     return this.breaks.filter((b) => texts.some((t) => t.includes(b.text)) && this.commands.includes(b.command) && (b.moving ?? moving) === moving).map(({ command }) => ({ command, what: 'not drawn' }));
   }
   follow(changed: (what: Change) => void) { this.#call('follow'); this.changed = changed; return () => { this.changed = null; }; }
-  control(label: string, press: () => void) { this.press = press; return { show: () => { this.on.control?.(); if (this.failAt.control !== undefined && --this.failAt.control <= 0) { delete this.failAt.control; throw new Error('the page fails at control'); } this.control_ = label; }, hide: () => { this.control_ = null; } }; }
+  /** Whether the control has a place without a marked element, with these sheets on the page. */
+  room: (texts: string[]) => boolean = () => true;
+  control(label: string, press: () => void) { const fits = () => this.room(this.texts()); this.press = press; return { fits, show: () => { this.on.control?.(); if (this.failAt.control !== undefined && --this.failAt.control <= 0) { delete this.failAt.control; throw new Error('the page fails at control'); } if (!fits()) { this.control_ = null; return false; } this.control_ = label; return true; }, hide: () => { this.control_ = null; } }; }
   now() { return this.time; }
   later(ms: number, f: () => void) { const k = {}; this.timers.set(k, { at: this.time + ms, f }); return () => { this.timers.delete(k); }; }
   /** Lets this much time pass. */

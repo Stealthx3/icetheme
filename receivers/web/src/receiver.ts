@@ -57,8 +57,9 @@ export interface State {
  * - `no-scope`: this browser can't keep them inside the app's content
  * - `content-roots`: one of the app's content roots is the whole page
  * - `no-marked-element`: nothing on this screen has `data-ice-command`. They come in when something does
+ * - `no-place`: the control would stand on a marked element wherever it is put. They come in when a place is free. When only the pack's own sheets leave it none, they stay out until the pack is loaded anew or `sheetsAgain()`
  */
-export type Withheld = 'note' | 'full-screen' | 'no-way-out' | 'no-scope' | 'content-roots' | 'no-marked-element';
+export type Withheld = 'note' | 'full-screen' | 'no-way-out' | 'no-scope' | 'content-roots' | 'no-marked-element' | 'no-place';
 /** The note that a pack's style sheets are off (R8). The app stores it for this person and this hash. */
 export interface SheetsOff {
   pack: PackName;
@@ -131,8 +132,10 @@ export class WebReceiver {
   /** The person used the way out before it was known for which pack. It holds for the next one that comes onto the page, whichever `load()` brings it, but for those whose sheets they asked for since. */
   #owed: { but: Set<string> } | null = null;
   #full = false;
-  /** Sheets wait for a marked element. */
-  #waits = false;
+  /** What sheets wait for that the answers allow: a marked element, or a place for the control. */
+  #waits: 'no-marked-element' | 'no-place' | null = null;
+  /** The load whose sheets left the control no place. */
+  #crowded = 0;
   #said: Record<string, string> = {};
   #reduced = false;
   #attributes = new Set<string>();
@@ -213,7 +216,7 @@ export class WebReceiver {
    */
   newPerson(answer?: Answer | null, off: string[] = []): void {
     this.#load?.answers.clear(); this.#owed = null;
-    this.#off.clear(); for (const hash of [off].flat()) this.#off.add(hash);
+    this.#crowded = 0; this.#off.clear(); for (const hash of [off].flat()) this.#off.add(hash);
     this.#answer = null;
     if (answer) this.answer(answer);
     this.#again();
@@ -232,6 +235,7 @@ export class WebReceiver {
     if (pack === undefined) this.#owed = null; else this.#owed?.but.add(pack);
     const hash = pack ?? this.#current?.name.hash;
     if (hash !== undefined) this.#off.delete(hash);
+    if (hash === this.#current?.name.hash) this.#crowded = 0;
     this.#again();
   }
   /** The packs whose style sheets are off for this person, as the app stored it. Call it before the first `load()`. */
@@ -257,7 +261,7 @@ export class WebReceiver {
     const old = this.#current;
     if (!old && !this.#left) return;
     this.#current = null; this.#answer = null; this.#left = true;
-    try { this.#show(); } finally { if (old) { this.#drop(old); old.used = []; } this.#waits = false; this.#last = ''; this.#guard(); }
+    try { this.#show(); } finally { if (old) { this.#drop(old); old.used = []; } this.#waits = null; this.#last = ''; this.#guard(); }
   }
 
   /** The same, and the receiver no longer follows the page. */
@@ -270,7 +274,7 @@ export class WebReceiver {
     const p = this.#current, yes = this.#answer, uses = p && this.#uses('web-css');
     return {
       pack: p && { ...p.name }, trust: p && p.level.trust, waiting: uses ? consentNeeds(p.level.sorted).map((c) => ({ ...c, files: [...c.files], reasons: [...c.reasons] })) : [],
-      withheld: uses && p.doc.extensions?.web?.length ? this.#withheld(p) ?? (this.#waits ? 'no-marked-element' : null) : null,
+      withheld: uses && p.doc.extensions?.web?.length ? this.#withheld(p) ?? this.#waits : null,
       answers: { 'style-sheet': yes?.sheet ?? false, motion: yes?.motion ?? false }, sheets: [...p?.used ?? []],
       declined: (p?.level.sorted.declined ?? []).map(({ path, rule, message }) => ({ path, rule, message })), undecodable: (p?.undecodable ?? []).map((u) => ({ ...u })),
       contexts: p ? this.#contexts(p) : {}, reducedMotion: this.#still(), unknownFonts: p ? unknownFonts(this.#profile, this.#without) : [],
@@ -325,7 +329,7 @@ export class WebReceiver {
   }
   /** What keeps all of a pack's style sheets out, whatever the answers are (R8). */
   #withheld(p: Pack): Withheld | null {
-    return this.#off.has(p.name.hash) ? 'note' : this.#full ? 'full-screen' : !this.#sheets ? 'no-way-out' : !this.#page.scopes ? 'no-scope' : !this.#page.contains(this.#sheets.roots) ? 'content-roots' : null;
+    return this.#off.has(p.name.hash) ? 'note' : this.#full ? 'full-screen' : this.#crowded === p.load ? 'no-place' : !this.#sheets ? 'no-way-out' : !this.#page.scopes ? 'no-scope' : !this.#page.contains(this.#sheets.roots) ? 'content-roots' : null;
   }
   /** Of those, the pack's style sheets in its own order, where the app uses any. */
   #allowed(p: Pack, sorted: SortedFiles): string[] {
@@ -381,7 +385,10 @@ export class WebReceiver {
     // on a screen without a marked element none comes in, and those in use stay
     const some = allowed.length, marked = !some || this.#page.marked() || this.#shipped(p.name.hash);
     if (!marked) allowed = allowed.filter((path) => p.used.includes(path));
-    const waits = allowed.length < some, now = JSON.stringify([p.load, trust, allowed, contexts]);
+    // neither does one where the way out has no place. With sheets in use the look sees to that
+    const room = !allowed.length || p.used.length > 0 || !this.#control || this.#control.show();
+    if (!room) allowed = [];
+    const waits = allowed.length === some ? null : room ? 'no-marked-element' : 'no-place', now = JSON.stringify([p.load, trust, allowed, contexts]);
     if (allowed.length || waits) this.#looks.start(); // a page that can't be followed gets no sheet
     if (now === this.#last) { this.#waits = waits; this.#guard(); return; }
     const made: Extension[] = [];
@@ -413,12 +420,23 @@ export class WebReceiver {
   #look(moving: boolean): boolean {
     const p = this.#current;
     if (!p?.used.length) return false;
-    let broken: Broken[] | null;
-    try { broken = this.#page.look(p.used.map((path) => p.level.built.get(path)!.sheet), moving); } catch { broken = null; } // who can't look doesn't know, and no sheet stays on that
+    let broken: Broken[] | null, fits = true;
+    try { broken = this.#page.look(p.used.map((path) => p.level.built.get(path)!.sheet), moving); fits = broken.length > 0 || !this.#control || this.#control.fits(); } catch { broken = null; } // who can't look doesn't know, and no sheet stays on that
+    if (!fits) { this.#crowd(p); return false; }
     if (broken && !broken.length) return true;
     this.#note(p.name, broken ? 'command' : 'unknown', broken ?? []);
-    try { this.#show(); } catch { this.#dropSheets(p.level); p.used = []; this.#last = ''; this.#guard(); }
+    this.#out(p);
     return false;
+  }
+  /** Takes the sheets out, now that something keeps them out. */
+  #out(p: Pack): void { try { this.#show(); } catch { this.#dropSheets(p.level); p.used = []; this.#last = ''; this.#guard(); } }
+  /** With the sheets in use the control stands on a marked element wherever it is put. If it has a place without them it is their doing, and they stay out: in again and out again at every change would show. Otherwise they wait for a place. That is no note, as no command broke. */
+  #crowd(p: Pack): void {
+    this.#crowded = p.load; this.#out(p);
+    let free = true;
+    try { free = this.#control!.show(); } catch { /* as if it had one: then they stay out */ }
+    if (!free) { this.#crowded = 0; this.#waits = 'no-place'; }
+    this.#guard();
   }
   /** Notes that a pack's sheets are off, and tells the app once the receiver is done. */
   #note(pack: PackName, because: SheetsOff['because'], broken: Broken[] = []): void {

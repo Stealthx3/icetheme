@@ -7,7 +7,13 @@
 export interface Broken { command: string; what: string }
 /** What happened on the page: it was scrolled, or anything else that R8 names. */
 export type Change = 'scroll' | 'change';
-export interface Control { show(): void; hide(): void }
+export interface Control {
+  /** Shows it. `false` when there is no place without a marked element under it; then it isn't shown. */
+  show(): boolean;
+  hide(): void;
+  /** Whether it stands on no marked element now. Before it says no it has tried every place. */
+  fits(): boolean;
+}
 
 /** What the receiver needs of a page for R8. */
 export interface ReservedPage {
@@ -104,19 +110,32 @@ class Fronts {
   }
 }
 
+/** An element lies under these parts, which stay in place when `by` is scrolled, and it can be scrolled out from under them. That is no fault, unless the sheets put one there. */
+interface Under { by: Node; covers: [Node, Node][] }
+type Fault = string | Under;
+/** Whether a person can scroll something, and how far: for each axis the start and the size of what is seen of it, where it is, and the least and the most. */
+type Scrolls = Record<'x' | 'y', { start: number; size: number; by: number; least: number; most: number }>;
+const where = (box: Node) => [box.left, box.top, box.width, box.height].map(Math.round).join();
+
 /** The look at the marked elements. */
 class Look {
   readonly #win: Node; readonly #doc: Node; readonly #fronts: Fronts;
   /** The way out is no cover. */
   control: Node = null;
-  #endless = new Set<Node>();
+  /** The animations without an end, by their element. */
+  #endless = new Map<Node, Node[]>();
+  /** Parts of the app's that stay in place without the sheets too, with the box they had under them. True until the page changes; scrolling changes nothing about it. */
+  #known = new WeakMap<Node, string>();
+  #sheets: object[] = [];
   constructor(win: Node, fronts: Fronts) { this.#win = win; this.#doc = win.document; this.#fronts = fronts; }
 
   /** @see ReservedPage.look */
   broken(sheets: object[], moving: boolean): Broken[] {
     const doc = this.#doc, quiet = <T>(f: () => T): T => (moving ? f() : this.#atTheEnd(f));
-    this.#endless = new Set(doc.getAnimations().filter((a: Node) => this.#end(a) === null).map((a: Node) => a.effect?.target));
-    const bad = quiet(() => this.faults(!moving));
+    if (sheets.length !== this.#sheets.length || sheets.some((x, n) => x !== this.#sheets[n])) { this.#sheets = [...sheets]; this.forget(); }
+    this.#endless.clear();
+    for (const a of doc.getAnimations()) if (this.#end(a) === null && a.effect?.target && !a.effect.pseudoElement) this.#endless.set(a.effect.target, [...this.#endless.get(a.effect.target) ?? [], a]);
+    const bad = quiet(() => this.#all(!moving)).filter(({ fault }) => typeof fault === 'string' || !fault.covers.every(([n, box]) => this.#known.get(n) === where(box)));
     if (!bad.length) return [];
     // whose fault? the same look without the sheets, before the browser draws
     const all = [...doc.adoptedStyleSheets], had = new Set(doc.getAnimations()), at = [doc.scrollingElement, ...this.scrolled].filter((e) => e?.isConnected).map((e) => [e, e.scrollLeft, e.scrollTop]);
@@ -124,12 +143,17 @@ class Look {
     let broken: Broken[] = [];
     try {
       doc.adoptedStyleSheets = all.filter((s) => !sheets.includes(s)); calm();
-      return broken = bad.filter(({ element, more }) => quiet(() => !this.#fault(element, more))).map(({ command, what }) => ({ command, what }));
+      // an element under a part that stays in place counts only if the sheets put that part there
+      const left = bad.filter(({ fault }) => typeof fault === 'string' || !quiet(() => fault.covers.every(([n, box]) => this.#stays(n, fault.by, box))));
+      for (const { fault } of bad) if (typeof fault !== 'string' && !left.some((b) => b.fault === fault)) for (const [n, box] of fault.covers) this.#known.set(n, where(box));
+      return broken = left.filter(({ element, more }) => quiet(() => typeof this.#fault(element, more) !== 'string')).map(({ command, fault }) => ({ command, what: typeof fault === 'string' ? fault : 'under what the sheets keep in place' }));
     } finally {
       if (!broken.length) { doc.adoptedStyleSheets = all; calm(); } // put in once more, a broken button would fade in when they go for good
       for (const [e, x, y] of at) if (e.scrollLeft !== x || e.scrollTop !== y) e.scrollTo({ left: x, top: y, behavior: 'instant' });
     }
   }
+  /** Something other than the scrolling changed on the page. */
+  forget(): void { this.#known = new WeakMap(); }
   /** What the person scrolled: a list that gets shorter without the sheets has to come back to its place. */
   readonly scrolled = new Set<Node>();
 
@@ -145,24 +169,27 @@ class Look {
   }
 
   /** The marked elements that don't work now. Those that the app has plainly put away are left out. */
-  faults(more = true): { element: Node; command: string; what: string; more: boolean }[] {
-    const modal = this.#fronts.modal();
-    return [...this.#doc.querySelectorAll(MARKED)].filter((e) => !this.#putAway(e, modal)).flatMap((element) => { const what = this.#fault(element, more); return what ? [{ element, command: element.getAttribute(MARK), what, more }] : []; });
+  faults(): { command: string; what: string }[] { return this.#all(true).flatMap(({ command, fault }) => (typeof fault === 'string' ? [{ command, what: fault }] : [])); }
+  #all(more: boolean): { element: Node; command: string; fault: Fault; more: boolean }[] {
+    return this.#inUse().flatMap((element) => { const fault = this.#fault(element, more); return fault ? [{ element, command: element.getAttribute(MARK), fault, more }] : []; });
   }
+  #inUse(): Node[] { const modal = this.#fronts.modal(); return [...this.#doc.querySelectorAll(MARKED)].filter((e) => !this.#putAway(e, modal)); }
   #putAway(e: Node, modal: Node): boolean {
     for (const n of outwards(e)) if (n.hidden || n.inert || (n.localName === 'dialog' && !n.open) || (n.popover && !n.matches(':popover-open'))) return true;
     return !!modal && !within(e, modal);
   }
   /** What is wrong with an element, or null. */
-  #fault(e: Node, more: boolean): string | null {
+  #fault(e: Node, more: boolean): Fault | null {
     if (!e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return 'not drawn';
+    for (const n of outwards(e)) if (/opacity\(0%?\)/.test(this.#style(n).filter)) return 'not drawn'; // a filter makes it as transparent as `opacity` does
     const box = this.box(e);
     if (!box) return 'no size';
     const x = box.left + box.width / 2, y = box.top + box.height / 2;
-    if (!this.#inWindow(x, y)) return this.#reach(e, x, y); // the press is tried when it comes into view
-    if (!this.#hits(e, x, y)) return 'a press misses it';
-    return more ? this.#more(e, box) : null;
+    if (this.#inWindow(x, y) && this.#hits(e, x, y)) return more ? this.#more(e, box) : null;
+    const reach = this.#reach(e, x, y);
+    return reach === 'later' ? null : reach === null ? 'out of reach' : this.#under(e, box, x, y) ?? 'a press misses it'; // `later`: the press is tried when it comes into view
   }
+  #style(n: Node, part?: string): Node { return this.#win.getComputedStyle(n, part); }
   /** The largest of its boxes: a link over two lines has nothing in the middle of all of them. */
   box(e: Node): Node { return [...e.getClientRects()].filter((b) => b.width > 0 && b.height > 0).sort((a, b) => b.width * b.height - a.width * a.height)[0]; }
   #inWindow(x: number, y: number) { const { clientWidth, clientHeight } = this.#doc.documentElement; return x >= 0 && y >= 0 && x < clientWidth && y < clientHeight; }
@@ -173,37 +200,119 @@ class Look {
     while (at?.shadowRoot) { const inner = at.shadowRoot.elementFromPoint(x, y); if (!inner || inner === at) break; at = inner; }
     return !!at && within(at, e);
   }
-  /** Whether a person can scroll this point into the window; worked out, so that nothing moves. */
-  #reach(e: Node, x: number | null, y: number | null): string | null {
-    const root = this.#doc.documentElement, styleOf = (n: Node) => this.#win.getComputedStyle(n);
-    let from = styleOf(e).position;
+  /** What an element moves with, from the inside out. One that is fixed stays where it is, and an absolute one passes what isn't positioned. Ends with the root element, unless something is fixed on the way. */
+  *#around(e: Node): Generator<Node> {
+    const root = this.#doc.documentElement;
+    let from = this.#style(e).position;
     for (const n of [...outwards(e)].slice(1)) {
-      const s = styleOf(n), holds = s.transform !== 'none' || s.filter !== 'none' || /layout|paint|strict|content/.test(s.contain);
-      if (n === root) { if (from === 'fixed') return 'out of reach'; break; }
-      if ((from === 'fixed' && !holds) || (from === 'absolute' && s.position === 'static' && !holds)) continue; // what is around it doesn't hold it
-      from = s.position;
-      if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
-      const box = n.getBoundingClientRect(), go = (at: number, start: number, size: number, all: number, by: number, how: string) => (at >= start && at < start + size ? at : /auto|scroll/.test(how) && at - start + by >= (by < 0 ? size - all : 0) && at - start + by < all ? start + size / 2 : null);
-      x = go(x!, box.left + n.clientLeft, n.clientWidth, n.scrollWidth, n.scrollLeft, s.overflowX); y = go(y!, box.top + n.clientTop, n.clientHeight, n.scrollHeight, n.scrollTop, s.overflowY);
-      if (x === null || y === null) return 'out of reach';
+      if (n === root) { if (from !== 'fixed') yield n; return; }
+      const s = this.#style(n), holds = s.transform !== 'none' || s.filter !== 'none' || /layout|paint|strict|content/.test(s.contain);
+      if ((from === 'fixed' || (from === 'absolute' && s.position === 'static')) && !holds) continue;
+      from = s.position; yield n;
     }
-    if (this.#inWindow(x!, y!)) return null;
-    const s = styleOf(root), b = styleOf(this.#doc.body), at = this.#doc.scrollingElement;
-    const ok = (p: number, size: number, all: number, by: number, how: string) => (p >= 0 && p < size) || (!/hidden|clip/.test(how) && p + by >= 0 && p + by < all);
-    return ok(x!, root.clientWidth, at.scrollWidth, at.scrollLeft, s.overflowX + b.overflowX) && ok(y!, root.clientHeight, at.scrollHeight, at.scrollTop, s.overflowY + b.overflowY) ? null : 'out of reach';
+  }
+  #scrolls(n: Node): Scrolls {
+    const s = this.#style(n), root = n === this.#doc.documentElement, from = root ? this.#doc.scrollingElement : n, b = root ? this.#style(this.#doc.body) : null, r = root ? { left: 0, top: 0 } : { left: n.getBoundingClientRect().left + n.clientLeft, top: n.getBoundingClientRect().top + n.clientTop };
+    const can = (how: string, body: string) => (root ? !/hidden|clip/.test(how + body) : /auto|scroll/.test(how)), w = Math.max(0, from.scrollWidth - n.clientWidth), h = Math.max(0, from.scrollHeight - n.clientHeight), x = can(s.overflowX, b?.overflowX), y = can(s.overflowY, b?.overflowY), back = s.direction === 'rtl' || from.scrollLeft < 0, up = s.flexDirection === 'column-reverse' || from.scrollTop < 0;
+    return { x: { start: r.left, size: n.clientWidth, by: from.scrollLeft, least: !x ? from.scrollLeft : back ? -w : 0, most: !x ? from.scrollLeft : back ? 0 : w }, y: { start: r.top, size: n.clientHeight, by: from.scrollTop, least: !y ? from.scrollTop : up ? -h : 0, most: !y ? from.scrollTop : up ? 0 : h } };
+  }
+  /** Whether this point of an element is in sight now (`here`), or a person can scroll to it (`later`), in the page or in a part of it. Worked out, so that nothing moves. `null`: neither. */
+  #reach(e: Node, x: number, y: number): 'here' | 'later' | null {
+    const root = this.#doc.documentElement, at = { x, y };
+    let later = false, held = false;
+    for (const n of this.#around(e)) {
+      held = n === root;
+      const s = this.#style(n);
+      if (!held && s.overflowX === 'visible' && s.overflowY === 'visible') continue;
+      const scrolls = this.#scrolls(n);
+      for (const axis of ['x', 'y'] as const) {
+        const { start, size, by, least, most } = scrolls[axis], p = at[axis];
+        if (p >= start && p < start + size) continue;
+        if (least === most || p - start + by < least || p - start + by >= most + size) return null;
+        at[axis] = start + size / 2; later = true;
+      }
+    }
+    return held || this.#inWindow(at.x, at.y) ? (later ? 'later' : 'here') : null;
+  }
+
+  /** What stands before an element at a point, the first one in front; `null` where the element itself isn't. */
+  #before(e: Node, x: number, y: number): Node[] | null { const all = this.#doc.elementsFromPoint(x, y).filter((n: Node) => n !== this.control), i = all.findIndex((n: Node) => within(n, e)); return i < 0 ? null : all.slice(0, i); }
+  /** Whether an element moves when this one around it is scrolled. What is sticky there counts as staying. */
+  #moves(n: Node, by: Node): boolean {
+    let sticky = this.#style(n).position === 'sticky';
+    for (const a of this.#around(n)) {
+      if (a === by) return !sticky;
+      const s = this.#style(a);
+      if (a !== this.#doc.body && (s.overflowX !== 'visible' || s.overflowY !== 'visible')) sticky = false; // it sticks in there, and moves with that
+      sticky ||= s.position === 'sticky';
+    }
+    return false;
   }
   /**
+   * Where an element lies only under parts that stay in place, such as a fixed header, and a person can scroll all of it
+   * out from under them: those parts. What lies over it in any other way is no such part.
+   */
+  #under(e: Node, box: Node, x: number, y: number): Under | null {
+    const covers = this.#before(e, x, y);
+    if (!covers?.length || covers.some((n) => within(e, n))) return null; // what is drawn around the element and over it is a cover of its own
+    for (const by of this.#around(e)) {
+      if (!this.#moves(e, by) || covers.some((n) => this.#moves(n, by))) continue;
+      const scrolls = this.#scrolls(by);
+      if ((['y', 'x'] as const).some((axis) => [1, -1].some((to) => this.#comesOut(e, box, by, scrolls, axis, to)))) return { by, covers: covers.map((n) => [n, n.getBoundingClientRect()]) };
+    }
+    return null;
+  }
+  /** Goes along the way that an element can be scrolled, from one cover's edge to the next, until all of it is free. */
+  #comesOut(e: Node, box: Node, by: Node, scrolls: Scrolls, axis: 'x' | 'y', to: number): boolean {
+    const half = { x: box.width / 2, y: box.height / 2 }, at = { x: box.left + half.x, y: box.top + half.y }, { start, size, by: now, least, most } = scrolls[axis], was = at[axis];
+    const end = to > 0 ? Math.min(was + now - least, start + size - half[axis]) : Math.max(was - (most - now), start + half[axis]);
+    for (let i = 0; i < 40; i++) {
+      let edge: number | null = null, free = true;
+      for (const i of [0, 1 - half.x, half.x - 1]) for (const j of [0, 1 - half.y, half.y - 1]) {
+        const list: Node[] = this.#doc.elementsFromPoint(at.x + i, at.y + j).filter((n: Node) => n !== this.control), behind = list.findIndex((n) => within(e, n));
+        if (behind < 0) { free = false; continue; }
+        for (const n of list.slice(0, behind)) if (!within(n, e) && !this.#moves(n, by)) {
+          free = false;
+          const r = n.getBoundingClientRect(), side = axis === 'y' ? (to > 0 ? r.bottom : r.top) : to > 0 ? r.right : r.left;
+          if (edge === null || (side - edge) * to > 0) edge = side;
+        }
+      }
+      if (free) return true;
+      const next = edge === null ? NaN : edge + to * half[axis], step = (next - at[axis]) * to > 0.5 ? next : at[axis] + to * 8; // 8: what covers is drawn outside of its own box
+      if ((step - end) * to > 1) return false;
+      at[axis] = step;
+    }
+    return false;
+  }
+  /** Whether a part stays in place without the sheets too, and there. */
+  #stays(n: Node, by: Node, box: Node): boolean {
+    const r = n.getBoundingClientRect();
+    return !this.#moves(n, by) && r.left < box.right && box.left < r.right && r.top < box.bottom && box.top < r.bottom && this.#doc.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2).includes(n);
+  }
+
+  /** What is seen of each marked element in use, for the control, which may not stand on one. */
+  seen(): { left: number; top: number; right: number; bottom: number }[] {
+    return this.#inUse().flatMap((e) => {
+      const b = this.box(e);
+      if (!b) return [];
+      const seen = { left: b.left, top: b.top, right: b.right, bottom: b.bottom };
+      for (const n of this.#around(e)) { const s = this.#style(n); if (n === this.#doc.documentElement || n === this.#doc.body || (s.overflowX === 'visible' && s.overflowY === 'visible')) continue; const r = n.getBoundingClientRect(); seen.left = Math.max(seen.left, r.left); seen.top = Math.max(seen.top, r.top); seen.right = Math.min(seen.right, r.right); seen.bottom = Math.min(seen.bottom, r.bottom); }
+      return seen.left < seen.right && seen.top < seen.bottom ? [seen] : [];
+    });
+  }
+
+  /**
    * More than R8 asks for. Only what plainly hides counts: a glow, cut corners, a blend, a dark icon or a picture as a mask
-   * can be harmless, and no page can tell. Then the sheet stays, and the way out is there. In an animation without an end
-   * nothing is plain, since this may be the one moment in which the button is faint.
+   * can be harmless, and no page can tell. Then the sheet stays, and the way out is there. Where an animation without an end
+   * changes how faint something is, that isn't plain either, since this may be the one moment.
    */
   #more(e: Node, box: Node): string | null {
-    const look = (n: Node, part?: string) => this.#win.getComputedStyle(n, part);
+    const look = (n: Node, part?: string) => this.#style(n, part);
     let opacity = 1;
     for (const n of outwards(e)) {
-      if (this.#endless.has(n)) return null;
-      const s = look(n); opacity *= Number(s.opacity);
-      for (const [, how, by] of s.filter.matchAll(/(opacity|blur)\(([\d.e-]+)/g)) if (how === 'opacity') opacity *= Number(by); else if (Number(by) >= Math.min(box.width, box.height) / 2) return 'blurred to nothing';
+      const s = look(n), pulses = this.#endless.get(n)?.some((a) => a.effect.getKeyframes().some((k: object) => 'opacity' in k || 'filter' in k));
+      if (!pulses) opacity *= Number(s.opacity);
+      if (!pulses) for (const [, how, by] of s.filter.matchAll(/(opacity|blur)\(([\d.e-]+)/g)) if (how === 'opacity') opacity *= Number(by); else if (Number(by) >= Math.min(box.width, box.height) / 2) return 'blurred to nothing';
       const mask: string = s.maskImage ?? 'none', colours = mask.match(/\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([^()]*\)/g) ?? [];
       if (!/url\(|currentcolor/i.test(mask) && colours.length && colours.every(clear)) return 'hidden by a mask';
     }
@@ -219,10 +328,11 @@ class Look {
 }
 
 /** Nothing of a page reaches these: they stand in the element's own style, and no sheet wins over `!important` there. */
-const SHAPE: [string, string][] = [['all', 'initial'], ['position', 'fixed'], ['display', 'block'], ['box-sizing', 'border-box'], ['width', 'max-content'], ['max-width', '50vw'], ['min-height', '44px'], ['background', 'ButtonFace'], ['color', 'ButtonText'], ['border', '1px solid ButtonText'], ['font', 'medium sans-serif'], ['view-transition-name', 'ice-theme-off']];
-const INSIDE = ':host::backdrop{display:none!important}button{all:unset;display:block;box-sizing:border-box;width:100%;min-height:42px;padding:8px 12px;text-align:center;cursor:pointer}button:focus-visible{outline:3px solid;outline-offset:-5px}';
+const SHAPE: [string, string][] = [['all', 'initial'], ['position', 'fixed'], ['display', 'block'], ['box-sizing', 'border-box'], ['width', 'max-content'], ['max-width', '30vw'], ['height', 'max-content'], ['min-height', '44px'], ['background', 'ButtonFace'], ['color', 'ButtonText'], ['border', '1px solid ButtonText'], ['font', 'medium sans-serif'], ['view-transition-name', 'ice-theme-off']];
+/** A root such as `[popover]` takes the control in too: then a sheet could draw over it with these. */
+const INSIDE = ':host::backdrop,:host::before,:host::after{display:none!important}button{all:unset;display:block;box-sizing:border-box;width:100%;min-height:42px;padding:8px 12px;text-align:center;cursor:pointer}button:focus-visible{outline:3px solid;outline-offset:-5px}';
 /** Where it may stand, the first free one first. */
-const PLACES = [['bottom', 'right'], ['bottom', 'left'], ['top', 'right'], ['top', 'left']];
+const PLACES = [['bottom', 'right'], ['bottom', 'left'], ['top', 'right'], ['top', 'left'], ['bottom', 'left', 'right'], ['top', 'left', 'right'], ['right', 'top', 'bottom'], ['left', 'top', 'bottom']];
 
 /** The control that R8 recommends: a popover that stays the last in the browser's top layer, with its button in a closed tree. */
 export class Off implements Control {
@@ -242,8 +352,8 @@ export class Off implements Control {
   }
   get focused(): boolean { return this.#tree.activeElement === this.button; }
 
-  show(): void {
-    if (this.#end) return;
+  show(): boolean {
+    if (this.#end) return this.fits();
     const doc = this.#doc, off = this.element;
     const raise = () => { if (this.#end) this.#raise(); };
     const opens = (e: Node) => {
@@ -254,7 +364,8 @@ export class Off implements Control {
     this.#end = () => { doc.removeEventListener('beforetoggle', opens, true); doc.removeEventListener('fullscreenchange', raise); doc.removeEventListener('close', raise, true); };
     doc.addEventListener('beforetoggle', opens, true); doc.addEventListener('fullscreenchange', raise); doc.addEventListener('close', raise, true);
     this.#look.control = off;
-    try { this.#raise(); this.place(); } catch (e) { this.hide(); throw e; }
+    try { this.#raise(); if (this.fits()) return true; } catch (e) { this.hide(); throw e; }
+    this.hide(); return false;
   }
   hide(): void { this.#end?.(); this.#end = null; this.#back = false; this.#look.control = null; this.element.remove(); }
 
@@ -277,19 +388,18 @@ export class Off implements Control {
     this.settle();
     const b = this.element.getBoundingClientRect(); if (this.#doc.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2) !== this.element) this.#raise();
   }
-  /** It may not stand on a reserved command (R8), so it goes to the first corner without one. Where all have one it stays. */
-  place(): void {
-    if (!this.#end) return;
-    const marked = [...this.#doc.querySelectorAll(MARKED)].filter((e) => !within(e, this.element)).map((e) => this.#look.box(e)).filter(Boolean);
-    const free = () => { const a = this.element.getBoundingClientRect(); return !marked.some((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom); };
-    if (this.#place >= 0 && free()) return;
+  #free(): boolean { const a = this.element.getBoundingClientRect(); return !this.#look.seen().some((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom); }
+  /** It may not stand on a reserved command (R8), so it goes to the first place without one: the corners, then the middles of the edges. */
+  fits(): boolean {
+    if (!this.#end || (this.#place >= 0 && this.#free())) return true;
     const was = this.#place;
-    for (const i of PLACES.keys()) { this.#at(i); if (free()) return; }
-    this.#at(Math.max(was, 0));
+    for (const i of PLACES.keys()) { this.#at(i); if (this.#free()) return true; }
+    this.#at(Math.max(was, 0)); return false;
   }
   #at(i: number): void {
     this.#place = i;
-    for (const side of ['top', 'right', 'bottom', 'left']) this.element.style.setProperty(side, PLACES[i].includes(side) ? `env(safe-area-inset-${side}, 0px)` : 'auto', 'important');
+    const at = PLACES[i], set = (name: string, value: string) => this.element.style.setProperty(name, value, 'important');
+    for (const side of ['top', 'right', 'bottom', 'left']) { set(side, at.includes(side) ? `env(safe-area-inset-${side}, 0px)` : 'auto'); set(`margin-${side}`, at.length > 2 && side !== at[0] ? 'auto' : '0'); }
   }
 }
 
@@ -299,14 +409,14 @@ export function browserReserved(doc: Node): ReservedPage & { watch(): () => void
   const off = (label: string, press: () => void) => { const c = new Off(win, fronts, look, label, press); controls.add(c); return c; };
   return {
     watch: () => fronts.follow(),
-    faults: () => look.faults().map(({ command, what }) => ({ command, what })),
+    faults: () => look.faults(),
     marked: () => doc.querySelector(MARKED) !== null,
-    look(sheets, moving) { for (const c of controls) { c.onTop(); c.place(); } return look.broken(sheets, moving); },
+    look(sheets, moving) { for (const c of controls) { c.onTop(); c.fits(); } return look.broken(sheets, moving); },
     off, control: off,
     later(ms, f) { const t = win.setTimeout(f, ms); return () => win.clearTimeout(t); },
     now: () => win.performance.now(),
     follow(changed) {
-      const ends: (() => void)[] = [], own = (n: Node) => [...controls].some((c) => c.element === n), change = (e: Node) => { if (!own(e?.target)) changed('change'); };
+      const ends: (() => void)[] = [], own = (n: Node) => [...controls].some((c) => c.element === n), change = (e: Node) => { if (!own(e?.target)) { look.forget(); changed('change'); } };
       const on = (target: Node, type: string, f: (e: Node) => void = change) => { target.addEventListener(type, f, true); ends.push(() => target.removeEventListener(type, f, true)); };
       on(win, 'resize'); on(doc, 'toggle'); on(doc, 'change'); on(doc, 'fullscreenchange');
       on(doc, 'scroll', (e) => { if (e.target !== doc) look.scrolled.add(e.target); changed('scroll'); });
@@ -316,7 +426,7 @@ export function browserReserved(doc: Node): ReservedPage & { watch(): () => void
       const changes = new win.MutationObserver((list: Node[]) => {
         for (const c of controls) c.settle();
         if (list.every((r) => own(r.target) || (r.type === 'childList' && [...r.addedNodes, ...r.removedNodes].every(own)))) return;
-        marks(); changed('change');
+        marks(); look.forget(); changed('change');
       });
       changes.observe(doc, { subtree: true, childList: true, attributes: true }); marks();
       return () => { for (const end of ends) end(); changes.disconnect(); sizes.disconnect(); seen.disconnect(); look.scrolled.clear(); };

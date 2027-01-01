@@ -48,8 +48,8 @@ const result = await receiver.load(httpSource('https://app.example/themes/glacie
 
 **For style sheets, the app passes `styleSheets`:**
 
-- **`roots`:** selectors of the elements below `<body>` that hold its content, those for menus and messages included. A sheet reaches nothing else. An element in a `<dialog>`, or in one that fills the screen, is a root of its own, and the dialog itself stands beside the others. Never `html` or `body`: then no sheet is used.
-- **`control`:** the label of the button that switches the sheets off. It says so in words. The receiver shows it, in a corner, as long as a sheet is in use. It goes to the next corner where it would stand on a marked button. `null` when the app has another way that no sheet can hide, cover, move or disable.
+- **`roots`:** selectors of the elements below `<body>` that hold its content, those for menus and messages included. A sheet reaches nothing else. An element in a `<dialog>`, or in one that fills the screen, is a root of its own, and the dialog itself stands beside the others. Never `html` or `body`, and nothing as wide as `div`, which takes in the control too: then no sheet is used.
+- **`control`:** the label of the button that switches the sheets off. It says so in words. The receiver shows it as long as a sheet is in use, in a corner or, where a marked button stands in each, in the middle of an edge. With one in all eight places there is no control and so no sheet (`state().withheld` says `no-place`). `null` when the app has another way that no sheet can hide, cover, move or disable.
 - **`off`:** called when the sheets went off: by the way out, because one broke a command (`commands` names it), or because the check itself failed (`unknown`). Store it for this person, apart from the answers, and tell them.
 - **`shipped`:** says whether the pack with this hash ships inside the app and was tested with it. Only such a pack's sheets come in on a screen without a marked button.
 
@@ -93,7 +93,7 @@ The conformance suite is made with the compiler, so where the receiver runs the 
 - a pack's licence texts for the app to show (R7);
 - a font list that the app passes while it runs (R5), in place of the profile's or the page's;
 - pictures in the app's own places (logo, backgrounds, icon), the theme colour of the browser's bar, sounds, options and layout;
-- a choice of the corner in which the control starts;
+- a choice of the place at which the control starts;
 - refusing a pack whose values alone break a marked button (R8 allows it);
 - the last good pack across restarts (R9);
 - the user's own choices over the pack (R4, layer 5).

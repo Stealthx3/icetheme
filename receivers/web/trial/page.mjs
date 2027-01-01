@@ -149,13 +149,15 @@ async function traces() {
     const r = new Trial(doc); doc.querySelector('#dialog').showModal(); second.showModal(); r.use('.close2{display:none}'); out.twoDialogs = r.sheet ? 'not seen' : 'seen'; r.stop(); frame.remove();
   }
   { // the control gives way to marked elements, and comes back where the page threw it out
-    const { frame, win, doc } = await small(), r = new Trial(doc), c = r.reserved.off('Theme off', () => {}), at = () => { const b = c.element.getBoundingClientRect(); return `${b.top < 100 ? 'top' : 'bottom'} ${b.left < 100 ? 'left' : 'right'}`; }, button = (where) => { const b = doc.createElement('button'); b.dataset.iceCommand = 'menu'; b.textContent = 'M'; b.style.cssText = `position:fixed;${where}`; doc.body.append(b); };
+    const { frame, win, doc } = await small(), r = new Trial(doc), c = r.reserved.off('Theme off', () => {}), at = () => { const b = c.element.getBoundingClientRect(); const part = (start, size, all, names) => names[Math.min(2, Math.floor((start + size / 2) / all * 3))]; return [part(b.top, b.height, win.innerHeight, ['top', 'middle', 'bottom']), part(b.left, b.width, win.innerWidth, ['left', 'middle', 'right'])].join(' '); }, button = (where) => { const b = doc.createElement('button'); b.dataset.iceCommand = 'menu'; b.textContent = 'M'; b.style.cssText = `position:fixed;${where}`; doc.body.append(b); };
     const top = () => { const b = c.element.getBoundingClientRect(); return doc.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2) === c.element; };
     c.show(); r.use('.x{color:red}'); const places = [at()];
     button('right:0;bottom:0'); await wait(400); places.push(at()); button('left:0;bottom:0'); await wait(400); places.push(at());
+    for (const where of ['right:0;top:0', 'left:50%;bottom:0', 'left:50%;top:0', 'right:0;top:50%']) { button(where); await wait(400); places.push(at()); }
     const n = r.looked; await wait(2500); const rest = r.looked; await wait(1500); const end = r.looked; // moving it is no change that calls for a look
     c.element.remove(); await frames(win); const thrown = top(); const d = doc.querySelector('#dialog'); d.showModal(); await frames(win, 3); const inside = d.contains(c.element) && top(); d.remove(); await frames(win); const removed = top();
-    c.hide(); out.control = { places, looks: [n, rest, end], thrown, inside, removed, gone: !c.element.isConnected, sheet: !!r.sheet }; r.stop(); frame.remove();
+    button('left:0;top:50%'); await frames(win); const full = [c.fits()]; c.hide(); full.push(c.show()); doc.body.lastElementChild.previousElementSibling.remove(); full.push(c.show());
+    c.hide(); out.control = { places, full, looks: [n, rest, end], thrown, inside, removed, gone: !c.element.isConnected, sheet: !!r.sheet }; r.stop(); frame.remove();
   }
   return out;
 }
@@ -195,6 +197,7 @@ async function focus() {
     await step('a press opens a modal dialog', () => input({ x: 170, y: 25 }));
     await step('Escape closes that', () => input({ key: 'Escape' }));
     presses = 0; await step('a press on the control', () => input({ x: W - 40, y: H - 15 })); out[`a press on the control`].presses = presses;
+    await input({ x: 60, y: 25 }); await wait(250); const open = $('pop').matches(':popover-open'); presses = 0; await step('a press on the control while a menu is open', () => input({ x: W - 40, y: H - 15 })); Object.assign(out['a press on the control while a menu is open'], { open, presses }); if ($('pop').matches(':popover-open')) $('pop').hidePopover(); await wait(50);
     c.button.focus(); presses = 0; $('man').showPopover(); await wait(50); await step('Enter on the control after a popover opened', () => input({ key: 'Enter' })); out[`Enter on the control after a popover opened`].presses = presses;
     $('man').hidePopover(); await wait(50); run = false; c.hide(); unwatch(); await wait(50);
   }
