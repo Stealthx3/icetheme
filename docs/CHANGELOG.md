@@ -5,6 +5,8 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
 ## [Unreleased]
 
 ### Added
+- **R8's check on reserved commands, tried in Chrome and Firefox** (`receivers/web/trial/`, part of `npm run browser-test`). It is a prototype and not in the receiver yet. [What it finds, misses and costs](spec/reserved-commands-trial.md).
+- **A shadow in one mode and none in the other:** a target that takes one part of a shadow is unset (`initial`) where the shadow is empty, so it no longer keeps the other mode's value (receiver standard R4).
 - **The web receiver's core** (`receivers/web/`), not for use in an app yet:
   - It loads a compiled pack, checks all of it, writes the app's CSS variables and the pack's style sheets, and switches whole or not at all. It needs no package and runs without HTTPS.
   - It never asks the user. What needs a yes is named, the app passes the answer on, and an answer that is taken back takes the sheet out at once.

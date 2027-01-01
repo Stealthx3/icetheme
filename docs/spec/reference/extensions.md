@@ -28,6 +28,7 @@ Extension CSS styles the app through its `--ice-` variables and its documented c
 | In a sheet | Inside `@scope` |
 | --- | --- |
 | `html`, `body` and `:root` | Do nothing. Set variables on `:scope`, which means the root element in a sheet that isn't scoped |
+| The content's own outermost element by its id or class, also in front, as in `#app .card` | Does nothing. Only `:scope` means it |
 | `html.light .card` | Does nothing. Write `.card:is(html.light *)`, which works in both |
 | `&` outside of any other rule | Means the content and not the root element, so `&:not(.light) { … }` always applies. Write `&:is(html:not(.light), html:not(.light) *) { … }`, which works in both |
 | Classes, `@media`, `@layer`, `@keyframes`, `@font-face`, `@property` | Work as before. Names of keyframes, fonts and properties still hold for the whole page |

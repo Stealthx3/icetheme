@@ -140,7 +140,7 @@ async function focus() {
     await step('and the other', () => $('dlg2').close());
     await step('a press opens full screen', () => input({ x: 290, y: 25 })); out[`${frame ? '' : 'without the frame: '}a press opens full screen`].full = !!document.fullscreenElement;
     { const at = [Math.round(innerWidth) - 40, Math.round(innerHeight) - 15], tries = async () => { await frames(window, 3); const was = presses, drawn = await input({ colour: at }); await input({ x: at[0], y: at[1] }); await wait(50); return { drawn, pressed: presses - was }; };
-      document.fullscreenElement?.append(c.off); c.off.hidePopover(); c.off.showPopover(); const inside = await tries(); document.documentElement.append(c.off); c.off.showPopover(); const outside = await tries(); out[`${frame ? '' : 'without the frame: '}full screen, the control inside what fills it, and outside`] = { on: true, inside, outside }; }
+      document.fullscreenElement?.append(c.off); c.off.hidePopover(); c.off.showPopover(); const inside = await tries(); document.documentElement.append(c.off); c.off.showPopover(); const outside = await tries(); document.fullscreenElement?.append(c.off); c.off.showPopover(); out[`${frame ? '' : 'without the frame: '}full screen, the control inside what fills it, and outside`] = { on: true, inside, outside }; }
     await step('and it closes', async () => { if (document.fullscreenElement) await document.exitFullscreen(); });
     await step('a press opens a modal dialog', () => input({ x: 170, y: 25 }));
     await step('Escape closes that', () => input({ key: 'Escape' }));
