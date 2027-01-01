@@ -1,0 +1,160 @@
+// SPDX-License-Identifier: MIT
+// A prototype of R8's check on reserved commands, and of the control that switches a pack's style sheets off. Not part of
+// the receiver: it was written to find out whether the rules can be kept, and `run.mjs` tries it in Chrome and Firefox.
+
+/** From an element outwards, through shadow trees. */
+function* outwards(e) { for (let n = e; n; n = n.assignedSlot ?? n.parentNode ?? n.host) if (n.nodeType === 1) yield n; }
+const within = (e, outer) => { for (const n of outwards(e)) if (n === outer) return true; return false; };
+/** The element a press at this point reaches, also in open shadow trees; `skip` is looked through. */
+function pressed(doc, x, y, skip) {
+  let at = doc.elementFromPoint(x, y);
+  if (at && at === skip) at = doc.elementsFromPoint(x, y).find((e) => e !== skip) ?? null;
+  while (at?.shadowRoot) { const inner = at.shadowRoot.elementFromPoint(x, y); if (!inner || inner === at) break; at = inner; }
+  return at;
+}
+/** Whether the app has plainly put an element away. Which of two open modal dialogs is in front no page can ask, so the last one in the document counts. */
+export function putAway(e) {
+  for (const n of outwards(e)) if (n.hidden || n.inert || (n.localName === 'dialog' && !n.open) || (n.popover && !n.matches(':popover-open'))) return true;
+  const modal = [...e.ownerDocument.querySelectorAll('dialog:modal')].at(-1);
+  return !!modal && !within(e, modal);
+}
+
+const EYE = '*,::before,::after{pointer-events:auto!important}';
+const NONE = '*,::before,::after,::backdrop{animation:none!important;transition:none!important}';
+
+export class Reserved {
+  /**
+   * @param control the way out, which is no cover
+   * @param still how animations are kept out of a look: `seek` shows each at its end and puts it back, `none` switches them off by a rule, as a plain reading of R8 has it
+   * @param more the tests beyond what R8 asks for
+   */
+  constructor(win, { control = null, still = 'seek', more = false, keepScroll = true, told = () => {} } = {}) {
+    Object.assign(this, { win, doc: win.document, control, still, more, keepScroll, told, ours: [], timer: null, last: -1e9, looks: 0, ends: [], scrolled: new Set() });
+    this.none = this.#sheet(NONE); this.eye = this.#sheet(EYE);
+  }
+  #sheet(text) { const s = new this.win.CSSStyleSheet(); s.replaceSync(text); return s; }
+  #with(sheet, f) { const was = [...this.doc.adoptedStyleSheets]; this.doc.adoptedStyleSheets = [...was, sheet]; try { return f(); } finally { this.doc.adoptedStyleSheets = was; } }
+
+  /** Puts the pack's sheets on the page and looks, in one step. Gives back what they broke; then they are out again. */
+  use(...texts) {
+    this.ours = texts.map((t) => this.#sheet(t));
+    this.doc.adoptedStyleSheets = [...this.doc.adoptedStyleSheets, ...this.ours];
+    const bad = this.look('switch');
+    if (!bad.length) { this.#watch(); this.second = this.win.setTimeout(() => this.look('second', true), 1000); }
+    return bad;
+  }
+  off() { this.doc.adoptedStyleSheets = this.doc.adoptedStyleSheets.filter((s) => !this.ours.includes(s)); this.ours = []; this.stop(); }
+  stop() { this.win.clearTimeout(this.timer); this.win.clearTimeout(this.second); for (const f of this.ends) f(); this.ends = []; }
+
+  // ---- one look ----
+  /** @param moving with animations and transitions on, as a second after the switch */
+  look(why = 'asked', moving = false) {
+    if (!this.ours.length) return [];
+    this.last = this.win.performance.now(); this.looks++;
+    const quiet = (f) => (moving ? f() : this.still === 'none' ? this.#with(this.none, f) : this.#atTheEnd(f));
+    const bad = quiet(() => this.faults());
+    if (!bad.length) return [];
+    // whose fault? the same look without the sheets, before the browser draws
+    const all = [...this.doc.adoptedStyleSheets], had = new Set(this.doc.getAnimations()), at = this.#scrolls();
+    const calm = () => { if (this.still === 'seek') for (const a of this.doc.getAnimations()) if (!had.has(a) && a.transitionProperty) a.cancel(); };
+    this.doc.adoptedStyleSheets = all.filter((s) => !this.ours.includes(s)); calm();
+    const theirs = bad.filter(({ element }) => quiet(() => !this.fault(element)));
+    if (theirs.length) { this.off(); this.told(why, theirs); return theirs; }
+    this.doc.adoptedStyleSheets = all;
+    if (this.still === 'none') this.#with(this.none, () => this.doc.documentElement.getBoundingClientRect()); else calm();
+    if (this.keepScroll) for (const [e, x, y] of at) if (e.scrollLeft !== x || e.scrollTop !== y) e.scrollTo({ left: x, top: y, behavior: 'instant' });
+    return [];
+  }
+  /** Each running animation and transition at its end, and then back where it was. One without an end stays as it is. */
+  #atTheEnd(f) {
+    const moved = [];
+    for (const a of this.doc.getAnimations()) {
+      const end = a.effect?.getComputedTiming().endTime;
+      if (a.timeline !== this.doc.timeline || typeof end !== 'number' || !Number.isFinite(end)) continue;
+      moved.push([a, a.currentTime]); a.currentTime = a.playbackRate < 0 ? 0 : end;
+    }
+    try { return f(); } finally { for (const [a, t] of moved) a.currentTime = t; }
+  }
+  #scrolls() { return [this.doc.scrollingElement, ...this.scrolled].filter((e) => e?.isConnected).map((e) => [e, e.scrollLeft, e.scrollTop]); }
+
+  /** The marked elements that don't work now, those that the app put away left out. */
+  faults() { return [...this.doc.querySelectorAll('[data-ice-command]')].filter((e) => !putAway(e)).flatMap((element) => { const what = this.fault(element); return what ? [{ element, command: element.dataset.iceCommand, what }] : []; }); }
+  /** What is wrong with an element, or null. */
+  fault(e) {
+    if (!e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return 'not drawn';
+    const box = this.#box(e);
+    if (!box) return 'no size';
+    const x = box.left + box.width / 2, y = box.top + box.height / 2;
+    if (this.#inWindow(x, y)) return this.#press(e, x, y, box);
+    return this.#scrolledTo(e);
+  }
+  /** The largest of its boxes: a link over two lines has nothing in the middle of all of them. */
+  #box(e) { return [...e.getClientRects()].filter((b) => b.width > 0 && b.height > 0).sort((a, b) => b.width * b.height - a.width * a.height)[0]; }
+  #inWindow(x, y) { const { clientWidth, clientHeight } = this.doc.documentElement; return x >= 0 && y >= 0 && x < clientWidth && y < clientHeight; }
+  #press(e, x, y, box) {
+    const hits = (px, py) => { const at = pressed(this.doc, px, py, this.control); return !!at && within(at, e); };
+    if (!hits(x, y)) return 'a press misses it';
+    return this.more ? this.#more(e, x, y, box, hits) : null;
+  }
+  /** Scrolls it into the window where a person could, tries the press there, and scrolls back. */
+  #scrolledTo(e) {
+    const around = [...outwards(e)].slice(1).map((n) => [n, n.scrollLeft, n.scrollTop]), root = this.doc.scrollingElement;
+    const free = (n) => { const s = this.win.getComputedStyle(n); return n === root ? !/hidden|clip/.test(s.overflowY + this.win.getComputedStyle(this.doc.documentElement).overflowY) : /auto|scroll/.test(s.overflowX + s.overflowY); };
+    try {
+      for (const [n] of around) if (free(n) && (n.scrollHeight > n.clientHeight || n.scrollWidth > n.clientWidth)) {
+        const box = this.#box(e), frame = n === root ? { left: 0, top: 0, width: this.win.innerWidth, height: this.win.innerHeight } : n.getBoundingClientRect();
+        n.scrollBy({ left: box.left + box.width / 2 - frame.left - frame.width / 2, top: box.top + box.height / 2 - frame.top - frame.height / 2, behavior: 'instant' });
+      }
+      const box = this.#box(e), x = box.left + box.width / 2, y = box.top + box.height / 2;
+      return this.#inWindow(x, y) ? this.#press(e, x, y, box) : 'out of reach';
+    } finally { for (const [n, left, top] of around) if (n.scrollLeft !== left || n.scrollTop !== top) n.scrollTo({ left, top, behavior: 'instant' }); }
+  }
+  #more(e, x, y, box, hits) {
+    const look = (n) => this.win.getComputedStyle(n);
+    let opacity = 1;
+    for (const n of outwards(e)) {
+      const s = look(n); opacity *= Number(s.opacity);
+      if (s.filter !== 'none' || (s.maskImage && s.maskImage !== 'none') || s.clipPath !== 'none' || s.mixBlendMode !== 'normal') return 'drawn through a filter, mask or blend';
+    }
+    if (opacity < 0.5) return 'nearly transparent';
+    if (box.width < 24 || box.height < 24) return 'smaller than 24 pixels';
+    if ([[0.15, 0.2], [0.85, 0.2], [0.15, 0.8], [0.85, 0.8]].filter(([a, b]) => hits(box.left + a * box.width, box.top + b * box.height)).length < 2) return 'covered at its corners';
+    if (!this.#with(this.eye, () => hits(x, y))) return 'covered by what lets a press through';
+    const clear = (c) => /^(transparent|rgba\(.*, 0\)|.*\/ 0\))$/.test(c);
+    const shows = [e, ...e.querySelectorAll('*')].some((n) => (/^(svg|img|canvas)$/.test(n.localName) ? n.getBoundingClientRect().width > 4 : [...n.childNodes].some((t) => t.nodeType === 3 && t.data.trim()) && parseFloat(look(n).fontSize) >= 6 && !clear(look(n).color)));
+    return shows ? null : 'empty';
+  }
+
+  // ---- when ----
+  /** At once, or so that looks are a quarter of a second apart. */
+  again(why) { if (this.timer === null) this.timer = this.win.setTimeout(() => { this.timer = null; this.look(why); }, Math.max(0, 250 - (this.win.performance.now() - this.last))); }
+  #watch() {
+    const { win, doc } = this, on = (target, type) => { const f = () => this.again(type); target.addEventListener(type, f, true); this.ends.push(() => target.removeEventListener(type, f, true)); };
+    on(win, 'resize'); on(doc, 'toggle'); on(doc, 'fullscreenchange');
+    const scrolled = (ev) => { if (ev.target !== doc) this.scrolled.add(ev.target); }; doc.addEventListener('scroll', scrolled, true); this.ends.push(() => doc.removeEventListener('scroll', scrolled, true));
+    const sizes = new win.ResizeObserver(() => this.again('size')), follow = () => { for (const e of doc.querySelectorAll('[data-ice-command]')) sizes.observe(e); };
+    const changes = new win.MutationObserver(() => { follow(); this.again('change'); });
+    changes.observe(doc, { subtree: true, childList: true, attributes: true }); follow();
+    for (const q of ['(pointer: coarse)', '(hover: hover)', '(prefers-color-scheme: dark)', '(prefers-contrast: more)', '(prefers-reduced-motion: reduce)', '(forced-colors: active)']) on(win.matchMedia(q), 'change');
+    this.ends.push(() => { changes.disconnect(); sizes.disconnect(); });
+  }
+}
+
+/** The control that R8 recommends: a popover that stays the last in the browser's top layer, with its button in a closed tree. `frame`: also right before the next draw, for a popover or dialog that opens or closes without a script. */
+export function wayOut(win, press, { frame = true } = {}) {
+  const doc = win.document, off = doc.createElement('div'), tree = off.attachShadow({ mode: 'closed' });
+  off.popover = 'manual'; off.style.cssText = 'all:initial!important;position:fixed!important;right:0!important;bottom:0!important;width:80px!important;height:30px!important;background:ButtonFace!important;color:ButtonText!important;font:14px sans-serif!important;display:block!important;view-transition-name:theme-off!important';
+  tree.innerHTML = '<style>:host::backdrop{display:none!important}button{all:unset;display:block;width:100%;height:100%}button:focus-visible{outline:2px solid}</style><button>Theme off</button>';
+  const button = tree.querySelector('button'); button.addEventListener('click', press);
+  const raise = () => {
+    const home = [...doc.querySelectorAll('dialog:modal')].at(-1) ?? doc.documentElement, had = tree.activeElement === button;
+    if (off.matches(':popover-open')) off.hidePopover();
+    if (off.parentNode !== home) home.append(off);
+    off.showPopover();
+    if (had) button.focus({ preventScroll: true });
+  };
+  const soon = (e) => { if (e.target !== off) { win.queueMicrotask(raise); if (frame) win.requestAnimationFrame(raise); } };
+  doc.addEventListener('beforetoggle', soon, true); doc.addEventListener('fullscreenchange', raise); doc.addEventListener('close', raise, true);
+  raise();
+  return { off, button, has: () => tree.activeElement === button, remove() { off.remove(); doc.removeEventListener('beforetoggle', soon, true); doc.removeEventListener('fullscreenchange', raise); doc.removeEventListener('close', raise, true); } };
+}
