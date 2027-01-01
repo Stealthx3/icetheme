@@ -17,7 +17,7 @@ export function launch(browser, name, profile, page) {
   const child = spawn(browser, args, { stdio: ['ignore', 'pipe', 'pipe'], detached: true }); for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { text += d; });
   const gone = new Promise((done) => { child.once('exit', done); }), end = (signal) => { try { process.kill(-child.pid, signal); } catch { /* gone already */ } };
   return {
-    version: spawnSync(browser, ['--version'], { encoding: 'utf8' }).stdout.trim(), said: () => text,
+    pid: child.pid, version: spawnSync(browser, ['--version'], { encoding: 'utf8' }).stdout.trim(), said: () => text,
     async close() { end('SIGTERM'); if (!(await Promise.race([gone.then(() => true), wait(5000).then(() => false)]))) end('SIGKILL'); },
   };
 }

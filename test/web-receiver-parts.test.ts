@@ -98,6 +98,33 @@ test('the schema: the same verdict as ajv on thousands of spoilt packs and profi
   assert.ok(good > 300 && bad > 1500, `${good} good, ${bad} bad`);
 });
 
+test('the schema: the same verdict as ajv on every pack and sample here, and on every document of the suite', () => {
+  const found = (dir: string): string[] => fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? found(`${dir}/${e.name}`) : /^(?:compiled|.*profile.*)\.json$/.test(e.name) ? [`${dir}/${e.name}`] : []));
+  // the suite has documents that are no JSON on purpose, and one with a number that only the reader of R2 refuses
+  const read = (file: string) => tried(() => parseJson(fs.readFileSync(path.join(ROOT, file), 'utf8')));
+  const packs = [...fs.readdirSync(path.join(ROOT, 'packs')).filter((d) => fs.existsSync(path.join(ROOT, 'packs', d, 'theme.json'))).map((d) => `packs/${d}`), 'spec/samples/full', 'spec/samples/minimal'];
+  const all: [string, unknown][] = [...packs.map((d): [string, unknown] => [d, built(d).doc]), ...[...found('spec/conformance'), ...found('profiles')].flatMap((f): [string, unknown][] => { const r = read(f); return r ? [[f, r.value]] : []; })];
+  let good = 0, bad = 0;
+  for (const [what, doc] of all) for (const name of ['compiled-pack', 'app-profile'] as const) {
+    const mine = schemaProblem(name, doc);
+    assert.equal(mine === null, validate(`${name}.schema.json`, doc).length === 0, `${what} as ${name}: ${mine}`);
+    if (mine) bad++; else good++;
+  }
+  assert.ok(packs.length > 5 && good > 100 && bad > 100, `${packs.length} packs, ${good} good, ${bad} bad`);
+});
+
+test('the schema: says where the first fault is', () => {
+  const doc = built('spec/samples/minimal').doc, key = Object.keys(doc.variants)[0], role = Object.keys(doc.variants[key])[0];
+  const said = (change: (d: any) => void) => { const d = structuredClone(doc); change(d); return schemaProblem('compiled-pack', d); };
+  assert.deepEqual([
+    said(() => {}), said((d) => { delete d.pack; }), said((d) => { d.more = 1; }), said((d) => { d.hash = 'x'; }), said((d) => { d.pack.name = 1; }),
+    said((d) => { delete d.variants[key][role].value; }), said((d) => { d.variants[key]['Not a role'] = d.variants[key][role]; }), schemaProblem('compiled-pack', []),
+  ], [
+    null, 'the document lacks pack', '/more may not be there', '/hash breaks pattern', '/pack/name must be string',
+    `/variants/${key}/${role} lacks value`, `/variants/${key}/Not a role is no name that may stand here`, 'the document must be object',
+  ]);
+});
+
 // ---- the values ----
 const fonts = { registered: { 'IBM Plex Sans': 'ice-x-1-0' }, without: (t: string) => (t === '--app-font' ? ' system-ui, "Noto Sans" ' : '') };
 const srgb = (r: number, g: number, b: number, alpha?: number) => ({ colorSpace: 'srgb', components: [r, g, b], ...(alpha === undefined ? {} : { alpha }) });
