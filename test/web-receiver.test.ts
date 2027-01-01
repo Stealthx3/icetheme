@@ -372,14 +372,25 @@ test('trust is withdrawn and the page fails: the sheet is gone, and the state sa
   r.answer(yes(b)); assert.deepEqual(r.state().sheets, [PLAIN, MOVES]); assert.ok(page.shown[1].text && page.shown[2].text); holds(page, 2);
 });
 
-test('trust stands in for the first answer only; withdrawn, it takes the sheet and the answer with it', async () => {
+test('trust stands in for the first answer only; withdrawn, it takes the sheet and every answer with it', async () => {
   const b = full(), level = { now: 'trusted' as Trust | undefined }, { page, r } = start((hash) => (hash === b.doc.hash ? level.now : undefined));
   applied(await r.load(b.source)); assert.deepEqual(r.state().sheets, [PLAIN]);
   r.answer(yes(b)); assert.deepEqual(r.state().sheets, [PLAIN, MOVES]); const old = [...page.shown];
   level.now = undefined; r.trustChanged();
-  assert.deepEqual([r.state().trust, r.state().sheets, r.state().answers], ['untrusted', [], { 'style-sheet': false, motion: true }]); assert.deepEqual(old.slice(1).map((s) => s.text), ['', '']);
-  level.now = 'trusted'; r.trustChanged(); assert.deepEqual(r.state().sheets, [PLAIN, MOVES]);
+  assert.deepEqual([r.state().trust, r.state().sheets, r.state().answers], ['untrusted', [], { 'style-sheet': false, motion: false, animations: false }]); assert.deepEqual(old.slice(1).map((s) => s.text), ['', '']);
+  level.now = 'trusted'; r.trustChanged(); assert.deepEqual(r.state().sheets, [PLAIN], 'the yes to what moves is gone too');
   level.now = 'untrusted'; r.trustChanged(); r.answer(yes(b)); assert.deepEqual(r.state().sheets, [PLAIN, MOVES], 'this person was asked anew');
+});
+
+test('a picture that moves waits for its own answer, and stands still under reduced motion and after the way out', async () => {
+  const b = built('spec/samples/full', {}, (doc, files) => { const list: any[] = []; addFile(files, list, 'assets/turns.svg', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><path d="M0 0h1v1z"><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="9s"/></path></svg>'), { media: 'image/svg+xml' }); doc.slots['background.app'] = list[0]; });
+  const at = 'assets/turns.svg', { r } = start(), moves = () => r.usable().includes(at), ok = { pack: b.doc.hash, animations: true };
+  const got = applied(await r.load(b.source)); assert.deepEqual([got.waiting.at(-1), moves()], [{ for: 'animations', files: [at], reasons: ['moving-picture'] }, false]);
+  r.answer(yes(b)); assert.equal(moves(), false, 'a yes to the sheets is none to this');
+  r.answer(ok); assert.deepEqual([moves(), r.state().answers.animations, r.state().sheets], [true, true, []]);
+  r.setReducedMotion(true); assert.equal(moves(), false); r.setReducedMotion(false); assert.equal(moves(), true);
+  r.sheetsOff(); assert.equal(moves(), false); r.sheetsAgain(); assert.equal(moves(), true);
+  r.newPerson(); assert.equal(moves(), false);
 });
 
 test('trust that is withdrawn while the pack loads is gone when it is drawn, and so is the answer', async () => {

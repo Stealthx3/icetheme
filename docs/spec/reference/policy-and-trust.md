@@ -14,7 +14,7 @@ One versioned file holds every security and safety rule, so every app enforces t
 | **trusted** | An administrator, bound to the compiled pack's SHA-256 hash | `effects`, `ambient-light`, `scripted-actions`, `shaders` | extended |
 | **built-in** | Shipped inside the app or signed by its publisher | `qml-extensions` | extended |
 
-Each level allows everything the levels before it allow. The policy and the registry's `minTrust` agree family by family (`npm run validate` checks). Trust is never set by the pack. Trust stands in for the `style-sheet` answer, never for `motion`. A changed pack has a new hash and starts untrusted, without answers. So does the same pack compiled anew by another version of the compiler, since the hash covers that version.
+Each level allows everything the levels before it allow. The policy and the registry's `minTrust` agree family by family (`npm run validate` checks). Trust is never set by the pack. Trust stands in for the `style-sheet` and `animations` answers, never for `motion`. When it is withdrawn, every answer for the pack is gone. A changed pack has a new hash and starts untrusted, without answers. So does the same pack compiled anew by another version of the compiler, since the hash covers that version.
 
 ## Sections
 

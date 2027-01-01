@@ -123,7 +123,7 @@ test('the reference harness passes the whole core suite', () => {
   assert.ok(out.skipped.every((s: any) => s.reason.startsWith('withdrawn: ')), JSON.stringify(out.skipped));
   assert.equal(out.skipped.length, Object.keys(suite.withdrawn ?? {}).length);
   assert.deepEqual([out.notes, out.suite], [[], suite.version]);
-  assert.deepEqual([...new Set(out.results.map((x: any) => x.kind))].sort(), ['colors', 'jcs', 'lengths', 'load', 'profile', 'sanitize']);
+  assert.deepEqual([...new Set(out.results.map((x: any) => x.kind))].sort(), ['animations', 'colors', 'jcs', 'lengths', 'load', 'profile', 'sanitize']);
 });
 
 /** Those of these cases that a harness is still asked: all but the ones found wrong and withdrawn. */
@@ -179,14 +179,39 @@ test('the sanitizing cases name each file a receiver gets wrong, in every direct
   same(use('true'), (f, a) => needs(a, f).length > 0 && !a.used.includes(f), "one that doesn't wait for a yes");
   same(use("o.consent[f].every((n) => q.consent?.[n] === true)"), (f, a, ask) => needs(a, f).length > 0 && !a.used.includes(f) && needs(a, f).every((n: string) => ask.consent?.[n] === true), "one that doesn't compare the hash, or forgets reduced motion");
   same(use("o.consent[f].some((n) => q.consent?.[n] === true) && q.consent.pack !== 'sha256:' + '0'.repeat(64) && !q.reducedMotion"), (f, a, ask) => !a.used.includes(f) && needs(a, f).some((n: string) => ask.consent?.[n] === true) && !ask.reducedMotion && !/^sha256:0+$/.test(ask.consent.pack), 'one that takes one yes for both');
-  same(use("o.consent[f].every((n) => q.consent?.[n]) && q.consent.pack !== 'sha256:' + '0'.repeat(64) && !(q.reducedMotion && o.consent[f].includes('motion'))"), (f, a, ask) => needs(a, f).length > 0 && !a.used.includes(f) && !ask.reducedMotion && !/^sha256:0+$/.test(ask.consent?.pack) && needs(a, f).every((n: string) => ask.consent?.[n]), 'one that takes any value for a yes');
+  same(use("o.consent[f].every((n) => q.consent?.[n]) && q.consent.pack !== 'sha256:' + '0'.repeat(64) && !(q.reducedMotion && o.consent[f].includes('motion'))"), (f, a, ask) => needs(a, f).length > 0 && !a.used.includes(f) && !(ask.reducedMotion && needs(a, f).includes('motion')) && !/^sha256:0+$/.test(ask.consent?.pack) && needs(a, f).every((n: string) => ask.consent?.[n]), 'one that takes any value for a yes');
   // an answer that stays after it was taken back, or after trust was
-  same(`const kept = q.compiled + '.yes'; if (o.used.some((f) => o.consent[f])) fs.writeFileSync(kept, JSON.stringify(o.used)); else if (!q.consent && q.trust === 'untrusted' && fs.existsSync(kept)) o.used = parse(fs.readFileSync(kept, 'utf8'))`, (f, a, ask, d) => ['css-consent', 'css-trust'].includes(d) && ask.trust === 'untrusted' && !ask.consent && needs(a, f).length > 0 && a !== cases.find((c) => c.d === d)!.expect.requests[0].answer, 'one that keeps a yes');
+  same(`const kept = q.compiled + '.yes'; if (o.used.some((f) => o.consent[f])) fs.writeFileSync(kept, JSON.stringify(o.used)); else if (!q.consent && q.trust === 'untrusted' && fs.existsSync(kept)) o.used = parse(fs.readFileSync(kept, 'utf8'))`, (f, a, ask, d) => ['css-consent', 'css-trust', 'moving-pictures'].includes(d) && ask.trust === 'untrusted' && !ask.consent && needs(a, f).length > 0 && a !== cases.find((c) => c.d === d)!.expect.requests[0].answer, 'one that keeps a yes');
   // a receiver that holds only packs stamped 0.2 to the rules marked 0.2
   same("if (parse(fs.readFileSync(q.compiled, 'utf8')).spec.startsWith('0.1')) { o.used.push(...o.refused, ...Object.keys(o.consent)); o.refused = []; o.consent = {} }", (f, a, _, d) => d.startsWith('stamped-0.1') && !(a.used.includes(f) && !needs(a, f).length), 'one that goes by the stamp');
   assert.deepEqual(failed(altered("if (o.refused) o.refused.push('preview/layout.svg')", 'sanitize/svg-xml')), ['svg-xml#others']);
   const total = altered('', 'sanitize/').results.length;
   for (const gone of ['refused', 'consent', 'used']) assert.equal(failed(altered(`if (o.refused) delete o.${gone}`, 'sanitize/')).length, total, gone);
+});
+
+test('the animation cases name each animation a receiver gets wrong', () => {
+  const cases = fs.readdirSync(path.join(SUITE, 'animations')).map((d) => ({ d, expect: JSON.parse(fs.readFileSync(path.join(SUITE, 'animations', d, 'expect.json'), 'utf8')), doc: JSON.parse(fs.readFileSync(path.join(SUITE, 'animations', d, 'compiled.json'), 'utf8')) }));
+  const ids = (pick: (a: string, answer: any, ask: any, doc: any) => boolean) => cases.flatMap(({ d, expect, doc }) => expect.requests.flatMap(({ ask, answer }: any, n: number) => Object.keys(expect.animations).filter((a) => pick(a, answer, ask, doc)).map((a) => `spec/conformance/animations/${d}#${n + 1}/${a}`))).sort();
+  const same = (change: string, pick: Parameters<typeof ids>[0], what: string) => { const list = ids(pick); assert.ok(list.length, what); assert.deepEqual(altered(`if (o.flashes) { const d = parse(fs.readFileSync(q.compiled, 'utf8')), yes = q.consent?.pack === d.hash && q.consent.animations === true; ${change} }`, 'conformance/animations/').results.filter((x: any) => !x.ok && !x.id.endsWith('/others')).map((x: any) => x.id).sort(), list, what); };
+  const stands = (c: string) => `for (const a in o.flashes) { const p = q.reducedMotion ? d.animations[a].reduced : a; if (p !== 'none' && (${c})) o.plays[a] = p; }`;
+  const standsIn = (a: string, ask: any, doc: any) => (ask.reducedMotion ? doc.animations[a].reduced : a), free = (a: string, r: any) => a !== 'none' && !r.refused.includes(a);
+  same('o.refused = []', (a, r) => r.refused.includes(a), 'a receiver that refuses nothing');
+  same('o.consent = []', (a, r) => r.consent.includes(a), "one that doesn't say what waits");
+  same('o.plays = {}', (a, r) => !!r.plays[a], 'one that plays nothing');
+  same(stands("!o.refused.includes(p)"), (a, r, ask, doc) => !r.plays[a] && free(standsIn(a, ask, doc), r), "one that doesn't wait for a yes");
+  same(stands("!o.refused.includes(p) && q.consent?.animations === true"), (a, r, ask, doc) => !r.plays[a] && free(standsIn(a, ask, doc), r) && ask.consent?.animations === true, "one that doesn't compare the hash, or forgets the note");
+  same(stands("!o.refused.includes(p) && q.note && (yes || q.trust !== 'untrusted')"), (a, r, ask, doc) => !!ask.note && free(standsIn(a, ask, doc), r), 'one that plays while the note stands');
+  same("if (q.reducedMotion && !q.note) for (const a in o.flashes) if (!o.refused.includes(a) && (yes || q.trust !== 'untrusted')) o.plays[a] = a; else delete o.plays[a]", (a, r, ask) => !!ask.reducedMotion && !ask.note && (!!r.plays[a] || (!r.refused.includes(a) && (ask.trust !== 'untrusted' || ask.consent?.animations === true))), 'one in which a yes, or trust, wins over reduced motion');
+  same("if (!q.reducedMotion && !q.note) for (const a of o.refused) if (d.animations[a].reduced !== 'none' && (yes || q.trust !== 'untrusted')) o.plays[a] = d.animations[a].reduced", (a, r, ask) => a === 'motion.animation.a3' && Object.keys(r.flashes).length === 5 && r.refused.includes(a) && !ask.reducedMotion && (ask.trust !== 'untrusted' || ask.consent?.pack === cases.find((c) => c.d === 'answers')!.expect.requests[1].ask.consent.pack && ask.consent?.animations === true) && !ask.note, 'one that plays the alternative of what is too fast');
+  // a count that is off by one, or that only says whether it is too fast
+  same('for (const a in o.flashes) if (o.flashes[a] === 5) o.flashes[a] = 6', (a, r) => r.flashes[a] === 5, 'another count');
+  assert.deepEqual(failed(altered('if (o.flashes) for (const a in o.flashes) if (o.flashes[a] >= 12) o.flashes[a] = 100', 'conformance/animations/')), [], 'from 12 on any number does');
+  assert.equal(failed(altered("if (o.flashes) o.refused.push('motion.animation.more')", 'conformance/animations/trust')).length, 5, 'one that the case does not name');
+  const total = altered('', 'conformance/animations/').results.length;
+  for (const gone of ['flashes', 'refused', 'consent', 'plays', 'hooks']) assert.equal(failed(altered(`if (o.flashes) delete o.${gone}`, 'conformance/animations/')).length, total, gone);
+  const none = altered('if (o.receiver) o.animations = false', 'animations'); // some load cases have the word in their names
+  assert.deepEqual([none.results.filter((x: any) => x.kind === 'animations').length, [...new Set(none.skipped.map((s: any) => s.reason))]], [0, ['this harness says its receiver plays no animations of a pack']]);
+  assert.match(altered("if (o.receiver) o.animations = 'some'", 'load/ok-minimal').stderr, /`animations` must be true or false/);
 });
 
 test('the runner asks each receiver only what applies to it, and says why it skips the rest', () => {

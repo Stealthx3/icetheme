@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { packHash, sha256 } from './hash.ts';
+import { perSecond, sortAnimations, startedBy } from './animations.ts';
 import { consentNeeds, sortFiles, type ConsentNeed, type Need, type Reason } from './sanitize.ts';
 import { validate, compiledSchemaFor, SPEC_VERSION, SPEC_MINORS, roles, registry, vocabulary, trustAtLeast, capabilitiesOf, policy, ruleById, type Trust, type State } from './spec.ts';
 import { contrast, composite, type Color } from './color.ts';
@@ -168,21 +169,22 @@ export function fixedPairFindings(doc: any, receiverLike: ReceiverLike, profile:
  * What someone who adds this pack gets while nobody has trusted it, in one line; null when trust changes nothing.
  * It comes from the fit reports of a receiver that can do everything, so only trust is left to hold something back.
  */
-export function untrustedView(doc: any): string | null {
+export function untrustedView(doc: any, assetsDir?: string): string | null {
   const capabilities = { ...Object.fromEntries(registry.families.map((f) => [f.id, f.version])), ...doc.coverage?.families };
   const effects = [...new Set(Object.values<any>(doc.effects ?? {}).map((x) => x.use))];
   const held = new Map<string, FitItem>();
-  const sheets = new Set<string>(); // what each person is asked about
+  const sheets = new Set<string>(), moving = new Set<string>(), pictures = new Set<string>(); // what each person is asked about
   for (const id of ['web', 'qml', 'compose']) {
-    const r = fitReport(doc, { id, version: '0', spec: SPEC_MINORS, capabilities, effects }, { trust: 'untrusted' });
+    const r = fitReport(doc, { id, version: '0', spec: SPEC_MINORS, capabilities, effects }, { trust: 'untrusted', assetsDir });
     for (const i of r.items as FitItem[]) if (i.rule === 'trust') held.set(`${i.kind} ${i.id}`, i);
-    for (const c of (r.consent ?? []) as ConsentNeed[]) for (const f of c.files) sheets.add(f);
+    for (const c of (r.consent ?? []) as ConsentNeed[]) for (const f of c.files) (c.for === 'animations' ? pictures : sheets).add(f);
+    for (const a of (r.consent ?? []).flatMap((c: ConsentNeed) => c.animations ?? [])) moving.add(a.id);
   }
   const n = (kind: string, status?: string) => [...held.values()].filter((i) => i.kind === kind && (!status || i.status === status)).length;
   const s = (count: number, one: string, many = `${one}s`) => (count ? [`${count} ${count > 1 ? many : one}`] : []);
   const asked = sheets.size;
   const off = [...s(n('effect', 'declined'), 'effect'), ...s(n('action'), 'scripted action'), ...s(n('extension'), 'extension file'), ...[...held.values()].filter((i) => i.kind === 'capability').map((i) => i.id)];
-  const said = [...s(n('effect', 'adapted'), 'effect gives way to its fallback', 'effects give way to their fallback'), ...(off.length ? [`off: ${off.join(', ')}`] : []), ...(asked ? [`each person is asked before ${asked > 1 ? `${asked} style sheets are` : 'a style sheet is'} used`] : [])];
+  const said = [...s(n('effect', 'adapted'), 'effect gives way to its fallback', 'effects give way to their fallback'), ...(off.length ? [`off: ${off.join(', ')}`] : []), ...(asked ? [`each person is asked before ${asked > 1 ? `${asked} style sheets are` : 'a style sheet is'} used`] : []), ...(moving.size + pictures.size ? [`each person is asked before ${[...(moving.size ? [moving.size > 1 ? `${moving.size} animations` : 'an animation'] : []), ...(pictures.size ? [pictures.size > 1 ? `${pictures.size} moving pictures` : 'a moving picture'] : [])].join(' and ')} ${moving.size + pictures.size > 1 ? 'are' : 'is'} played`] : [])];
   return said.length ? `until an administrator trusts this pack, users get it as untrusted: ${said.join('; ')}` : null;
 }
 
@@ -306,8 +308,10 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
       const rel = relatives(Object.keys(base).filter((p) => p.startsWith(`app.${a}.`)));
       items.push(rel ? { kind: 'app-namespace', id: `app.${a}`, status: 'adapted', ...rel } : { kind: 'app-namespace', id: `app.${a}`, status: 'applied' });
     }
-    // slots and sounds
-    for (const k of Object.keys(doc.slots ?? {})) if (foreign(k)) familiesSeen.add(SLOT_FAMILY(k)); else push('slot', k, SLOT_FAMILY(k), () => (profile && !(profile.slots ?? []).includes(k) ? { kind: 'slot', id: k, status: 'declined', why: `${app} has no ${k} slot`, family: SLOT_FAMILY(k) } : null));
+    // slots and sounds; a picture that moves waits too, and is shown still until then (R7)
+    const mine = (k: string) => !foreign(k) && (!profile || (profile.slots ?? []).includes(k)) && !blocked(SLOT_FAMILY(k)), filesOf = (k: string): string[] => [doc.slots[k]].flat().map((a: any) => a?.path).filter((f: any) => typeof f === 'string');
+    const drawings = new Set(Object.keys(doc.slots ?? {}).filter(mine).flatMap(filesOf)), dir = opts.assetsDir, pictures = dir && drawings.size ? sortFiles(doc, (f) => fs.readFileSync(path.join(dir, f)), opts.trust, (f) => drawings.has(f)) : null;
+    for (const k of Object.keys(doc.slots ?? {})) if (foreign(k)) familiesSeen.add(SLOT_FAMILY(k)); else push('slot', k, SLOT_FAMILY(k), () => (profile && !(profile.slots ?? []).includes(k) ? { kind: 'slot', id: k, status: 'declined', why: `${app} has no ${k} slot`, family: SLOT_FAMILY(k) } : filesOf(k).some((f) => pictures?.needs.has(f)) ? { kind: 'slot', id: k, status: 'adapted', how: 'standing still, or as if it were missing', why: "it moves by itself, and may not for everyone who hasn't said yes to `animations`", family: SLOT_FAMILY(k), rule: 'consent' } : null));
     // slots the app uses that the pack leaves empty (G13). What the app covers well is information (`applied`
     // with `how`), so a pack can still be clean; only the app's own brand art in a pack's colours is `adapted`.
     if (profile) for (const k of profile.slots ?? []) {
@@ -341,7 +345,22 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
       push('layout', l.preset, 'layout-presets', () => (profile && !(profile.layoutPresets ?? []).some((p: any) => p.id === l.preset) ? { kind: 'layout', id: l.preset, status: 'adapted', how: `${app}'s default layout`, why: `${app} has no ${l.preset} preset`, family: 'layout-presets' } : null));
     }
     // motion
-    for (const [k, a] of Object.entries<any>(doc.animations ?? {})) push('animation', k, 'animations', () => (profile && a.trigger && !(profile.animationHooks ?? []).includes(a.trigger) ? { kind: 'animation', id: k, status: 'declined', why: `${app} has no ${a.trigger} hook`, family: 'animations' } : null));
+    const together = new Map<string, number>(), moving = sortAnimations(doc, opts.trust), tooFast = new Map(moving.refused.map((r) => [r.id, r]));
+    /** Why an animation doesn't play for everyone (R7): it flashes too fast, or it waits for a yes. */
+    const still = (id: string) => (tooFast.has(id) ? { why: tooFast.get(id)!.message, rule: 'flash' } : moving.waiting.includes(id) ? { why: "left out for everyone who hasn't said yes to `animations`", rule: 'consent' } : null);
+    const waits = new Set<string>(), wait = (...ids: string[]) => { for (const x of ids) if (x !== 'none' && still(x)?.rule === 'consent') waits.add(x); };
+    for (const [k, a] of Object.entries<any>(doc.animations ?? {})) push('animation', k, 'animations', () => {
+      const no = still(k);
+      const missing = profile && a.trigger && !(profile.animationHooks ?? []).includes(a.trigger);
+      if (!missing) wait(a.reduced); // it plays under reduced motion, whatever hook it names itself and however fast this one is
+      if (no?.rule === 'flash') return { kind: 'animation', id: k, status: 'declined', why: no.why, family: 'animations', rule: no.rule };
+      if (missing) return { kind: 'animation', id: k, status: 'declined', why: `${app} has no ${a.trigger} hook`, family: 'animations' };
+      if (a.trigger && !together.has(a.trigger)) together.set(a.trigger, startedBy(doc, moving, a.trigger).flashes);
+      const all = a.trigger ? together.get(a.trigger)! : 0;
+      if (all > policy.motion.maxFlashesPerSecond) return { kind: 'animation', id: k, status: 'declined', why: `the pack's animations for ${a.trigger} flash ${perSecond(all)}, when they play together`, family: 'animations', rule: 'flash' };
+      wait(k);
+      return no && { kind: 'animation', id: k, status: 'declined', why: no.why, family: 'animations', rule: no.rule };
+    });
     // an effect this receiver may not or can't draw gives way to its fallback, whatever the reason (R5)
     const effects = Object.entries<any>(doc.effects ?? {});
     if (effects.length) {
@@ -350,13 +369,17 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
       const lacks = new Map(effects.map(([, e]) => [e, lostParameters(doc, e, rid)])); // once each: a long chain asks again and again
       for (const [k, e] of effects) {
         const gone = lacks.get(e)!, to = standInFor(doc, k, rid, draws, { lost: (x) => lacks.get(x)!.length > 0 });
+        // what stands at the end of its fallbacks plays under reduced motion, also where the effect itself is drawn
+        const end = blocked('animations') ? null : standInFor(doc, k, rid, () => false, { lost: (x) => lacks.get(x)!.length > 0 });
+        if (end && 'animation' in end) wait(end.animation, doc.animations[end.animation].reduced);
         if (to && 'effect' in to && to.effect === k) { items.push({ kind: 'effect', id: k, status: 'applied', family: 'effects' }); continue; }
-        const plays = to && ('effect' in to ? to.effect : blocked('animations') ? null : to.animation);
+        const plays = to && ('effect' in to ? to.effect : blocked('animations') || still(to.animation) ? null : to.animation), held = to && 'animation' in to && !blocked('animations') ? still(to.animation) : null;
         // a parameter that names a token some variant lacks has no value to give the effect
-        const why = b?.why ?? (gone.length ? `the pack has no ${gone.join(', ')}, which the effect needs` : `the ${rid} receiver has no ${e.use} effect`);
-        items.push({ kind: 'effect', id: k, status: plays ? 'adapted' : 'declined', ...(plays ? { how: `fallback ${plays}` } : {}), why, family: 'effects', ...(b?.rule ? { rule: b.rule } : {}) });
+        const why = (b?.why ?? (gone.length ? `the pack has no ${gone.join(', ')}, which the effect needs` : `the ${rid} receiver has no ${e.use} effect`)) + (held ? `, and its fallback ${(to as { animation: string }).animation} is ${held.rule === 'flash' ? 'too fast to be played' : held.why}` : '');
+        items.push({ kind: 'effect', id: k, status: plays ? 'adapted' : 'declined', ...(plays ? { how: `fallback ${plays}` } : {}), why, family: 'effects', ...(held?.rule === 'consent' ? { rule: 'consent' } : b?.rule ? { rule: b.rule } : {}) });
       }
     }
+    const waiting = Object.keys(doc.animations ?? {}).filter((id) => waits.has(id)).map((id) => ({ id, flashes: moving.flashes.get(id)! }));
     // scripted actions: what the app has no screen, region, state, sound event or slot for (reserved commands never)
     for (const a of doc.actions ?? []) push('action', a.id, 'scripted-actions', () => {
       if (!profile) return null;
@@ -368,7 +391,7 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
       const place = (id: string) => (has('slots', id) ? null : lacks('region or slot', 'regions', id));
       const music = (profile.slots ?? []).some((s: string) => /^(app\.[a-z0-9-]+\.)?music\./.test(s));
       const can: Record<string, (v: any) => string | null> = {
-        'play-animation': (v) => (blocked('animations') ? 'no animations' : place(v.target)),
+        'play-animation': (v) => (blocked('animations') ? 'no animations' : tooFast.has(v.animation.replace(/[{}]/g, '').replace(/\.\$root$/, '')) ? 'no use for an animation that flashes too fast' : place(v.target)),
         'play-sound': (v) => lacks('sound', 'soundEvents', v.event),
         'play-music': (v) => lacks('slot', 'slots', v.slot),
         'hold-music': () => (music ? null : 'no music'),
@@ -397,7 +420,7 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
     const sheetPaths = new Set<string>((doc.extensions?.web ?? []).map((a: any) => a.path)), asks = policy.consent['style-sheet'].trust.includes(opts.trust), { assetsDir } = opts;
     const sorted = !sheetPaths.size || !reads[rid]?.includes('web') || blocked('web-css') ? null : assetsDir ? sortFiles(doc, (f) => fs.readFileSync(path.join(assetsDir, f)), opts.trust, (f) => sheetPaths.has(f))
       : { declined: [], needs: new Map(asks ? [...sheetPaths].map((f) => [f, new Map([['style-sheet' as Need, new Set<Reason>(['untrusted'])]])]) : []) };
-    if (sorted) consent = consentNeeds(sorted);
+    consent = consentNeeds({ needs: new Map([...pictures?.needs ?? [], ...sorted?.needs ?? []]) }, waiting);
     const sheetItem = (file: string): FitItem | null => {
       if (sorted && !assetsDir) return { kind: 'extension', id: file, status: 'declined', why: "not checked: the pack's files weren't there", family: 'web-css', rule: 'sanitize-css' };
       const no = sorted?.declined.find((d) => d.path === file), needs = [...sorted?.needs.get(file)?.keys() ?? []];

@@ -113,7 +113,7 @@
   },
 
   "consent": {
-    "meaning": "What a receiver uses only after the app has passed on a person's yes for this pack's hash (receiver rule R7). A file is used whole or not at all; one that is refused stays refused",
+    "meaning": "What a receiver uses only after the app has passed on a person's yes for this pack's hash (receiver rule R7). A file is used whole or not at all; a file or animation that is refused stays refused",
     "style-sheet": {
       "meaning": "The pack's own style sheet, which can hide, move, cover or disguise parts of the app",
       "trust": ["untrusted"],
@@ -123,6 +123,11 @@
       "meaning": "A style sheet with motion that nobody can judge (`css.motion`), which may flash",
       "trust": ["untrusted", "trusted", "built-in"],
       "reasons": ["animation", "moving-picture", "fast-change"]
+    },
+    "animations": {
+      "meaning": "The pack's own animations and its pictures that move by themselves. Their flashes are counted, but they may still flash in ways the count can't see",
+      "trust": ["untrusted"],
+      "reasons": ["moving-picture", "pack-animation"]
     }
   },
 
@@ -219,7 +224,7 @@
       { "id": "reserved", "meaning": "No scripted action targets a reserved command, and no selector in extension CSS names one", "severity": { "draft": "error", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Remove the rule or action that touches the reserved command" },
       { "id": "way-back", "meaning": "Every layout preset and action sequence leaves `back` reachable", "severity": { "draft": "error", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Keep the back command visible in the preset's parameters" },
       { "id": "trust", "meaning": "The pack uses only capabilities its trust level allows. A receiver leaves out the others and loads the rest", "severity": { "draft": "warning", "submitted": "warning", "published": "warning", "built-in": "error" }, "fix": "Make sure the pack works without it, or remove it. An administrator can trust the compiled pack; only a pack that ships with an app may use QML extensions" },
-      { "id": "consent", "meaning": "Which style sheets a receiver uses only after a person's yes, and for what (`consent`)", "severity": { "draft": "warning", "submitted": "warning", "published": "warning", "built-in": "error" }, "fix": "Make sure the pack works without the sheet. To end an animation for reduced motion, write `animation: none`. A pack that ships with an app holds no sheet that needs `motion`" },
+      { "id": "consent", "meaning": "Which style sheets and animations a receiver uses only after a person's yes, and for what (`consent`)", "severity": { "draft": "warning", "submitted": "warning", "published": "warning", "built-in": "error" }, "fix": "Make sure the pack works without the sheet, and without its animations. To end an animation for reduced motion, write `animation: none`. A pack that ships with an app holds no sheet that needs `motion`" },
       { "id": "sanitize-css", "meaning": "Extension CSS passes the CSS sanitizer for the pack's trust level", "severity": { "draft": "error", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Remove the at-rule, function, selector or url the report names" },
       { "id": "sanitize-svg", "meaning": "Every SVG passes the SVG sanitizer", "severity": { "draft": "error", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Remove the element or attribute the report names; exporting as plain or optimised SVG removes what an editor adds for itself" },
       { "id": "archive", "meaning": "The archive is within its limits and its paths are safe", "severity": { "draft": "error", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Shrink, rename or remove the file the report names" },

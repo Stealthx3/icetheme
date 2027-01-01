@@ -53,6 +53,8 @@ With real presses and keys, in both browsers:
 
 A video, picture or frame that fills the screen alone can't hold the control. There, leaving full screen is the way to it.
 
+**One frame without it:** once in 366 observations, Firefox drew one frame without the control on top while full screen opened. The trial lets one such frame pass in a whole run, only in Firefox, and prints it, within limits (`receivers/web/trial/frames.mjs`). It is no rule for apps: one that sees this in its own window should treat it as a fault.
+
 **Full screen with a hostile sheet,** in both browsers. The sheets hide everything, cover everything, move everything and let no press through, or hide what is around the game:
 
 | What fills the screen | The control | The theme's sheet |

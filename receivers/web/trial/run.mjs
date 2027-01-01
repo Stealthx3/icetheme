@@ -10,7 +10,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { readPng } from '../../../scripts/screens/png.mjs';
+import { withTimeLimit } from '../../../scripts/time-limit.mjs';
 import { CASES, KEEPS } from './cases.mjs';
+import { missingFrames } from './frames.mjs';
 
 const HERE = path.dirname(new URL(import.meta.url).pathname), FILES = ['page.mjs', 'cases.mjs'], DIST = path.join(HERE, '../../../dist/receivers/web/src');
 const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
@@ -100,7 +102,10 @@ function report(name, version, got, text) {
   const c = t.control ?? {}; if (c.places?.join() !== 'bottom right,bottom left,top right,bottom middle,top middle,middle right,middle left' || !c.sheet) fail(`the way out doesn't give way to marked elements: ${c.places}`);
   if (c.full?.join() !== 'false,false,true') fail(`with a marked element in every place the way out still stands: ${c.full}`);
   if (c.looks?.[1] !== c.looks?.[2]) fail('the way out calls for looks by itself'); if (!c.thrown || !c.inside || !c.removed || !c.gone) fail(`the way out doesn't come back when the page throws it out: ${JSON.stringify(c)}`);
-  for (const [k, v] of f) if (!v.on || v.missing) fail(`the way out isn't on top: ${k} (${v.missing} frames)`);
+  // once in, once out: no sheet changes full screen by itself. Else no missing frame passes, since it would be a flicker
+  const turned = Object.entries(got.full).filter(([k, v]) => v.turns !== (k.startsWith('nothing |') ? 0 : 2)); for (const [k, v] of turned) fail(`full screen changed ${v.turns} times: ${k}`);
+  const { faults, notes } = missingFrames(name, version, got.focus, !turned.length && Object.keys(got.full).length > 0); faults.forEach(fail); for (const n of notes) console.log(n);
+  const keys = at['the keyboard gets to the control while it is shown, and not when it is hidden']; if (!keys?.shown || keys.hidden) fail(`the keyboard and the way out: ${JSON.stringify(keys)}`);
   for (const k of ['a popover opens by script', 'and closes', 'and closes by script', 'Escape closes it']) if (!at[k]?.has) fail(`the way out lost the focus: ${k}`);
   for (const k of ['a press on the control', 'Enter on the control after a popover opened', 'a press on the control while a menu is open']) if (at[k]?.presses !== 1) fail(`${k}: ${at[k]?.presses} presses`);
   if (!at['a press on the control while a menu is open']?.open) fail('the menu beside the control never opened');
@@ -115,6 +120,7 @@ function report(name, version, got, text) {
   return failed;
 }
 
+await withTimeLimit(import.meta.url, 300000);
 const chrome = first([process.env.CHROME, 'google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser']), firefox = first([process.env.FIREFOX, 'firefox']);
 if (!chrome) { console.error('reserved commands: no Chrome or Chromium found; set CHROME'); process.exit(2); }
 let failures = await trial(chrome, 'chrome');

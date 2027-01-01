@@ -180,9 +180,13 @@ async function focus() {
   {
     let presses = 0; const r = browserReserved(document), unwatch = r.watch(), c = r.off('Theme off', () => { presses++; }), on = () => document.elementFromPoint(innerWidth - 40, innerHeight - 15) === c.element; c.show();
     // what stood on the page in each frame that was drawn: a message comes after the draw, a frame's callback before
-    const drawn = []; let run = true; const channel = new MessageChannel(); channel.port1.onmessage = () => { drawn.push(on()); }; const loop = () => { if (run) { channel.port2.postMessage(0); requestAnimationFrame(loop); } }; requestAnimationFrame(loop);
+    const drawn = []; let run = true, turns = 0; document.addEventListener('fullscreenchange', () => { turns++; });
+    const screen = () => `${document.fullscreenElement?.localName} ${document.fullscreenElement?.id} ${innerWidth} ${innerHeight}`;
+    // whether the keyboard gets to the control: it can take the focus, and then Enter presses it, as a step below shows
+    const reach = () => { const was = document.activeElement; if (c.focused) return true; c.button.focus({ preventScroll: true }); const got = c.focused; if (got) { c.button.blur(); if (was !== document.body) was?.focus({ preventScroll: true }); } return got; };
+    const channel = new MessageChannel(); channel.port1.onmessage = () => { const there = on(); drawn.push({ on: there, at: screen(), key: there || reach() }); }; const loop = () => { if (run) { channel.port2.postMessage(0); requestAnimationFrame(loop); } }; requestAnimationFrame(loop);
     const blurs = { n: 0 }; c.element.addEventListener('focusout', () => { blurs.n++; });
-    const step = async (name, f) => { drawn.length = 0; blurs.n = 0; const had = c.focused; await f(); await wait(250); out[`${name}`] = { had, has: c.focused, blurs: blurs.n, on: on(), missing: drawn.filter((x) => !x).length, active: document.activeElement?.id || document.activeElement?.localName }; };
+    const step = async (name, f) => { drawn.length = 0; blurs.n = 0; turns = 0; const had = c.focused, before = screen(); await f(); await wait(250); const row = [...drawn]; out[`${name}`] = { had, has: c.focused, blurs: blurs.n, on: on(), missing: row.filter((x) => !x.on).length, turns, gaps: row.flatMap((x, i) => (x.on ? [] : [{ near: x.at !== (row[i - 1]?.at ?? before) || (i + 1 < row.length && x.at !== row[i + 1].at), next: row[i + 1]?.on ?? false, key: x.key }])).slice(0, 5), active: document.activeElement?.id || document.activeElement?.localName }; };
     c.button.focus();
     await step('a popover opens by script', () => $('man').showPopover());
     await step('and closes', () => $('man').hidePopover());
@@ -207,7 +211,7 @@ async function focus() {
     presses = 0; await step('a press on the control', () => input({ x: W - 40, y: H - 15 })); out[`a press on the control`].presses = presses;
     await input({ x: 60, y: 25 }); await wait(250); const open = $('pop').matches(':popover-open'); presses = 0; await step('a press on the control while a menu is open', () => input({ x: W - 40, y: H - 15 })); Object.assign(out['a press on the control while a menu is open'], { open, presses }); if ($('pop').matches(':popover-open')) $('pop').hidePopover(); await wait(50);
     c.button.focus(); presses = 0; $('man').showPopover(); await wait(50); await step('Enter on the control after a popover opened', () => input({ key: 'Enter' })); out[`Enter on the control after a popover opened`].presses = presses;
-    $('man').hidePopover(); await wait(50); run = false; c.hide(); unwatch(); await wait(50);
+    $('man').hidePopover(); await wait(50); run = false; await wait(50); const shown = reach(); c.hide(); out['the keyboard gets to the control while it is shown, and not when it is hidden'] = { on: true, shown, hidden: reach() }; unwatch(); await wait(50);
   }
   $('t').remove();
   return out;
@@ -220,10 +224,10 @@ async function full() {
   const html = () => document.documentElement, beside = () => document.querySelector('#beside'), inside = () => document.querySelector('#inner');
   const WAYS = { 'nothing': { fill: () => null }, 'the whole page': { fill: html }, 'an element beside the content': { fill: beside }, 'an element inside the content': { fill: inside }, 'an element beside the content, with an animation of the app': { fill: beside, moves: true } };
   document.body.insertAdjacentHTML('beforeend', '<div id="f" style="position:fixed;inset:0;background:#fff"><style>#beside.moves{animation:arrive 90s both}.game{background:#ccc}.whole{position:fixed;inset:0}</style><button id="go" style="position:fixed;left:10px;top:10px;width:100px;height:30px;z-index:5">full</button><div id="root"><div class="mid"><div class="game" id="inner">a game</div></div></div><div id="beside"><div class="content"><div class="game">a game</div></div></div></div>');
-  const $ = (id) => document.getElementById(id);
+  const $ = (id) => document.getElementById(id); let turns = 0; const turned = () => { turns++; }; document.addEventListener('fullscreenchange', turned);
   for (const [way, { fill, moves }] of Object.entries(WAYS)) for (const [name, css] of Object.entries(SHEETS)) {
     if (!!moves !== name.startsWith('frames')) continue;
-    let presses = 0; const r = browserReserved(document), unwatch = r.watch(), c = r.off('Theme off', () => { presses++; }), at = () => [Math.round(innerWidth) - 40, Math.round(innerHeight) - 15];
+    let presses = 0; turns = 0; const r = browserReserved(document), unwatch = r.watch(), c = r.off('Theme off', () => { presses++; }), at = () => [Math.round(innerWidth) - 40, Math.round(innerHeight) - 15];
     $('go').onclick = () => { fill()?.requestFullscreen(); }; $('beside').classList.toggle('moves', !!moves); $('inner').classList.toggle('whole', fill === html);
     // a colour that every sheet sets on the game: read back, it tells whether the sheet is at work, also where the game isn't drawn
     const sheet = browserPage(document).extension(`.game{outline-color:rgb(1,2,3)}${css}`, ['#root', '#beside > .content']); c.show();
@@ -233,9 +237,9 @@ async function full() {
     document.adoptedStyleSheets = [sheet]; await frames(window, 3); works3.push(works());
     const [x, y] = at(), drawn = await input({ colour: [x, y] }); await input({ x, y }); await wait(60);
     out[`${way} | ${name}`] = { filled, drawn: drawn === own, pressed: presses };
-    if (document.fullscreenElement) await document.exitFullscreen(); await wait(150); works3.push(works()); out[`${way} | ${name}`].works = works3; document.adoptedStyleSheets = []; c.hide(); unwatch();
+    if (document.fullscreenElement) await document.exitFullscreen(); await wait(150); works3.push(works()); Object.assign(out[`${way} | ${name}`], { works: works3, turns }); document.adoptedStyleSheets = []; c.hide(); unwatch();
   }
-  $('f').remove();
+  $('f').remove(); document.removeEventListener('fullscreenchange', turned);
   return out;
 }
 

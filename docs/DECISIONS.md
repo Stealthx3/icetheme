@@ -505,3 +505,44 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
   - An animation that flashes more than 3 times a second is never played, whatever anyone answers. A stranger's animations wait for a person's yes, as the owner asked on 2026-12-31. Both come with the standard.
   - **By claude:** sizes count by a quarter of the area, WCAG's own share, with the element taken as filling the screen. Seven moments between two stops are looked at.
   - No pack in `packs/` and no sample is refused, apart from the one made for this rule.
+- **2027-01-01** · decision · **A stranger's animations wait for a yes, as the standard now says** (coordinating session, after the owner's words of 2026-12-31: ask, and warn about untrusted animations; the owner's veto is open)
+  - **Asked about:** every kind of animation of an untrusted pack, by the app. No answer is a no
+  - **Never played:** more than 3 flashes a second, whatever the trust or the answer
+  - **Counted at load** by every receiver, in the way the checker counts. That text moved into the standard (R7). The suite's cases are the measure for QML and Compose
+  - **Reduced motion** wins over every answer
+  - **No promise:** nobody tells a person that a theme is safe for people with photosensitive epilepsy
+  - **Size stays in the count,** with a quarter of the area, which is WCAG's own share
+  - **R8 for QML and Compose:** a patch may make the wording more exact, as long as it doesn't ask for less
+  - **By claude:**
+    - Judged is the animation that would really play. Under full motion no alternative stands in for one that is too fast or waits, and under reduced motion the alternative needs the yes too
+    - The way out also stops a pack's animations, and an app needs a way to turn them off before it passes on a yes
+    - A running animation stops at once when a yes is taken back, trust is withdrawn or reduced motion comes on
+    - An app tells the administrator that trusting a pack lets its animations play
+- **2027-01-01** · decision · **The trial of reserved commands has a time limit of five minutes** and prints what is still open (coordinating session). It once hung after its last line until CI's own limit
+- **2027-01-01** · decision · **One frame without the way out passes in the trial, within limits** (coordinating session; the owner's veto is open). It came once in 366 observations, in Firefox
+  - Only in Firefox, one frame in a whole run, and directly at a change of full screen. The way out is there and usable in the next frame
+  - The keyboard reaches it all the time. The trial checks that it can take the focus in that frame, and says that a key pressed in that very frame can't be tried
+  - If a sheet can change full screen by itself, or make the browser change it again and again, the allowance goes. The trial counts the changes under each hostile sheet
+  - It is printed with browser, version and count, and its cause as a guess
+  - It is a rule of the trial, not of the standard: the way out is always there, and an app that sees this should treat it as a fault
+- **2027-01-01** · decision · **After the review of the standard's text on animations** (coordinating session; the owner's veto is open)
+  - **Pictures that move count too.** An untrusted pack's animated SVG in a slot needs the same yes. Without it, under reduced motion and after the way out it stands still, or the app's own picture stays
+  - **An answer of their own:** `animations`, beside `motion`, which is for style sheets only. An app with two receivers asks once and passes the same answers to both
+  - **While the note of R8 stands, nothing of the pack moves.** The command that lifts it names what comes back
+  - **Trust withdrawn:** every yes given for the pack is gone, `motion` included
+  - **More than three flashes a second:** what one hook starts is counted together, with the delays. Starting again may not bring more than three either
+  - **A receiver without animations conforms,** if it says so and plays none
+  - **One question for the person,** not a report and a question
+  - **To change with the owner's answer, in the owner's own text** (`docs/spec/FREEZE-0.2.md`, not touched here): line 31, which leaves a theme's normal animations out of the question, and line 40, which lets animations in before a yes
+  - **By claude:**
+    - Too many flashes from one hook: none of them plays from that hook, since leaving out one of them would be the receiver's choice of a look nobody made
+    - A start counts until a second after its end. The suite has no clock, so a receiver tests this itself
+    - A moving picture's item in the fit report is `adapted`: it is there, but stands still
+- **2027-01-01** · decision · **After the second reading of the same text** (coordinating session; the owner's veto is open)
+  - **Starting again:** each start counts with the jump into the animation and the jump out of it, from and to an element at rest. Before, a pulse started three times in a second could reach six flashes
+  - **Still means one thing:** the picture as if its animations weren't there
+  - **The registry agrees with D1:** a receiver without animations plays none, and no `reduced` alternative either
+  - **Elements inside each other** aren't counted together. The standard names the gap, and an app counts them together where it knows of both
+  - **For `animations` alone a visible control is enough as the way out.** One that works without looking stays required for `motion`, because there nobody can count
+  - **One dialog may hold all the questions,** each with its own choice, none chosen beforehand
+  - **By claude:** an animation alone is still judged without its jumps, also in the suite's counts. So three pulses in a row, which count as 3, can bring 4 to an element at rest. Listed in `motion.md` as something the count can't see

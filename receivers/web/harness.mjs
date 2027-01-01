@@ -30,7 +30,7 @@ const folder = (compiled) => httpSource(BASE, async (url) => {
 const checked = (compiled) => checkPack(folder(compiled), new AbortController().signal);
 
 const ops = {
-  hello: () => ({ protocol: 1, receiver: 'web', spec: SPEC, files: false }),
+  hello: () => ({ protocol: 1, receiver: 'web', spec: SPEC, files: false, animations: false }), // it doesn't play a pack's animations yet
   canonicalize({ json }) { try { return { canonical: canonicalJson(parseJson(json)) }; } catch (e) { return { refused: e.message }; } },
   async load({ compiled, trust }) {
     const r = await new WebReceiver({ page: page(), profile, trustOf: () => trust }).load(folder(compiled));
@@ -51,11 +51,12 @@ const ops = {
     const { doc } = await checked(compiled), held = tokensIn(doc, contexts); // no profile comes with the question, so what a variant lacks is the default's
     return { colors: Object.fromEntries(tokens.map((t) => [t, `#${cssValue(held[t] ?? inDefault(doc, t), { name: t, format: 'rgb-channels' }, { registered: {}, without: () => '' }).split(' ').map((n) => Number(n).toString(16).padStart(2, '0')).join('')}`])) };
   },
-  async sanitize({ compiled, trust, consent, reducedMotion }) {
+  async sanitize({ compiled, trust, consent, reducedMotion, note }) {
     const receiver = new WebReceiver({ page: page(), profile, trustOf: () => trust });
     receiver.setReducedMotion(reducedMotion === true);
     const r = await receiver.load(folder(compiled), { answer: consent });
     if (r.outcome !== 'applied') return { error: JSON.stringify(r) };
+    if (note) receiver.sheetsOff();
     const needs = {};
     for (const { for: need, files } of r.waiting) for (const f of files) (needs[f] ??= []).push(need);
     return { refused: r.declined.map((d) => d.path), consent: needs, used: receiver.usable(), detail: r.declined.map((d) => d.message) };

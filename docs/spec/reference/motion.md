@@ -23,30 +23,28 @@ A keyframe animation **rides on a `transition` token**: the token's value gives 
 | `direction`, `fill` | no | As in CSS and the Web Animations API |
 | `trigger` | no | Where the app plays it, from the app profile's `animationHooks` (`focus.enter`, `screen.enter`, `card.appear`). 0.2: written like a token path |
 
-Policy limits: at most 3 flashes a second (WCAG 2.3.1, rule `flash`, [below](#flashes)), at most 10 seconds per animation. Family `animations`, all trust levels.
+Policy limits: at most 3 flashes a second (WCAG 2.3.1, rule `flash`, [below](#flashes)), at most 10 seconds per animation. Family `animations`, all trust levels. Until an administrator trusts the pack, each person is asked before its animations play and before its animated SVGs move (`animations`, receiver standard R7).
 
 ### Flashes
 
-_The checker counts this way today. That receivers do too is planned for the receiver standard._
+The checker and every receiver count in the same way: [receiver standard R7](../../../spec/receiver-standard.md#r7-no-pack-code), "how to count the flashes of an animation". The numbers are policy `motion.flash`. `src/flashes.ts` is the reference, and the suite's `animations` cases are the measure. In short, these count, for an element that fills the screen:
 
-The count follows [WCAG 2.2, SC 2.3.1](https://www.w3.org/TR/WCAG22/#dfn-general-flash-and-red-flash-thresholds) and its [Understanding page](https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html). The numbers are policy `motion.flash`.
+- light and dark, by opacity, brightness or a colour, also in many small steps
+- to or from a saturated red
+- a size that covers or uncovers a quarter of the screen
 
-1. **Moments.** Look at each stop and at 7 moments evenly between two stops. A value between two stops follows the easing of the first one, or `timingFunction` where it has none, and is held to what the property allows. A stop that leaves a property out doesn't count for it. Opacity, brightness and scale are 1 where no stop says otherwise. Nobody knows an element's own colour, so there the ground shows.
-2. **Light.** Each part is looked at alone: the element's content if opacity or brightness changes, and each colour that is animated. Work out the colour that is seen, with brightness and opacity applied, over black and over white. Content counts as white, as black and, where brightness goes above 1, as the grey that just reaches white.
-3. **A change** runs from one turning point to the next, however many stops lie between. It counts when the relative luminance changes by 0.1 or more and the darker end is below 0.8.
-4. **Red** is counted by itself: a change counts when one end is a saturated red (R / (R + G + B) is 0.8 or more, in linear light) and the two ends are more than 0.2 apart in the CIE 1976 diagram. Black has no place there and counts as neutral. Of each stretch the colour nearest to pure red is compared with the one farthest from it.
-5. **Size.** A pack doesn't know how large an element will be, so it counts as filling the screen. WCAG passes flashes on less than a quarter of the central field, so a change of `scale` counts when it covers or uncovers a quarter of the screen: `min(1, scale²)` changes by 0.25 or more.
-6. **Flashes.** Lay the passes one after the other, with the jump back at each repeat, and take the second with the most changes. Two are one flash. The worst part counts, and more than 3 flashes are refused.
+**More than three flashes in any one second are never played,** whoever trusts the pack and whatever anyone answers.
 
 **What the count can't see:**
 
 - movement, turning, blur and saturation, and a small element that grows within the screen
-- several parts of an element, several animations or several elements that flash in turn, though each is calm
-- the jump into the first pass and out of the last
-- what an app shows in the element, such as a moving picture, and how often it starts the animation
+- several parts of an element, or several elements, that flash in turn, though each is calm. That includes an element and one inside it
+- animations of different hooks that meet on one element: the count looks at each hook alone, and only the receiver's limit on starts sees them together
+- the jump into the first pass and out of the last. Only the limit on starting again counts them
+- what an app shows in the element, such as a moving picture
 - a striped or finely patterned ground
 
-So passing means that no fault was found. It is no promise.
+So passing means that no fault was found. It is no promise, and nobody may tell a person that a theme is safe for people with photosensitive epilepsy.
 
 ## 3. Named engine effects
 
@@ -66,7 +64,9 @@ A pack lists motion-library packs in `imports` and references their animations w
 
 ## Receivers
 
-Under reduced motion a receiver plays `reduced` alternatives, once and never further, and no effects: it follows an effect's `fallback` to an animation, whose `reduced` it plays, or to `none`. A receiver that can't draw an effect follows `fallback` to the first one it can, an animation or `none` (receiver standard R5 and R6); in low-power mode it **SHOULD** do the same for `heavy` ones, and play the `reduced` alternative of a `heavy` animation (receiver rule R6). An effect the receiver may not draw, for want of trust for example, gives way to its `fallback` too. Web plays animations through the Web Animations API, QML through Qt Quick animations, Compose through its animation APIs.
+A receiver counts the flashes of every animation when it loads the pack, and never plays one that is too fast. An untrusted pack's animations wait for a yes to `animations`, their `reduced` alternatives too (R7). Animations with the same `trigger` play together, so they are counted together, each after its `delay`: above three a second none of them plays, and rule `flash` says so. The checker counts their `reduced` alternatives together in the same way. A hook that starts again and again doesn't bring more than three a second either.
+
+Reduced motion wins over every yes. Under it a receiver plays `reduced` alternatives, once and never further, and no effects: it follows an effect's `fallback` to an animation, whose `reduced` it plays, or to `none`. A receiver that can't draw an effect follows `fallback` to the first one it can, an animation or `none` (receiver standard R5 and R6); in low-power mode it **SHOULD** do the same for `heavy` ones, and play the `reduced` alternative of a `heavy` animation (receiver rule R6). An effect the receiver may not draw, for want of trust for example, gives way to its `fallback` too. Web plays animations through the Web Animations API, QML through Qt Quick animations, Compose through its animation APIs.
 
 ## Checker rules
 
