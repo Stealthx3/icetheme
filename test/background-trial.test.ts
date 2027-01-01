@@ -44,6 +44,6 @@ test("the screen's file is read in both byte orders, and another kind is refused
 });
 
 test('every way, picture and place is tried, and the trial begins with what is wrong on purpose', () => {
-  const all = cases(); assert.deepEqual(all.slice(0, CONTROLS.length).map((c: any) => c.control), CONTROLS);
+  const all = cases(); const controls = Object.keys(CONTROLS); assert.deepEqual(all.slice(0, controls.length).map((c: any) => c.control), controls);
   for (const [member, names] of [['way', Object.keys(WAYS)], ['picture', Object.keys(PICTURES)], ['place', PLACES]] as const) for (const n of names) assert.ok(all.some((c: any) => !c.control && c[member] === n), n);
 });

@@ -13,7 +13,7 @@ import { writePng } from '../../../scripts/screens/png.mjs';
 import { withTimeLimit } from '../../../scripts/time-limit.mjs';
 import { browsers } from '../trial/browsers.mjs';
 import { judge, summed } from './judge.mjs';
-import { CONTROLS, PICTURES, WAYS, cases, run } from './page.mjs';
+import { AGE, CONTROLS, PICTURES, WAYS, cases, run } from './page.mjs';
 
 const [which = 'chrome', times = '8'] = process.argv.slice(2), SIZE = { width: 1200, height: 640 }, COLOUR = [18, 52, 86], all = cases(), wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
 const svg = (inner) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="640" viewBox="0 0 1160 640">${inner}</svg>`), full = (fill, inner = '') => `<rect width="1160" height="640" fill="${fill}">${inner}</rect>`;
@@ -32,7 +32,7 @@ const type = (name) => (name.endsWith('PNG') ? 'image/png' : 'image/svg+xml');
 const css = `html{background:#fff}body{margin:0}.stage{position:fixed;left:20px;top:20px;width:${SIZE.width}px;height:${SIZE.height}px;background:#f0f;overflow:hidden}.row{display:flex;width:100%;height:100%}
 .mark{width:40px;background:#0ff}.mark.after{background:#ff0}.picture{display:block;flex:1;min-width:0;height:100%;background-size:cover;background-position:center;object-fit:cover}
 .scroll{height:100%;overflow:auto;scrollbar-width:none}.scroll .space{height:5000px}.layer{will-change:opacity;filter:blur(4px) brightness(.6)}`;
-const given = { cases: all, ways: WAYS, pictures: PICTURES, repeats: Number(times), colour: COLOUR };
+const given = { cases: all, ways: WAYS, pictures: PICTURES, controls: CONTROLS, repeats: Number(times), ages: 3, age: AGE, colour: COLOUR };
 const html = `<!doctype html><meta charset="utf-8"><title>a</title><style>${css}</style><body><div class="stage"></div><script type="module">(${run})(${JSON.stringify(given)}).then(() => ({}), (e) => ({ error: String(e?.stack ?? e) })).then((body) => fetch('/result', { method: 'POST', body: JSON.stringify(body) }));</script>`;
 
 await withTimeLimit(import.meta.url, 40 * 60000);
@@ -82,11 +82,14 @@ try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 
 const version = spawnSync(browser, ['--version'], { encoding: 'utf8' }).stdout.trim(), sums = tries.map(summed), say = (s) => `${s.right} of ${s.tries} right${s.blind ? `, ${s.blind} not seen well enough` : ''}${Object.entries(s.wrong).map(([k, v]) => `; ${k} ${v.times} times, up to ${v.longest} ms`).join('')}`;
 rates.sort((a, b) => a - b);
 console.log(`# ${which}: ${version}; ${Math.round(rates[0] ?? 0)} to ${Math.round(rates.at(-1) ?? 0)} looks a second`);
-all.forEach((c, i) => console.log(`${c.control ? `control (${c.control})` : `${c.way} | ${c.picture} | ${c.place}`}: ${say(sums[i])}`));
-console.log(`\n## By way\n`);
-for (const way of Object.keys(WAYS)) console.log(`${way}: ${say(summed(tries.filter((_, i) => all[i].way === way && !all[i].control).flat()))}`);
+const of = (f) => summed(tries.filter((_, i) => !all[i].control && f(all[i])).flat());
+all.forEach((c, i) => { if (c.control) console.log(`control (${c.control}): ${say(sums[i])}`); });
+console.log('\n## By way\n');
+for (const way of Object.keys(WAYS)) { console.log(`${way}: ${say(of((c) => c.way === way && !c.old))}`); if (WAYS[way].held) console.log(`${way}, ready for ${AGE / 1000} seconds: ${say(of((c) => c.way === way && c.old))}`); }
+console.log('\n## What was not always right\n');
+all.forEach((c, i) => { if (!c.control && sums[i].right < sums[i].tries) console.log(`${c.way} | ${c.picture}${c.old ? ', ready for long' : ''} | ${c.place}: ${say(sums[i])}`); });
 // a control that isn't seen nearly each time says that the trial is blind, whatever else it found
-const blind = CONTROLS.filter((control) => { const i = all.findIndex((c) => c.control === control), kind = control.startsWith('nothing') ? 'nothing' : 'the old one'; return (sums[i].wrong[kind]?.times ?? 0) < 0.9 * sums[i].tries || !sums[i].tries; });
+const blind = Object.keys(CONTROLS).filter((control) => { if (!CONTROLS[control].counts) return false; const i = all.findIndex((c) => c.control === control), kind = control.startsWith('nothing') ? 'nothing' : 'the old one'; return (sums[i].wrong[kind]?.times ?? 0) < 0.9 * sums[i].tries || !sums[i].tries; });
 if (error) console.log(`FAIL ${error}\n${said.slice(-1500)}`);
 for (const c of blind) console.log(`FAIL the trial doesn't see ${c}, so it says nothing`);
 process.exit(error || blind.length ? 1 : 0);

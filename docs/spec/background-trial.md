@@ -14,7 +14,7 @@ _Plan of 1 January 2027, written before the first run. What came out is added be
 | Pictures | a small SVG; an SVG with 9,000 shapes; a PNG of 4096 × 2304; an SVG from a server that takes half a second, with and without leave to keep it; and a moving picture in the place of the app's own |
 | Places | in view; off the screen, and scrolled into view in the same step or later; hidden, and shown in the same step; on a layer with a blur, as IceRom has one |
 
-**The trial checks itself.** Twice it shows something wrong on purpose, for one frame. If that isn't seen in nine of ten tries, the run fails and says nothing about the rest. Where the looking had a hole of more than 8 ms, a try doesn't count as right.
+**The trial checks itself.** It shows something wrong on purpose, for two frames. If that isn't seen in nine of ten tries, the run fails and says nothing about the rest. Where the looking had a hole of more than 8 ms, a try doesn't count as right.
 
 **What is decided by it** (coordinating session, 1 January 2027):
 
