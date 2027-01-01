@@ -119,7 +119,7 @@ test('each kind of token as CSS', () => {
     [css('fontFamily', ['IBM Plex Sans', 'Evil"; } *', 'sans-serif'], { name: '--app-font' }), '"ice-x-1-0", "Evil\\"; } *", sans-serif, system-ui, "Noto Sans"'],
     [css('fontWeight', 'semi-bold'), '600'], [css('fontWeight', 350), '350'], [css('number', 1.5), '1.5'], [css('duration', px(200, 'ms')), '200ms'], [css('cubicBezier', [0.2, 0, 0, 1]), 'cubic-bezier(0.2, 0, 0, 1)'],
     [css('shadow', []), 'none'], [css('shadow', layer), '0px 2px 4px -1px rgb(0 0 0 / 0.5)'], [css('shadow', [layer, { ...layer, inset: true }]), '0px 2px 4px -1px rgb(0 0 0 / 0.5), inset 0px 2px 4px -1px rgb(0 0 0 / 0.5)'],
-    [css('shadow', [layer], { part: 'color' }), 'rgb(0 0 0 / 0.5)'], [css('shadow', [], { part: 'color' }), null], [css('shadow', [{ ...layer, blur: px(1, 'sp') }]), null],
+    [css('shadow', [layer], { part: 'color' }), 'rgb(0 0 0 / 0.5)'], [css('shadow', [], { part: 'color' }), 'initial'], [css('shadow', [{ ...layer, blur: px(1, 'sp') }]), null],
     [css('gradient', [{ color: srgb(1, 0, 0), position: 0 }, { color: srgb(0, 0, 1), position: 1 }]), 'linear-gradient(180deg, rgb(255 0 0) 0%, rgb(0 0 255) 100%)'], [css('gradient', [{ color: srgb(1, 0, 0), position: 0 }, { color: srgb(0, 0, 1), position: 1 }], { part: 'last' }), 'rgb(0 0 255)'],
     [css('transition', { duration: px(1, 's'), delay: px(0, 'ms'), timingFunction: [0, 0, 1, 1] }), '1s cubic-bezier(0, 0, 1, 1) 0ms'], [css('border', { width: px(1), style: 'solid', color: srgb(0, 0, 0) }), '1px solid rgb(0 0 0)'],
     [css('typography', { fontFamily: 'Arial', fontSize: px(16), fontWeight: 400, lineHeight: 1.5 }), '400 16px/1.5 "Arial"'], [css('typography', { fontFamily: 'Arial', fontSize: px(16), fontWeight: 400 }, { part: 'lineHeight' }), null],
@@ -292,6 +292,14 @@ const SHEET_BY_HAND = `:root {
 :root[data-ice-context-motion="reduced"]:is(.login, .login *) {
 --t: rgb(255 255 255);
 }`;
+
+test('a shadow in one mode and none in the other: the target of its colour does not keep the first', () => {
+  const layer = { color: srgb(0, 0, 0, 0.5), offsetX: px(0), offsetY: px(2), blur: px(4), spread: px(0) }, shadow = (value: unknown[]) => ({ 'shadow.low': { type: 'shadow', value } });
+  const doc = { modifiers: { scheme: { contexts: ['dark', 'light'], default: 'dark' } }, overlays: {}, variants: { default: shadow([layer]), 'scheme=light': shadow([]) } };
+  const profile = { roles: { 'shadow.low': ['--all', { name: '--colour', part: 'color' }] }, web: { scopes: [':root&'] }, contexts: { scheme: { source: 'app', values: { dark: { condition: '.dark' }, light: { condition: '.light' } } } } };
+  const [dark, light] = blocksOf(valueSheet(doc, profile, { id: 'web', platformSettings: {} }, fonts)).map((b) => [b.writes['--all'], b.writes['--colour']]);
+  assert.deepEqual([dark, light], [['0px 2px 4px 0px rgb(0 0 0 / 0.5)', 'rgb(0 0 0 / 0.5)'], ['none', 'initial']]);
+});
 
 test('every address in a style sheet goes to the checked bytes, and nothing else changes', () => {
   const at = (s: string, no: string[] = []) => withAddresses(s, 'extensions/web/pack.css', 'strict', (p) => (no.includes(p) ? null : `blob:x/${p}`));
