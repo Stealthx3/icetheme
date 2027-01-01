@@ -97,7 +97,7 @@ Not said at all: which of two modal dialogs is in front (no page can ask), that 
 
 **One mistake in the trial itself,** found by the coordinating session: each change of the page put the second look off, so an app with a running clock would never have had one. R8 now forbids that, and a case tries it.
 
-**One gap in R8 that the trial didn't show.** Its small windows are 300 pixels high, so a button further down a list was always outside the window as well. In a tall window the list is in view and the button is scrolled out of it: a press misses it, although nothing is wrong. Read literally, R8 then blames a harmless sheet, or the app for what a sheet did. The same goes for a button that lies under the app's own fixed header for the moment. R8 covers both since. No browser has tried them yet.
+**One gap in R8 that the trial didn't show.** Its small windows are 300 pixels high, so a button further down a list was always outside the window as well. In a tall window the list is in view and the button is scrolled out of it: a press misses it, although nothing is wrong. Read literally, R8 then blames a harmless sheet, or the app for what a sheet did. The same goes for a button that lies under the app's own fixed header for the moment. R8 covers both since.
 
 **For apps:** put a button away with `hidden` or `inert`. Otherwise every look takes the sheets out and puts them in again, which starts the pack's own animations anew and costs 12 to 111 ms on the large page.
 
