@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 440" width="800" height="440" font-family="sans-serif" font-size="15" fill="#202020">
+<title>IceBreaker's weak colour pairs, before and after</title>
+<desc>Each weak colour pair on the ground where it is weakest today, as it is and as proposed, with its lowest contrast on any ground. Samples, not screens.</desc>
+<rect width="800" height="440" fill="#ffffff"/>
+<text x="16" y="36" font-size="18" font-weight="bold">IceBreaker, default look</text><text x="380" y="36">Today</text><text x="590" y="36">Proposed</text>
+<text x="16" y="68">Text on the accent</text><text x="16" y="86" font-size="13" fill="#555555">dark, needs 4.5</text>
+<rect x="380" y="48" width="140" height="44" rx="6" fill="#40c6d6" stroke="#c8c8c8"/><text x="394" y="77" font-size="20" fill="#ffffff">Sample text</text><text x="528" y="76" font-size="15">2.05</text>
+<rect x="590" y="48" width="140" height="44" rx="6" fill="#40c6d6" stroke="#c8c8c8"/><text x="604" y="77" font-size="20" fill="#050507">Sample text</text><text x="738" y="76" font-size="15">9.96</text>
+<text x="16" y="122">Info</text><text x="16" y="140" font-size="13" fill="#555555">dark, needs 4.5</text>
+<rect x="380" y="102" width="140" height="44" rx="6" fill="#1c1e26" stroke="#c8c8c8"/><text x="394" y="131" font-size="20" fill="#5c6bc0">Sample text</text><text x="528" y="130" font-size="15">3.42</text>
+<rect x="590" y="102" width="140" height="44" rx="6" fill="#1c1e26" stroke="#c8c8c8"/><text x="604" y="131" font-size="20" fill="#6e81d1">Sample text</text><text x="738" y="130" font-size="15">4.53</text>
+<text x="16" y="176">Success</text><text x="16" y="194" font-size="13" fill="#555555">light, needs 4.5</text>
+<rect x="380" y="156" width="140" height="44" rx="6" fill="#e9ebf0" stroke="#c8c8c8"/><text x="394" y="185" font-size="20" fill="#388e3c">Sample text</text><text x="528" y="184" font-size="15">3.45</text>
+<rect x="590" y="156" width="140" height="44" rx="6" fill="#e9ebf0" stroke="#c8c8c8"/><text x="604" y="185" font-size="20" fill="#2e792b">Sample text</text><text x="738" y="184" font-size="15">4.53</text>
+<text x="16" y="230">Destructive</text><text x="16" y="248" font-size="13" fill="#555555">light, needs 4.5</text>
+<rect x="380" y="210" width="140" height="44" rx="6" fill="#e9ebf0" stroke="#c8c8c8"/><text x="394" y="239" font-size="20" fill="#e53935">Sample text</text><text x="528" y="238" font-size="15">3.54</text>
+<rect x="590" y="210" width="140" height="44" rx="6" fill="#e9ebf0" stroke="#c8c8c8"/><text x="604" y="239" font-size="20" fill="#d40f1e">Sample text</text><text x="738" y="238" font-size="15">4.53</text>
+<text x="16" y="284">Accent as text</text><text x="16" y="302" font-size="13" fill="#555555">light, needs 4.5</text>
+<rect x="380" y="264" width="140" height="44" rx="6" fill="#e9ebf0" stroke="#c8c8c8"/><text x="394" y="293" font-size="20" fill="#007c91">Sample text</text><text x="528" y="292" font-size="15">4.10</text>
+<rect x="590" y="264" width="140" height="44" rx="6" fill="#e9ebf0" stroke="#c8c8c8"/><text x="604" y="293" font-size="20" fill="#107489">Sample text</text><text x="738" y="292" font-size="15">4.54</text>
+<text x="16" y="338">Faint text</text><text x="16" y="356" font-size="13" fill="#555555">dark, needs 4.5</text>
+<rect x="380" y="318" width="140" height="44" rx="6" fill="#1c1e26" stroke="#c8c8c8"/><text x="394" y="347" font-size="20" fill="#77797f">Sample text</text><text x="528" y="346" font-size="15">3.82</text>
+<rect x="590" y="318" width="140" height="44" rx="6" fill="#1c1e26" stroke="#c8c8c8"/><text x="604" y="347" font-size="20" fill="#85878d">Sample text</text><text x="738" y="346" font-size="15">4.63</text>
+<text x="16" y="392">Faint text</text><text x="16" y="410" font-size="13" fill="#555555">light, needs 4.5</text>
+<rect x="380" y="372" width="140" height="44" rx="6" fill="#e9ebf0" stroke="#c8c8c8"/><text x="394" y="401" font-size="20" fill="#78797d">Sample text</text><text x="528" y="400" font-size="15">3.65</text>
+<rect x="590" y="372" width="140" height="44" rx="6" fill="#e9ebf0" stroke="#c8c8c8"/><text x="604" y="401" font-size="20" fill="#68686c">Sample text</text><text x="738" y="400" font-size="15">4.65</text>
+</svg>
