@@ -375,3 +375,5 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
     - Keyframes whose name stands twice aren't counted, since counting each of them took up to 46 seconds.
     - In a custom property, maths with a variable in it counts as a time that can't be read, even where it means a length: nothing in a sheet says which it is. An author writes such maths where it is used.
   — _why:_ three reviews in a row found new ways round the count of flashes in a style sheet. A question needs no complete count: a new way round it ends there and not at a gap. It changes the ruling of 31 December that extension CSS has no animations in 0.2
+- **2026-12-31** · decision · Arcade, Baseline, Harbor, Mosaic and Orbit in one pull request, one commit each; Lumen after IceFin's R1; Baseline's colours in a script are listed for R1 and get no mechanism of their own (coordinating session)
+  - **By claude:** the grounds these themes draw text on fall back to the pack's own colours in IceFin's profile, so any pack stays readable on their screens; coloured tiles keep the theme's own colour, together with the text on them

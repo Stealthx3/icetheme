@@ -27,7 +27,16 @@ const load = (id: string, targets: number, names: number, assets: number) => {
   };
   return { id, targets, names, assets, patch, pack, patchTokens, compiled, fixture: JSON.parse(readText(`test/fixtures/icefin-${id}-d7d0fb44.json`)), table: iceFinColours(id) };
 };
-const plaza = load('plaza', 168, 61, 19), almanac = load('almanac', 61, 8, 8), THEMES = [plaza, almanac];
+const plaza = load('plaza', 168, 61, 19);
+const THEMES = [
+  plaza,
+  load('almanac', 61, 8, 8),
+  load('arcade', 134, 35, 9),
+  load('baseline', 78, 13, 8),
+  load('harbor', 150, 38, 9),
+  load('mosaic', 138, 39, 9),
+  load('orbit', 120, 33, 9),
+];
 
 test('IceFin\'s profile: every target is a name IceFin has, or one a patch adds', () => {
   const names = readCatalog(readText('test/fixtures/catalog.icefin.txt'));
@@ -69,17 +78,59 @@ const BY_HAND: [string, 'default' | 'scheme=dark', number[], number][] = [
   ['app.icefin.osd.panel-background', 'default', [255, 255, 255], 0.94], ['app.icefin.osd.panel-background', 'scheme=dark', [42, 45, 49], 0.94],
   ['app.icefin.plaza.channel-movies', 'default', [255, 179, 71], 1], ['app.icefin.plaza.shadow', 'scheme=dark', [0, 0, 0], 1], ['app.icefin.plaza.dim', 'default', [40, 46, 54], 1],
 ];
-// The same for themes/almanac/. What it leaves out is what native/icefin/osdLayout.js draws then.
-const ALMANAC_BY_HAND: typeof BY_HAND = [
-  ['color.background', 'default', [7, 26, 61], 1], ['color.background', 'scheme=dark', [2, 8, 26], 1],
-  ['color.text.muted', 'scheme=dark', [238, 243, 255], 0.65], ['color.focus', 'scheme=dark', [200, 230, 57], 1],
-  ['app.icefin.color.live', 'default', [30, 76, 150], 1], ['app.icefin.color.live', 'scheme=dark', [18, 48, 95], 1], ['app.icefin.color.now-line', 'default', [255, 90, 60], 1],
-  ['app.icefin.osd.panel-background', 'default', [13, 42, 92], 0.86], ['app.icefin.osd.panel-background', 'scheme=dark', [7, 26, 61], 0.86],
-  ['app.icefin.osd.focus-ring', 'default', [0, 0, 0], 0], ['app.icefin.osd.text', 'default', [238, 243, 255], 1],
-  ['app.icefin.almanac.player-shade', 'scheme=dark', [7, 26, 61], 1], ['app.icefin.almanac.recording-focused', 'default', [184, 38, 26], 1],
-];
+// The same for the other themes. What one leaves out is what native/icefin/osdLayout.js draws then.
+const OTHERS_BY_HAND: Record<string, typeof BY_HAND> = {
+  almanac: [
+    ['color.background', 'default', [7, 26, 61], 1], ['color.background', 'scheme=dark', [2, 8, 26], 1],
+    ['color.text.muted', 'scheme=dark', [238, 243, 255], 0.65], ['color.focus', 'scheme=dark', [200, 230, 57], 1],
+    ['app.icefin.color.live', 'default', [30, 76, 150], 1], ['app.icefin.color.live', 'scheme=dark', [18, 48, 95], 1], ['app.icefin.color.now-line', 'default', [255, 90, 60], 1],
+    ['app.icefin.osd.panel-background', 'default', [13, 42, 92], 0.86], ['app.icefin.osd.panel-background', 'scheme=dark', [7, 26, 61], 0.86],
+    ['app.icefin.osd.focus-ring', 'default', [0, 0, 0], 0], ['app.icefin.osd.text', 'default', [238, 243, 255], 1],
+    ['app.icefin.almanac.player-shade', 'scheme=dark', [7, 26, 61], 1], ['app.icefin.almanac.recording-focused', 'default', [184, 38, 26], 1],
+  ],
+  arcade: [
+    ['color.surface', 'default', [23, 29, 37], 1],
+    ['color.surface', 'scheme=dark', [14, 20, 27], 1],
+    ['app.icefin.color.on-focus', 'scheme=dark', [4, 18, 31], 1],
+    ['color.scrim', 'scheme=dark', [4, 6, 9], 0.8],
+    ['app.icefin.color.focus-ring', 'scheme=dark', [232, 234, 236], 1],
+    ['app.icefin.osd.menu-background', 'scheme=dark', [28, 32, 38], 1],
+    ['app.icefin.arcade.play-top', 'default', [89, 191, 64], 1],
+  ],
+  baseline: [
+    ['color.background', 'scheme=dark', [0, 0, 0], 1],
+    ['color.text.on-accent', 'default', [0, 0, 0], 0.87],
+    ['app.icefin.color.button', 'scheme=dark', [42, 42, 42], 1],
+    ['app.icefin.color.toast-text', 'default', [255, 255, 255], 0.87],
+    ['app.icefin.osd.text', 'default', [255, 255, 255], 1],
+    ['app.icefin.baseline.page', 'scheme=dark', [16, 16, 16], 1],
+  ],
+  harbor: [
+    ['color.accent.hover', 'default', [10, 91, 113], 1],
+    ['app.icefin.color.rail', 'scheme=dark', [5, 8, 8], 1],
+    ['app.icefin.color.glow', 'default', [8, 60, 81], 1],
+    ['app.icefin.osd.focus-fill', 'default', [15, 133, 165], 1],
+    ['app.icefin.osd.panel-background', 'scheme=dark', [7, 11, 12], 0.86],
+    ['app.icefin.harbor.dim', 'scheme=dark', [1, 6, 7], 1],
+  ],
+  mosaic: [
+    ['color.focus', 'default', [0, 122, 0], 1],
+    ['color.focus', 'scheme=dark', [0, 154, 0], 1],
+    ['app.icefin.color.tile', 'scheme=dark', [0, 154, 0], 1],
+    ['app.icefin.osd.text', 'default', [255, 255, 255], 1],
+    ['app.icefin.osd.text-muted', 'scheme=dark', [255, 255, 255], 0.75],
+    ['app.icefin.mosaic.panel', 'scheme=dark', [255, 255, 255], 1],
+  ],
+  orbit: [
+    ['color.background', 'default', [44, 74, 11], 1],
+    ['color.text.on-accent', 'scheme=dark', [16, 32, 10], 1],
+    ['app.icefin.color.backdrop-mid', 'default', [204, 225, 138], 1],
+    ['app.icefin.color.input-background', 'scheme=dark', [244, 246, 242], 1],
+    ['app.icefin.orbit.blade-top', 'default', [244, 246, 248], 1],
+  ],
+};
 test('no visible change, by hand: values read from the themes\' files without the converter', () => {
-  for (const [c, rows] of [[plaza.compiled(), BY_HAND], [almanac.compiled(), ALMANAC_BY_HAND]] as const) for (const [p, key, rgb, alpha] of rows) {
+  for (const [c, rows] of THEMES.map((t) => [t.compiled(), t === plaza ? BY_HAND : OTHERS_BY_HAND[t.id]] as const)) for (const [p, key, rgb, alpha] of rows) {
     const v = c.variants[key][p]?.value;
     assert.deepEqual([v?.components.map((x: number) => Math.round(x * 255)), v?.alpha ?? 1], [rgb, alpha], `${p} ${key}`);
   }
@@ -95,9 +146,11 @@ for (const { id, names, patch, patchTokens, compiled, fixture } of THEMES) test(
   assert.equal(Object.keys(patchTokens).length, names);
   assert.ok(removed.length > 20 && removed.length === added.length);
   // a literal may also have become one of the theme's own colours: put those back from each mode, so a mode can't differ
-  const c = compiled(), OWN = { text: 'color.text', focus: 'color.focus', divider: 'color.border', onFocus: 'app.icefin.color.on-focus' };
+  const c = compiled(), named = [...new Set([...added.join('\n').matchAll(/--icefin-color-([A-Za-z]+?)(?:-channel)?\)/g)].map((m) => m[1]))].filter((n) => !(n in patchTokens));
+  const pathOf = (n: string) => [...Object.entries<any>(profile.roles), ...profile.appTokens.map((a: any) => [a.path, a.targets])].find(([, t]) => t.some((x: any) => (x.name ?? x) === `--icefin-color-${n}`))?.[0];
+  const own = named.map((n) => [n, pathOf(n)!] as const).filter(([, p]) => c.variants.default[p]);
   for (const key of ['default', 'scheme=dark']) {
-    const all = { ...patchTokens, ...Object.fromEntries(Object.entries(OWN).map(([n, p]) => [n, (c.variants[key][p].value as any).hex])) };
+    const all = { ...patchTokens, ...Object.fromEntries(own.map(([n, p]) => [n, (c.variants[key][p].value as any).hex])) };
     removed.forEach((l, i) => assert.equal(normalizeColours(expandTokens(added[i], all)), normalizeColours(expandTokens(l, all)), key));
   }
   assert.match(patch, new RegExp(`^Applies-To: icefin-player ${fixture.ref}[0-9a-f]{32}$`, 'm'));
@@ -138,6 +191,26 @@ test('literals: one becomes a theme\'s own colour only if it is that colour in e
   assert.throws(() => to('color.nothing', '.a { color: #a0beff; }', edge), /not color\.nothing in every mode/);
 });
 
+test('what a pack can\'t hold, and lengths by the screen\'s height, are named and not guessed', () => {
+  const pending = (id: string) => THEMES.find((t) => t.id === id)!.fixture.pending.map((p: any) => [p.target, p.value, p.now]);
+  assert.deepEqual(pending('mosaic'), [['--icefin-osd-titleTransform', 'lowercase', "left to IceFin's own theme, so it is unchanged"]]);
+  assert.deepEqual(pending('orbit'), [['--icefin-shape-cardRadius', '0.3vh', '3.24px, which it is at 1080p']]);
+});
+
+test('a colour IceFin leaves to another one is the profile\'s fallback for it', () => {
+  // by hand, from native/icefin/jellyfin-web.css and osdLayout.js
+  const same = { errorSoft: 'color.status.error', inputBorder: 'color.border', focusTint: 'color.state.hover', button: 'color.surface.raised', buttonHover: 'color.state.hover', toast: 'color.surface.raised', toastText: 'color.text', menuBackground: 'color.surface.raised', textSecondary: 'color.text.muted' };
+  const unset = JSON.parse(readText('src/convert/icefin-colours/unset.json'));
+  const marked = Object.keys(unset).filter((k) => unset[k] === 'fallback').map((k) => k.split('.')[1]);
+  assert.deepEqual(marked.sort(), Object.keys(same).sort());
+  for (const [n, role] of Object.entries(same)) assert.deepEqual(profile.appTokens.find((a: any) => a.targets.some((t: any) => /^--icefin-(color|osd)-/.test(t.name ?? t) && (t.name ?? t).endsWith(`-${n}`))).fallback, { role }, n);
+});
+
+test('literals: a panel and a wash of the same colour can have two names', () => {
+  const table = { prefix: 'x', 'styles.css': [{ colour: '#ffffff', solid: true, name: 'panel' }, { colour: '#ffffff', name: 'gloss' }] };
+  assert.equal(rewriteLiterals('.a { background: #fff; } .b { background: rgb(255 255 255 / 0.1); }', table).css, '.a { background: var(--icefin-color-xPanel); } .b { background: rgb(var(--icefin-color-xGloss-channel) / 0.1); }');
+});
+
 test('themes resolve as IceFin resolves them: base, scheme, references, channel expressions', () => {
   const t: IceFinTheme = { manifest: { id: 'x', name: 'X', schemes: { dark: { tokens: { color: { surface: '#102030' } } } } }, tokens: { palette: { white: '#ffffff' }, color: { surface: '{palette.white}' }, osd: { panel: 'rgb(var(--icefin-color-surface-channel) / 0.5)' } } };
   assert.equal(resolveTheme(t, null)['osd.panel'], 'rgba(255, 255, 255, 0.5)');
@@ -162,7 +235,8 @@ for (const { id, patch, pack, fixture, table } of THEMES) test(`${id}: convertin
   assert.equal(patchProblem(patch, (rel) => gitShow(repo, commit, rel)), null);
   const r = convertIceFin(src.theme, profile, (rel) => gitShow(repo, commit, `themes/${id}/${rel}`), { license: 'GPL-2.0-only', licenseText: gitShow(repo, commit, 'LICENSE'), source: { repository: 'https://github.com/Stealthx3/icefin-player', ref: commit, path: `themes/${id}`, credit: ICEFIN_CREDIT }, recipe: iceFinRecipe(id), ...(table.description ? { description: table.description } : {}) });
   assert.deepEqual(r.problems, []);
-  assert.deepEqual(r.unread, id === 'almanac' ? ['color.bar', 'color.tileEmpty'] : []);
+  const css = src.after[`themes/${id}/styles.css`];
+  assert.deepEqual(r.unread.filter((n) => new RegExp(`--icefin-${n.replace('.', '-')}(-channel)?\\b(?!-)`).test(css)), [], 'only what the theme never reads is left out');
   for (const [rel, data] of r.files) assert.ok(Buffer.from(data).equals(fs.readFileSync(path.join(pack, rel))), rel);
   assert.deepEqual(JSON.parse(JSON.stringify({ pending: r.pending, targets: r.expected })), { pending: fixture.pending, targets: fixture.targets });
 });

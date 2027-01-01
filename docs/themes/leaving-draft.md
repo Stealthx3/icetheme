@@ -15,6 +15,7 @@ A pack leaves draft when three things are done: the checker accepts it as submit
 | IceRom: Handheld | the same 4 errors, lower values | **IceRom:** Handheld's own light colours (C). Then **theme thread:** convert again | 0 errors as submitted, muted text at 4.5:1 and the focus ring at 3:1 on every ground; the comparison |
 | IceFin: Plaza | 5 contrast and 16 loudness errors | **IceFin:** colours (E) and music (F). Then **theme thread:** convert again | 0 errors as submitted, audio included; the comparison |
 | IceFin: Almanac | 2 loudness errors; 4 contrast pairs the checker can't see | **IceFin:** colours (E2) and music (F). Then **theme thread:** convert again | 0 errors as submitted, audio included, and the four pairs in E2 measured again; the comparison |
+| IceFin: Arcade, Baseline, Harbor, Mosaic, Orbit | 2 or 3 contrast and 2 to 4 loudness errors each, and the pairs in E3 | **IceFin:** colours (E3) and music (F). Then **theme thread:** convert again | 0 errors as submitted, audio included, and the pairs in E3 measured again; the comparison |
 | IceBreaker: default | 4 contrast errors | **IceBreaker:** colours (G), after its v3.5.0 merge. Then **theme thread:** convert again | 0 errors as submitted; the comparison on desktop and Android |
 
 The owner also sees the new colours of B, C, E and G before they ship (last section). After every new conversion, `npm test` compares the pack with the app's values at the new commit.
@@ -67,9 +68,38 @@ Phosphor's surface sets the limit. These are a starting point, not a design. Sig
 | Second line of a song already played | lines 213 and 214 | 2.88 / 3.11 | 4.5 |
 | Now line and recording dot on `live` | lines 410 and 411 | 2.68 / 4.20 | 3 |
 
-**F. Almanac's and Plaza's music** (rows 10 and 22). Almanac's start piece is −11.7 LUFS and its goodbye −14.1; its background piece passes. For Plaza, 13 of 14 pieces are −10.5 to −14.0 LUFS, and three also peak above −1 dBTP. IceFin renders them again at −16 LUFS and −1 dBTP. Its default volume changes only together with that, after every theme's music is measured.
+**E3. Arcade, Baseline, Harbor, Mosaic and Orbit** (row 23). Two are more than a weak pair, so they come first:
 
-**The named-colours patches.** `patches/icefin-player/` has one each for Plaza and Almanac. They have to be in IceFin before a pack can change all of those themes' colours. The default looks don't need them.
+1. **Mosaic's dark mode can't be read on its panels.** The panels are hard-coded `#ffffff`, and the text turns to `#f2f3f3`: **1.11**. It affects lists, buttons, the guide, search, the player's queue and the forms on stock pages (`styles.css` lines 682 to 910, 22 places). The patch gives them one name, `mosaicPanel`, so one dark value for dark mode fixes them all.
+2. **Baseline's dark mode doesn't reach its own screens.** Its colours are fixed at the top of `styles.css`, lines 6 and 7, and it reads none of the theme's. It can be read, but choosing Dark changes only the stock pages.
+
+The checker reports the pairs marked ✓. The rest are in the stylesheets, measured with each theme's own variables and its later rules taken into account.
+
+| Theme | Pair | Place in `themes/<theme>/styles.css` | Today, light / dark | Needs |
+| --- | --- | --- | --- | --- |
+| Arcade | White on the accent ✓ | lines 627, 689, 876 and 908 | 2.82 / 2.82. The theme's own text on the accent is dark in dark mode (6.70), but these lines hard-code white | 4.5 |
+| Arcade | Focused buttons and menu entries of the stock pages, and three small buttons: dark text on the dark band `panelEdge`, which dark mode leaves as it is | lines 269, 451, 488, 493 and 518 | 9.81 / **1.93** | 4.5 |
+| Arcade | First button of the details page: white on green | line 727, under the pointer 736 | 2.35, under the pointer 1.93 | 4.5 |
+| Arcade | Error on surface ✓ | the token | 4.10 / 4.48 | 4.5 |
+| Baseline | White on the accent | lines 120, 222 and 279; at 80% in line 309 | 2.86; 2.32 | 4.5; the theme's own dark text on accent gives 6.52 |
+| Baseline | Lyrics not yet sung | line 338 | 3.20 | 4.5 |
+| Baseline | A button under the pointer | line 81 | 4.00 | 4.5 |
+| Baseline | Error on surface ✓ | the token | 2.90 / 3.33 | 4.5 |
+| Baseline | White on a card without a picture, large and bold | `kit.js` line 234: `#00455c`, `#44bae1`, `#00a4db`, `#1c4c5c`, `#007ea8` | 2.24 on `#44bae1`, 2.86 on `#00a4db`; the others pass | 3 |
+| Harbor | White on the cyan accent and focus ✓ | every focused entry, 42 rules | 4.27 / 4.27 | 4.5 |
+| Harbor | Focus on the middle of the backdrop | the tokens `focus` and `backdropTop` | 2.77 / 2.77 | 3 |
+| Mosaic | White on green ✓ | played marks, focused entries, the skip button | 3.74 / 3.74 | 4.5; `#007a00` gives 5.55 |
+| Mosaic | Error on surface ✓ | the token | 5.20 / 3.05 | 4.5 |
+| Orbit | Text straight on the sky's light band | the ground in lines 18 to 20, and lines 489, 548 and 591 | **1.40** / 11.99 | 4.5 |
+| Orbit | Initials on the dark end of their tile | lines 107 and 330 | 2.36 / 2.36 | 4.5 |
+| Orbit | Recording mark on what is on now | lines 617 and 624 | 2.15 / 2.15 | 3 |
+| Orbit | Error on surface ✓ | the token | 2.51 / 3.65 | 4.5 |
+
+**A colour that doesn't exist:** Arcade and Harbor use `--icefin-color-tile`, which neither sets, so a browser drops the whole line. A person's initials then have no ground of their own (Arcade 181, Harbor 186), and the rings behind the music aren't drawn (399 and 404).
+
+**F. The music of all seven converted themes** (rows 10, 22 and 23). Start and goodbye pieces, in LUFS: Arcade −11.7 and −11.0, Baseline −10.7 and −10.6, Harbor −11.3 and −11.6, Mosaic −10.9 and −11.0, Orbit −15.3 and −13.9. The guide's piece is −15.5 in Mosaic and −14.9 in Orbit. Baseline's two and Mosaic's start piece also peak above −1 dBTP. Their background pieces pass. Almanac's start piece is −11.7 LUFS and its goodbye −14.1; its background piece passes. For Plaza, 13 of 14 pieces are −10.5 to −14.0 LUFS, and three also peak above −1 dBTP. IceFin renders them again at −16 LUFS and −1 dBTP. Its default volume changes only together with that, after every theme's music is measured.
+
+**The named-colours patches.** `patches/icefin-player/` has one for each converted theme. They have to be in IceFin before a pack can change all of those themes' colours. The default looks don't need them.
 
 **Before Tide and Media Center are converted** (row 14): the time-of-day palette switches off while a pack is active, and the native backdrop takes the pack's colours.
 

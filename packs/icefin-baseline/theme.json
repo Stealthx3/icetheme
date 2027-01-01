@@ -1,0 +1,48 @@
+{
+  "$schema": "../../spec/schema/theme.schema.json",
+  "spec": "0.2.0",
+  "id": "icefin-baseline",
+  "name": "Baseline",
+  "version": "2.0.1",
+  "description": "IceFin Player's Baseline theme: the stock web client's dark colours with a black mode, its sounds and its music, over IceFin's own Baseline screens.",
+  "author": {
+    "name": "IceFin Player"
+  },
+  "license": "GPL-2.0-only",
+  "licenseFiles": [
+    "assets/license.txt",
+    "assets/notice.txt"
+  ],
+  "tags": [
+    "icefin",
+    "light",
+    "dark"
+  ],
+  "targets": {
+    "receivers": [
+      "web"
+    ],
+    "apps": [
+      "icefin"
+    ]
+  },
+  "resolver": "pack.resolver.json",
+  "slots": {
+    "music.ambient": "assets/music/ambient.ogg",
+    "app.icefin.music.startup": "assets/music/startup.ogg",
+    "app.icefin.music.goodbye": "assets/music/goodbye.ogg"
+  },
+  "sounds": {
+    "focus": "assets/sounds/focus.wav",
+    "select": "assets/sounds/select.wav",
+    "back": "assets/sounds/back.wav",
+    "navigate": "assets/sounds/navigate.wav",
+    "error": "assets/sounds/error.wav"
+  },
+  "layout": {
+    "preset": "app.icefin.layout.baseline"
+  },
+  "preview": {
+    "layout": "preview/layout.svg"
+  }
+}

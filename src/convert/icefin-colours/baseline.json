@@ -1,0 +1,26 @@
+{
+  "$comment": "Baseline's hard-coded colours, each with the token it becomes. How to read this: README.md.",
+  "theme": "baseline",
+  "commit": "d7d0fb449bd2895350e2e4ceb6bd22f997555138",
+  "prefix": "baseline",
+  "description": "IceFin Player's Baseline theme: the stock web client's dark colours with a black mode, its sounds and its music, over IceFin's own Baseline screens.",
+  "preview": {"layout": {"preset": "shelf", "parameters": {"rows.visible": 3, "hero": false}}, "options": {"navigation.position": "top", "card.shape": "landscape"}},
+  "styles.css": [
+    {"colour": "#00a4dc", "token": "color.accent"},
+    {"colour": "#000000", "prop": "^--bl-on-accent$", "token": "color.onAccent"},
+    {"colour": "#d15353", "token": "color.errorSoft"},
+    {"colour": "#101010", "name": "page", "meaning": "The page. The theme's own background says the same only in its first mode"},
+    {"colour": "#202020", "name": "paper", "meaning": "Headers, panels and lists"},
+    {"colour": "#424242", "name": "button"},
+    {"colour": "#616161", "name": "buttonHover"},
+    {"colour": "#303030", "name": "toast", "meaning": "Hints, messages and the small player's picture"},
+    {"colour": "#1c1c1c", "name": "nowPlayingBar"},
+    {"colour": "#ffffff", "prop": "^(color|--bl-text(-strong)?)$", "name": "text"},
+    {"colour": "#ffffff", "name": "wash", "meaning": "Lines, fields and focused entries; how strong stays in the stylesheet"},
+    {"colour": "#000000", "prop": "shadow", "name": "shadow"},
+    {"colour": "#000000", "name": "shade", "meaning": "Behind text on pictures, and behind a panel"},
+    {"colour": "#242424", "name": "posterEmpty", "meaning": "A details page without a picture"},
+    {"colour": "#aaaaaa", "name": "searchIcon"},
+    {"colour": "#1e1e1e", "name": "programmeLive", "meaning": "A programme that is on now"}
+  ]
+}

@@ -38,12 +38,13 @@ export interface ColourRow {
   colour: string;    // #rrggbb, whatever way the stylesheet writes it
   prop?: string;     // only in properties matching this expression
   in?: string;       // only under selectors matching this expression
+  solid?: boolean;   // only where it has no strength of its own: a panel, not a wash of light
   token?: string;    // a colour the theme already has, `color.text`
   name?: string;     // or a new one, named after the table's prefix
   meaning?: string;
 }
 /** A theme's table, in src/convert/icefin-colours/. */
-export interface ColourTable { theme: string; commit: string; prefix: string; description?: string; preview: { layout: object; options: object }; 'styles.css': ColourRow[] }
+export interface ColourTable { theme: string; commit: string; prefix: string; description?: string; left?: Record<string, string>; preview: { layout: object; options: object }; 'styles.css': ColourRow[] }
 
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 /** What IceFin calls a new colour: the table's prefix keeps two themes' names apart, since a profile gives each name one token. */
@@ -59,7 +60,7 @@ export function rewriteLiterals(css: string, table: Pick<ColourTable, 'prefix' |
   let out = '', from = 0;
   for (const l of colourLiterals(css)) {
     const at = `styles.css:${l.line}: ${l.text} (${l.prop} of ${l.selector.slice(-60)})`;
-    const row = rows.find((r) => r.colour === l.rgb && (!r.prop || r.prop.test(l.prop)) && (!r.in || r.in.test(l.selector)));
+    const row = rows.find((r) => r.colour === l.rgb && (!r.prop || r.prop.test(l.prop)) && (!r.in || r.in.test(l.selector)) && (!r.solid || l.alpha === null));
     if (!row) throw new Error(`${at} is not in the theme's colour table`);
     row.used++;
     let name: string, whole = true;

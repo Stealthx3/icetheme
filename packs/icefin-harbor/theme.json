@@ -1,0 +1,49 @@
+{
+  "$schema": "../../spec/schema/theme.schema.json",
+  "spec": "0.2.0",
+  "id": "icefin-harbor",
+  "name": "Harbor",
+  "version": "0.3.1",
+  "description": "IceFin Player's Harbor theme: a dark menu beside a teal field, a cyan focus and a darker mode, its sounds and its music, over IceFin's own Harbor screens.",
+  "author": {
+    "name": "IceFin Player"
+  },
+  "license": "GPL-2.0-only",
+  "licenseFiles": [
+    "assets/license.txt",
+    "assets/notice.txt"
+  ],
+  "tags": [
+    "icefin",
+    "light",
+    "dark"
+  ],
+  "targets": {
+    "receivers": [
+      "web"
+    ],
+    "apps": [
+      "icefin"
+    ]
+  },
+  "resolver": "pack.resolver.json",
+  "slots": {
+    "music.ambient": "assets/music/ambient.ogg",
+    "app.icefin.music.startup": "assets/music/startup.ogg",
+    "app.icefin.music.menu": "assets/music/menu.ogg",
+    "app.icefin.music.goodbye": "assets/music/goodbye.ogg"
+  },
+  "sounds": {
+    "focus": "assets/sounds/focus.wav",
+    "select": "assets/sounds/select.wav",
+    "back": "assets/sounds/back.wav",
+    "navigate": "assets/sounds/navigate.wav",
+    "error": "assets/sounds/error.wav"
+  },
+  "layout": {
+    "preset": "app.icefin.layout.harbor"
+  },
+  "preview": {
+    "layout": "preview/layout.svg"
+  }
+}
