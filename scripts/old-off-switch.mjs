@@ -159,7 +159,7 @@ function run(browser, name, forced = false) {
       let seen = 0;
       for (let i = 2; i < SIZE; i += 4) for (let j = 2; j < SIZE; j += 4) if (at(right - i, bottom - j) === '255,0,255' || (c.opens === 'transition' && near(at(right - i, bottom - j)))) seen++;
       const whole = seen === 100, good = c.works ? answer === true : whole && answer === true;
-      if (c.opens === 'transition' && answer !== true) { failed++; console.log(`FAIL ${name}: ${c.name} (${c.way}): the transition didn't run`); return; }
+      if (c.opens === 'transition' && answer !== true) { failed++; console.log(`FAIL ${name}: ${c.name} (${c.way}): ${answer === false ? 'the browser skipped the transition every time' : 'the picture came before the transition'}`); return; }
       const want = c.works ? true : c.way === 'button' ? c.harmless ?? (c.harmless === null ? null : false) : c.way === 'control' ? c.bare === undefined ? true : c.bare : c.scoped === undefined ? true : c.scoped;
       if (c.label) {
         if (!c.css) return; // the picture to compare with
@@ -181,7 +181,7 @@ function run(browser, name, forced = false) {
   } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 }
 const first = (list) => list.filter(Boolean).find((b) => spawnSync(b, ['--version']).status === 0);
-const chrome = first([process.env.CHROME, 'google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser']), firefox = first([process.env.FIREFOX, 'firefox']);
+const chrome = first([process.env.CHROME, 'google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser']), firefox = process.env.ONLY ? null : first([process.env.FIREFOX, 'firefox']);
 if (!chrome) { console.error('browser-off-switch: no Chrome or Chromium found; set CHROME'); process.exit(2); }
 const failures = run(chrome, 'chrome') + (firefox ? run(firefox, 'firefox') + run(firefox, 'firefox, forced colours', true) : 0);
 if (!firefox) console.log('browser-off-switch: no Firefox here, so it was not tried');
