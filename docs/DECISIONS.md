@@ -457,3 +457,8 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
     - The sheet's `@scope` also ends at `:fullscreen`. It can't protect an element inside the content from a sheet that hides what is around it, but it keeps the sheet off the element itself.
     - The further tests count only what plainly hides. The one for covers that let presses through is dropped, since it can't tell a cover from fine lines over the screen.
   — _why:_ read literally, R8 restarted the app's animations at every look, and the control couldn't be pressed in full screen
+- **2027-01-01** · decision · **R8 says two things that building it showed** (coordinating session; the owner's veto is open)
+  - **Scrolled out of a part of the page counts as outside the window.** An element under a part of the app's own that stays in place isn't blamed on a sheet either, as long as it can be scrolled out from under it. A bar that always covers a button stays the app's fault, and a sheet's own bar the sheet's
+  - **A look that failed sets the note that the sheets are off,** as the third thing beside a broken command and the way out
+  - **By claude:** the app hears in that case that the cause isn't known, and R9 names the failed look among the reasons for which sheets are off
+  — _why:_ read literally, R8 blamed harmless sheets for buttons further down a list, and it had no place for a check that breaks off
