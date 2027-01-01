@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // The web receiver's core. What it does and what it doesn't yet: receivers/web/README.md.
-export { WebReceiver, type Answer, type Declined, type Undecodable, type LoadResult, type Options, type PackAnimations, type PackName, type Played, type SheetsOff, type State, type StyleSheets, type Withheld } from './receiver.ts';
+export { WebReceiver, type Answer, type Declined, type Undecodable, type LoadResult, type Options, type PackAnimations, type PackName, type Played, type Shown, type SheetsOff, type State, type StyleSheets, type Withheld } from './receiver.ts';
 export type { Asked } from './animations.ts';
 export { browserPage, type BrowserDocument, type Page } from './page.ts';
 export { httpSource } from './source.ts';

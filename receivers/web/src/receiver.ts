@@ -8,11 +8,13 @@ import { policy, type Trust } from '../../../src/data.ts';
 import { assetsOf, mediaOf, standInFor } from '../../../src/compiled.ts';
 import { selectableContexts, type ReceiverLike } from '../../../src/contexts.ts';
 import { consentNeeds, sortFiles, usedFiles, type ConsentNeed, type SortedFiles } from '../../../src/sanitize.ts';
+import { picturesFor, slotFamily, stillDrawing, type Choice } from '../../../src/still.ts';
+import { utf8Text } from '../../../src/check/svg.ts';
 import { flashesOf } from '../../../src/flashes.ts';
 import { framesOf, heldFlashes, timingOf, type Asked, type Moving } from './animations.ts';
 import { withAddresses } from './extension.ts';
 import { checkPack, MissingFile, Refused, type Checked, type PackSource, type Refusal } from './pack.ts';
-import type { Font, Page, Sheet } from './page.ts';
+import type { Font, Page, Sheet, Stood } from './page.ts';
 import { Looks, type Broken, type Control } from './reserved.ts';
 import { schemaProblem } from './schema.ts';
 import { targetsOf } from '../../../src/targets.ts';
@@ -32,6 +34,8 @@ export interface PackAnimations {
   /** The same for what each of the app's hooks starts together now, where the pack has something for it. With `never` nothing plays from that hook. */
   hooks: { hook: string; flashes: number; never?: string }[];
 }
+/** A picture in one of the app's places. `file` is null while the app's own stands there; `still` says that the file moves and is drawn without its animations. */
+export interface Shown { slot: string; file: string | null; still: boolean }
 export interface PackName { id: string; name: string; version: string; hash: string }
 
 export type LoadResult =
@@ -57,6 +61,8 @@ export interface State {
   undecodable: Undecodable[];
   /** The pack's own animations, where the app plays any. */
   animations: PackAnimations;
+  /** What stands in the app's elements that were given to `show()`. */
+  pictures: Shown[];
   /** The note stands that the sheets and animations of this pack are off for this person (R8). `sheetsAgain()` lifts it. */
   off: boolean;
   contexts: Record<string, string>;
@@ -123,7 +129,14 @@ interface Held { pack: string; sheet: boolean; motion: boolean; animations: bool
 interface Extension { sheet: Sheet; addresses: string[] }
 /** What the files are at one level of trust, and the style sheets made at it. */
 interface Level { trust: Trust; sorted: SortedFiles; built: Map<string, Extension> }
+/** A picture of the pack on its way to the app's elements. Nothing is put there before it has loaded. */
+interface Picture extends Choice { state: 'loading' | 'ready' | 'failed'; loaded: Promise<void>; /** Gives its address back. */ drop(): void; address: string }
+/** All that is needed to choose and draw a pack's pictures, whatever its level of trust. */
+interface Gallery { doc: any; files: Checked['files']; moves: Set<string>; out: Set<string>; made: Map<string, Picture>; /** The drawings without their animations; null for one that can't be had so. */ still: Map<string, string | null> }
+/** An element that the app gave to `show()`. The receiver doesn't keep it alive. */
+interface Place { element: WeakRef<object>; slot: string; nth: number; /** What is there of the pack's, and what stood there before. */ on: Picture | null; stood: Stood | null }
 interface Pack extends Checked {
+  gallery: Gallery;
   name: PackName;
   /** Which `load()` brought it. */
   load: number;
@@ -177,6 +190,10 @@ export class WebReceiver {
   readonly #runs = new Set<Run>();
   /** Ends the watch for marked elements that come to stand in or around an animated one. */
   #marks: (() => void) | null = null;
+  readonly #places = new Set<Place>();
+  readonly #placeOf = new WeakMap<object, Place>();
+  /** A picture moves, or would if no marked element stood around it. */
+  #moving = false;
   #said: Record<string, string> = {};
   #reduced = false;
   #attributes = new Set<string>();
@@ -209,7 +226,7 @@ export class WebReceiver {
     this.#load?.stop.abort();
     const mine = this.#load = { stop: new AbortController(), answers: new Map<string, Held>() }, gone = () => this.#load !== mine;
     this.#hold(mine.answers, answer);
-    let fonts: Font[] = [];
+    let fonts: Font[] = [], gallery: Gallery | null = null;
     try {
       const checked = await checkPack(source, mine.stop.signal);
       if (gone()) return { outcome: 'superseded' };
@@ -223,10 +240,15 @@ export class WebReceiver {
         } catch { undecodable.push({ path: f.files.web.path, message: `the font ${f.family} can't be loaded` }); }
         if (gone()) return { outcome: 'superseded' };
       }
+      let level = this.#trust(doc.hash), sorted = this.#sort(checked, level);
+      gallery = { doc, files: checked.files, moves: sorted.moving, out: new Set([...sorted.declined, ...undecodable].map((d) => d.path)), made: new Map(), still: new Map() };
+      for (let wait = this.#loading(gallery); wait.length; wait = this.#loading(gallery)) { await Promise.all(wait); if (gone()) return { outcome: 'superseded' }; } // so that they change with the rest
       if (!this.#current && !this.#left) for (const t of targetsOf(this.#profile)) this.#own.set(t.name, this.#page.value(t.name));
       // from here on nothing waits: what is true now is true when the page changes
-      const trust = this.#trust(doc.hash), flashes = this.#animates(doc) ? countAnimations(doc) : new Map<string, number>(), old = this.#current, oldAnswer = this.#answer;
-      const next: Pack = { ...checked, name: pack, load: n, flashes, moves: new Map(), together: new Map(), starts: new Map(), level: { trust, sorted: this.#sort(checked, trust), built: new Map() }, undecodable, values: this.#page.sheet(valueSheet(doc, this.#profile, SELF, { registered, without: this.#without })), fonts, used: [] };
+      const trust = this.#trust(doc.hash);
+      if (trust !== level) { level = trust; sorted = this.#sort(checked, trust); }
+      const flashes = this.#animates(doc) ? countAnimations(doc) : new Map<string, number>(), old = this.#current, oldAnswer = this.#answer;
+      const next: Pack = { ...checked, gallery, name: pack, load: n, flashes, moves: new Map(), together: new Map(), starts: new Map(), level: { trust, sorted, built: new Map() }, undecodable, values: this.#page.sheet(valueSheet(doc, this.#profile, SELF, { registered, without: this.#without })), fonts, used: [] };
       if (this.#owed && !this.#owed.but.has(doc.hash)) this.#note(pack, 'way-out');
       this.#sure();
       this.#current = next; this.#answer = mine.answers.get(doc.hash) ?? null;
@@ -240,7 +262,7 @@ export class WebReceiver {
       this.#load = null;
       const refusal: Refusal = e instanceof Refused ? { rule: e.rule, message: e.message } : e instanceof MissingFile ? { rule: 'integrity', message: 'there is no compiled pack at this place' } : { rule: 'apply', message: `this app couldn't use the theme; nothing is wrong with the theme itself (${String((e as Error)?.message ?? e).slice(0, 200)})` };
       return { outcome: 'refused', refusals: [refusal] };
-    } finally { for (const f of fonts) this.#quietly(() => this.#page.dropFont(f)); }
+    } finally { for (const f of fonts) this.#quietly(() => this.#page.dropFont(f)); if (gallery && this.#current?.gallery !== gallery) this.#close(gallery); }
   }
 
   /** Passes on what this person answered for a pack. It replaces the whole earlier answer for that pack and holds at once; for a pack that is neither in use nor on its way it does nothing. */
@@ -357,13 +379,106 @@ export class WebReceiver {
     const to = standInFor(p.doc, id, 'web', () => false, { reduced: this.#still(), low: this.#low() }); // this receiver draws no effect, so each gives way to its fallback
     return to && 'animation' in to && may(to.animation) ? [to.animation] : [];
   }
-  /** Follows the marked elements as long as something plays that couldn't on or around one. */
+  /** Follows the marked elements as long as something plays, or a picture moves, that couldn't on or around one. */
   #follow(): void {
-    if (![...this.#runs].some((x) => x.long)) { this.#marks?.(); this.#marks = null; return; }
-    this.#marks ??= this.#page.marks(() => { for (const x of [...this.#runs]) if (x.long && this.#page.holds(x.element)) x.stop(); });
+    if (!this.#moving && ![...this.#runs].some((x) => x.long)) { this.#marks?.(); this.#marks = null; return; }
+    this.#marks ??= this.#page.marks(() => { for (const x of [...this.#runs]) if (x.long && this.#page.holds(x.element)) x.stop(); if (this.#moving) this.#draw(); });
   }
   /** Stops what may no longer play, or no longer in this way. The app may ask again. */
-  #halt(all = false): void { const p = this.#current; for (const x of [...this.#runs]) if (all || x.load !== p?.load || this.#plays(p, x.asked).join() !== x.all) x.stop(); }
+  #halt(all = false): void { const p = this.#current; for (const x of [...this.#runs]) if (all || x.load !== p?.load || this.#plays(p, x.asked).join() !== x.all) x.stop(); this.#draw(); }
+
+  // ---- the pack's pictures (R5 to R8) ----
+  /**
+   * Shows the pack's picture for this slot in an `<img>` of the app's, and keeps it right from then on: with another pack
+   * or none, another answer, reduced motion, low-power mode, the way out. Where the pack has none that can be shown, the
+   * element's own picture stays. Calling it again changes nothing. An app that puts another picture there itself has the
+   * element back, until it calls this again.
+   * @param slot null gives the element back with its own picture
+   * @param nth which one, of a slot that holds a list (`cover.missing`); past its end it starts again
+   */
+  show(element: object, slot: string | null, nth = 0): void {
+    this.#page.picture(element); // throws for what is no such element
+    let place = this.#placeOf.get(element);
+    if (place && this.#taken(place, element)) place = undefined;
+    if (slot === null) { if (place) { this.#put(place, element, null); this.#forget(place, element); this.#draw(); } return; }
+    if (!place) { place = { element: new WeakRef(element), slot, nth, on: null, stood: null }; this.#places.add(place); this.#placeOf.set(element, place); }
+    place.slot = slot; place.nth = Number.isInteger(nth) && nth > 0 ? nth : 0;
+    this.#draw();
+  }
+  #forget(place: Place, element: object): void { this.#places.delete(place); this.#placeOf.delete(element); }
+  /** The app has put something else there since, so the element is its own again. */
+  #taken(place: Place, element: object): boolean {
+    if (!place.on || this.#page.keepsPicture(element, place.on.address)) return false;
+    this.#forget(place, element);
+    return true;
+  }
+  #put(place: Place, element: object, picture: Picture | null): void {
+    if (place.on === picture) return;
+    if (picture) { const stood = place.stood ?? this.#page.picture(element); this.#page.putPicture(element, picture.address); place.stood = stood; } else { this.#page.putPicture(element, place.stood!); place.stood = null; }
+    place.on = picture;
+  }
+  /** Whether the app has this slot and takes its family from this pack. */
+  #has(doc: any, slot: string): boolean { const family = slotFamily(slot); return (this.#profile.slots ?? []).includes(slot) && this.#uses(family) && (doc.coverage?.families?.[family] ?? 1) <= 1; }
+  /** Whether pictures of this pack may move for this person now. */
+  #mayMove({ name: { hash } }: Pack): boolean {
+    if (this.#answer) this.#settle(this.#answer);
+    return !this.#still() && !this.#low() && !this.#off.has(hash) && (!policy.consent.animations.trust.includes(this.#trust(hash)) || this.#answer?.animations === true);
+  }
+  /** The picture for a choice, loading from its first use on. */
+  #picture(g: Gallery, c: Choice): Picture {
+    const key = `${c.cut} ${c.path}`, known = g.made.get(key);
+    if (known) return known;
+    let done = () => {}, unload = () => {};
+    const made: Picture = { ...c, state: 'loading', address: '', loaded: new Promise((f) => { done = f; }), drop: () => { unload(); if (made.address) this.#dropAddresses([made.address]); made.address = ''; done(); } };
+    g.made.set(key, made);
+    const end = (ok: boolean) => { if (made.state !== 'loading' || g.made.get(key) !== made) return; made.state = ok ? 'ready' : 'failed'; if (ok) done(); else made.drop(); if (this.#current?.gallery === g) this.#draw(); };
+    try {
+      const bytes = g.files.get(c.path)!, media = mediaOf(assetsOf(g.doc).find(({ asset }) => asset.path === c.path)!.asset) ?? 'application/octet-stream';
+      if (c.cut && !g.still.has(c.path)) g.still.set(c.path, stillDrawing(utf8Text(bytes) ?? ''));
+      const text = c.cut ? g.still.get(c.path)! : null;
+      if (c.cut && text === null) { made.state = 'failed'; done(); return made; }
+      made.address = this.#page.address(text === null ? bytes : new TextEncoder().encode(text), media);
+      unload = this.#page.loadPicture(made.address, end);
+    } catch { made.state = 'failed'; made.drop(); }
+    return made;
+  }
+  /** The first of them that can be shown; null when none can, and undefined while that isn't known. Notes each it had to ask. */
+  #first(g: Gallery, list: Choice[], asked: Set<Picture>): Picture | null | undefined {
+    for (const c of list) { const x = this.#picture(g, c); asked.add(x); if (x.state !== 'failed') return x.state === 'ready' ? x : undefined; }
+    return null;
+  }
+  #choices(g: Gallery, { slot, nth }: Place, may: boolean): Choice[] { return this.#has(g.doc, slot) ? picturesFor(g.doc, slot, g.moves, (path) => g.out.has(path), may, nth) : []; }
+  /** What a pack on its way still has to load for the app's elements. */
+  #loading(g: Gallery): Promise<void>[] {
+    const asked = new Set<Picture>();
+    for (const place of this.#places) if (place.element.deref()) for (const may of [false, true]) this.#first(g, this.#choices(g, place, may), asked);
+    return [...asked].filter((x) => x.state === 'loading').map((x) => x.loaded);
+  }
+  /**
+   * Brings each element in line with what holds now. A moving picture is shown only once the one that takes its place has
+   * loaded, so that it can be stopped in one step. Never throws.
+   */
+  #draw(): void {
+    const p = this.#current, g = p?.gallery, needed = new Set<Picture>();
+    let may = false;
+    this.#quietly(() => { may = !!p && this.#places.size > 0 && this.#mayMove(p); });
+    this.#moving = false;
+    for (const place of [...this.#places]) this.#quietly(() => {
+      const element = place.element.deref();
+      if (!element) { this.#places.delete(place); return; }
+      if (this.#taken(place, element)) return;
+      if (!p || !g) { this.#put(place, element, null); return; }
+      const all = may ? this.#choices(g, place, true) : [], moves = all.some((c) => !c.cut && g.moves.has(c.path));
+      if (moves) this.#moving = true;
+      const quiet = this.#first(g, this.#choices(g, place, false), needed), free = moves && quiet !== undefined && !this.#page.holds(element);
+      const now = free ? this.#first(g, all, needed) : quiet, on = place.on, stays = !!on && g.made.get(`${on.cut} ${on.path}`) === on && (free || on.cut || !g.moves.has(on.path));
+      if (now !== undefined) this.#put(place, element, now); else if (!stays) this.#put(place, element, quiet ?? null); // nothing of another pack, and nothing that may not move, while the right one loads
+      if (place.on) needed.add(place.on);
+    });
+    if (g) for (const [key, x] of g.made) if (!needed.has(x) && x.state !== 'failed') { g.made.delete(key); x.drop(); }
+    this.#quietly(() => this.#follow());
+  }
+  #close(g: Gallery): void { for (const x of g.made.values()) x.drop(); g.made.clear(); }
 
   /** Takes the pack off the page, and gives up one that is on its way. When it throws, the page failed: the pack's sheets are empty, and another call takes the rest away. */
   remove(): void {
@@ -375,9 +490,9 @@ export class WebReceiver {
   }
 
   /** The same, and the receiver no longer follows the page. */
-  close(): void { this.#stop(); this.remove(); }
+  close(): void { this.#stop(); try { this.remove(); } finally { this.#places.clear(); } }
 
-  /** The pack's pictures and style sheets that R7 and the answers let be drawn now, by their paths. A picture that moves and isn't among them may be shown still; otherwise the app shows its own. Whether each can be decoded is another question (`undecodable`). */
+  /** The pack's pictures and style sheets that R7 and the answers let be drawn now, by their paths. A picture that moves and isn't among them may only be shown still, which `show()` does by itself. Whether each can be decoded is another question (`undecodable`). */
   usable(): string[] { const p = this.#current; return p && this.#trust(p.name.hash) === p.level.trust ? this.#usable(p, p.level.sorted) : []; }
 
   state(): State {
@@ -389,7 +504,7 @@ export class WebReceiver {
       withheld: uses && p.doc.extensions?.web?.length ? this.#withheld(p) ?? this.#waits : null,
       answers: { 'style-sheet': yes?.sheet ?? false, motion: yes?.motion ?? false, animations: yes?.animations ?? false }, sheets: [...p?.used ?? []],
       declined: (p?.level.sorted.declined ?? []).map(({ path, rule, message }) => ({ path, rule, message })), undecodable: (p?.undecodable ?? []).map((u) => ({ ...u })),
-      animations: { counted: animates ? Object.keys(p.doc.animations ?? {}).map((id) => { const no = never.get(id), flashes = p.flashes.get(id); return { id, ...(flashes === undefined ? {} : { flashes }), ...(no ? { never: no } : {}) }; }) : [], hooks }, off: !!p && this.#off.has(p.name.hash),
+      animations: { counted: animates ? Object.keys(p.doc.animations ?? {}).map((id) => { const no = never.get(id), flashes = p.flashes.get(id); return { id, ...(flashes === undefined ? {} : { flashes }), ...(no ? { never: no } : {}) }; }) : [], hooks }, pictures: [...this.#places].filter((x) => { const e = x.element.deref(); return e && (!x.on || this.#page.keepsPicture(e, x.on.address)); }).map(({ slot, on }) => ({ slot, file: on?.path ?? null, still: on?.cut ?? false })), off: !!p && this.#off.has(p.name.hash),
       contexts: p ? this.#contexts(p) : {}, reducedMotion: this.#still(), unknownFonts: p ? unknownFonts(this.#profile, this.#without) : [],
     };
   }
@@ -437,7 +552,7 @@ export class WebReceiver {
   /** The files that may be drawn now by R7, with this person's answers, reduced motion and the note of R8. */
   #usable(p: Pack, sorted: SortedFiles): string[] {
     const yes = this.#answer;
-    return usedFiles(sorted, p.name.hash, yes && { pack: yes.pack, 'style-sheet': yes.sheet, motion: yes.motion, animations: yes.animations }, this.#still(), this.#off.has(p.name.hash));
+    return usedFiles(sorted, p.name.hash, yes && { pack: yes.pack, 'style-sheet': yes.sheet, motion: yes.motion, animations: yes.animations }, this.#still(), this.#off.has(p.name.hash), this.#low());
   }
   /** What keeps all of a pack's style sheets out, whatever the answers are (R8). */
   #withheld(p: Pack): Withheld | null {
@@ -579,6 +694,7 @@ export class WebReceiver {
     for (const [path, { sheet, addresses }] of built) if (!stay.has(path)) { built.delete(path); this.#quietly(() => this.#page.empty(sheet)); this.#dropAddresses(addresses); }
   }
   #drop(p: Pack): void {
+    this.#close(p.gallery);
     this.#dropSheets(p.level);
     this.#quietly(() => this.#page.empty(p.values));
     for (const f of p.fonts) this.#quietly(() => this.#page.dropFont(f));

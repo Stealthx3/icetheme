@@ -5,8 +5,8 @@
  "protocol": 1,
  "note": "The version is the suite's own. `files` holds the SHA-256 of every file, by its path in spec/; once the version is no draft, none of them changes, and cases that are added raise it. A case found wrong is named in `withdrawn` with the reason, and nobody is asked it any more. `rules` holds the same for the protocol and the runner, by their path in the repository: a change to them raises the version too.",
  "rules": {
-  "spec/harness-protocol.md": "1983730be02a30b06ba2f139c6c018e3c703a3b2668a7cbba871a2b068477f37",
-  "scripts/conformance.mjs": "9aefd5e44f06a8c9c17418a4d8b5808f99b3e02041395a2ebb497b6554f019a5",
+  "spec/harness-protocol.md": "121863e80aaefb0e43789130a4493e4c2a6a6148c674775684a73bb10e37fb30",
+  "scripts/conformance.mjs": "60b77adef9444e332d77025c5c1b2cfb4e6f6924d7f2a55ba27fa59f4b9b52fe",
   "scripts/lines.mjs": "bf51ba05e41f0534a82b253ff3061bd61b59f46625adc60f8e3871fcb9495b22"
  },
  "files": {
@@ -601,7 +601,7 @@
   "conformance/sanitize/moving-pictures/assets/a5.svg": "34c5a6367401f2d7a9ae86f16ca611708006549488df28e9229e6e8537c16391",
   "conformance/sanitize/moving-pictures/assets/a6.svg": "01cc99475d8b4fc69be7e7b241a4cf375cf8a0af9c3e6ccb1eb5b75b0a4f4127",
   "conformance/sanitize/moving-pictures/compiled.json": "7599462be8d2ae36356c9985636aa144ee67c49a449fb9e60cb32d1283236879",
-  "conformance/sanitize/moving-pictures/expect.json": "b84286ec03ee1f6ad978d3cb460f9e5d743fb53998034e32cbbe474fd4e7085d",
+  "conformance/sanitize/moving-pictures/expect.json": "3be8b70b3de0e00203221dd4674949b3a918a15b5596dccb34b8e28fca2c044e",
   "conformance/sanitize/moving-pictures/preview/layout.svg": "0d8ad5258dd99d64965b6b9aca8bcc2c92302a65615a290e6c8b30f583d8a442",
   "conformance/sanitize/note/assets/a1.svg": "dc104f75351f6d3679c0136daf117fa6da1a56e24abae46b653b2c22c1b256e7",
   "conformance/sanitize/note/compiled.json": "7dded92493e18d2a5d56ab3b400922247de0da1177b9766718f7c65c2721f36a",

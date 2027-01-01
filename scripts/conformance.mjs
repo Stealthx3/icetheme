@@ -178,16 +178,18 @@ for (const f of files.filter((x) => x.endsWith('/expect.json'))) {
     try { return await put({ compiled: path.join(dir, 'compiled.json'), profile: path.join(dir, 'profile.json') }); } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   };
   const still = kind === 'animations' && hello.animations === false ? 'this harness says its receiver plays no animations of a pack' : null;
+  const unasked = (request) => (request.lowPower && hello.lowPower === false ? 'this harness says its receiver has no low-power mode' : null);
   if (reason || still || kind === 'load') consider(kind, id, reason ?? still, inCopy(async ({ compiled }) => verdict(await ask({ op: 'load', compiled, trust: 'untrusted' }), expect)));
   else if (kind === 'profile') consider(kind, id, null, inCopy(async ({ profile }) => verdict(await ask({ op: 'profile', profile }), expect)));
   else if (kind === 'sanitize') { // each file is a result of its own for each request, so one gap doesn't hide another
     let answers; // the requests are put one after the other, in the case's own order, since a later answer replaces an earlier one
-    const putAll = inCopy(async ({ compiled }) => { const all = []; for (const one of expect.requests) all.push(await ask({ op: 'sanitize', compiled, ...one.ask })); return all; });
+    const putAll = inCopy(async ({ compiled }) => { const all = []; for (const one of expect.requests) all.push(unasked(one.ask) ? null : await ask({ op: 'sanitize', compiled, ...one.ask })); return all; });
     const isList = (x) => Array.isArray(x) && x.every((y) => typeof y === 'string');
     const asList = (x) => (isList(x) ? [...new Set(x)].sort() : x);
-    expect.requests.forEach(({ ask: { trust, consent, reducedMotion, note }, answer: want, why: about }, n) => {
-      const yes = Object.keys(consent ?? {}).filter((x) => consent[x] === true), told = [trust, ...(yes.length ? [`yes to ${yes.join(' and ')}`] : []), ...(reducedMotion ? ['reduced motion'] : []), ...(note ? ['the note stands'] : []), ...(about ? [about] : [])].join(', ');
-      const each = (part, judge) => consider(kind, `${id}#${expect.requests.length > 1 ? `${n + 1}/` : ''}${part}`, partly(part), async () => {
+    expect.requests.forEach(({ ask: request, answer: want, why: about }, n) => {
+      const { trust, consent, reducedMotion, lowPower, note } = request;
+      const yes = Object.keys(consent ?? {}).filter((x) => consent[x] === true), told = [trust, ...(yes.length ? [`yes to ${yes.join(' and ')}`] : []), ...(reducedMotion ? ['reduced motion'] : []), ...(lowPower ? ['low-power mode'] : []), ...(note ? ['the note stands'] : []), ...(about ? [about] : [])].join(', ');
+      const each = (part, judge) => consider(kind, `${id}#${expect.requests.length > 1 ? `${n + 1}/` : ''}${part}`, partly(part) ?? unasked(request), async () => {
         const all = await (answers ??= putAll());
         if (typeof all === 'string') return all; // the files weren't written
         const r = all[n];
@@ -203,7 +205,6 @@ for (const f of files.filter((x) => x.endsWith('/expect.json'))) {
     });
   } else if (kind === 'animations') { // the same, for each animation
     let answers;
-    const unasked = (request) => (request.lowPower && hello.lowPower === false ? 'this harness says its receiver has no low-power mode' : null);
     const putAll = inCopy(async ({ compiled }) => { const all = []; for (const one of expect.requests) all.push(unasked(one.ask) ? null : await ask({ op: 'animations', compiled, ...one.ask })); return all; });
     const isList = (x) => Array.isArray(x) && x.every((y) => typeof y === 'string'), of = (r, a) => ({ flashes: Object.hasOwn(r.flashes, a) ? r.flashes[a] : null, refused: r.refused.includes(a), waits: r.consent.includes(a), plays: Object.hasOwn(r.plays, a) ? r.plays[a] : null });
     const say = ({ flashes, refused, waits, plays }) => `${typeof flashes === 'number' ? `${flashes >= 12 ? '12 or more' : flashes} flashes` : 'not counted'}, ${refused ? 'refused, ' : ''}${waits ? 'needing animations, ' : ''}${plays === null ? 'nothing plays' : `${plays} plays`}`;

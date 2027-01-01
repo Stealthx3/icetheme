@@ -16,7 +16,7 @@ A **slot** is a named place for an asset. The manifest maps slot ids to files un
 | `brand.icon.touch` | image, square, opaque | svg, or png of at least 180×180 | `brand.icon` drawn on `color.background`, inset by an eighth (0.2) |
 | `background.app` | image | svg, png, webp, jpg | `color.background`, or the app's neutral art in the pack's colours |
 | `background.signin` | image | svg, png, webp, jpg | `background.app` |
-| `background.signin.still` | image | svg, png, webp, jpg | `background.signin`; used under reduced motion |
+| `background.signin.still` | image | svg, png, webp, jpg | `background.signin`; used wherever the picture in `background.signin` may not move, also by an app whose profile doesn't list it |
 | `cover.missing` | image list (≤8) | svg, png, webp | the app's neutral art in the pack's colours, or its own |
 | `cover.unmatched` | image list (≤8) | svg, png, webp | `cover.missing` |
 | `wallpaper` | image | png, webp, jpg | never applied without the user |

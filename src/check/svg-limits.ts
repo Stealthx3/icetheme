@@ -331,7 +331,7 @@ function smilSwings(all: XmlElement[], way: Reading, byId: Map<string, XmlElemen
   return new Map([...targets].map(([el, { exact, rest }]) => [el, inOneSecond(exact) + rest]));
 }
 
-const SMIL = /^(?:animate|animateTransform|set)$/;
+export const SMIL = /^(?:animate|animateTransform|set)$/;
 const attributesOf = (el: XmlElement, way: Reading): Record<string, string | undefined> => Object.fromEntries(el.attributes.map((x) => [x[0], x[way]]));
 /** The elements that an animation changes: where its address leads, else the one around it. */
 function animated(el: XmlElement, a: Record<string, string | undefined>, byId: Map<string, XmlElement>): XmlElement[] {

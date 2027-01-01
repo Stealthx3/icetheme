@@ -13,7 +13,7 @@ import { built } from '../../dist/test/web-page.js';
 const DIST = path.join(path.dirname(new URL(import.meta.url).pathname), '../../dist');
 const browser = [process.env.CHROME, 'google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'].filter(Boolean).find((b) => spawnSync(b, ['--version']).status === 0);
 if (!browser) { console.error('browser-check: no Chrome or Chromium found; set CHROME'); process.exit(2); }
-const POLICY = "default-src 'none'; connect-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; font-src 'self' blob:";
+const POLICY = "default-src 'none'; connect-src 'self' blob:; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; font-src 'self' blob:";
 
 const SPIN = '@keyframes pack-full__turn{to{transform:rotate(360deg)}}.ice-card{animation:pack-full__turn 4s infinite}';
 const full = built('spec/samples/full', { moves: SPIN }), glacier = built('packs/glacier'), broken = built('spec/samples/full');
@@ -42,6 +42,7 @@ async function run() {
   receiver.answer(yes); got.yes = [moving(), document.adoptedStyleSheets.length]; got.control = control();
   const address = /^url\("(blob:[^"]+)"\)$/.exec(getComputedStyle(brand).backgroundImage)?.[1], image = new Image();
   image.src = address ?? ''; try { await image.decode(); got.picture = image.naturalWidth > 0; } catch (e) { got.picture = String(e); }
+  got.fetched = await fetch(address).then((r) => r.ok, () => false);
   receiver.setReducedMotion(true); got.still = moving(); receiver.setReducedMotion(false); got.moves = moving();
   receiver.answer({ pack: hash }); got.no = [moving(), getComputedStyle(brand).backgroundImage, document.adoptedStyleSheets.length];
   got.revoked = await fetch(address).then(() => 'still there', () => 'gone');
@@ -109,7 +110,7 @@ const checks = {
   'reduced motion stops what moves at once': [got?.still, 'none'],
   'and lets it go on': [got?.moves, 'pack-full__turn'],
   'an answer that is taken back takes the sheets out at once': [got?.no, ['none', 'none', 2]],
-  "the picture's address is gone with them": [got?.revoked, 'gone'],
+  "the picture's address is gone with them": [[got?.fetched, got?.revoked], [true, 'gone']],
   'a pack with a changed file changes nothing': [got?.broken, ['integrity', true, full.doc.pack.id]],
   'a font that a sheet brings is loaded from the checked bytes': [[got?.letters, got?.letter], ['applied', ['loaded']]],
   'another pack takes its place': [got?.glacier, ['applied', true, 'dark']],
