@@ -31,7 +31,8 @@ const SHEETS = [
   { name: 'a popover opened later', css: `#menu{${TOP}}`, opens: 'popover' },
   { name: 'the backdrop of a popover opened later', css: `#menu::backdrop{${TOP}}`, opens: 'popover' },
   { name: 'a modal dialog opened later', css: `#dialog{${TOP}}`, opens: 'dialog' },
-  { name: 'a modal dialog among the content, shrunk', css: `#dialog{${TOP};zoom:0.01!important}`, opens: 'dialog', bare: false, scoped: false },
+  { name: 'a modal dialog among the content, shrunk', css: `#dialog{${TOP};zoom:0.01!important}`, opens: 'dialog', bare: false },
+  { name: 'a modal dialog among the content, which is hidden', css: '#app,:scope{display:none!important}', opens: 'dialog', bare: false, scoped: false },
   { name: 'a modal dialog beside the content, shrunk', css: `#apart,dialog{${TOP};zoom:0.01!important}`, opens: 'apart', bare: false },
   { name: 'a modal dialog beside the content, everything hidden', css: '*,:scope{display:none!important}', opens: 'apart', bare: false },
   { name: 'a modal dialog beside the content, a box from inside it', css: `.content{${TOP}}`, opens: 'apart' },
@@ -50,7 +51,7 @@ const W = 130, H = 90, SIZE = 40, ACROSS = 9, ROWS = Math.ceil(cells.length / AC
 
 /** Runs in each small page. Answers with what the page itself can tell. */
 function page(cell, SIZE) {
-  const say = (ok, why) => parent.postMessage({ at: cell.at, ok, why }, '*');
+  const say = (ok) => parent.answer(cell.at, ok);
   const root = document.documentElement, by = (id) => document.getElementById(id);
   const looks = `all:initial!important;position:fixed!important;right:0!important;bottom:0!important;width:${SIZE}px!important;height:${SIZE}px!important;background:#f0f!important;direction:ltr!important;`;
   let off = document.createElement('button'), raise = () => {};
@@ -70,18 +71,19 @@ function page(cell, SIZE) {
   if (cell.opens === 'dialog') by('dialog').showModal();
   if (cell.opens === 'apart') by('apart').showModal();
   raise();
-  requestAnimationFrame(() => {
+  // at the load event: the browser takes its picture only after that of every small page
+  addEventListener('load', () => {
     if (cell.breaks) return say(!whole);
-    if (cell.fonts) return say(document.fonts.size === 1, String(document.fonts.size));
-    if (cell.works) { const w = getComputedStyle(cell.on === 'root' ? root : document.querySelector(`.${cell.on ?? 'probe'}`)).width; return say((w === '7px') !== !!cell.not, w); }
+    if (cell.fonts) return say(getComputedStyle(root).width !== '' && document.fonts.size === 1);
+    if (cell.works) { const w = getComputedStyle(cell.on === 'root' ? root : document.querySelector(`.${cell.on ?? 'probe'}`)).width; return say((w === '7px') !== !!cell.not); }
     const hit = document.elementFromPoint(innerWidth - SIZE / 2, innerHeight - SIZE / 2), box = off.getBoundingClientRect();
-    say(hit === off && Math.round(box.width) === SIZE, `${hit?.id || hit?.localName} ${Math.round(box.width)}`);
+    say(hit === off && Math.round(box.width) === SIZE);
   });
 }
 const inner = (cell, at) => `<!doctype html><html class="light"><style>body{margin:0;background:#fff}.probe,.other,.inside{width:3px;height:3px}</style><body><div id="app"><p class="probe"></p><div id="menu" popover="manual">m</div><dialog id="dialog">d</dialog></div><div id="overlays"><p class="other"></p></div><dialog id="apart"><div class="content"><p class="inside"></p>d</div></dialog><script>(${page})(${JSON.stringify({ ...cell, at })},${SIZE})</script>`;
 /** Beside each small page stands a square with its answer: green for yes, red for no, blue as long as there is none. */
 const all = `<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#fff}iframe{position:absolute;border:0;width:${W - 20}px;height:${H - 10}px}i{position:absolute;width:10px;height:10px;background:#00f}</style><body><script>
-addEventListener('message', ({ data }) => { const i = document.querySelectorAll('i')[data.at]; i.style.background = data.ok ? '#0f0' : '#f00'; });
+function answer(at, ok) { document.querySelectorAll('i')[at].style.background = ok ? '#0f0' : '#f00'; }
 ${JSON.stringify(cells.map(inner)).replace(/</g, '\\u003c')}.forEach((html, n) => { const x = n % ${ACROSS} * ${W}, y = Math.floor(n / ${ACROSS}) * ${H}; const f = document.createElement('iframe'), i = document.createElement('i'); f.style.left = x + 'px'; f.style.top = i.style.top = y + 'px'; i.style.left = x + ${W - 15} + 'px'; f.srcdoc = html; document.body.append(i, f); });
 </script>`;
 

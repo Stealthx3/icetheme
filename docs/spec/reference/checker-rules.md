@@ -23,7 +23,7 @@ Every check the compiler runs has an **id, a severity per pack state and a fix h
 | `motion-reduced` | Every animation names a reduced alternative, and that alternative does not move, repeat forever or cost heavy | warning | error |
 | `motion-cost` | Every animation and effect is marked light or heavy; a light animation does not animate blur; finite animations run at most 10 s | warning | error |
 | `motion-modes` | 0.2: every animation and effect is the same in every mode, the receivers' own contexts included, and exists in all of them. A keyframe that names a token counts by its value. Only an effect's parameters that name a token follow the mode | error | error |
-| `reserved` | No reserved command is taken over, hidden or targeted | error | error |
+| `reserved` | No scripted action targets a reserved command, and no selector in extension CSS names one | error | error |
 | `way-back` | Every layout preset and action sequence leaves `back` reachable: no action leaves focus in a region it hides; hidden navigation never pairs with a full-screen hero | error | error |
 | `trust` | The pack uses only what its trust level allows. A receiver leaves the rest out, so the warning says what users get who don't trust the pack | warning | warning; error for built-in |
 | `consent` | 0.2: which style sheets a receiver uses only after a person's yes, for what (`style-sheet`, `motion`) and why, and whether other rules wait with a sheet's animations | warning | warning; error for built-in, where only `motion` counts |

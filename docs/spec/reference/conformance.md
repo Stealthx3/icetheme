@@ -23,6 +23,8 @@ It can't test the app's own part in R7:
 - how its style sheets write animations beside extension CSS;
 - what it says when it asks, whether it stores answers for each person, and whether it passes the right ones on when people change or an administrator switches them off.
 
+Nor can it test the app's part in R8: the marks, and a way to switch style sheets off on every kind of input. `npm run browser-test` tries the way that R8 recommends for the web, but not an app's own.
+
 **By review only:** that a receiver forgets every answer when another person takes over, that it never asks the user itself, and never takes an answer from a pack, a profile or a stored report.
 
 It has no cases yet for:

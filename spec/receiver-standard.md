@@ -354,7 +354,7 @@ The plan's wording "base, receiver overlay, active contexts" is the same order: 
   - **Only still pictures:** the check **MUST** decline an animated PNG or WebP, since nobody counts how often it flashes. A PNG is one with an `acTL` chunk before its first `IDAT`; a WebP with the animation bit (`0x02`) in `VP8X`, or with an `ANIM` or `ANMF` chunk. GIF and AVIF aren't among a pack's file types, still or animated.
   - An asset without `media` is checked as what its name's ending says.
   - An address in extension CSS **MUST** name a picture or a font by its ending (`svg`, `png`, `webp`, `jpg`, `jpeg`, `woff2`, `ttf`, `otf`). A browser may show an image under any name, and nothing else was checked as one.
-- **0.2, loading extension CSS:** the sheet **MUST** be loaded as a style sheet of its own, never joined with other CSS, wrapped in a rule or written into HTML text.
+- **0.2, loading extension CSS:** the sheet **MUST** be loaded as a style sheet of its own, never joined with other CSS, wrapped in a rule or written into HTML text. The one exception is `@scope`, as R8 describes it. A sheet's rules for `<html>` and `<body>` then do nothing.
 - **0.2, the app's own animations beside extension CSS:** the names of the app's own `@keyframes` **MUST NOT** start with `ice-`, which the receiver writes for the pack's animations (R4), or `pack-`. The names of a sheet's own `@keyframes` **SHOULD** start with `pack-<id>__`, with the pack's id and every dot in it as `_` (R4), or its `spin` replaces the app's. An animation of the app that repeats **MUST** be written whole in `animation`, never as `animation-name` alone, or a pack's `animation` could give it another time. Extension CSS may set every variable, so for an app that loads it:
   - What stands in an animation that repeats **MUST NOT** come from a variable, its name included.
   - An easing **MUST NOT** come from a variable, in transitions, one-off animations and keyframes too.
@@ -380,9 +380,28 @@ The plan's wording "base, receiver overlay, active contexts" is the same order: 
 
 ### R8. Reserved commands
 
-- A receiver **MUST** mark the elements that carry reserved commands (the web receiver with `data-ice-command="<id>"`; QML and Compose with an equivalent property the conformance harness can read).
-- After applying a pack it **MUST** re-assert that each reserved command's element is visible, reachable and operable, whatever the pack's CSS, options, layout preset or actions say.
-- It **MUST NOT** let a scripted action, layout preset, component option or extension take over, hide, cover, move off screen or disable a reserved command, and **MUST** keep `back` reachable from every screen.
+- **The mark.** Every element that carries a reserved command **MUST** be marked, on every screen: on the web with `data-ice-command="<id>"`, in QML and Compose with an equivalent property the conformance harness can read. **0.2:** whoever draws the element marks it, which usually is the app.
+- **The way back.** The app **MUST** keep `back` reachable from every screen.
+- **What the receiver and the app draw themselves.** They **MUST NOT** let a scripted action, layout preset, component option, effect, shader or QML component take over, hide, cover, move off screen or disable a reserved command.
+- **0.2, a style sheet is different,** at every trust level, because nobody can promise this for it. A page can't read its own pixels, so it misses a cover made of a shadow, a white icon on white, or another button that looks like Back. Two things stand in for the promise: a check that finds the plain cases, and a way out that no sheet can reach.
+- **0.2, the check.** While a pack's extension CSS is in use, the receiver **MUST** check the marked elements:
+  - **When:** in the same step as the switch (R9), before anything is drawn. Then within a second after each of these: another screen; a dialog, menu or full screen that opens or closes; another window size, zoom or text size; another input mode or context; a marked element that is new.
+  - **What, at least:** that each one is drawn, has a size, is in the window or can be scrolled into it, isn't covered at its middle, and isn't disabled.
+  - **Whose fault:** an element that doesn't work without the pack's sheets either doesn't count. The app may have hidden it itself.
+  - **If a sheet broke one:** all of the pack's sheets go in one step, before the next draw. The rest of the pack stays. The receiver tells the app which command it was, and the app tells the user.
+  - **They stay out for this hash** until the user or the app asks for them anew. Another screen, a reload, a restart or loading the same pack again isn't asking anew, so the receiver **MUST** remember it as long as it keeps the pack (R9).
+  - **Without any marked element** on the page, no sheet comes in. Once they are in use, a screen without one isn't a failure.
+  - An app or receiver **MUST NOT** call a sheet safe because it passed this check.
+- **0.2, the way out.** For every kind of input the app supports (such as touch, mouse, keyboard, controller and remote) and for assistive technology, the app **MUST** have a way to switch the pack's sheets off that no sheet can hide, cover, move or disable. This holds at every trust level. Without such a way, the app uses no style sheets.
+  - **It works at once,** in one step and without a question, and takes out every sheet of the pack. The rest of the pack stays. The sheets stay out until the user asks for them anew, also after a restart.
+  - **The app MUST tell each person about it** before a sheet is used for them for the first time, also with a trusted pack. A control that is always visible and says what it does is enough. For a built-in pack the app **MAY** leave this out.
+  - **The receiver MUST offer one call for it** that takes effect before the next draw, also while a pack is loading.
+  - For sheets with motion, R7 asks for more: it also has to work without looking at the screen.
+- **0.2, the way out on the web.** It **SHOULD** be a visible control that stands outside of everything a sheet can reach. `scripts/browser-off-switch.mjs` tries it against hostile sheets in Chrome and Firefox. It needs all of these:
+  - **The control** is a popover (`popover="manual"`) directly in `<html>`, so the browser draws it in its top layer, above every `z-index`. Its button is in a closed shadow tree. That tree's `:host` and `:host::backdrop` rules set `all: initial` and then every property it needs, all `!important`, which there wins over the page's.
+  - **The sheet stays inside the app's content:** it is put into `@scope (<content roots>) to (dialog)`. The roots are elements below `<body>`, never `<html>` or `<body>`, or a sheet could hide or shrink the whole page. The result **MUST** be a single `@scope` rule; otherwise the sheet is declined. A browser without `@scope` gets no sheet, unless the app has another way out.
+  - **The control comes last in the top layer:** whenever a popover, modal dialog or full screen opens, it is hidden and shown again in the same step.
+  - **A modal dialog** makes everything outside of it inert, so the control moves into it while it is open. The `<dialog>` stands beside the content roots, not inside one, and only an element in it is a root. Otherwise a sheet hides the dialog with what is around it, and the control with both.
 
 ### R9. All or nothing
 
@@ -420,7 +439,7 @@ The rules in the order a receiver meets them:
 4. Build the fit report: for each part, applied, adapted (R3, R5) or declined (R3, trust, R7). It doesn't depend on any answer.
 5. If the report is not `clean`, show it beside the layout preview and wait for the user (or, at build time, the administrator). An app **MAY** confirm a `clean` pack for the user. For a stored pack at a later start, ask only as R9 says. The app **MAY** ask its questions about style sheets here (R7), or later; nothing waits for them.
 6. Build the values in layer order (R4), with reduced or low motion if active (R6).
-7. Take the app's latest answer for this hash and leave out the sheets that still wait, or that reduced motion keeps out (R6, R7). Apply atomically (R9), then re-assert reserved commands (R8).
+7. Take the app's latest answer for this hash and leave out the sheets that still wait, or that reduced motion keeps out (R6, R7). Leave them all out if one broke a reserved command before or the user switched them off (R8). Apply atomically (R9), and check the reserved commands in the same step (R8).
 
 ## 7. Beyond the page's styles (0.2)
 

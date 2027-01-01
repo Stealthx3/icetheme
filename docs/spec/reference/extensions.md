@@ -19,9 +19,17 @@ Checked by the CSS sanitizer at the pack's trust level (policy `css`):
 
 - **strict** (untrusted): at-rules `@media`, `@supports`, `@font-face`, `@layer`, `@container` only. No `@import`, `@namespace`, `@charset`, `@property`, `@document`; no `expression`, `javascript:`, `behavior`, `-moz-binding`. Addresses only to the pack's own assets, as plain relative paths (or a `data:image/svg+xml` that passes the SVG sanitizer). A string counts as an address in every function that the policy doesn't list as harmless (`plainFunctions`), and `var()` may not stand in one. `@font-face` only from the pack's `font.files`. No attribute selectors on form values (so CSS can't read what a user types). Selectors ≤300 characters, ≤4 000 rules, ≤256 KiB. Every bracket, string and comment is closed, and nothing in the sheet may have two readings: outside strings and comments no `×`, no-break space or other sign beyond ASCII, no `/*` in an unquoted `url()`, and no `</style` anywhere (receiver rule R7).
 - **extended** (trusted, built-in): strict, plus `@property` and up to 1 MiB.
-- At every level, no rule may hide, cover or move a reserved command's element; receivers mark them (`data-ice-command`) and re-assert them after the pack's CSS (receiver rule R8).
+- At every level, no selector may name a reserved command's mark (`data-ice-command`). A sheet can still hide, cover or disguise one in other ways, and no check finds them all. So the receiver takes out all of a pack's sheets when it sees that one broke a command, and the app always has a way to switch them off (receiver rule R8).
 
 Extension CSS styles the app through its `--ice-` variables and its documented classes. Class names are not part of the spec, so CSS that leans on them may break when the app changes; the fit report can't see that.
+
+**Write a sheet for the app's content, not for the whole page.** On the web a receiver may keep it inside the content with `@scope` (R8), so that it can't reach the switch that turns it off. What that means for an author, as checked in Chrome and Firefox by `npm run browser-test`:
+
+| In a sheet | Inside `@scope` |
+| --- | --- |
+| `html`, `body` and `:root` | Do nothing. Set variables on `:scope`, which means the root element in a sheet that isn't scoped |
+| `html.light .card` | Does nothing. Write `.card:is(html.light *)`, which works in both |
+| Classes, `@media`, `@layer`, `@keyframes`, `@font-face`, `@property` | Work as before. Names of keyframes, fonts and properties still hold for the whole page |
 
 ## What a person is asked first (0.2)
 
