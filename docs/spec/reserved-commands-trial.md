@@ -117,12 +117,22 @@ Safari, phones and touch, controllers, screen readers, browser zoom, a real scre
 - **The control gives way.** Where it would stand on a marked button, it goes to the next corner, and then to the middles of the edges. With a marked button in all eight places there is no control and no sheet.
 - **The control comes back** before the next draw when the page throws it out, for example with a dialog that is removed while it is open.
 
-**Scrolled away, or under a bar that stays in place.** The trial's windows are 300 pixels high, which hid a mistake. In a tall window, 18 more cases try what R8 says about it:
+**Scrolled away, or under a bar that stays in place.** The trial's windows are 300 pixels high, which hid a mistake. In a tall window, 26 more cases try what R8 says about it:
 
 | Stays | Goes out |
 | --- | --- |
 | A button scrolled out of its list, also when the sheet's taller rows push it out | The same button, hidden, or moved to where nobody can scroll |
 | A button that lies under the app's fixed or sticky header for the moment, also when the sheet makes the header a little taller | A header that the sheet makes so tall, or two bars that it makes so large, that the button can't come out |
 | A button that always lies under the app's bar: that is the app's fault | A part of the app's that the sheet fixes in place, makes sticky or puts over the button |
+| A list of another size, with a border or cut off lower down, as long as its button still comes out | A list that the sheet makes scroll in another way: turned round, always jumping back to its first entry, or closed to the finger or the mouse |
+| | A list, a bar or a box around them so low that no usable piece of the button (8 pixels) shows |
 
-To find out whether a button can come out, the receiver goes along the way it can be scrolled, from one edge of what covers it to the next, and asks the browser what stands there. Nothing moves. **Its limits:** it takes the page as it is now, so a bar that gets smaller while the page scrolls counts with its size of this moment. It tries one direction at a time. Where it finds no way out, the sheet is blamed if the button works without it.
+**One rule for all of it: a button that isn't in sight is excused only if it can be scrolled the same way without the sheets.** The receiver compares what can be scrolled around the button and how, not sizes and places. It doesn't work out where a sheet's own way of scrolling leads. So a harmless sheet that changes how the page scrolls around a marked button goes as soon as that button is out of sight.
+
+To find out whether a button can come out from under a bar, the receiver goes along the way it can be scrolled, from one edge of what covers it to the next, and asks the browser what stands there. Nothing moves. One look asks at most 600 times. Where that isn't enough, the sheet goes if the button works without it.
+
+**Its limits:**
+
+- It takes the page as it is now, so a bar that gets smaller while the page scrolls counts with its size of this moment.
+- It tries one direction at a time.
+- An app's bar that it has found harmless stays so until the bar or something around it changes. A change beside the bar that fixes it in place by a rule such as `.open + .bar` isn't noticed until the next full look.

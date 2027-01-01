@@ -76,6 +76,8 @@ export interface StyleSheets {
   control: string | null;
   /** The sheets went off. Store it, tell the person, and pass it on with `keepSheetsOff()` at the next start, before the first `load()`. */
   off: (note: SheetsOff) => void;
+  /** The sheets were on the page and went, because the control has no place beside the marked elements (`no-place`). No command broke, so there is nothing to store. Tell the person if the change would surprise them. */
+  noPlace?: (pack: PackName) => void;
   /** Whether the pack with this hash ships inside the app and was tested with it. Only such a pack's sheets come in on a screen without a marked element. */
   shipped?: (hash: string) => boolean;
 }
@@ -113,6 +115,8 @@ interface Pack extends Checked {
   fonts: Font[];
   /** Its style sheets on the page now. */
   used: string[];
+  /** Its style sheets have been drawn for this person. */
+  drawn?: boolean;
 }
 
 export class WebReceiver {
@@ -216,7 +220,7 @@ export class WebReceiver {
    */
   newPerson(answer?: Answer | null, off: string[] = []): void {
     this.#load?.answers.clear(); this.#owed = null;
-    this.#crowded = 0; this.#off.clear(); for (const hash of [off].flat()) this.#off.add(hash);
+    this.#crowded = 0; if (this.#current) this.#current.drawn = false; this.#off.clear(); for (const hash of [off].flat()) this.#off.add(hash);
     this.#answer = null;
     if (answer) this.answer(answer);
     this.#again();
@@ -405,7 +409,7 @@ export class WebReceiver {
     if (level !== was) this.#dropSheets(was);
     this.#dropSheets(level, new Set(allowed));
     this.#guard();
-    if (allowed.length && this.#look(false)) this.#looks.looked();
+    if (allowed.length && this.#look(false)) { p.drawn = true; this.#looks.looked(); }
   }
 
   // ---- reserved commands (R8) ----
@@ -430,9 +434,11 @@ export class WebReceiver {
   }
   /** Takes the sheets out, now that something keeps them out. */
   #out(p: Pack): void { try { this.#show(); } catch { this.#dropSheets(p.level); p.used = []; this.#last = ''; this.#guard(); } }
-  /** With the sheets in use the control stands on a marked element wherever it is put. If it has a place without them it is their doing, and they stay out: in again and out again at every change would show. Otherwise they wait for a place. That is no note, as no command broke. */
+  /** With the sheets in use the control stands on a marked element wherever it is put. If it has a place without them it is their doing, and they stay out: in again and out again at every change would show. Otherwise they wait for a place. That is no note, as no command broke, but the app hears of it if they had been drawn. */
   #crowd(p: Pack): void {
-    this.#crowded = p.load; this.#out(p);
+    const tell = this.#sheets?.noPlace, pack = { ...p.name };
+    if (tell && p.drawn) queueMicrotask(() => tell(pack));
+    p.drawn = false; this.#crowded = p.load; this.#out(p);
     let free = true;
     try { free = this.#control!.show(); } catch { /* as if it had one: then they stay out */ }
     if (!free) { this.#crowded = 0; this.#waits = 'no-place'; }

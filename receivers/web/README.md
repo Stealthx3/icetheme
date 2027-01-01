@@ -35,7 +35,7 @@ const result = await receiver.load(httpSource('https://app.example/themes/glacie
 | --- | --- |
 | `load(source, { answer })` | `applied`, `refused` with the rule and the reason, or `superseded` when another `load()` or a `remove()` came first. The last call wins. Without `answer`, everything that needs a yes stays out, whatever was answered before |
 | `answer({ pack, 'style-sheet', motion })` | What this person answered for the pack with this hash. Only `true` is a yes. It replaces the whole earlier answer and holds at once, also for a pack that is still loading |
-| `newPerson(answer, off)` | Forgets every answer and every note that sheets are off; `off` is this person's list. Call it before the next person sees the page |
+| `newPerson(answer, off)` | Forgets every answer and every note that sheets are off; `off` is this person's list. Call it before the next person sees the page. `off` of `styleSheets` is called just after `sheetsOff()` has returned, so an app that calls both in one step has to keep who pressed: `off: (note) => store(whoPressed, …)`. Else the note lands with the new person |
 | `trustChanged()` | Asks `trustOf` again. Where trust was withdrawn, the sheets and the answer about them go at once. **Call it the moment trust changes:** the receiver looks at trust only when something calls it, so until then the sheets stay |
 | `setContexts({ preset: … })` | The contexts that the app itself chooses, such as a preset from its preferences. Where the profile ties a context to a class or a system setting, the page decides, and one that the profile can't select is ignored. `motion: 'reduced'` always counts, like `setReducedMotion(true)` |
 | `setReducedMotion(on)` | The app's own switch. The system's setting counts beside it |
@@ -51,6 +51,7 @@ const result = await receiver.load(httpSource('https://app.example/themes/glacie
 - **`roots`:** selectors of the elements below `<body>` that hold its content, those for menus and messages included. A sheet reaches nothing else. An element in a `<dialog>`, or in one that fills the screen, is a root of its own, and the dialog itself stands beside the others. Never `html` or `body`, and nothing as wide as `div`, which takes in the control too: then no sheet is used.
 - **`control`:** the label of the button that switches the sheets off. It says so in words. The receiver shows it as long as a sheet is in use, in a corner or, where a marked button stands in each, in the middle of an edge. With one in all eight places there is no control and so no sheet (`state().withheld` says `no-place`). `null` when the app has another way that no sheet can hide, cover, move or disable.
 - **`off`:** called when the sheets went off: by the way out, because one broke a command (`commands` names it), or because the check itself failed (`unknown`). Store it for this person, apart from the answers, and tell them.
+- **`noPlace`** (optional): called when sheets were on the page and went because the control has no place left. No command broke and there is nothing to store, but the look changes in the middle of use. Tell the person if that would surprise them.
 - **`shipped`:** says whether the pack with this hash ships inside the app and was tested with it. Only such a pack's sheets come in on a screen without a marked button.
 
 **What the app must do:**

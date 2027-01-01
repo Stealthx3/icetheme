@@ -127,6 +127,14 @@ test('where the control would stand on a marked element wherever it is put, no s
   await settle(); assert.equal(told.length, 0, 'no note, as no command broke');
 });
 
+test('the app hears of it when sheets go in use because the control has no place, and not before they were drawn', async () => {
+  const b = full(), went: string[] = [], more = { noPlace: (p: { hash: string }) => { went.push(p.hash); } };
+  const s = await used(b, more), { page, r, told } = s; await settle(); assert.deepEqual(went, []);
+  page.room = (texts) => texts.length < 2; page.changed!('change'); page.pass(250); assert.deepEqual([r.state().sheets, r.state().withheld], [[], 'no-place']); assert.deepEqual(went, [], 'once the receiver is done'); await settle(); assert.deepEqual(went, [b.doc.hash]);
+  r.setContexts({}); await settle(); assert.equal(went.length, 1, 'once'); assert.equal(told.length, 0, 'no note');
+  const never = await used(b, more, (p) => { p.room = (texts) => texts.length < 2; }); await settle(); assert.deepEqual([never.r.state().withheld, went.length], ['no-place', 1], 'nobody saw them');
+});
+
 test('sheets that leave the control no place stay out, without coming in and out at every change', async () => {
   const b = full(), s = await used(b, {}, (p) => { p.room = (texts) => texts.length < 2; }), { page, r, told } = s, out = () => assert.deepEqual([r.state().sheets, r.state().withheld, page.control_, page.shown.length, page.timers.size], [[], 'no-place', null, 1, 0]);
   out(); const n = page.history.length; r.setContexts({}); r.setFullScreen(true); r.setFullScreen(false); page.watched!(); out(); assert.equal(page.history.length, n);

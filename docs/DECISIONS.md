@@ -485,5 +485,7 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
   - **A look that fails** sets the note as well. That is the safe side
   - **A shipped pack's sheets** stay inside the app's content, and without `styleSheets` no sheet is used
   - **Scrolled away, or under a part of the app's that stays in place,** is judged as R8 says it now. Where that can't be worked out, the sheet goes: a harmless sheet that goes is a smaller mistake than a Back button that is hidden
+  - **After the second reading: a button that isn't in sight is excused only if it can be scrolled the same way without the sheets.** The coordinating session asked for a simpler rule in place of more special cases. A sheet that changes how the page scrolls around a marked button goes, also where that is harmless. Size and place may differ
+  - **The app hears of it** when sheets go in the middle of use because the control has no place (`noPlace`). That is still no note
   - **By claude:** where only the pack's own sheets leave the control no place, they stay out until the pack is loaded anew or the person asks for them. That is no note, since no command broke. A root such as `div`, which takes in the control, counts like one that takes in the page
   - _why:_ the review found buttons in short lists judged wrongly both ways, an endless animation that switched tests off, and a control that could stand on a marked button

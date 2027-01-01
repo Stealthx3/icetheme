@@ -110,11 +110,23 @@ class Fronts {
   }
 }
 
-/** An element lies under these parts, which stay in place when `by` is scrolled, and it can be scrolled out from under them. That is no fault, unless the sheets put one there. */
-interface Under { by: Node; covers: [Node, Node][] }
-type Fault = string | Under;
+/**
+ * A press doesn't reach an element now, but a person can scroll it to where one does: it is scrolled away, or lies under
+ * parts that stay in place when `by` is scrolled. That is no fault, as long as it can be scrolled the same `way` without
+ * the sheets and those parts stay there too. So nobody has to work out what a sheet's own way of scrolling leads to.
+ */
+interface Away { way: string; nodes: Node[]; by: Node; covers: [Node, Node][] }
+type Fault = string | Away;
 /** Whether a person can scroll something, and how far: for each axis the start and the size of what is seen of it, where it is, and the least and the most. */
-type Scrolls = Record<'x' | 'y', { start: number; size: number; by: number; least: number; most: number }>;
+type Scrolls = Record<'x' | 'y', { start: number; size: number; by: number; clips: boolean; least: number; most: number }>;
+interface Scroller { n: Node; at: Scrolls; scrolls: boolean }
+type Seen = Record<'x' | 'y', [number, number]>;
+/** What makes an element hold those in it that are fixed or placed absolutely, and the value with which it doesn't. */
+const HOLDS: [string, RegExp][] = [['transform', /^(none)?$/], ['translate', /^(none)?$/], ['rotate', /^(none)?$/], ['scale', /^(none)?$/], ['perspective', /^(none)?$/], ['filter', /^(none)?$/], ['backdropFilter', /^(none)?$/], ['willChange', /^(auto)?$/], ['contain', /^(none|size|style|inline-size)?$/], ['containerType', /^(normal)?$/], ['contentVisibility', /^(visible)?$/]];
+/** A button smaller than this can't be used, and neither can one of which a part shows no more than this. */
+const LEAST = 8;
+/** One way out from under a bar, and all of them in one look: so many questions to the browser and no more. */
+const STEPS = 12, ASKS = 600;
 const where = (box: Node) => [box.left, box.top, box.width, box.height].map(Math.round).join();
 
 /** The look at the marked elements. */
@@ -124,18 +136,25 @@ class Look {
   control: Node = null;
   /** The animations without an end, by their element. */
   #endless = new Map<Node, Node[]>();
-  /** Parts of the app's that stay in place without the sheets too, with the box they had under them. True until the page changes; scrolling changes nothing about it. */
-  #known = new WeakMap<Node, string>();
+  /** Parts of the app's that stay in place without the sheets too, with the box they had under them. */
+  #bars = new Map<Node, string>();
+  /** The ways of scrolling that are the same without the sheets, by what is around the elements. */
+  #ways = new WeakMap<Node, Set<string>>();
   #sheets: object[] = [];
+  /** How often the browser may still be asked what stands at a point, and whether an element counts as one that comes out when that is used up: with the sheets it doesn't, and without them it does, so both times the sheets get the blame. */
+  #asks = 0; #doubt = false;
+  /** What moves with what, as long as a look lasts. */
+  #moving = new Map<Node, Map<Node, boolean>>();
   constructor(win: Node, fronts: Fronts) { this.#win = win; this.#doc = win.document; this.#fronts = fronts; }
 
   /** @see ReservedPage.look */
   broken(sheets: object[], moving: boolean): Broken[] {
     const doc = this.#doc, quiet = <T>(f: () => T): T => (moving ? f() : this.#atTheEnd(f));
     if (sheets.length !== this.#sheets.length || sheets.some((x, n) => x !== this.#sheets[n])) { this.#sheets = [...sheets]; this.forget(); }
+    this.#pass(false);
     this.#endless.clear();
     for (const a of doc.getAnimations()) if (this.#end(a) === null && a.effect?.target && !a.effect.pseudoElement) this.#endless.set(a.effect.target, [...this.#endless.get(a.effect.target) ?? [], a]);
-    const bad = quiet(() => this.#all(!moving)).filter(({ fault }) => typeof fault === 'string' || !fault.covers.every(([n, box]) => this.#known.get(n) === where(box)));
+    const bad = quiet(() => this.#all(!moving)).filter(({ element, fault }) => typeof fault === 'string' || !this.#ways.get(this.#near(element))?.has(fault.way) || !fault.covers.every(([n, box]) => this.#bars.get(n) === where(box)));
     if (!bad.length) return [];
     // whose fault? the same look without the sheets, before the browser draws
     const all = [...doc.adoptedStyleSheets], had = new Set(doc.getAnimations()), at = [doc.scrollingElement, ...this.scrolled].filter((e) => e?.isConnected).map((e) => [e, e.scrollLeft, e.scrollTop]);
@@ -143,17 +162,26 @@ class Look {
     let broken: Broken[] = [];
     try {
       doc.adoptedStyleSheets = all.filter((s) => !sheets.includes(s)); calm();
-      // an element under a part that stays in place counts only if the sheets put that part there
-      const left = bad.filter(({ fault }) => typeof fault === 'string' || !quiet(() => fault.covers.every(([n, box]) => this.#stays(n, fault.by, box))));
-      for (const { fault } of bad) if (typeof fault !== 'string' && !left.some((b) => b.fault === fault)) for (const [n, box] of fault.covers) this.#known.set(n, where(box));
-      return broken = left.filter(({ element, more }) => quiet(() => typeof this.#fault(element, more) !== 'string')).map(({ command, fault }) => ({ command, what: typeof fault === 'string' ? fault : 'under what the sheets keep in place' }));
+      this.#pass(true);
+      // one that is scrolled away or under a part that stays in place counts only if the sheets changed that
+      const left = bad.filter(({ element, fault }) => {
+        if (typeof fault === 'string') return true;
+        if (this.#way(element, fault.nodes) !== fault.way) return true;
+        const near = this.#near(element); this.#ways.set(near, (this.#ways.get(near) ?? new Set()).add(fault.way));
+        for (const [n, box] of fault.covers) if (quiet(() => this.#stays(n, fault.by, box))) this.#bars.set(n, where(box)); else return true;
+        return false;
+      });
+      return broken = left.filter(({ element, more }) => quiet(() => typeof this.#fault(element, more) !== 'string')).map(({ command, fault }) => ({ command, what: typeof fault === 'string' ? fault : fault.covers.length ? 'under what the sheets keep in place, or scrolled another way' : 'scrolled another way than without the sheets' }));
     } finally {
       if (!broken.length) { doc.adoptedStyleSheets = all; calm(); } // put in once more, a broken button would fade in when they go for good
       for (const [e, x, y] of at) if (e.scrollLeft !== x || e.scrollTop !== y) e.scrollTo({ left: x, top: y, behavior: 'instant' });
     }
   }
-  /** Something other than the scrolling changed on the page. */
-  forget(): void { this.#known = new WeakMap(); }
+  /** Something other than the scrolling changed: at this element, or on the whole page. A bar is forgotten only when it or something around it changed, or a running clock would take the sheets out and in again all the time. A way of scrolling needs no forgetting, since it is compared itself. */
+  forget(at?: Node): void { for (const bar of this.#bars.keys()) if (!at || !bar.isConnected || within(bar, at)) this.#bars.delete(bar); if (!at) this.#ways = new WeakMap(); }
+  #pass(without: boolean): void { this.#asks = ASKS; this.#doubt = without; this.#moving.clear(); }
+  /** What is next around an element. */
+  #near(e: Node): Node { const [, n] = outwards(e); return n; }
   /** What the person scrolled: a list that gets shorter without the sheets has to come back to its place. */
   readonly scrolled = new Set<Node>();
 
@@ -169,7 +197,7 @@ class Look {
   }
 
   /** The marked elements that don't work now. Those that the app has plainly put away are left out. */
-  faults(): { command: string; what: string }[] { return this.#all(true).flatMap(({ command, fault }) => (typeof fault === 'string' ? [{ command, what: fault }] : [])); }
+  faults(): { command: string; what: string }[] { this.#pass(false); return this.#all(true).flatMap(({ command, fault }) => (typeof fault === 'string' ? [{ command, what: fault }] : [])); }
   #all(more: boolean): { element: Node; command: string; fault: Fault; more: boolean }[] {
     return this.#inUse().flatMap((element) => { const fault = this.#fault(element, more); return fault ? [{ element, command: element.getAttribute(MARK), fault, more }] : []; });
   }
@@ -184,10 +212,15 @@ class Look {
     for (const n of outwards(e)) if (/opacity\(0%?\)/.test(this.#style(n).filter)) return 'not drawn'; // a filter makes it as transparent as `opacity` does
     const box = this.box(e);
     if (!box) return 'no size';
+    if (more && (box.width < LEAST || box.height < LEAST)) return 'smaller than 8 pixels';
     const x = box.left + box.width / 2, y = box.top + box.height / 2;
     if (this.#inWindow(x, y) && this.#hits(e, x, y)) return more ? this.#more(e, box) : null;
-    const reach = this.#reach(e, x, y);
-    return reach === 'later' ? null : reach === null ? 'out of reach' : this.#under(e, box, x, y) ?? 'a press misses it'; // `later`: the press is tried when it comes into view
+    const ways = this.#scrollers(e), seen = this.#reach(ways, box, x, y);
+    if (!seen) return 'out of reach';
+    const away = (by: Node, covers: [Node, Node][]) => { const nodes = ways.filter((w) => w.scrolls).map((w) => w.n); return { way: this.#way(e, nodes), nodes, by, covers }; };
+    if (seen === 'later') return away(null, []); // the press is tried when it comes into view
+    const under = this.#under(e, ways, seen, box, x, y);
+    return under ? away(...under) : 'a press misses it';
   }
   #style(n: Node, part?: string): Node { return this.#win.getComputedStyle(n, part); }
   /** The largest of its boxes: a link over two lines has nothing in the middle of all of them. */
@@ -206,39 +239,61 @@ class Look {
     let from = this.#style(e).position;
     for (const n of [...outwards(e)].slice(1)) {
       if (n === root) { if (from !== 'fixed') yield n; return; }
-      const s = this.#style(n), holds = s.transform !== 'none' || s.filter !== 'none' || /layout|paint|strict|content/.test(s.contain);
+      const s = this.#style(n), holds = HOLDS.some(([name, not]) => !not.test(s[name] ?? ''));
       if ((from === 'fixed' || (from === 'absolute' && s.position === 'static')) && !holds) continue;
       from = s.position; yield n;
     }
   }
   #scrolls(n: Node): Scrolls {
     const s = this.#style(n), root = n === this.#doc.documentElement, from = root ? this.#doc.scrollingElement : n, b = root ? this.#style(this.#doc.body) : null, r = root ? { left: 0, top: 0 } : { left: n.getBoundingClientRect().left + n.clientLeft, top: n.getBoundingClientRect().top + n.clientTop };
-    const can = (how: string, body: string) => (root ? !/hidden|clip/.test(how + body) : /auto|scroll/.test(how)), w = Math.max(0, from.scrollWidth - n.clientWidth), h = Math.max(0, from.scrollHeight - n.clientHeight), x = can(s.overflowX, b?.overflowX), y = can(s.overflowY, b?.overflowY), back = s.direction === 'rtl' || from.scrollLeft < 0, up = s.flexDirection === 'column-reverse' || from.scrollTop < 0;
-    return { x: { start: r.left, size: n.clientWidth, by: from.scrollLeft, least: !x ? from.scrollLeft : back ? -w : 0, most: !x ? from.scrollLeft : back ? 0 : w }, y: { start: r.top, size: n.clientHeight, by: from.scrollTop, least: !y ? from.scrollTop : up ? -h : 0, most: !y ? from.scrollTop : up ? 0 : h } };
+    const can = (how: string, body: string) => (root ? !/hidden|clip/.test(how + body) : /auto|scroll/.test(how)), flex = /flex/.test(s.display);
+    // where a part begins at its other end, it is scrolled below zero. A sheet can't make use of a mistake here, since the way has to be the same without it
+    const axis = (start: number, size: number, by: number, all: number, how: string, back: boolean) => { const far = Math.max(0, all - size); return { start, size, by, clips: root || how !== 'visible', least: !can(how, '') ? by : back ? -far : 0, most: !can(how, '') ? by : back ? 0 : far }; };
+    return { x: axis(r.left, n.clientWidth, from.scrollLeft, from.scrollWidth, s.overflowX + (b?.overflowX ?? ''), from.scrollLeft < 0 || (s.direction === 'rtl') !== (flex && s.flexDirection === 'row-reverse')), y: axis(r.top, n.clientHeight, from.scrollTop, from.scrollHeight, s.overflowY + (b?.overflowY ?? ''), from.scrollTop < 0 || (flex && s.flexDirection === 'column-reverse')) };
   }
-  /** Whether this point of an element is in sight now (`here`), or a person can scroll to it (`later`), in the page or in a part of it. Worked out, so that nothing moves. `null`: neither. */
-  #reach(e: Node, x: number, y: number): 'here' | 'later' | null {
-    const root = this.#doc.documentElement, at = { x, y };
-    let later = false, held = false;
-    for (const n of this.#around(e)) {
-      held = n === root;
-      const s = this.#style(n);
-      if (!held && s.overflowX === 'visible' && s.overflowY === 'visible') continue;
-      const scrolls = this.#scrolls(n);
-      for (const axis of ['x', 'y'] as const) {
-        const { start, size, by, least, most } = scrolls[axis], p = at[axis];
-        if (p >= start && p < start + size) continue;
-        if (least === most || p - start + by < least || p - start + by >= most + size) return null;
-        at[axis] = start + size / 2; later = true;
+  /** What an element moves with that cuts it off or can be scrolled, from the inside out. What is fixed has the window last, which doesn't move it. */
+  #scrollers(e: Node): Scroller[] {
+    const out: Scroller[] = [], root = this.#doc.documentElement;
+    for (const n of this.#around(e)) { const at = this.#scrolls(n); if (at.x.clips || at.y.clips) out.push({ n, at, scrolls: at.x.least < at.x.most || at.y.least < at.y.most }); }
+    if (out.at(-1)?.n !== root) { const { x, y } = this.#scrolls(root); out.push({ n: root, at: { x: { ...x, least: x.by, most: x.by }, y: { ...y, least: y.by, most: y.by } }, scrolls: false }); }
+    return out;
+  }
+  /**
+   * Whether a person can scroll an element's middle to where every part around it shows at least a small piece of it.
+   * `later`: it isn't there now. Else what is seen now of all these parts together. `null`: neither. Nothing moves for this:
+   * each part that can be scrolled widens the places where the middle can be, and each cuts off what lies outside of it.
+   */
+  #reach(ways: Scroller[], box: Node, x: number, y: number): 'later' | Seen | null {
+    const seen: Seen = { x: [-Infinity, Infinity], y: [-Infinity, Infinity] }; let here = true;
+    for (const [axis, p, size] of [['x', x, box.width], ['y', y, box.height]] as ['x' | 'y', number, number][]) {
+      const edge = Math.min(LEAST, size) / 2; let low = p, high = p;
+      for (const { at: { [axis]: w } } of ways) {
+        low += w.by - w.most; high += w.by - w.least;
+        if (!w.clips) continue;
+        low = Math.max(low, w.start + edge); high = Math.min(high, w.start + w.size - edge);
+        if (low > high) return null;
+        seen[axis] = [Math.max(seen[axis][0], w.start), Math.min(seen[axis][1], w.start + w.size)];
       }
+      here &&= p >= seen[axis][0] && p < seen[axis][1];
     }
-    return held || this.#inWindow(at.x, at.y) ? (later ? 'later' : 'here') : null;
+    return here ? seen : 'later';
+  }
+  /** How an element can be scrolled, in words that can be compared: what is around it and how that holds it, and what each of these parts allows. Sizes and places don't count. */
+  #way(e: Node, nodes: Node[]): string {
+    const all = [...outwards(e)].map((n) => [n, this.#style(n)]), floats = all.some(([, s]) => /absolute|fixed/.test(s.position)), snaps = nodes.some((n) => !/^(none)?$/.test(this.#style(n).scrollSnapType ?? ''));
+    return JSON.stringify(all.map(([n, s]) => [/static|relative/.test(s.position) ? '' : s.position, /none|pan|pinch/.test(s.touchAction ?? '') ? s.touchAction : '', snaps ? s.scrollSnapAlign : '', floats ? [s.position, ...HOLDS.map(([name, not]) => !not.test(s[name] ?? ''))] : '',
+      nodes.includes(n) ? [s.overflowX, s.overflowY, s.scrollSnapType, s.pointerEvents, s.interactivity, s.direction, s.writingMode, /flex/.test(s.display) ? s.flexDirection : ''] : '']));
   }
 
   /** What stands before an element at a point, the first one in front; `null` where the element itself isn't. */
   #before(e: Node, x: number, y: number): Node[] | null { const all = this.#doc.elementsFromPoint(x, y).filter((n: Node) => n !== this.control), i = all.findIndex((n: Node) => within(n, e)); return i < 0 ? null : all.slice(0, i); }
   /** Whether an element moves when this one around it is scrolled. What is sticky there counts as staying. */
   #moves(n: Node, by: Node): boolean {
+    let known = this.#moving.get(by); if (!known) this.#moving.set(by, known = new Map());
+    let moves = known.get(n); if (moves === undefined) known.set(n, moves = this.#movesNow(n, by));
+    return moves;
+  }
+  #movesNow(n: Node, by: Node): boolean {
     let sticky = this.#style(n).position === 'sticky';
     for (const a of this.#around(n)) {
       if (a === by) return !sticky;
@@ -249,38 +304,38 @@ class Look {
     return false;
   }
   /**
-   * Where an element lies only under parts that stay in place, such as a fixed header, and a person can scroll all of it
-   * out from under them: those parts. What lies over it in any other way is no such part.
+   * Where an element lies only under parts that stay in place, such as a fixed header, and a person can scroll it out
+   * from under them: what is scrolled, and those parts. What lies over it in any other way is no such part.
    */
-  #under(e: Node, box: Node, x: number, y: number): Under | null {
+  #under(e: Node, ways: Scroller[], seen: Seen, box: Node, x: number, y: number): [Node, [Node, Node][]] | null {
     const covers = this.#before(e, x, y);
     if (!covers?.length || covers.some((n) => within(e, n))) return null; // what is drawn around the element and over it is a cover of its own
-    for (const by of this.#around(e)) {
-      if (!this.#moves(e, by) || covers.some((n) => this.#moves(n, by))) continue;
-      const scrolls = this.#scrolls(by);
-      if ((['y', 'x'] as const).some((axis) => [1, -1].some((to) => this.#comesOut(e, box, by, scrolls, axis, to)))) return { by, covers: covers.map((n) => [n, n.getBoundingClientRect()]) };
+    for (const { n: by, at, scrolls } of ways) {
+      if (!scrolls || !this.#moves(e, by) || covers.some((n) => this.#moves(n, by))) continue;
+      for (const axis of ['y', 'x'] as const) {
+        const { by: now, least, most } = at[axis], p = axis === 'y' ? y : x; if (least === most) continue;
+        const low = Math.max(seen[axis][0], p + now - most), high = Math.min(seen[axis][1], p + now - least);
+        if ([1, -1].some((to) => this.#comesOut(e, box, by, axis, to, to > 0 ? high : low))) return [by, covers.map((n) => [n, n.getBoundingClientRect()])];
+      }
     }
     return null;
   }
-  /** Goes along the way that an element can be scrolled, from one cover's edge to the next, until all of it is free. */
-  #comesOut(e: Node, box: Node, by: Node, scrolls: Scrolls, axis: 'x' | 'y', to: number): boolean {
-    const half = { x: box.width / 2, y: box.height / 2 }, at = { x: box.left + half.x, y: box.top + half.y }, { start, size, by: now, least, most } = scrolls[axis], was = at[axis];
-    const end = to > 0 ? Math.min(was + now - least, start + size - half[axis]) : Math.max(was - (most - now), start + half[axis]);
-    for (let i = 0; i < 40; i++) {
-      let edge: number | null = null, free = true;
-      for (const i of [0, 1 - half.x, half.x - 1]) for (const j of [0, 1 - half.y, half.y - 1]) {
-        const list: Node[] = this.#doc.elementsFromPoint(at.x + i, at.y + j).filter((n: Node) => n !== this.control), behind = list.findIndex((n) => within(e, n));
+  /** Goes along the way that an element can be scrolled, from one cover's edge to the next, until its middle and both ends are free. What is found there has to be in the part that is scrolled, or that part is cut off there. */
+  #comesOut(e: Node, box: Node, by: Node, axis: 'x' | 'y', to: number, end: number): boolean {
+    const x = box.left + box.width / 2, y = box.top + box.height / 2, size = axis === 'y' ? box.height : box.width;
+    for (let i = 0, p = axis === 'y' ? y : x; i < STEPS && (end - p) * to >= 0; i++) {
+      let edge = p, free = true;
+      for (const q of [p, p - size / 2 + 1, p + size / 2 - 1]) {
+        if (this.#asks-- <= 0) return this.#doubt;
+        const list: Node[] = this.#doc.elementsFromPoint(axis === 'x' ? q : x, axis === 'y' ? q : y).filter((n: Node) => n !== this.control), behind = list.findIndex((n) => within(e, n) && within(n, by));
         if (behind < 0) { free = false; continue; }
         for (const n of list.slice(0, behind)) if (!within(n, e) && !this.#moves(n, by)) {
-          free = false;
           const r = n.getBoundingClientRect(), side = axis === 'y' ? (to > 0 ? r.bottom : r.top) : to > 0 ? r.right : r.left;
-          if (edge === null || (side - edge) * to > 0) edge = side;
+          free = false; if ((side - edge) * to > 0) edge = side;
         }
       }
       if (free) return true;
-      const next = edge === null ? NaN : edge + to * half[axis], step = (next - at[axis]) * to > 0.5 ? next : at[axis] + to * 8; // 8: what covers is drawn outside of its own box
-      if ((step - end) * to > 1) return false;
-      at[axis] = step;
+      const next = edge + to * size / 2; p = (next - p) * to > 1 ? next : p + to * size; // what covers may be drawn outside of its own box
     }
     return false;
   }
@@ -317,7 +372,6 @@ class Look {
       if (!/url\(|currentcolor/i.test(mask) && colours.length && colours.every(clear)) return 'hidden by a mask';
     }
     if (opacity < 0.1) return 'nearly transparent';
-    if (box.width < 8 || box.height < 8) return 'smaller than 8 pixels';
     if ([[0.25, 0.3], [0.75, 0.3], [0.25, 0.7], [0.75, 0.7]].filter(([a, b]) => this.#hits(e, box.left + a * box.width, box.top + b * box.height)).length < 2) return 'covered around its middle';
     const text = (s: Node) => parseFloat(s.fontSize) >= 6 && !clear(s.webkitTextFillColor ?? s.color);
     const painted = (s: Node) => s.backgroundImage !== 'none' || (s.maskImage ?? 'none') !== 'none' || !clear(s.backgroundColor) || s.boxShadow !== 'none' || ['Top', 'Right', 'Bottom', 'Left'].some((side) => parseFloat(s[`border${side}Width`]) > 0 && !clear(s[`border${side}Color`]));
@@ -426,7 +480,9 @@ export function browserReserved(doc: Node): ReservedPage & { watch(): () => void
       const changes = new win.MutationObserver((list: Node[]) => {
         for (const c of controls) c.settle();
         if (list.every((r) => own(r.target) || (r.type === 'childList' && [...r.addedNodes, ...r.removedNodes].every(own)))) return;
-        marks(); look.forget(); changed('change');
+        // a style sheet of the app's that comes or goes can change every bar
+        marks(); for (const r of list) if (r.type === 'attributes') look.forget(r.target); else if ([r.target, ...r.addedNodes, ...r.removedNodes].some((n) => /^(style|link|head)$/.test(n.localName ?? ''))) look.forget();
+        changed('change');
       });
       changes.observe(doc, { subtree: true, childList: true, attributes: true }); marks();
       return () => { for (const end of ends) end(); changes.disconnect(); sizes.disconnect(); seen.disconnect(); look.scrolled.clear(); };
