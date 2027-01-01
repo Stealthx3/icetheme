@@ -84,6 +84,12 @@ test('on or in a marked element a picture always stands still, whenever the mark
   receiver.remove(); assert.equal(page.marksChanged, null, 'nothing is followed without a reason');
 });
 
+test('when nobody can say whether a picture stands on a marked element, it goes', async () => {
+  const b = pack({ [SIGNIN]: MOVES }), { page, receiver } = use(undefined, { trustOf: () => 'trusted' }), image = new FakeImage(); receiver.show(image, SIGNIN);
+  await receiver.load(from(b)); assert.equal(page.seen(image), MOVES);
+  page.holds = () => { throw new Error('the page fails'); }; page.marksChanged!(); assert.equal(page.seen(image), 'own.png');
+});
+
 test('the address changes only when the picture does', async () => {
   const b = pack({ [SIGNIN]: MOVES }), { page, receiver } = use(), image = new FakeImage(), second = new FakeImage(); receiver.show(image, SIGNIN);
   await receiver.load(from(b), { answer: yes(b) }); const address = image.attributes.src; page.puts.length = 0;

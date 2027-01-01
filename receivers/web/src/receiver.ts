@@ -467,16 +467,20 @@ export class WebReceiver {
       const element = place.element.deref();
       if (!element) { this.#places.delete(place); return; }
       if (this.#taken(place, element)) return;
-      if (!p || !g) { this.#put(place, element, null); return; }
-      const all = may ? this.#choices(g, place, true) : [], moves = all.some((c) => !c.cut && g.moves.has(c.path));
-      if (moves) this.#moving = true;
-      const quiet = this.#first(g, this.#choices(g, place, false), needed), free = moves && quiet !== undefined && !this.#page.holds(element);
-      const now = free ? this.#first(g, all, needed) : quiet, on = place.on, stays = !!on && g.made.get(`${on.cut} ${on.path}`) === on && (free || on.cut || !g.moves.has(on.path));
-      if (now !== undefined) this.#put(place, element, now); else if (!stays) this.#put(place, element, quiet ?? null); // nothing of another pack, and nothing that may not move, while the right one loads
-      if (place.on) needed.add(place.on);
+      try { this.#place(p, place, element, may, needed); } catch { if (place.on) this.#put(place, element, null); } // who doesn't know whether it may move doesn't let it
     });
     if (g) for (const [key, x] of g.made) if (!needed.has(x) && x.state !== 'failed') { g.made.delete(key); x.drop(); }
     this.#quietly(() => this.#follow());
+  }
+  #place(p: Pack | null, place: Place, element: object, may: boolean, needed: Set<Picture>): void {
+    if (!p) { this.#put(place, element, null); return; }
+    const g = p.gallery;
+    const all = may ? this.#choices(g, place, true) : [], moves = all.some((c) => !c.cut && g.moves.has(c.path));
+    if (moves) this.#moving = true;
+    const quiet = this.#first(g, this.#choices(g, place, false), needed), free = moves && quiet !== undefined && !this.#page.holds(element);
+    const now = free ? this.#first(g, all, needed) : quiet, on = place.on, stays = !!on && g.made.get(`${on.cut} ${on.path}`) === on && (free || on.cut || !g.moves.has(on.path));
+    if (now !== undefined) this.#put(place, element, now); else if (!stays) this.#put(place, element, quiet ?? null); // nothing of another pack, and nothing that may not move, while the right one loads
+    if (place.on) needed.add(place.on);
   }
   #close(g: Gallery): void { for (const x of g.made.values()) x.drop(); g.made.clear(); }
 
