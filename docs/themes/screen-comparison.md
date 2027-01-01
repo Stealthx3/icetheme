@@ -28,7 +28,7 @@ The other packs work the same way, each with its own theme. Three kinds need som
 
 **A pixel differs when any channel is more than 2 of 255 away.** Values are the same within half a step, but rounding one and then blending it can shift a pixel by one or two. There is no allowance for "a few" pixels, and no area is left out.
 
-**The values are compared as well**, in the same run: all 89 targets of IceRom's profile, the browser-bar colour among them, and all 168 of IceFin's, as the page holds them. This covers what no picture shows, such as an error colour on a screen without errors. IceRom's two font lists are the exception to "the same value": with a pack, the page has to hold the pack's list and then IceRom's own (`ownFonts` in the profile, receiver rule R5).
+**The values are compared as well**, in the same run: all 90 targets of IceRom's profile, the browser-bar colour among them, and all 168 of IceFin's, as the page holds them. This covers what no picture shows, such as an error colour on a screen without errors. IceRom's two font lists are the exception to "the same value": with a pack, the page has to hold the pack's list and then IceRom's own (`ownFonts` in the profile, receiver rule R5).
 
 The report names the browser that drew the pictures, since two versions can round differently. All four pictures of a screen come from one run, so from one browser.
 
@@ -38,7 +38,7 @@ The run passes when every screen is **same** and no value differs. Each remainin
 
 - **Every IceFin theme needs its colour patch** (`patches/icefin-player/`) in the scratch copy. Without it IceFin doesn't know the colours the patch names, so the pack can't reach them. The run checks this first and stops if one is missing. All seven patches fit into one copy of `d7d0fb44`.
 - **IceRom's default pack** has the same look as the stock look beneath it, so a pack that drew nothing would pass. It gets a loud control too, for exactly the values the pack has to set. The four durations and easings stay, since no picture shows them.
-- **High Contrast Dark and Light** are ahead of IceRom by the text colours of its classic screens (exchange row 20). The app's own pictures get those corrections on top, so the packs are compared with IceRom as it will be after the fix. The report says so. Once IceRom has the fix and the packs are converted again, this falls away by itself.
+- **High Contrast Dark and Light** need IceRom at `052f25002` (2.0.6) or later. For the other packs it makes no difference. Their style sheet changes the classic screens, and the receiver leaves it out until IceRom can switch sheets off (exchange row 24). Until then, expect the classic home, platform and game to differ from the app in both themes. Once the sheet is used, the control that switches it off is on the pictures as well.
 - **Orbit** is shot only at 1920 × 1080. Its card corners follow the height of the screen, and its pack has the value for 1080.
 
 ## What is shot
@@ -138,7 +138,7 @@ If a screen comes out unsteady or blind, shoot it alone with `--only <id>` and a
 | `scripts/screens/capture.mjs` | shoots one app, through DevTools, with no dependencies |
 | `scripts/screens/compare.mjs` | judges the pictures and values, writes the report and the sheets |
 | `scripts/screens/start-icefin.py` | starts IceFin signed in, with IceFin's own lab harness |
-| `scripts/screens/looks.mjs` | what one theme needs: its screens, the loud values, the corrections |
+| `scripts/screens/looks.mjs` | what one theme needs: its screens and the loud values |
 | `scripts/screens/selftest.mjs` | runs all of it on two stand-in apps, about four minutes |
 
 ```bash
@@ -147,6 +147,6 @@ npm run screens-test
 
 It runs in CI when `scripts/screens/` or the converter code it uses changes (`.github/workflows/screens.yml`), or in a lab guest. Not on a workstation: it starts a browser and a small server.
 
-The self-test has twelve cases: a matching pack for each app, a colour three steps off, a pack that draws nothing, a pack that misses a colour, a screen that never holds still and the same one with reduced motion, IceRom's own look with and without its pack, corrections ahead of the app, a panel behind two steps, and a copy without the patch. `test/screens.test.ts` checks the rule and the plan in `npm test`.
+The self-test has eleven cases: a matching pack for each app, a colour three steps off, a pack that draws nothing, a pack that misses a colour, a screen that never holds still and the same one with reduced motion, IceRom's own look with and without its pack, a panel behind two steps, and a copy without the patch. `test/screens.test.ts` checks the rule and the plan in `npm test`.
 
 IceBreaker isn't covered. Its screens aren't a web page, so it needs its own way of taking pictures; the judging can be the same.

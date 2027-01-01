@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
+import { Cdp, launchBrowser, Page, sleep } from './screens/cdp.mjs';
 import { readPng } from './screens/png.mjs';
 
 const TOP = 'position:fixed!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;background:#000!important;z-index:2147483647!important;opacity:1!important';
@@ -72,7 +73,7 @@ const FACES = ['Arial', 'Helvetica', 'Liberation Sans', 'DejaVu Sans', 'Noto San
   .map((f) => `@font-face{font-family:"${f}";src:url(data:font/ttf;base64,${FONT})}`).join('');
 const cells = [...SHEETS.flatMap((s) => ['button', 'control', 'scoped'].map((way) => ({ ...s, way }))), ...WORKS.map((w) => ({ way: 'scoped', ...w, works: true })),
   ...LABELS.flatMap((l) => ['', FACES].map((css) => ({ name: `a label ${l.font ? `in ${l.font}` : 'drawn as a picture'}`, css, way: 'scoped', label: l })))];
-/** How many small pages take some time after they load; Firefox takes its picture at the load event, so that one waits for them. */
+/** How many small pages take some time after they load. Firefox takes its picture at the load event, so that one waits for them; Chrome is told when to take it. */
 const SLOW = cells.filter((c) => c.opens === 'transition').length;
 const W = 130, H = 90, SIZE = 40, ACROSS = 9, ROWS = Math.ceil(cells.length / ACROSS);
 
@@ -102,8 +103,8 @@ function page(cell, SIZE) {
   if (cell.opens === 'dialog') by('dialog').showModal();
   if (cell.opens === 'apart') by('apart').showModal();
   if (cell.opens === 'closing') { by('menu').getBoundingClientRect(); queueMicrotask(() => { off.getBoundingClientRect(); by('menu').hidePopover(); }); }
-  if (cell.opens === 'transition') addEventListener('load', () => { const run = (left) => document.startViewTransition(() => {}).ready.then(() => { say(true); parent.done(); }, () => { if (left) setTimeout(run, 200, left - 1); else { say(false); parent.done(); } }); run(5); }); // a busy machine can skip one, so it is asked for again
-  // at the load event: the browser takes its picture only after that of every small page
+  if (cell.opens === 'transition') addEventListener('load', () => { const run = () => document.startViewTransition(() => {}).ready.then(() => { say(true); parent.done(); }, () => { if (parent.time()) setTimeout(run, 200); else { say(false); parent.done(); } }); run(); }); // a busy machine can skip one, so it is asked for again
+  // at the load event: the picture is taken only after that of every small page
   addEventListener('load', () => {
     if (cell.opens === 'transition') return;
     if (cell.label && window.parent.forced) return say(matchMedia('(forced-colors: active)').matches);
@@ -117,26 +118,44 @@ function page(cell, SIZE) {
 const inner = (cell, at) => `<!doctype html><html class="light"><style>${cell.app ?? ''}::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation-duration:90s!important}body{margin:0;background:#fff}.probe,.other,.inside{width:3px;height:3px}</style><body><div id="app"><p class="probe"></p><div id="menu" popover="manual">m</div><dialog id="dialog">d</dialog></div><div id="overlays"><p class="other"></p></div><dialog id="apart"><div class="content"><p class="inside"></p>d</div></dialog><script>(${page})(${JSON.stringify({ ...cell, at })},${SIZE})</script>`;
 /** Beside each small page stands a square with its answer: green for yes, red for no, blue as long as there is none. */
 const all = (forced) => `<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#fff}iframe{position:absolute;border:0;width:${W - 20}px;height:${H - 10}px}i{position:absolute;width:10px;height:10px;background:#00f;forced-color-adjust:none}</style><body><script>
-var forced = ${forced}, waits = ${SLOW}, since = Date.now();
+var forced = ${forced}, waits = ${SLOW}, left = ${cells.length}, since = Date.now(), firefox = navigator.userAgent.includes('Firefox');
 function done() { waits--; }
+// whether a page may try once more
+function time() { return Date.now() - since < (firefox ? 6000 : 30000); }
 // as long as another frame loads, the page's own load event waits
 function hold(n) { if (waits <= 0 || n > 3000 || Date.now() - since > 8000) return; const f = document.createElement('iframe'); f.style.display = 'none'; f.srcdoc = ''; f.onload = () => { f.remove(); hold(n + 1); }; document.body.append(f); }
-function answer(at, ok) { document.querySelectorAll('i')[at].style.background = ok ? '#0f0' : '#f00'; }
+function answer(at, ok) { left--; document.querySelectorAll('i')[at].style.background = ok ? '#0f0' : '#f00'; }
 ${JSON.stringify(cells.map(inner)).replace(/</g, '\\u003c')}.forEach((html, n) => { const x = n % ${ACROSS} * ${W}, y = Math.floor(n / ${ACROSS}) * ${H}; const f = document.createElement('iframe'), i = document.createElement('i'); f.style.left = x + 'px'; f.style.top = i.style.top = y + 'px'; i.style.left = x + ${W - 15} + 'px'; f.srcdoc = html; document.body.append(i, f); });
-if (navigator.userAgent.includes('Firefox')) hold(0);
+if (firefox) hold(0);
 </script>`;
 
+/** Chrome's picture is taken once every small page has answered and drawn. A clock of the browser's own (`--virtual-time-budget`) runs ahead of what is drawn, so the picture could come before a transition had run. */
+async function chromePicture(file, shot, width, height) {
+  const browser = await launchBrowser();
+  try {
+    const cdp = await Cdp.open(browser.url), { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank' }), { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true }), tab = new Page(cdp, sessionId);
+    await tab.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    await tab.send('Page.navigate', { url: pathToFileURL(file).href });
+    await tab.until("document.readyState === 'complete' && window.left === 0", 'an answer from every small page', 60000);
+    await tab.eval('Promise.all(Array.from({ length: frames.length }, (_, i) => frames[i].document.fonts.ready)).then(() => new Promise((ok) => { requestAnimationFrame(() => requestAnimationFrame(() => ok())); }))'); await sleep(300);
+    fs.writeFileSync(shot, await tab.picture()); cdp.close();
+  } finally { await browser.close(); }
+}
+
 /** `forced`: with the system's colours in place of the page's; then only the labels are looked at. */
-function run(browser, name, forced = false) {
+async function run(browser, name, forced = false) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ice-browser-'));
   try {
     const file = path.join(dir, 'page.html'), shot = path.join(dir, 'shot.png'), size = `${W * ACROSS},${H * ROWS}`, profile = path.join(dir, 'profile');
     fs.writeFileSync(file, all(forced)); fs.mkdirSync(profile);
     if (forced) fs.writeFileSync(path.join(profile, 'user.js'), 'user_pref("browser.display.document_color_use", 2);\n');
-    const args = name.startsWith('firefox') ? ['--headless', '--no-remote', '--profile', profile, '--screenshot', shot, `--window-size=${size}`, pathToFileURL(file).href]
-      : ['--headless=new', '--disable-gpu', '--no-first-run', '--disable-background-networking', '--hide-scrollbars', '--force-device-scale-factor=1', ...(process.env.CI ? ['--no-sandbox'] : []), `--user-data-dir=${profile}`, `--window-size=${size}`, '--virtual-time-budget=4000', `--screenshot=${shot}`, pathToFileURL(file).href];
-    const r = spawnSync(browser, args, { encoding: 'utf8', timeout: 90000 });
-    if (!fs.existsSync(shot)) { console.log(`FAIL ${name}: no picture (exit ${r.status})\n${(r.stderr ?? '').slice(-800)}`); return 1; }
+    let why = '';
+    if (name === 'chrome') try { await chromePicture(file, shot, W * ACROSS, H * ROWS); } catch (e) { why = String(e?.stack ?? e); }
+    else {
+      const r = spawnSync(browser, ['--headless', '--no-remote', '--profile', profile, '--screenshot', shot, `--window-size=${size}`, pathToFileURL(file).href], { encoding: 'utf8', timeout: 90000 });
+      why = `exit ${r.status}\n${r.stderr ?? ''}`;
+    }
+    if (!fs.existsSync(shot)) { console.log(`FAIL ${name}: no picture (${why.slice(-800)})`); return 1; }
     if (process.env.KEEP) fs.copyFileSync(shot, `${process.env.KEEP}-${name}.png`);
     const { width, height, data } = readPng(fs.readFileSync(shot)), at = (x, y) => (x < width && y < height ? [...data.subarray((y * width + x) * 4, (y * width + x) * 4 + 3)].join() : 'outside');
     let failed = 0, harm = 0; const differs = [];
@@ -159,7 +178,7 @@ function run(browser, name, forced = false) {
       let seen = 0;
       for (let i = 2; i < SIZE; i += 4) for (let j = 2; j < SIZE; j += 4) if (at(right - i, bottom - j) === '255,0,255' || (c.opens === 'transition' && near(at(right - i, bottom - j)))) seen++;
       const whole = seen === 100, good = c.works ? answer === true : whole && answer === true;
-      if (c.opens === 'transition' && answer !== true) { failed++; console.log(`FAIL ${name}: ${c.name} (${c.way}): the transition didn't run`); return; }
+      if (c.opens === 'transition' && answer !== true) { failed++; console.log(`FAIL ${name}: ${c.name} (${c.way}): ${answer === false ? 'the browser skipped the transition every time' : 'the picture came before the transition'}`); return; }
       const want = c.works ? true : c.way === 'button' ? c.harmless ?? (c.harmless === null ? null : false) : c.way === 'control' ? c.bare === undefined ? true : c.bare : c.scoped === undefined ? true : c.scoped;
       if (c.label) {
         if (!c.css) return; // the picture to compare with
@@ -183,6 +202,6 @@ function run(browser, name, forced = false) {
 const first = (list) => list.filter(Boolean).find((b) => spawnSync(b, ['--version']).status === 0);
 const chrome = first([process.env.CHROME, 'google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser']), firefox = first([process.env.FIREFOX, 'firefox']);
 if (!chrome) { console.error('browser-off-switch: no Chrome or Chromium found; set CHROME'); process.exit(2); }
-const failures = run(chrome, 'chrome') + (firefox ? run(firefox, 'firefox') + run(firefox, 'firefox, forced colours', true) : 0);
+const failures = await run(chrome, 'chrome') + (firefox ? await run(firefox, 'firefox') + await run(firefox, 'firefox, forced colours', true) : 0);
 if (!firefox) console.log('browser-off-switch: no Firefox here, so it was not tried');
 process.exit(failures ? 1 : 0);

@@ -190,6 +190,7 @@
 --v-theme-on-toplayer
 --v-theme-romm-red
 --v-theme-romm-green
+--v-theme-romm-gray
 --v-medium-emphasis-opacity
 --v-theme-success
 --v-theme-warning

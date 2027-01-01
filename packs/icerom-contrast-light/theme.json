@@ -44,6 +44,11 @@
       "assets/cover-unmatched-3.svg"
     ]
   },
+  "extensions": {
+    "web": [
+      "extensions/web/extra.css"
+    ]
+  },
   "preview": {
     "layout": "preview/layout.svg"
   }

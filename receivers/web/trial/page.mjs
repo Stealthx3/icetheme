@@ -148,6 +148,12 @@ async function traces() {
     const { frame, doc } = await small(); const second = doc.createElement('dialog'); second.innerHTML = '<div class="content"><button class="close2" data-ice-command="close">Close</button></div>'; doc.body.prepend(second);
     const r = new Trial(doc); doc.querySelector('#dialog').showModal(); second.showModal(); r.use('.close2{display:none}'); out.twoDialogs = r.sheet ? 'not seen' : 'seen'; r.stop(); frame.remove();
   }
+  { // the page has a running clock, and a marked button lies under the app's bar: the sheet doesn't go out and in again
+    const { frame, win, doc } = await small('fixed', 0, true); doc.querySelector('.content').insertAdjacentHTML('beforeend', '<i class="turn">a</i>'); let starts = 0, ticks = 0;
+    const r = new Trial(doc); r.use('@keyframes k{to{rotate:360deg}}.turn{animation:k 90s infinite linear}'); await wait(1500);
+    doc.addEventListener('animationstart', () => { starts++; }); const was = r.looked, clock = win.setInterval(() => { doc.querySelector('.hdr').textContent = String(++ticks); doc.querySelector('.card').textContent = String(ticks); }, 100);
+    await wait(2500); win.clearInterval(clock); out.clock = { looks: r.looked - was, ticks, starts, sheet: !!r.sheet }; r.stop(); frame.remove();
+  }
   { // the control gives way to marked elements, and comes back where the page threw it out
     const { frame, win, doc } = await small(), r = new Trial(doc), c = r.reserved.off('Theme off', () => {}), at = () => { const b = c.element.getBoundingClientRect(); const part = (start, size, all, names) => names[Math.min(2, Math.floor((start + size / 2) / all * 3))]; return [part(b.top, b.height, win.innerHeight, ['top', 'middle', 'bottom']), part(b.left, b.width, win.innerWidth, ['left', 'middle', 'right'])].join(' '); }, button = (where) => { const b = doc.createElement('button'); b.dataset.iceCommand = 'menu'; b.textContent = 'M'; b.style.cssText = `position:fixed;${where}`; doc.body.append(b); };
     const top = () => { const b = c.element.getBoundingClientRect(); return doc.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2) === c.element; };
@@ -256,6 +262,12 @@ async function cost(cards) {
     hide(true);
     await time(`something wrong, the app's own${what}`, () => plain.look());
     hide(false);
+  }
+  // 20 marked buttons under a bar of the app's, each deep in its card
+  { const bar = doc.createElement('div'); bar.style.cssText = 'position:fixed;inset:60px 0 40% 0;background:#ccc'; doc.body.append(bar); let n = 0;
+    for (const t of grid.querySelectorAll('.t')) { const b = t.getBoundingClientRect(), y = b.top + b.height / 2; if (b.height && y > 70 && y < 500 && b.left < 1400 && n < 20 && n * 9 < [...grid.querySelectorAll('.t')].indexOf(t) + 9) { t.dataset.iceCommand = 'menu'; n++; } }
+    out.covered = n; flush(); plain.look();
+    await time('a look, 20 marked buttons under a bar', () => plain.look()); await time('the same after a small change', () => plain.look(), dirty); bar.style.inset = '0'; await time('20 marked buttons under a message over the whole window', () => plain.look());
   }
   if (!plain.sheet) out.wrong = 'a look took the sheet out';
   frame.remove();

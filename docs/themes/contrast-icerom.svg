@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1006 788" width="1006" height="788" font-family="sans-serif" font-size="15" fill="#202020">
+<title>IceRom's status colours in light mode</title>
+<desc>Success, warning, error and info on a card of each of eight IceRom themes, today and as proposed.</desc>
+<rect width="1006" height="788" fill="#ffffff"/>
+<text x="170" y="28" font-size="18" font-weight="bold">Today</text><text x="590" y="28" font-size="18" font-weight="bold">Proposed</text>
+<text x="16" y="88" font-size="17">Default</text>
+<rect x="170" y="44" width="400" height="80" rx="6" fill="#f5f5fa"/><rect x="178" y="52" width="384" height="64" rx="6" fill="#ececf1"/>
+<circle cx="194" cy="71" r="6" fill="#15a34a"/><text x="204" y="76" font-size="15" fill="#15a34a">success</text><text x="188" y="102" font-size="15" fill="#15a34a">Aa 123</text>
+<circle cx="288" cy="71" r="6" fill="#ca8a04"/><text x="298" y="76" font-size="15" fill="#ca8a04">warning</text><text x="282" y="102" font-size="15" fill="#ca8a04">Aa 123</text>
+<circle cx="382" cy="71" r="6" fill="#dc2626"/><text x="392" y="76" font-size="15" fill="#dc2626">error</text><text x="376" y="102" font-size="15" fill="#dc2626">Aa 123</text>
+<circle cx="476" cy="71" r="6" fill="#2563eb"/><text x="486" y="76" font-size="15" fill="#2563eb">info</text><text x="470" y="102" font-size="15" fill="#2563eb">Aa 123</text>
+<rect x="590" y="44" width="400" height="80" rx="6" fill="#f5f5fa"/><rect x="598" y="52" width="384" height="64" rx="6" fill="#ececf1"/>
+<circle cx="614" cy="71" r="6" fill="#09752b"/><text x="624" y="76" font-size="15" fill="#09752b">success</text><text x="608" y="102" font-size="15" fill="#09752b">Aa 123</text>
+<circle cx="708" cy="71" r="6" fill="#8a5b00"/><text x="718" y="76" font-size="15" fill="#8a5b00">warning</text><text x="702" y="102" font-size="15" fill="#8a5b00">Aa 123</text>
+<circle cx="802" cy="71" r="6" fill="#cc0316"/><text x="812" y="76" font-size="15" fill="#cc0316">error</text><text x="796" y="102" font-size="15" fill="#cc0316">Aa 123</text>
+<circle cx="896" cy="71" r="6" fill="#2458e4"/><text x="906" y="76" font-size="15" fill="#2458e4">info</text><text x="890" y="102" font-size="15" fill="#2458e4">Aa 123</text>
+<text x="16" y="180" font-size="17">Aurora</text>
+<rect x="170" y="136" width="400" height="80" rx="6" fill="#f3f6fc"/><rect x="178" y="144" width="384" height="64" rx="6" fill="#e8ebf2"/>
+<circle cx="194" cy="163" r="6" fill="#15a34a"/><text x="204" y="168" font-size="15" fill="#15a34a">success</text><text x="188" y="194" font-size="15" fill="#15a34a">Aa 123</text>
+<circle cx="288" cy="163" r="6" fill="#ca8a04"/><text x="298" y="168" font-size="15" fill="#ca8a04">warning</text><text x="282" y="194" font-size="15" fill="#ca8a04">Aa 123</text>
+<circle cx="382" cy="163" r="6" fill="#dc2626"/><text x="392" y="168" font-size="15" fill="#dc2626">error</text><text x="376" y="194" font-size="15" fill="#dc2626">Aa 123</text>
+<circle cx="476" cy="163" r="6" fill="#2563eb"/><text x="486" y="168" font-size="15" fill="#2563eb">info</text><text x="470" y="194" font-size="15" fill="#2563eb">Aa 123</text>
+<rect x="590" y="136" width="400" height="80" rx="6" fill="#f3f6fc"/><rect x="598" y="144" width="384" height="64" rx="6" fill="#e8ebf2"/>
+<circle cx="614" cy="163" r="6" fill="#09752b"/><text x="624" y="168" font-size="15" fill="#09752b">success</text><text x="608" y="194" font-size="15" fill="#09752b">Aa 123</text>
+<circle cx="708" cy="163" r="6" fill="#8a5b00"/><text x="718" y="168" font-size="15" fill="#8a5b00">warning</text><text x="702" y="194" font-size="15" fill="#8a5b00">Aa 123</text>
+<circle cx="802" cy="163" r="6" fill="#cc0316"/><text x="812" y="168" font-size="15" fill="#cc0316">error</text><text x="796" y="194" font-size="15" fill="#cc0316">Aa 123</text>
+<circle cx="896" cy="163" r="6" fill="#2458e4"/><text x="906" y="168" font-size="15" fill="#2458e4">info</text><text x="890" y="194" font-size="15" fill="#2458e4">Aa 123</text>
+<text x="16" y="272" font-size="17">Phosphor</text>
+<rect x="170" y="228" width="400" height="80" rx="6" fill="#eef5ec"/><rect x="178" y="236" width="384" height="64" rx="6" fill="#e3ebe1"/>
+<circle cx="194" cy="255" r="6" fill="#15a34a"/><text x="204" y="260" font-size="15" fill="#15a34a">success</text><text x="188" y="286" font-size="15" fill="#15a34a">Aa 123</text>
+<circle cx="288" cy="255" r="6" fill="#ca8a04"/><text x="298" y="260" font-size="15" fill="#ca8a04">warning</text><text x="282" y="286" font-size="15" fill="#ca8a04">Aa 123</text>
+<circle cx="382" cy="255" r="6" fill="#dc2626"/><text x="392" y="260" font-size="15" fill="#dc2626">error</text><text x="376" y="286" font-size="15" fill="#dc2626">Aa 123</text>
+<circle cx="476" cy="255" r="6" fill="#2563eb"/><text x="486" y="260" font-size="15" fill="#2563eb">info</text><text x="470" y="286" font-size="15" fill="#2563eb">Aa 123</text>
+<rect x="590" y="228" width="400" height="80" rx="6" fill="#eef5ec"/><rect x="598" y="236" width="384" height="64" rx="6" fill="#e3ebe1"/>
+<circle cx="614" cy="255" r="6" fill="#09752b"/><text x="624" y="260" font-size="15" fill="#09752b">success</text><text x="608" y="286" font-size="15" fill="#09752b">Aa 123</text>
+<circle cx="708" cy="255" r="6" fill="#8a5b00"/><text x="718" y="260" font-size="15" fill="#8a5b00">warning</text><text x="702" y="286" font-size="15" fill="#8a5b00">Aa 123</text>
+<circle cx="802" cy="255" r="6" fill="#cc0316"/><text x="812" y="260" font-size="15" fill="#cc0316">error</text><text x="796" y="286" font-size="15" fill="#cc0316">Aa 123</text>
+<circle cx="896" cy="255" r="6" fill="#2458e4"/><text x="906" y="260" font-size="15" fill="#2458e4">info</text><text x="890" y="286" font-size="15" fill="#2458e4">Aa 123</text>
+<text x="16" y="364" font-size="17">Cabinet</text>
+<rect x="170" y="320" width="400" height="80" rx="6" fill="#fff7e0"/><rect x="178" y="328" width="384" height="64" rx="6" fill="#f4ecd5"/>
+<circle cx="194" cy="347" r="6" fill="#15a34a"/><text x="204" y="352" font-size="15" fill="#15a34a">success</text><text x="188" y="378" font-size="15" fill="#15a34a">Aa 123</text>
+<circle cx="288" cy="347" r="6" fill="#ca8a04"/><text x="298" y="352" font-size="15" fill="#ca8a04">warning</text><text x="282" y="378" font-size="15" fill="#ca8a04">Aa 123</text>
+<circle cx="382" cy="347" r="6" fill="#dc2626"/><text x="392" y="352" font-size="15" fill="#dc2626">error</text><text x="376" y="378" font-size="15" fill="#dc2626">Aa 123</text>
+<circle cx="476" cy="347" r="6" fill="#2563eb"/><text x="486" y="352" font-size="15" fill="#2563eb">info</text><text x="470" y="378" font-size="15" fill="#2563eb">Aa 123</text>
+<rect x="590" y="320" width="400" height="80" rx="6" fill="#fff7e0"/><rect x="598" y="328" width="384" height="64" rx="6" fill="#f4ecd5"/>
+<circle cx="614" cy="347" r="6" fill="#09752b"/><text x="624" y="352" font-size="15" fill="#09752b">success</text><text x="608" y="378" font-size="15" fill="#09752b">Aa 123</text>
+<circle cx="708" cy="347" r="6" fill="#8a5b00"/><text x="718" y="352" font-size="15" fill="#8a5b00">warning</text><text x="702" y="378" font-size="15" fill="#8a5b00">Aa 123</text>
+<circle cx="802" cy="347" r="6" fill="#cc0316"/><text x="812" y="352" font-size="15" fill="#cc0316">error</text><text x="796" y="378" font-size="15" fill="#cc0316">Aa 123</text>
+<circle cx="896" cy="347" r="6" fill="#2458e4"/><text x="906" y="352" font-size="15" fill="#2458e4">info</text><text x="890" y="378" font-size="15" fill="#2458e4">Aa 123</text>
+<text x="16" y="456" font-size="17">Ember</text>
+<rect x="170" y="412" width="400" height="80" rx="6" fill="#fbf5f1"/><rect x="178" y="420" width="384" height="64" rx="6" fill="#f2ece9"/>
+<circle cx="194" cy="439" r="6" fill="#15a34a"/><text x="204" y="444" font-size="15" fill="#15a34a">success</text><text x="188" y="470" font-size="15" fill="#15a34a">Aa 123</text>
+<circle cx="288" cy="439" r="6" fill="#ca8a04"/><text x="298" y="444" font-size="15" fill="#ca8a04">warning</text><text x="282" y="470" font-size="15" fill="#ca8a04">Aa 123</text>
+<circle cx="382" cy="439" r="6" fill="#dc2626"/><text x="392" y="444" font-size="15" fill="#dc2626">error</text><text x="376" y="470" font-size="15" fill="#dc2626">Aa 123</text>
+<circle cx="476" cy="439" r="6" fill="#2563eb"/><text x="486" y="444" font-size="15" fill="#2563eb">info</text><text x="470" y="470" font-size="15" fill="#2563eb">Aa 123</text>
+<rect x="590" y="412" width="400" height="80" rx="6" fill="#fbf5f1"/><rect x="598" y="420" width="384" height="64" rx="6" fill="#f2ece9"/>
+<circle cx="614" cy="439" r="6" fill="#09752b"/><text x="624" y="444" font-size="15" fill="#09752b">success</text><text x="608" y="470" font-size="15" fill="#09752b">Aa 123</text>
+<circle cx="708" cy="439" r="6" fill="#8a5b00"/><text x="718" y="444" font-size="15" fill="#8a5b00">warning</text><text x="702" y="470" font-size="15" fill="#8a5b00">Aa 123</text>
+<circle cx="802" cy="439" r="6" fill="#cc0316"/><text x="812" y="444" font-size="15" fill="#cc0316">error</text><text x="796" y="470" font-size="15" fill="#cc0316">Aa 123</text>
+<circle cx="896" cy="439" r="6" fill="#2458e4"/><text x="906" y="444" font-size="15" fill="#2458e4">info</text><text x="890" y="470" font-size="15" fill="#2458e4">Aa 123</text>
+<text x="16" y="548" font-size="17">Neon</text>
+<rect x="170" y="504" width="400" height="80" rx="6" fill="#fdf3ff"/><rect x="178" y="512" width="384" height="64" rx="6" fill="#f2e7f5"/>
+<circle cx="194" cy="531" r="6" fill="#15a34a"/><text x="204" y="536" font-size="15" fill="#15a34a">success</text><text x="188" y="562" font-size="15" fill="#15a34a">Aa 123</text>
+<circle cx="288" cy="531" r="6" fill="#ca8a04"/><text x="298" y="536" font-size="15" fill="#ca8a04">warning</text><text x="282" y="562" font-size="15" fill="#ca8a04">Aa 123</text>
+<circle cx="382" cy="531" r="6" fill="#dc2626"/><text x="392" y="536" font-size="15" fill="#dc2626">error</text><text x="376" y="562" font-size="15" fill="#dc2626">Aa 123</text>
+<circle cx="476" cy="531" r="6" fill="#2563eb"/><text x="486" y="536" font-size="15" fill="#2563eb">info</text><text x="470" y="562" font-size="15" fill="#2563eb">Aa 123</text>
+<rect x="590" y="504" width="400" height="80" rx="6" fill="#fdf3ff"/><rect x="598" y="512" width="384" height="64" rx="6" fill="#f2e7f5"/>
+<circle cx="614" cy="531" r="6" fill="#09752b"/><text x="624" y="536" font-size="15" fill="#09752b">success</text><text x="608" y="562" font-size="15" fill="#09752b">Aa 123</text>
+<circle cx="708" cy="531" r="6" fill="#8a5b00"/><text x="718" y="536" font-size="15" fill="#8a5b00">warning</text><text x="702" y="562" font-size="15" fill="#8a5b00">Aa 123</text>
+<circle cx="802" cy="531" r="6" fill="#cc0316"/><text x="812" y="536" font-size="15" fill="#cc0316">error</text><text x="796" y="562" font-size="15" fill="#cc0316">Aa 123</text>
+<circle cx="896" cy="531" r="6" fill="#2458e4"/><text x="906" y="536" font-size="15" fill="#2458e4">info</text><text x="890" y="562" font-size="15" fill="#2458e4">Aa 123</text>
+<text x="16" y="640" font-size="17">Carbon</text>
+<rect x="170" y="596" width="400" height="80" rx="6" fill="#f2f5f9"/><rect x="178" y="604" width="384" height="64" rx="6" fill="#e6eaee"/>
+<circle cx="194" cy="623" r="6" fill="#15a34a"/><text x="204" y="628" font-size="15" fill="#15a34a">success</text><text x="188" y="654" font-size="15" fill="#15a34a">Aa 123</text>
+<circle cx="288" cy="623" r="6" fill="#ca8a04"/><text x="298" y="628" font-size="15" fill="#ca8a04">warning</text><text x="282" y="654" font-size="15" fill="#ca8a04">Aa 123</text>
+<circle cx="382" cy="623" r="6" fill="#dc2626"/><text x="392" y="628" font-size="15" fill="#dc2626">error</text><text x="376" y="654" font-size="15" fill="#dc2626">Aa 123</text>
+<circle cx="476" cy="623" r="6" fill="#2563eb"/><text x="486" y="628" font-size="15" fill="#2563eb">info</text><text x="470" y="654" font-size="15" fill="#2563eb">Aa 123</text>
+<rect x="590" y="596" width="400" height="80" rx="6" fill="#f2f5f9"/><rect x="598" y="604" width="384" height="64" rx="6" fill="#e6eaee"/>
+<circle cx="614" cy="623" r="6" fill="#09752b"/><text x="624" y="628" font-size="15" fill="#09752b">success</text><text x="608" y="654" font-size="15" fill="#09752b">Aa 123</text>
+<circle cx="708" cy="623" r="6" fill="#8a5b00"/><text x="718" y="628" font-size="15" fill="#8a5b00">warning</text><text x="702" y="654" font-size="15" fill="#8a5b00">Aa 123</text>
+<circle cx="802" cy="623" r="6" fill="#cc0316"/><text x="812" y="628" font-size="15" fill="#cc0316">error</text><text x="796" y="654" font-size="15" fill="#cc0316">Aa 123</text>
+<circle cx="896" cy="623" r="6" fill="#2458e4"/><text x="906" y="628" font-size="15" fill="#2458e4">info</text><text x="890" y="654" font-size="15" fill="#2458e4">Aa 123</text>
+<text x="16" y="732" font-size="17">Handheld</text>
+<rect x="170" y="688" width="400" height="80" rx="6" fill="#c4cfa1"/><rect x="178" y="696" width="384" height="64" rx="6" fill="#bbc79a"/>
+<circle cx="194" cy="715" r="6" fill="#15a34a"/><text x="204" y="720" font-size="15" fill="#15a34a">success</text><text x="188" y="746" font-size="15" fill="#15a34a">Aa 123</text>
+<circle cx="288" cy="715" r="6" fill="#ca8a04"/><text x="298" y="720" font-size="15" fill="#ca8a04">warning</text><text x="282" y="746" font-size="15" fill="#ca8a04">Aa 123</text>
+<circle cx="382" cy="715" r="6" fill="#dc2626"/><text x="392" y="720" font-size="15" fill="#dc2626">error</text><text x="376" y="746" font-size="15" fill="#dc2626">Aa 123</text>
+<circle cx="476" cy="715" r="6" fill="#2563eb"/><text x="486" y="720" font-size="15" fill="#2563eb">info</text><text x="470" y="746" font-size="15" fill="#2563eb">Aa 123</text>
+<rect x="590" y="688" width="400" height="80" rx="6" fill="#c4cfa1"/><rect x="598" y="696" width="384" height="64" rx="6" fill="#bbc79a"/>
+<circle cx="614" cy="715" r="6" fill="#125924"/><text x="624" y="720" font-size="15" fill="#125924">success</text><text x="608" y="746" font-size="15" fill="#125924">Aa 123</text>
+<circle cx="708" cy="715" r="6" fill="#694600"/><text x="718" y="720" font-size="15" fill="#694600">warning</text><text x="702" y="746" font-size="15" fill="#694600">Aa 123</text>
+<circle cx="802" cy="715" r="6" fill="#9f000d"/><text x="812" y="720" font-size="15" fill="#9f000d">error</text><text x="796" y="746" font-size="15" fill="#9f000d">Aa 123</text>
+<circle cx="896" cy="715" r="6" fill="#1038ce"/><text x="906" y="720" font-size="15" fill="#1038ce">info</text><text x="890" y="746" font-size="15" fill="#1038ce">Aa 123</text>
+</svg>

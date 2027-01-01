@@ -96,6 +96,7 @@ function report(name, version, got, text) {
   if (Object.values(t.animations?.clean ?? { no: false }).includes(false) || Object.keys(t.animations?.cleanEvents ?? {}).length) fail('a look that finds nothing disturbed an animation');
   if (t.scroll?.is !== t.scroll?.was || t.below?.is !== 0 || t.below?.events || t.soft3 !== t.soft0) fail('a look scrolled the page, stopped it, or left the page scrolled to another place');
   if (t.twoDialogs !== 'seen') fail('of two modal dialogs the wrong one was looked at');
+  if (!t.clock?.sheet || t.clock.looks < 5 || t.clock.starts) fail(`a clock on the page makes the sheets go out and in: ${JSON.stringify(t.clock)}`);
   const c = t.control ?? {}; if (c.places?.join() !== 'bottom right,bottom left,top right,bottom middle,top middle,middle right,middle left' || !c.sheet) fail(`the way out doesn't give way to marked elements: ${c.places}`);
   if (c.full?.join() !== 'false,false,true') fail(`with a marked element in every place the way out still stands: ${c.full}`);
   if (c.looks?.[1] !== c.looks?.[2]) fail('the way out calls for looks by itself'); if (!c.thrown || !c.inside || !c.removed || !c.gone) fail(`the way out doesn't come back when the page throws it out: ${JSON.stringify(c)}`);

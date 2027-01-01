@@ -478,11 +478,11 @@
           "$value": {
             "colorSpace": "srgb",
             "components": [
-              0.8824,
-              0.6392,
-              0.5529
+              1,
+              0.8314,
+              0
             ],
-            "hex": "#e1a38d"
+            "hex": "#ffd400"
           }
         },
         "background": {
@@ -571,6 +571,18 @@
               0.8784
             ],
             "hex": "#1f5fe0"
+          }
+        },
+        "romm-gray": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.702,
+              0.702,
+              0.702
+            ],
+            "hex": "#b3b3b3"
           }
         },
         "romm-green": {
