@@ -385,11 +385,13 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
   - **The policy claims only what something checks.** `css.strict.reservedHide` said that no rule may hide a command, which nothing checked. It is `css.strict.reserved` now and names the one thing that is refused. The checker's rule `reserved` says so too.
   - **By claude:**
     - The sheet goes into `@scope` with the app's content as its root, which is an exception to R7's "never wrapped in a rule". Without it a sheet hides the whole page, the control included; tried in Chrome and Firefox (`scripts/browser-off-switch.mjs`).
-    - Rules for `html`, `body` and `:root` do nothing there, so authors write `:scope` and `:is(html.light *)`. No pack of ours has a style sheet yet.
+    - Rules for `html`, `body` and `:root` do nothing there, so authors write `:scope` and `:is(html.light *)`. No pack in this repository has a style sheet. IceRom's two high-contrast themes get one with its version 2.0.6 (`classic.css`, not released). It begins with `&:not(.r-v2)`, which means the root element there and the content inside `@scope`, so its rules for the classic interface would reach the new one as well. One changed line makes it right in both.
     - A modal dialog stands beside the app's content, not inside it, and the scope leaves out the `<dialog>` itself. Otherwise a sheet hides the dialog with what is around it, and the control, which has to be in the dialog then.
     - A receiver may leave the sheets out without finding out whose fault it was, since looking twice may flicker or cost too much. It then says that the cause isn't known. The prototype measures it.
     - That a sheet failed is stored by the app with that person's answers, so the receiver still stores nothing of its own about a person.
     - A pack whose values alone break a command may be refused, with rule `reserved`.
     - A control that is visible as long as a sheet is in use, and says what it does, counts as telling people. For a built-in pack the app may leave the telling out, but not the way itself.
-    - Without a marked element on the page, no sheet comes in: then nothing could be checked.
+    - Without a marked element on the page, no sheet comes in: then nothing could be checked. Built-in packs are left out of this, or IceRom's high-contrast themes would lose the edges of buttons and fields on the sign-in page, which has no reserved command.
+    - The sheet of a built-in pack may go in without `@scope` once it's tested with the app, so that no one loses contrast in a browser without `@scope`.
+    - The control's label is a picture, because a sheet's `@font-face` holds for the whole page under any name. The checker doesn't stop that, and R7 said that a pack can never replace the app's font; it says now that a sheet can.
   — _why:_ a promise that can't be kept is found out by the first receiver, and after the freeze a new duty on apps would have to wait for 0.3
