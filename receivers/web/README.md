@@ -12,6 +12,7 @@ It needs a browser and nothing else: no package, no build step of its own, no `e
 - **Looks after the reserved commands** (R8). While a sheet is in use, it checks the app's marked buttons and shows a control that switches the sheets off.
 - **Plays a pack's animations** where the app asks for it (R6, R7), counts how often they flash, and stops them when they may no longer play.
 - **Shows a pack's pictures** in the app's own `<img>` elements (R5 to R8), and holds still what may not move.
+- **Gives the next start of the page its values** (R9), so that they can be drawn before the check.
 - **Never asks anyone anything.** It names what waits, and the app asks. Without an app's answer everything that needs one stays out.
 
 ## Use
@@ -85,6 +86,33 @@ const result = await receiver.load(httpSource('https://app.example/themes/glacie
 - **An element that the app throws away isn't kept.** The address of its picture is given back at the next change after the browser has let go of it, or with the pack. `show(element, null)` does it at once.
 - **Don't lay a moving picture over Back,** and give Back a ground of its own: a picture behind it can take on the colour of its text for a while, and nobody checks that. Put none into a label that stands outside its button either (`<label for>`, `aria-labelledby`): only what is in, on or around a marked element is held still.
 
+**The start of a page:**
+
+The check of a stored pack takes longer than a page should stay empty ([measured](../../docs/spec/page-start.md)). So the pack's values may be drawn first, and the whole check follows. There are two ways, and both begin with `start` among the receiver's options:
+
+```js
+new WebReceiver({ …, start: {
+  build: APP_VERSION,                       // changes with every release, and so with the profile and the receiver
+  person: () => personKey,                  // an opaque key; null while nobody is signed in
+  keep: (text) => (text === null ? localStorage.removeItem('theme-start') : localStorage.setItem('theme-start', text))
+} });
+```
+
+- **From the browser's storage.** `keep` gets a text to store after each pack that is used, and `null` when it has to go. A small script in the `<head>` draws it at the next start. It must be one that holds up the page (no module, no `async`, no `defer`) and stand after the app's style sheets and after `<html>` has its classes. `start.ts` imports nothing, so a build turns it into about 9 KB:
+
+  ```js
+  import { drawStart } from '…/receivers/web/src/start.js';
+  const stored = localStorage.getItem('theme-start');
+  if (stored && !drawStart(document, { build: APP_VERSION, person: personKey, stored })) localStorage.removeItem('theme-start');
+  ```
+
+  Pass `pack` (its hash, or `null` for none) where the app knows at that moment which one is chosen, and `contexts` where it chooses some itself. A page that doesn't know yet who uses it doesn't call it.
+- **From the app's server.** `startFile(source, { profile, build })` checks a pack in Node and gives the file's `name`, its `css`, and the attributes for the `link`. The file may lie in any cache for good. The page that names it depends on the person: send it with `Cache-Control: private` or `no-store`. The same early script without `stored` sets the contexts. Without that script the server writes what `root(contexts)` gives on `<html>`. `keep` and `person` aren't needed then. Make the files anew with every release, when the app is built or a pack is added.
+- **Then call `load()` as always,** or `remove()` when there is no pack for this person. Until one of them has ended, the early values stay. They are replaced in one step, or taken away when the pack is refused.
+- **What comes later:** durations, pictures, fonts, style sheets and animations. Text in a font that the pack brings may change its lines once. Where neither the profile nor the page's storage knows the app's own font list, as with a server and a profile without `ownFonts`, that target waits for the check too.
+- **Call `newPerson()` at a sign-out,** as before. It takes the early values away and forgets what was stored. Someone who signs in on a page that was closed meanwhile is told apart by `person`.
+- **The pack itself isn't kept.** The app stores it and passes it to `load()`.
+
 **What the app must do:**
 
 - Mark Back, Home, menu, quit, power and accessibility controls with `data-ice-command="<id>"`, on every screen, and put one away with `hidden` or `inert`. Otherwise each look takes the sheets out and puts them in again.
@@ -115,7 +143,7 @@ The conformance suite is made with the compiler, so where the receiver runs the 
 | What plays on which element, and when it stops; what an `<img>` shows, and when that changes | How often an animation flashes, and which may play (`flashes.ts`, `animations.ts`); which picture a slot gets, and the drawing without its animations (`still.ts`) |
 | What the answers, trust and reduced motion allow, and the switch | The policy, roles and vocabulary as data (`data.ts`) |
 
-`test/web-receiver-parts.test.ts` holds its own parts against the compiler's on thousands of spoilt documents, and `test/web-receiver.test.ts` tests what the suite can't see: packs that change while they load, switches that break off, and answers that come late or are taken back. `test/web-reserved.test.ts` tests when it looks at the marked buttons, the note and the way out, and `test/web-animations.test.ts` what stops an animation and how often one may start. `test/web-pictures.test.ts` tests which picture stands where, and what becomes of its address. Two tests have their expected result written by hand, because the code behind it is partly shared: every place where a pack can name a file, and one whole style sheet.
+`test/web-receiver-parts.test.ts` holds its own parts against the compiler's on thousands of spoilt documents, and `test/web-receiver.test.ts` tests what the suite can't see: packs that change while they load, switches that break off, and answers that come late or are taken back. `test/web-reserved.test.ts` tests when it looks at the marked buttons, the note and the way out, and `test/web-animations.test.ts` what stops an animation and how often one may start. `test/web-pictures.test.ts` tests which picture stands where, and what becomes of its address, and `test/web-start.test.ts` what is drawn before the check, for whom, and when it goes. Two tests have their expected result written by hand, because the code behind it is partly shared: every place where a pack can name a file, and one whole style sheet.
 
 ## What is missing
 
@@ -130,7 +158,7 @@ The conformance suite is made with the compiler, so where the receiver runs the 
 - the theme colour of the browser's bar, sounds, options and layout;
 - a choice of the place at which the control starts;
 - refusing a pack whose values alone break a marked button (R8 allows it);
-- the last good pack across restarts (R9), and a first draw that doesn't wait for the check ([what it costs today](../../docs/spec/page-start.md));
+- the last good pack across restarts (R9), with the answers and the note at a start. Its values are kept, the pack itself is the app's to store;
 - the user's own choices over the pack (R4, layer 5).
 
 ## Checks
@@ -138,8 +166,8 @@ The conformance suite is made with the compiler, so where the receiver runs the 
 | Command | What |
 | --- | --- |
 | `npm test` | The tests above, without a browser |
-| `npm run conformance -- --harness "node receivers/web/harness.mjs" --receiver web` | The conformance core: 1751 checks pass and 11 are skipped, nine because they are for other receivers and two because they need symbolic links, which a page can't see. The `profile` cases are answered by the compiler's check, which an app runs when it is built, so they say nothing about the receiver |
-| `npm run browser-test` | `browser-check.mjs`: the same receiver in a real browser, under a strict page policy; `motion-check.mjs`: in Chrome and Firefox, that an animation is drawn as it was counted, stops at once, and makes no strobe under a held key; `picture-check.mjs`: in both, by what is on the screen, that a picture which may not move stands still, and what a page policy without `blob:` does; and `trial/`: its look at marked buttons and its control, against sheets that hide them, with [what that finds and misses](../../docs/spec/reserved-commands-trial.md). Runs in CI |
+| `npm run conformance -- --harness "node receivers/web/harness.mjs" --receiver web` | The conformance core: 1757 checks pass and 11 are skipped, nine because they are for other receivers and two because they need symbolic links, which a page can't see. The `profile` cases are answered by the compiler's check, which an app runs when it is built, so they say nothing about the receiver |
+| `npm run browser-test` | `browser-check.mjs`: the same receiver in a real browser, under a strict page policy; `motion-check.mjs`: in Chrome and Firefox, that an animation is drawn as it was counted, stops at once, and makes no strobe under a held key; `picture-check.mjs`: in both, by what is on the screen, that a picture which may not move stands still, and what a page policy without `blob:` does; `start-check.mjs`: in both, that the pack's values are there from the first frame, in either way, and go in one step when the check fails; and `trial/`: its look at marked buttons and its control, against sheets that hide them, with [what that finds and misses](../../docs/spec/reserved-commands-trial.md). Runs in CI |
 
 ---
 

@@ -62,7 +62,7 @@ By the coordinating session on 1 January 2027; the owner can object. [The log](.
 
 - **The variables come first,** and the whole check follows after the first draw: from the app's own server where it has one, so for IceRom, and else from the browser's storage.
 - **The check gets faster as far as that is cheap,** since the page is half dressed until it is through.
-- R9 doesn't allow this yet. The standard's text, the code and the suite's cases come in a change of their own, before 0.2 is frozen.
+- **Built since:** R9 allows it under these conditions, the web receiver does it in both ways ([how](../../receivers/web/README.md#use)), and the suite has cases for it. The numbers above are from before.
 
 ---
 

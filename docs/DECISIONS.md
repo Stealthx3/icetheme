@@ -611,3 +611,14 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
 - **2027-01-01** · action · **The schema check of the web receiver takes a third of the time** (coordinating session). It reads each part of a schema once, when it is first needed, and needs no package and no `unsafe-eval`
     - The verdict was the same, word for word, as before on every pack, sample and profile here, on every document of the suite, and on 59,899 spoilt ones, 58,818 of them refused. `test/web-receiver-parts.test.ts` holds it against `ajv` on the same documents and on thousands of spoilt ones
     - One document is valid here and not for `ajv`, before and after: the suite's number too large to be one, which the reader of R2 refuses before the schema is asked
+- **2027-01-01** · action · **The start of a page is in the standard (R9), in the web receiver and in the suite,** as decided above
+  - **By claude,** to make the conditions exact; the coordinating session reads them:
+    - Sizes, distances, radii, weights and line heights are drawn early, so nothing moves when the check is through. What waits: durations and transitions, and the name of a font that the pack brings
+    - **The condition that fonts may not move the layout can't be held for a pack that brings its own:** its text changes its lines once, when the font comes. The standard says so. IceRom's packs bring none
+    - The values name the version of the checker and the app's build, since another profile writes other values too
+    - They are kept for the person who asked for the pack, as it was when `load()` began. A change of person while it loads keeps nothing
+    - When the new values can't be stored, the old ones go all the same
+    - The receiver never touches the browser's storage itself: it hands the app a text, or `null`
+    - A server can't know a font list that only the page has. It leaves that target alone until the check
+    - The suite's operation `start` is provisional, and a receiver that always checks first says `start: false`
+  - Not in it: keeping the pack itself across restarts, with the answers and the note. That comes next but one

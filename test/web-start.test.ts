@@ -161,6 +161,8 @@ test('a pack that one person asked for is never kept for the next', async () => 
   const one = built('packs/icerom-default'), a = app(), loading = a.receiver.load(source(one));
   a.who.person = 'b'; a.receiver.newPerson(); await loading; assert.equal(a.store.text, null, 'the change came while the pack was checked');
   a.receiver.setReducedMotion(true); assert.equal(a.store.text, null);
+  // an app that says so before its own key changes
+  const d = app(), going = d.receiver.load(source(one)); d.receiver.newPerson(); await going; assert.equal(d.store.text, null);
   // an app that forgot to say that the person changed
   const b = await visited(one); b.who.person = 'b'; b.receiver.setReducedMotion(true); assert.equal(b.store.text, null);
   const c = app(), late = c.receiver.load(source(one)); c.who.person = 'b'; await late; assert.equal(c.store.text, null);
