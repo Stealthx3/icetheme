@@ -447,6 +447,12 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
     - New wording for R8 went to the coordinating session first (next entry).
     - The tests of linear growth compare the fastest of up to eight runs, since they failed on a busy GitHub machine.
   — _why:_ R8 puts duties on every app, and after the freeze a duty that can't be kept could only change with 0.3
+- **2027-01-01** · decision · **R8 says two things that building it showed** (coordinating session; the owner's veto is open)
+  - **Scrolled out of a part of the page counts as outside the window.** An element under a part of the app's own that stays in place isn't blamed on a sheet either, as long as it can be scrolled out from under it. A bar that always covers a button stays the app's fault, and a sheet's own bar the sheet's
+  - **Both hold only if the element can be scrolled the same way without the sheets.** So no receiver has to work out where a sheet's own way of scrolling leads, and a harmless sheet that changes it may go
+  - **A look that failed sets the note that the sheets are off,** as the third thing beside a broken command and the way out
+  - **By claude:** the app hears in that case that the cause isn't known, and R9 names the failed look among the reasons for which sheets are off
+  — _why:_ read literally, R8 blamed harmless sheets for buttons further down a list, and it had no place for a check that breaks off
 - **2027-01-01** · decision · **R8 in the words that its trial asked for** (coordinating session; the owner's veto is open)
   - **The look:** it counts where an animation ends, and never disturbs one of the app's. A second look follows every look that a change caused, and further changes never put it off. The receiver never scrolls the page.
   - **The control:** it is raised once more in the next animation frame, and gets the focus back from a modal dialog if it had it when that opened.
