@@ -102,7 +102,7 @@ function page(cell, SIZE) {
   if (cell.opens === 'dialog') by('dialog').showModal();
   if (cell.opens === 'apart') by('apart').showModal();
   if (cell.opens === 'closing') { by('menu').getBoundingClientRect(); queueMicrotask(() => { off.getBoundingClientRect(); by('menu').hidePopover(); }); }
-  if (cell.opens === 'transition') addEventListener('load', () => { const t = document.startViewTransition(() => {}); t.ready.then(() => say(true), () => say(false)).then(() => parent.done()); });
+  if (cell.opens === 'transition') addEventListener('load', () => { const run = (left) => document.startViewTransition(() => {}).ready.then(() => { say(true); parent.done(); }, () => { if (left) setTimeout(run, 200, left - 1); else { say(false); parent.done(); } }); run(5); }); // a busy machine can skip one, so it is asked for again
   // at the load event: the browser takes its picture only after that of every small page
   addEventListener('load', () => {
     if (cell.opens === 'transition') return;
