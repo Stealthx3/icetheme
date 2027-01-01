@@ -34,7 +34,7 @@ The check sorts each sheet into **fine**, **refused** or **waiting for a yes** (
 
 - **Plainly too fast is refused,** and nobody can allow it: an animation that flashes more than three times a second by what one rule and its `@keyframes` plainly say. Keyframes whose name stands twice aren't counted. The message gives the counted number.
 - **Put animations into a sheet of their own,** listed last in `extensions.web`. Otherwise everything else in that sheet waits with them.
-- **Transitions of up to a second need nothing,** with `var()` in them too. A longer one could flash on its way, so it needs `motion`. A time worked out with `calc()` counts as longer, and both hold for custom properties too. To end an animation for reduced motion, write `animation: none`; a shortened one needs `motion`.
+- **Transitions of up to a second need nothing,** with `var()` in them too. A longer one could flash on its way, so it needs `motion`. A time worked out with `calc()` counts as longer, a delay counts too, and all of this holds for custom properties as well. If a `duration` or `transition` token of the pack is longer, every `var()` in these places needs `motion`. To end an animation for reduced motion, write `animation: none`; a shortened one needs `motion`.
 - **A pack's own animations are data** ([motion](motion.md)). They can be counted, so nobody is asked about them.
 - **Nobody checks for still patterns,** such as strong stripes, which can trigger seizures too.
 

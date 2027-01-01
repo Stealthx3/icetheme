@@ -26,7 +26,7 @@ A style sheet (CSS) is the way for a theme to change what the normal settings ca
 - **Every other animation in a style sheet:** the app warns that it may flash and asks. Until you say yes, the theme runs without that style sheet.
 - **Each person answers for themselves,** also for a theme that an administrator trusts. You can take the answer back at any time, and it takes effect at once. But a seizure can come faster than that, so leave it off if you aren't sure.
 - **If your system is set to reduced motion,** these animations stay off, whatever you answered.
-- **A slow change counts as an animation too.** When something in the app changes, a style sheet can let it slide or fade to the new look. Over stripes, such a slide can flash. If it takes more than a second, the app asks as above. **A shorter one isn't asked about, so it can still flicker for up to a second,** also in a theme you trust, and each time something changes.
+- **A slow change counts as an animation too.** When something in the app changes, a style sheet can let it slide or fade to the new look. Over stripes, such a slide can flash. If it takes more than a second, the app asks as above. That counts for times among the theme's own settings as well. **A shorter one isn't asked about, so it can still flicker for up to a second,** also in a theme you trust, and each time something changes.
 
 A theme's normal animations aren't part of this, since we can count those. **Pictures are an exception to "ask first":** a moving picture whose speed we can't work out stays refused until 0.3, without a question, and no theme of ours has one.
 
