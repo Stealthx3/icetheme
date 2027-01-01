@@ -22,7 +22,7 @@
 - Pack format on DTCG 2025.10 with the Resolver module: manifest, tokens, modes, slots and layout presets, extensions *(planned)*
 - `icetheme` compiler and CLI: check, resolve, compile, verify, preview, fit reports per receiver, and Kotlin and C++ types
 - Converters for IceRom, IceTome and IceFin Player's current theme formats *(planned)*
-- Web, QML/WebEngine and Compose receivers *(planned)*
+- Web receiver: its core, not for use yet ([receivers/web](receivers/web/README.md)); QML/WebEngine and Compose receivers *(planned)*
 - Motion tokens, keyframe animations as data, and a reduced-motion mode *(planned)*
 - Sounds (checked for loudness), fonts (converted per receiver) and haptics; music and ambient lighting *(planned)*
 - A required layout preview SVG in every submitted pack, with a generator to start from

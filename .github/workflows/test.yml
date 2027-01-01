@@ -63,6 +63,8 @@ jobs:
         run: npm run validate
       - name: Conformance core (reference harness)
         run: node scripts/conformance.mjs
+      - name: Conformance core (web receiver)
+        run: node scripts/conformance.mjs --harness "node receivers/web/harness.mjs" --receiver web
       - name: Spike receiver checks
         run: npm run spike-test
       - name: Pins, animations and a pack's headers in a real browser

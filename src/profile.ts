@@ -2,9 +2,12 @@
 // App profiles (spec/schema/app-profile.schema.json): validation beyond the schema, the list of targets a
 // profile writes, and `profile-check` against an app's own catalog of names (spike gaps G3, G8).
 import { apps, validate, roles, registry, vocabulary } from './spec.ts';
+import { PLATFORM_SETTINGS } from './contexts.ts';
+import { isDocumentTarget, targetsOf } from './targets.ts';
+
+export { isDocumentTarget, targetsOf, type Target } from './targets.ts';
 
 export interface ProfileProblem { rule: 'schema' | 'target'; message: string; path?: string }
-export interface Target { name: string; part?: string; format?: string; angle?: number; relative?: false; ownFonts?: string[]; from: string; path: string; kind: 'role' | 'appToken' | 'derive' | 'alias' }
 
 const COMPOSITE_PARTS: Record<string, string[]> = {
   typography: ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing'],
@@ -20,20 +23,6 @@ const MODIFIERS = new Set(Object.keys(vocabulary.modifiers));
 const FAMILIES = new Set(registry.families.map((f) => f.id));
 /** The targets that aren't styles: the receiver sets them by script, never in CSS (exchange row 6). */
 export const DOCUMENT_TARGETS: any[] = vocabulary.documentTargets ?? [];
-export const isDocumentTarget = (name: string) => name.startsWith('meta:');
-export const PLATFORM_SETTINGS: any[] = vocabulary.platformSettings ?? [];
-
-const asTarget = (t: any): { name: string; part?: string; format?: string; angle?: number; relative?: false; ownFonts?: string[] } => (typeof t === 'string' ? { name: t } : t);
-
-/** Every target the profile writes, with the role, app token, derivation or alias it comes from. */
-export function targetsOf(profile: any): Target[] {
-  const out: Target[] = [];
-  for (const [role, list] of Object.entries<any[]>(profile.roles ?? {})) list.forEach((t, i) => out.push({ ...asTarget(t), from: role, path: `/roles/${role}/${i}`, kind: 'role' }));
-  (profile.appTokens ?? []).forEach((a: any, j: number) => (a.targets ?? []).forEach((t: any, i: number) => out.push({ ...asTarget(t), from: a.path, path: `/appTokens/${j}/targets/${i}`, kind: 'appToken' })));
-  (profile.derive ?? []).forEach((d: any, j: number) => out.push({ ...asTarget(d.target), from: `derive ${j}`, path: `/derive/${j}/target`, kind: 'derive' }));
-  for (const alias of Object.keys(profile.aliases ?? {})) out.push({ name: alias, from: `alias of ${profile.aliases[alias]}`, path: `/aliases/${alias}`, kind: 'alias' });
-  return out;
-}
 
 /** The contexts a profile may name for a modifier: the vocabulary's, or any for an open or app modifier. */
 function knownContexts(m: string): Set<string> | null {

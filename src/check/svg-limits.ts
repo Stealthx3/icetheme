@@ -385,7 +385,7 @@ function idsOf(all: XmlElement[], way: Reading): Map<string, XmlElement> {
 function targetsOf(address: string, byId: Map<string, XmlElement>): XmlElement[] {
   const raw = address.replace(/^[ \t\n]+|[ \t\n]+$/g, '').replace(/^#/, ''), names = [raw];
   if (raw.includes('%')) {
-    const bytes = Buffer.concat(raw.split(/(%[\da-f]{2})/i).map((part, i) => (i % 2 ? Buffer.from(part.slice(1), 'hex') : Buffer.from(part))));
+    const bytes = Uint8Array.from(raw.split(/(%[\da-f]{2})/i).flatMap((part, i) => (i % 2 ? parseInt(part.slice(1), 16) : [...new TextEncoder().encode(part)])));
     for (const ignoreBOM of [true, false]) names.push(new TextDecoder('utf-8', { ignoreBOM }).decode(bytes));
   }
   return [...new Set(names.flatMap((id) => byId.get(id) ?? []))];

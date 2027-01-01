@@ -1,0 +1,72 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: MIT
+// The web receiver's conformance harness (spec/harness-protocol.md): the receiver itself, over a page without a browser and
+// a `fetch` that reads the case's folder. It reads packs as a page does, by address, and so sees no links (`files: false`).
+//   node scripts/conformance.mjs --harness "node receivers/web/harness.mjs" --receiver web
+// Two things are not the receiver's own: `profile` answers with the compiler's check, which an app runs when it is built
+// (the protocol allows that), and lines are read as the reference harness reads them.
+import fs from 'node:fs';
+import path from 'node:path';
+import roles from '../../spec/roles.json' with { type: 'json' };
+import { validateProfile } from '../../dist/src/profile.js';
+import { targetsOf } from '../../dist/src/targets.js';
+import { WebReceiver, httpSource, SPEC } from '../../dist/receivers/web/src/index.js';
+import { canonicalJson, parseJson, parseJsonBytes } from '../../dist/receivers/web/src/json.js';
+import { checkPack } from '../../dist/receivers/web/src/pack.js';
+import { cssValue, inDefault, targetValues, tokensIn } from '../../dist/receivers/web/src/values.js';
+import { lines } from '../../scripts/lines.mjs';
+
+const page = () => ({
+  sheet: (text) => ({ text }), empty() {}, font: async () => ({}), dropFont() {}, address: (_, media) => `blob:${media}`, dropAddress() {},
+  show() {}, shows: () => false, reducedMotion: () => false, value: () => '', watch: () => () => {},
+});
+const profile = { format: 'icetheme-app-profile', spec: '0.2.0', app: 'harness', receiver: 'web', version: '1.0.0', web: { scopes: [':root'] }, roles: {}, capabilities: { 'web-css': 1, fonts: 1, 'image-slots': 1 } };
+/** The pack's folder as a server would give it. */
+const BASE = 'https://pack.invalid/';
+const folder = (compiled) => httpSource(BASE, async (url) => {
+  const file = path.join(path.dirname(compiled), decodeURIComponent(new URL(url).pathname.slice(1)));
+  try { return new Response(fs.readFileSync(file)); } catch { return new Response(null, { status: 404 }); }
+});
+const checked = (compiled) => checkPack(folder(compiled), new AbortController().signal);
+
+const ops = {
+  hello: () => ({ protocol: 1, receiver: 'web', spec: SPEC, files: false }),
+  canonicalize({ json }) { try { return { canonical: canonicalJson(parseJson(json)) }; } catch (e) { return { refused: e.message }; } },
+  async load({ compiled, trust }) {
+    const r = await new WebReceiver({ page: page(), profile, trustOf: () => trust }).load(folder(compiled));
+    return r.outcome === 'applied' ? { outcome: 'accepted', refusals: [] } : { outcome: r.outcome, refusals: r.refusals.map((x) => x.rule), detail: r.refusals.map((x) => x.message) };
+  },
+  profile({ profile: file }) {
+    let problems;
+    try { problems = validateProfile(parseJsonBytes(fs.readFileSync(file))); } catch (e) { problems = [{ rule: 'schema', message: e.message }]; }
+    return problems.length ? { outcome: 'refused', refusals: [...new Set(problems.map((p) => p.rule))], detail: problems.map((p) => p.message).slice(0, 3) } : { outcome: 'accepted', refusals: [] };
+  },
+  async lengths({ compiled, profile: file, contexts, pin }) {
+    const { doc } = await checked(compiled), app = parseJsonBytes(fs.readFileSync(file)), typeOf = new Map(roles.roles.map((r) => [r.id, r.type]));
+    const asked = targetsOf(app).filter((t) => (t.kind === 'appToken' ? app.appTokens[t.path.split('/')[2]].type : t.kind === 'derive' || t.kind === 'alias' ? null : typeOf.get(t.from)) === 'dimension').map((t) => t.name);
+    const all = targetValues(doc, app, contexts, { registered: {}, without: () => '' }, app.pins?.[pin]);
+    return { lengths: Object.fromEntries(asked.filter((t) => all.has(t)).map((t) => [t, all.get(t)])) };
+  },
+  async colors({ compiled, contexts, tokens }) {
+    const { doc } = await checked(compiled), held = tokensIn(doc, contexts); // no profile comes with the question, so what a variant lacks is the default's
+    return { colors: Object.fromEntries(tokens.map((t) => [t, `#${cssValue(held[t] ?? inDefault(doc, t), { name: t, format: 'rgb-channels' }, { registered: {}, without: () => '' }).split(' ').map((n) => Number(n).toString(16).padStart(2, '0')).join('')}`])) };
+  },
+  async sanitize({ compiled, trust, consent, reducedMotion }) {
+    const receiver = new WebReceiver({ page: page(), profile, trustOf: () => trust });
+    receiver.setReducedMotion(reducedMotion === true);
+    const r = await receiver.load(folder(compiled), { answer: consent });
+    if (r.outcome !== 'applied') return { error: JSON.stringify(r) };
+    const needs = {};
+    for (const { for: need, files } of r.waiting) for (const f of files) (needs[f] ??= []).push(need);
+    return { refused: r.declined.map((d) => d.path), consent: needs, used: receiver.usable(), detail: r.declined.map((d) => d.message) };
+  },
+};
+
+const reply = (o) => process.stdout.write(`${JSON.stringify(o)}\n`);
+for await (const line of lines(process.stdin)) {
+  if (!line.trim()) continue;
+  let req;
+  try { req = JSON.parse(line); } catch { reply({ error: 'bad request' }); continue; }
+  const { id, op } = req;
+  try { reply({ id, ...(Object.hasOwn(ops, op) ? await ops[op](req) : { error: `unknown op ${op}` }) }); } catch (e) { reply({ id, error: String(e?.message ?? e) }); }
+}

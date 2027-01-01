@@ -377,6 +377,14 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
   — _why:_ three reviews in a row found new ways round the count of flashes in a style sheet. A question needs no complete count: a new way round it ends there and not at a gap. It changes the ruling of 31 December that extension CSS has no animations in 0.2
 - **2026-12-31** · decision · Arcade, Baseline, Harbor, Mosaic and Orbit in one pull request, one commit each; Lumen after IceFin's R1; Baseline's colours in a script are listed for R1 and get no mechanism of their own (coordinating session)
   - **By claude:** the grounds these themes draw text on fall back to the pack's own colours in IceFin's profile, so any pack stays readable on their screens; coloured tiles keep the theme's own colour, together with the text on them
+- **2027-01-01** · decision · **The web receiver starts with its core**, while the freeze of 0.2 waits for the owner: loading, checking, variables, the two answers and the switch. No dependency, no question of its own, nothing published. IceRom's connection comes after it, as a piece of its own (coordinating session)
+  - **By claude:**
+    - Its checks of a pack (JSON, schema, hashes, limits, references) are written anew and held against the compiler's by tests, so the suite doesn't test one code twice. The reading of CSS and SVG is shared: it was reviewed many times, and a second one would be a second place for a gap.
+    - A small schema checker of its own in place of `ajv`: a hundred lines against a package that makes code from text, which a strict page policy forbids.
+    - Trust, answers and contexts are read in the moment the page changes and never before. Nothing waits between that reading and the switch.
+    - A picture over the pixel limit, or whose header gives no size, is left out and the pack applies (R2, decoding). The harness answers `sanitize` by R7 alone, as the protocol says, since the suite's pictures are only headers.
+    - When the page fails while a yes is taken back, the sheet is emptied anyway and the app gets the error.
+  — _why:_ a receiver written before the freeze shows whether a rule can be followed while it can still be changed
 - **2027-01-01** · decision · **R8 says what it can hold for style sheets, and the app must have a way to switch them off** (coordinating session; the owner's veto is open). It goes in before the freeze, as a change of its own
   - The standard had promised that no pack's sheet ever hides or covers a reserved command. No web page can keep that, since it can't read its own pixels, and the question for `style-sheet` (R7) tells people the opposite.
   - **A check finds the plain cases:** at the switch and after every change of the page. If a sheet broke a command, all of the pack's sheets go, and stay out for that hash until someone asks for them anew.
@@ -420,3 +428,13 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
     - A page whose host checks the files may use the addresses at which that host serves them, and no other. Otherwise a style sheet could show no picture there.
   - **By claude, for two contexts at once:** "the last in the list" alone wasn't what a page draws. The pack's default has no block of its own, so it counts first. A context with two classes beat a later one with only `media`, so blocks for the same modifiers are now raised to at least the weight of the earlier ones. Reduced motion counts last wherever it stands, or a pack's third `motion` context could bring motion back for someone who switched it off. Nothing changes for the profiles we have.
   — _why:_ a pack or an app could follow the old words to the letter and still get a page that shows something else than the receiver says
+- **2027-01-01** · decision · **The web receiver after its review** (coordinating session): the four findings and the small ones are fixed, and it follows the rules that were closed since
+  - **What was found:** a sheet with two byte-order marks was checked as one text and used as another; a picture without `media` passed the pixel limit; of two contexts at once the page drew one and the attribute named the other; two modifiers could share an attribute.
+  - **By claude:**
+    - The fonts nobody knows are a list in `state()`, and nothing is written to the console: a shared part reports, and the app decides who hears it.
+    - The app's own list passed while it runs isn't built yet. It stands among what is missing.
+    - Reduced motion also counts where the profile ties it to a class or fixes it, whether or not the pack has a `motion` modifier. Before, such a page kept a pack's moving sheets.
+    - After the second reading: `setContexts({ motion: 'reduced' })` counts like the app's own switch, also where a class or a fixed value says otherwise (R6). A context that the profile can't select is ignored, since the sheet has no block for it.
+    - When `remove()` fails because the page does, the app calls it again. The receiver doesn't try by itself.
+    - Two tests have expected results written by hand, since the compiler's code is on both sides of every other one.
+  — _why:_ the first review of a receiver, by someone who hadn't written it, found what the suite can't see
