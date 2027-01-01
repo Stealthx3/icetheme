@@ -1,1 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><style>@keyframes a{from{transform:rotate(0deg) skewX(0deg) rotate(0deg) skewX(0deg)}to{transform:rotate(190deg) skewX(190deg) rotate(190deg) skewX(190deg)}}.a{transform:rotate(190deg);animation:a 1s linear infinite alternate}</style><rect class="a"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><style>@keyframes a{to{transform:none}}.a{transform:rotate(36000deg);animation:a 5s linear infinite}</style><rect class="a"/></svg>

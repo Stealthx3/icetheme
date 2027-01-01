@@ -79,6 +79,7 @@ test("the slot's own still picture comes first, also where the profile lists onl
 test('on or in a marked element a picture always stands still, whenever the mark comes', async () => {
   const b = pack({ [SIGNIN]: MOVES }), { page, receiver } = use(undefined, { trustOf: () => 'built-in' }), image = new FakeImage(); page.holding.add(image); receiver.show(image, SIGNIN);
   await receiver.load(from(b)); receiver.answer(yes(b)); await settled(); assert.equal(page.seen(image), CUT);
+  assert.ok(page.followed.has(image), 'also where a shadow tree hides it from the page');
   page.holding.clear(); page.marksChanged!(); await settled(); assert.equal(page.seen(image), MOVES);
   page.holding.add(image); page.marksChanged!(); assert.equal(page.seen(image), CUT, 'before the next draw');
   receiver.remove(); assert.equal(page.marksChanged, null, 'nothing is followed without a reason');
@@ -88,6 +89,46 @@ test('when nobody can say whether a picture stands on a marked element, it goes'
   const b = pack({ [SIGNIN]: MOVES }), { page, receiver } = use(undefined, { trustOf: () => 'trusted' }), image = new FakeImage(); receiver.show(image, SIGNIN);
   await receiver.load(from(b)); assert.equal(page.seen(image), MOVES);
   page.holds = () => { throw new Error('the page fails'); }; page.marksChanged!(); assert.equal(page.seen(image), 'own.png');
+});
+
+test("a picture that moves ends at once, also where the app's own one is slow, or gone", async () => {
+  const b = pack({ [SIGNIN]: MOVES }), other = pack({ 'brand.logo': LOGO });
+  const ends: Record<string, (r: WebReceiver, page: FakePage, image: FakeImage) => unknown> = {
+    'remove()': (r) => r.remove(), 'show(null)': (r, _, image) => r.show(image, null), 'another slot': (r, _, image) => r.show(image, 'brand.logo'), 'close()': (r) => r.close(),
+    'a pack without this slot': (r) => r.load(from(other)), 'a page that fails': (_, page) => { page.holds = () => { throw new Error('the page fails'); }; page.marksChanged!(); },
+  };
+  for (const own of ['slow', 'dead']) for (const [what, end] of Object.entries(ends)) {
+    const { page, receiver } = use(undefined, { trustOf: () => 'trusted' }), image = new FakeImage(); receiver.show(image, SIGNIN);
+    await receiver.load(from(b)); await settled(); assert.equal(image.drawn, MOVES, what);
+    let go = () => {}; page.slow = (a) => (a === 'own.png' ? new Promise<void>((f) => { go = f; }) : null); if (own === 'dead') page.dead.push('own.png');
+    await end(receiver, page, image); // what is drawn now is looked at, and not what the element says
+    assert.deepEqual([image.drawn, page.seen(image)], [CUT, 'own.png'], `${what}, ${own}`);
+    go(); await settled(); assert.equal(image.drawn, own === 'dead' ? 'broken' : 'own.png', what);
+  }
+});
+
+test('a picture that nobody can hold still never moves', async () => {
+  // both halves of an address, which the cut would join
+  const bad = svg(`<style>.a{fill:u@keyframes x{}rl(x)}</style><path d="M0 0h1v1z">${SPIN}</path>`), b = pack({ [SIGNIN]: bad }), { page, receiver } = use(undefined, { trustOf: () => 'built-in' }), image = new FakeImage(); receiver.show(image, SIGNIN);
+  await receiver.load(from(b)); await settled(); assert.deepEqual([receiver.state().declined, page.seen(image)], [[], 'own.png']);
+  const with_ = pack({ [SIGNIN]: bad, [`${SIGNIN}.still`]: QUIET }); await receiver.load(from(with_)); await settled(); assert.equal(image.drawn, bad, 'with a still one beside it, it may');
+  receiver.setReducedMotion(true); assert.equal(image.drawn, QUIET);
+});
+
+test('two receivers on one page: the one asked last has the element, and nobody gives back an address that is gone', async () => {
+  const page = new FakePage(), a = use(page).receiver, b = use(page).receiver, image = new FakeImage();
+  a.show(image, 'brand.logo'); await a.load(from(pack({ 'brand.logo': LOGO }))); assert.equal(page.seen(image), LOGO);
+  await b.load(from(pack({ 'brand.logo': QUIET }))); b.show(image, 'brand.logo'); await settled(); assert.equal(page.seen(image), QUIET);
+  assert.deepEqual([a.state().pictures, b.state().pictures.length], [[], 1]);
+  a.remove(); assert.equal(page.seen(image), QUIET); b.remove(); assert.deepEqual([image.attributes.src, page.addresses.size], ['own.png', 0]);
+});
+
+test('one more element costs the page nothing for those already there', async () => {
+  const b = pack({ [SIGNIN]: MOVES, 'brand.logo': LOGO }), { page, receiver } = use(undefined, { trustOf: () => 'trusted' }); await receiver.load(from(b));
+  const images = Array.from({ length: 50 }, () => new FakeImage()); for (const i of images) receiver.show(i, SIGNIN); await settled();
+  const asked: unknown[] = [], holds = page.holds.bind(page); page.holds = (e) => { asked.push(e); return holds(e); };
+  const one = new FakeImage(); receiver.show(one, SIGNIN); assert.deepEqual([asked, page.seen(one)], [[one], MOVES]);
+  for (const i of [...images, one]) receiver.show(i, null); assert.equal(page.addresses.size, 0);
 });
 
 test('the address changes only when the picture does', async () => {

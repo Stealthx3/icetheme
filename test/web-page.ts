@@ -57,7 +57,9 @@ export class FakePage implements Page {
   holds(element: unknown) { return this.holding.has(element); }
   /** Tells the receiver that marked elements came or went, while it follows them. */
   marksChanged: (() => void) | null = null;
-  marks(changed: () => void) { this.marksChanged = changed; return () => { this.marksChanged = null; }; }
+  marks(changed: () => void) { this.marksChanged = changed; this.followed.clear(); return { around: (e: unknown) => { this.followed.add(e); }, end: () => { this.marksChanged = null; } }; }
+  /** The elements whose shadow trees it follows. */
+  followed = new Set<unknown>();
   animate(element: unknown, frames: Frame[], timing: Timing) {
     this.#call('animate'); let over = (_: boolean) => {};
     const m = { element, frames, timing, on: true, end: (finished = true) => { m.on = finished && /forwards|both/.test(timing.fill); over(finished); } }; this.moving.push(m);
@@ -98,14 +100,21 @@ export class FakePage implements Page {
   putPicture(e: unknown, what: string | Record<string, string | null>) {
     this.#call('putPicture');
     if (typeof what === 'string' && !this.addresses.has(what)) throw new Error(`${what} leads nowhere`);
-    this.#own(e).attributes = typeof what === 'string' ? { src: what, srcset: null } : { ...what } as FakeImage['attributes'];
-    this.puts.push([e, this.#own(e).attributes.src]);
+    const image = this.#own(e); image.attributes = typeof what === 'string' ? { src: what, srcset: null } : { ...what } as FakeImage['attributes'];
+    this.puts.push([e, image.attributes.src]);
+    const { src } = image.attributes, text = src?.startsWith('blob:') ? this.text(src) : src;
+    if (src === null || this.#held.has(src)) { image.drawn = text; return; }
+    void (async () => { await null; await this.slow(src); if (image.attributes.src === src) image.drawn = this.dead.includes(src) ? 'broken' : text; })(); // until then the old one goes on
   }
+  /** The app's own addresses behind which there is nothing. */
+  dead: string[] = [];
+  /** Addresses that have loaded and that somebody still holds. */
+  #held = new Set<string>();
   keepsPicture(e: unknown, address: string) { const a = this.#own(e).attributes; return a.src === address && a.srcset === null; }
   loadPicture(address: string, done: (ok: boolean) => void) {
     this.#call('loadPicture'); let on = true;
-    void (async () => { await null; await this.slow(address); if (on) done(!this.policy && !this.spoilt.some((t) => this.text(address).includes(t))); })();
-    return () => { on = false; };
+    void (async () => { await null; await this.slow(address); if (!on) return; const ok = !this.policy && !this.spoilt.some((t) => this.text(address).includes(t)); if (ok) this.#held.add(address); done(ok); })();
+    return () => { on = false; this.#held.delete(address); };
   }
   text(address: string) { const b = this.addresses.get(address); return b ? new TextDecoder().decode(b) : ''; }
   /** What an element shows: the text of the pack's drawing, or the app's own address. */
@@ -131,8 +140,8 @@ export class FakePage implements Page {
   all() { return JSON.stringify([this.texts(), this.attributes, this.control_, [...this.fonts.values()], [...this.addresses.keys()]]); }
 }
 
-/** An `<img>` of the app's. */
-export class FakeImage { attributes: { src: string | null; srcset: string | null }; constructor(src: string | null = 'own.png', srcset: string | null = null) { this.attributes = { src, srcset }; } }
+/** An `<img>` of the app's. `drawn` is what is on the screen, which as in a browser stays until the next one has loaded. */
+export class FakeImage { attributes: { src: string | null; srcset: string | null }; drawn: string | null; constructor(src: string | null = 'own.png', srcset: string | null = null) { this.attributes = { src, srcset }; this.drawn = src; } }
 
 export interface Built { doc: any; files: Map<string, Uint8Array>; source: MemorySource }
 /** A source that says what was asked of it, and lets a test hold an answer back or change it. */

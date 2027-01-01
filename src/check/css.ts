@@ -2,7 +2,7 @@
 // The CSS sanitizer's checks (policy `css`, strict for untrusted packs, extended above). `css-read.ts` reads the
 // style sheet as a browser does; here is what its addresses may be.
 import { policy } from '../data.ts';
-import { bytesIn, cssText, walkCss, type CssRules } from './css-read.ts';
+import { bytesIn, cssText, trimmed, walkCss, type CssRules } from './css-read.ts';
 import { mixesMotion, motionIn, plainlyTooFast, type MotionReason } from './css-motion.ts';
 import { movesByItself, svgProblems } from './svg.ts';
 
@@ -30,7 +30,7 @@ export function sortCss(src: string, file: string, mode: 'strict' | 'extended', 
     ...cssRules(mode), add, whole: true,
     // only the pack's own files, by a plain relative path that a browser can't read in another way (`#` and a name may follow), or a data: SVG that passes the SVG sanitizer
     address(value, at, inFontFace) {
-      const v = value.replace(/^[ \t\n]+|[ \t\n]+$/g, '');
+      const v = trimmed(value);
       if (/^data:/i.test(v)) { const { problems, moving } = dataSvg(v); for (const p of problems) add(`data: SVG: ${p}`, at); if (moving) ask('moving-picture', 'a data: SVG that moves', at); return; }
       const [, name] = /^([\w.-]+(?:\/[\w.-]+)*)(?:#[\w.-]+)?$/.exec(v) ?? [], rel = packPath(file, name ?? '');
       if (!name || rel === null || !has(rel)) add(`url(${v.slice(0, 80)}) is not one of the pack's files`, at);

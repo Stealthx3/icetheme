@@ -3,7 +3,7 @@
 // elements and its `@keyframes` weren't there, and which picture stands in a slot then. The fit report and the receivers
 // choose alike.
 import { policy, vocabulary } from './data.ts';
-import { cssText, cssTokens } from './check/css-read.ts';
+import { cssText, cssTokens, type Token } from './check/css-read.ts';
 import { movesByItself, svgProblems } from './check/svg.ts';
 import { SMIL } from './check/svg-limits.ts';
 import { readXml, xmlText, type XmlElement } from './check/xml.ts';
@@ -77,19 +77,48 @@ export function picturesFor(doc: any, slot: string, moves: ReadonlySet<string>, 
 }
 
 const SHAPES = /^(?:path|rect|circle|ellipse|line|polyline|polygon|text|use)$/, NOT_DRAWN = /^(?:defs|symbol|clipPath|mask|pattern|marker)$/;
-const nothing = (v: string | undefined) => v !== undefined && /^\s*[+-]?0*\.?0*(?:%|[a-z]+)?\s*$/i.test(v) && /0/.test(v);
-const hides = (css: string) => css.split(';').some((d) => { const [name, ...v] = d.split(':').map((x) => x.trim().toLowerCase()); return (name === 'opacity' && nothing(v[0])) || (name === 'display' && v[0] === 'none') || (name === 'visibility' && v[0] === 'hidden'); });
+/** A zero, in any unit. Nobody writes a long one. */
+const nothing = (v: string | undefined) => v !== undefined && v.length <= 40 && /^\s*[+-]?(?:0+\.?0*|\.0+)(?:%|[a-z]+)?\s*$/i.test(v);
+/** Whether a piece of a style sheet, which holds declarations only, takes an element out of sight. */
+function hides(tokens: Token[]): boolean {
+  const solid = tokens.filter((t) => t.type !== 'space' && t.type !== 'comment-mark');
+  return solid.some((t, k) => {
+    if (t.type !== 'ident' || solid[k + 1]?.value !== ':' || (k && solid[k - 1].value !== ';')) return false;
+    const name = t.value.toLowerCase(), v = solid[k + 2]?.value.toLowerCase();
+    return (name === 'opacity' && nothing(v)) || (name === 'display' && v === 'none') || (name === 'visibility' && v === 'hidden');
+  });
+}
+/** The selectors of a sheet's rules that do, each as it is written. A rule around another one isn't read. */
+function hidden(css: string): string[] {
+  const s = cssText(css), tokens = cssTokens(s), out: string[] = [];
+  let from = 0, open = -1; // where this rule starts, and its `{`
+  tokens.forEach((t, k) => {
+    if (t.type !== 'delim' || (t.value !== '{' && t.value !== '}')) return;
+    if (t.value === '}' && open >= 0 && hides(tokens.slice(open + 1, k))) { const names = tokens.slice(from, open); for (const n of plain(names)) out.push(n); }
+    if (t.value === '{') { if (open >= 0) from = open + 1; open = k; } else { from = k + 1; open = -1; }
+  });
+  return out;
+}
+/** `a`, `#a` and `.a` of a list of selectors; any other is left out. */
+function plain(tokens: Token[]): string[] {
+  const out: string[] = [];
+  let part: Token[] = [];
+  const end = () => { const [a, b, more] = part; if (a?.type === 'hash' && !b) out.push(`#${a.value}`); else if (a?.type === 'ident' && !b) out.push(a.value); else if (a?.value === '.' && b?.type === 'ident' && !more) out.push(`.${b.value}`); part = []; };
+  for (const t of tokens) if (t.type === 'delim' && t.value === ',') end(); else if (t.type !== 'space' && t.type !== 'comment-mark') part.push(t);
+  end();
+  return out;
+}
 /**
  * Whether nothing of a drawing seems to be seen, as where each part only appears through its animation. A hint for
  * authors and no proof: it reads attributes, `style`, and rules of one plain selector, and knows nothing of colours or places.
  */
 export function looksEmpty(src: string): boolean {
   const all = readXml(src, ['style'], policy.svg.maxDepth), sheet = new Set<string>(), gone = new Set<XmlElement>();
-  for (const el of all) if (el.name === 'style') for (const [, names, body] of el.text.matchAll(/([^{}]*)\{([^{}]*)\}/g)) if (hides(body)) for (const n of names.split(',')) sheet.add(n.trim());
+  for (const el of all) if (el.name === 'style') for (const n of hidden(el.text)) sheet.add(n);
   return !all.some((el) => { // a parent comes before what it holds
     const a = (name: string) => el.attributes.find(([n]) => n === name)?.[1];
     const names = [el.name, ...(a('id') ? [`#${a('id')}`] : []), ...(a('class') ?? '').split(/\s+/).filter(Boolean).map((c) => `.${c}`)];
-    if ((el.parent && gone.has(el.parent)) || NOT_DRAWN.test(el.name) || nothing(a('opacity')) || a('display') === 'none' || a('visibility') === 'hidden' || hides(a('style') ?? '') || names.some((n) => sheet.has(n))
+    if ((el.parent && gone.has(el.parent)) || NOT_DRAWN.test(el.name) || nothing(a('opacity')) || a('display') === 'none' || a('visibility') === 'hidden' || hides(cssTokens(cssText(a('style') ?? ''))) || names.some((n) => sheet.has(n))
       || (el.name === 'circle' && nothing(a('r'))) || (el.name === 'rect' && (nothing(a('width')) || nothing(a('height'))))) { gone.add(el); return false; }
     return SHAPES.test(el.name);
   });

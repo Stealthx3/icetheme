@@ -105,6 +105,14 @@ export function cssTokens(s: string): Token[] {
   return out;
 }
 
+/** Without spaces, tabs and line ends around it. A pattern for the end of a text would try every space in it again. */
+export function trimmed(s: string): string {
+  let from = 0, to = s.length;
+  while (from < to && SPACE.test(s[from])) from++;
+  while (to > from && SPACE.test(s[to - 1])) to--;
+  return s.slice(from, to);
+}
+
 export interface CssRules {
   /** At-rules that may be used, with their `@`. */
   atRules: Set<string>;
