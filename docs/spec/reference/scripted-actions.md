@@ -1,6 +1,6 @@
 # Scripted actions
 
-_Spec 0.2 draft · reference · status: started_
+_Spec 0.2 · reference · status: started_
 
 **Defined by:** [`spec/schema/actions.schema.json`](../../../spec/schema/actions.schema.json), `actionSteps` and `actionTriggers` in [`vocabulary.json`](../../../spec/vocabulary.json), `actions` in the [policy](../../../policy/icetheme-policy.json) · **Guide:** [Scripted actions](../guide.md#scripted-actions)
 

@@ -1,6 +1,37 @@
 {
  "format": "icetheme-frozen",
  "note": "The SHA-256 of every file of a frozen version of the spec and the policy, written by scripts/freeze.mjs --record. A recorded version never changes. The conformance suite keeps its own list in conformance/suite.json. docs/spec/README.md says how a mistake is corrected.",
- "spec": {},
- "policy": {}
+ "spec": {
+  "0.2.0": {
+   "date": "2027-01-01",
+   "files": {
+    "spec/receiver-standard.md": "46103522f7f3670895f7e7551cfbc571c6f50377a9c191f7e1595a4e4de08cf2",
+    "spec/registry/capabilities.json": "6aab1d3dce0cd71ca77e2bf56663ae993cd255f771940e789ddc2358ec80c352",
+    "spec/roles.json": "6fa035c001b15d9bb4be446e234303c9d7698dfd07d0f5c5729659efdffbb858",
+    "spec/schema/actions.schema.json": "cea8d379440a17306b103ec52f6f3f36c04d7dd3b72d9eea15d3f578065f7b43",
+    "spec/schema/app-profile.schema.json": "dd3757614b5d553a556ec9609b34482ef34bba40b49c69a6742c36c7a17609dd",
+    "spec/schema/compiled-pack.schema.json": "f4fd93ed493b511d94730c073721a8505a62e01cfafb5ac99d2647b0bb85ca13",
+    "spec/schema/fit-report.schema.json": "5791fcb45f3534fba8002209c092d8157a353a801b8779a2ee37836383c8d64a",
+    "spec/schema/frozen/compiled-pack.0.1.schema.json": "140d41149728ffa2c8ea5f7703d8d5af72e1f77cfa0be38f99bf3b602d37b745",
+    "spec/schema/frozen/fit-report.0.1.schema.json": "48729136084e7c2734dc1ab376a64a41eeb0fcb1b35ab2b0d8097e395e608315",
+    "spec/schema/frozen/tokens.0.1.schema.json": "ca3c37d0f97d397267e1d64485c75c661ee3c525ce83449b1037c3ea2acdd25b",
+    "spec/schema/names.schema.json": "79feb605c27c624270fc9f95f085a7b4b7a14a41a0316971b2603808cace0131",
+    "spec/schema/policy.schema.json": "7397f18c5c96f9383e12df3ec7d0773793f0197cf47ada49f2cf51a0c291f10a",
+    "spec/schema/receiver.schema.json": "da28cd44301c62c2643cf90034c4ec1e2d5a8e0a4db119471be1e613a7d58378",
+    "spec/schema/registry.schema.json": "e582b6b6c3413620e92338776f924805d61294744193593fdc0d576480213a26",
+    "spec/schema/resolver.schema.json": "f10728754b4547a519506fb7cc633f473c6bfa6e87a212d7c79b70949b47a1fd",
+    "spec/schema/roles.schema.json": "866835b83a8ef1d75c037181cafbe17c1f3b0e34aed3db691e092bc485bcbc77",
+    "spec/schema/theme.schema.json": "838dbcc1605abaa3feb023a9c23b3774f10aeff608bec997f22e4c29f2d54339",
+    "spec/schema/tokens.schema.json": "d1537d21dd18b49ce9b6bb3a6873c41a96f9232a3bafdd2d664d5e9435d436aa",
+    "spec/schema/vocabulary.schema.json": "d67fc75b499c7afd133e300e8e5a06eae3edb2e91c02b96742ee630d612e5019",
+    "spec/vocabulary.json": "11d732fd5f16ceb781a8470aa52e0bc9917143861620e88bf02af3a8830805dc"
+   }
+  }
+ },
+ "policy": {
+  "0.2.0": {
+   "date": "2027-01-01",
+   "sha256": "ad99cb8de6b02f6dc4c286cf0144bf9a43b46bd384ecc3db5e7534e8afd6b903"
+  }
+ }
 }

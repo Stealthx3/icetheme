@@ -1,6 +1,6 @@
 # App profiles (connectors)
 
-_Spec 0.2 draft · reference · status: started_ (0.2 additions marked; every 0.1 profile is still valid)
+_Spec 0.2 · reference · status: started_ (0.2 additions marked; every 0.1 profile is still valid)
 
 **Defined by:** [`spec/schema/app-profile.schema.json`](../../../spec/schema/app-profile.schema.json) · **Example:** [`spec/examples/app-profile.icerom.json`](../../../spec/examples/app-profile.icerom.json) · **Guide:** [App profiles](../guide.md#app-profiles) · plan §4.7
 

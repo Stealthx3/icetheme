@@ -70,6 +70,7 @@ The conformance suite is made with the compiler, so where the receiver runs the 
 - a font list that the app passes while it runs (R5), in place of the profile's or the page's;
 - pictures in the app's own places (logo, backgrounds, icon), the theme colour of the browser's bar, sounds, options and layout;
 - **reserved commands (R8): the check of the marked buttons, the note that a pack's sheets are off, and the call behind the app's way to switch them off.** No app should use a pack's style sheets before this is in place;
+- a call that leaves a pack's style sheets out only while something fills the screen, for an app that doesn't want the "Theme off" control over a game or a film. The way out can't serve, since it lasts until the person asks for the sheets again;
 - the last good pack across restarts (R9);
 - the user's own choices over the pack (R4, layer 5).
 

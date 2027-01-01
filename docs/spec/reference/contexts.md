@@ -1,6 +1,6 @@
 # Contexts (resolver)
 
-_Spec 0.2 draft · reference · status: started_
+_Spec 0.2 · reference · status: started_
 
 **Defined by:** [`spec/schema/resolver.schema.json`](../../../spec/schema/resolver.schema.json), `modifiers` in [`spec/vocabulary.json`](../../../spec/vocabulary.json) · **Guide:** [Contexts](../guide.md#contexts) · **Layer:** 3 of 5 (modes)
 

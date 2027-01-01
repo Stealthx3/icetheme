@@ -457,3 +457,9 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
     - The sheet's `@scope` also ends at `:fullscreen`. It can't protect an element inside the content from a sheet that hides what is around it, but it keeps the sheet off the element itself.
     - The further tests count only what plainly hides. The one for covers that let presses through is dropped, since it can't tell a cover from fine lines over the screen.
   — _why:_ read literally, R8 restarted the app's animations at every look, and the control couldn't be pressed in full screen
+- **2027-01-01** · decision · **Spec 0.2.0, policy 0.2.0 and the conformance suite 1.0.0 are frozen** (the owner's answer to [Freezing IceTheme 0.2](spec/FREEZE-0.2.md); this entry is merged only with that answer, and once `main` is protected)
+  - **It includes the five choices that page names:** nobody can allow an animation that is plainly too fast; the question about motion comes for trusted packs too, and each person answers it; in a shared app everyone answers for their own view, unless an administrator switches the question off; a picture whose speed can't be worked out stays refused until 0.3; every app that uses style sheets has a way to switch them off that no sheet can block
+  - **Accepted as a limit** (coordinating session, owner's veto open): an app's own transition that takes its time from a long token of the pack can flicker for that long. The guide tells apps to name the properties and to cap the time at a second. IceRom names them and has no cap yet (exchange log, row 25)
+  - **Frozen without a trial:** the page lists the rules that no app or program has followed in full yet
+  - Nothing is tagged, released or published with it
+  - **By claude:** the workflow pins the check's copy at `c95d91b`, main's commit with the reviewed check, which hasn't changed since. Effects and scripted actions stay provisional, as the standard says

@@ -5,6 +5,7 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
 ## [Unreleased]
 
 ### Added
+- **Spec 0.2.0 is frozen,** with policy 0.2.0 and the conformance suite 1.0.0. What that fixes, in plain words: [Freezing IceTheme 0.2](spec/FREEZE-0.2.md). How a mistake is corrected: [the spec's README](spec/README.md#versions-and-corrections).
 - **R8's check on reserved commands, tried in Chrome and Firefox** (`receivers/web/trial/`, part of `npm run browser-test`). It is a prototype and not in the receiver yet. [What it finds, misses and costs](spec/reserved-commands-trial.md).
 - **R8 says what its trial showed** (receiver standard):
   - **For receivers:** a look never disturbs the app's animations and never scrolls the page. A second look follows every change, and scrolling is a reason to look.
