@@ -87,6 +87,13 @@ function report(name, version, got, text) {
   });
   KEEPS.forEach((c, i) => { const g = got.keeps[i]; if (!g) return; console.log(`  ${g.at === null ? 'stays  ' : `OUT ${g.at}: ${g.what} `}| ${c.name}${g.more ? ` (further tests: ${g.more})` : ''} (${g.looks} looks)`); if (g.error) fail(`${c.name}: ${g.error}`); else if (g.at !== null) fail(`${c.name}: the sheet went, ${g.at}, ${g.what}`); });
   for (const part of ['traces', 'focus']) for (const [k, v] of Object.entries(got[part])) console.log(`  ${part}, ${k}: ${JSON.stringify(v)}`);
+  const t = got.traces, f = Object.entries(got.focus).filter(([k]) => !k.startsWith('without')), at = Object.fromEntries(f);
+  if (Object.values(t.seek?.clean ?? { no: false }).includes(false) || Object.keys(t.seek?.cleanEvents ?? {}).length) fail('a look that finds nothing disturbed an animation');
+  if (t.scrollKept?.is !== t.scrollKept?.was || t.below?.is !== 0) fail('a look left the page scrolled to another place');
+  if (t.twoDialogs !== 'seen') fail('of two modal dialogs the wrong one was looked at');
+  for (const [k, v] of f) if (!v.on || v.missing) fail(`the way out isn't on top: ${k} (${v.missing} frames)`);
+  for (const k of ['a popover opens by script', 'and closes', 'and closes by script', 'Escape closes it']) if (!at[k]?.has) fail(`the way out lost the focus: ${k}`);
+  for (const k of ['a press on the control', 'Enter on the control after a popover opened']) if (at[k]?.presses !== 1) fail(`${k}: ${at[k]?.presses} presses`);
   for (const c of got.cost ?? []) { console.log(`  time with ${c.elements} elements and ${c.rules} rules, in ms (middle of 15, longest):`); for (const [k, v] of Object.entries(c)) if (Array.isArray(v)) console.log(`    ${String(v[0]).padStart(6)} ${String(v[1]).padStart(6)}  ${k}`); if (c.wrong) fail(c.wrong); }
   console.log(`reserved commands (${name}): ${CASES.length + KEEPS.length} cases, ${failed} failures`);
   return failed;

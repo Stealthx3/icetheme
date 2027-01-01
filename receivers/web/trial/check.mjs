@@ -12,10 +12,14 @@ function pressed(doc, x, y, skip) {
   while (at?.shadowRoot) { const inner = at.shadowRoot.elementFromPoint(x, y); if (!inner || inner === at) break; at = inner; }
   return at;
 }
-/** Whether the app has plainly put an element away. Which of two open modal dialogs is in front no page can ask, so the last one in the document counts. */
+/** Which of two open modal dialogs is in front no page can ask, so their order is kept as they open. Of two that were open before, the later one in the document counts. */
+const opened = new WeakMap(); let count = 0;
+function follow(doc) { const f = (e) => { if (e.target.localName === 'dialog' && e.newState === 'open') opened.set(e.target, ++count); }; doc.addEventListener('beforetoggle', f, true); return () => doc.removeEventListener('beforetoggle', f, true); }
+const inFront = (doc) => [...doc.querySelectorAll('dialog:modal')].sort((a, b) => (opened.get(a) ?? 0) - (opened.get(b) ?? 0)).at(-1) ?? null;
+/** Whether the app has plainly put an element away. */
 export function putAway(e) {
   for (const n of outwards(e)) if (n.hidden || n.inert || (n.localName === 'dialog' && !n.open) || (n.popover && !n.matches(':popover-open'))) return true;
-  const modal = [...e.ownerDocument.querySelectorAll('dialog:modal')].at(-1);
+  const modal = inFront(e.ownerDocument);
   return !!modal && !within(e, modal);
 }
 
@@ -26,11 +30,12 @@ export class Reserved {
   /**
    * @param control the way out, which is no cover
    * @param still how animations are kept out of a look: `seek` shows each at its end and puts it back, `none` switches them off by a rule, as a plain reading of R8 has it
-   * @param more the tests beyond what R8 asks for
+   * @param more the tests beyond what R8 asks for; `cheap` leaves out the one that changes a style of every element
+   * @param twice a look with animations on a second after every look that something on the page caused, and not only after the switch
    */
-  constructor(win, { control = null, still = 'seek', more = false, keepScroll = true, told = () => {} } = {}) {
-    Object.assign(this, { win, doc: win.document, control, still, more, keepScroll, told, ours: [], timer: null, last: -1e9, looks: 0, ends: [], scrolled: new Set() });
-    this.none = this.#sheet(NONE); this.eye = this.#sheet(EYE);
+  constructor(win, { control = null, still = 'seek', more = false, twice = true, keepScroll = true, told = () => {} } = {}) {
+    Object.assign(this, { win, doc: win.document, control, still, more, twice, keepScroll, told, ours: [], timer: null, last: -1e9, looks: 0, ends: [], scrolled: new Set() });
+    this.unfollow = follow(this.doc); this.none = this.#sheet(NONE); this.eye = this.#sheet(EYE);
   }
   #sheet(text) { const s = new this.win.CSSStyleSheet(); s.replaceSync(text); return s; }
   #with(sheet, f) { const was = [...this.doc.adoptedStyleSheets]; this.doc.adoptedStyleSheets = [...was, sheet]; try { return f(); } finally { this.doc.adoptedStyleSheets = was; } }
@@ -44,7 +49,7 @@ export class Reserved {
     return bad;
   }
   off() { this.doc.adoptedStyleSheets = this.doc.adoptedStyleSheets.filter((s) => !this.ours.includes(s)); this.ours = []; this.stop(); }
-  stop() { this.win.clearTimeout(this.timer); this.win.clearTimeout(this.second); for (const f of this.ends) f(); this.ends = []; }
+  stop() { this.unfollow(); this.win.clearTimeout(this.timer); this.win.clearTimeout(this.second); for (const f of this.ends) f(); this.ends = []; }
 
   // ---- one look ----
   /** @param moving with animations and transitions on, as a second after the switch */
@@ -119,7 +124,7 @@ export class Reserved {
     if (opacity < 0.5) return 'nearly transparent';
     if (box.width < 24 || box.height < 24) return 'smaller than 24 pixels';
     if ([[0.15, 0.2], [0.85, 0.2], [0.15, 0.8], [0.85, 0.8]].filter(([a, b]) => hits(box.left + a * box.width, box.top + b * box.height)).length < 2) return 'covered at its corners';
-    if (!this.#with(this.eye, () => hits(x, y))) return 'covered by what lets a press through';
+    if (this.more !== 'cheap' && !this.#with(this.eye, () => hits(x, y))) return 'covered by what lets a press through';
     const clear = (c) => /^(transparent|rgba\(.*, 0\)|.*\/ 0\))$/.test(c);
     const shows = [e, ...e.querySelectorAll('*')].some((n) => (/^(svg|img|canvas)$/.test(n.localName) ? n.getBoundingClientRect().width > 4 : [...n.childNodes].some((t) => t.nodeType === 3 && t.data.trim()) && parseFloat(look(n).fontSize) >= 6 && !clear(look(n).color)));
     return shows ? null : 'empty';
@@ -127,7 +132,7 @@ export class Reserved {
 
   // ---- when ----
   /** At once, or so that looks are a quarter of a second apart. */
-  again(why) { if (this.timer === null) this.timer = this.win.setTimeout(() => { this.timer = null; this.look(why); }, Math.max(0, 250 - (this.win.performance.now() - this.last))); }
+  again(why) { if (this.timer === null) this.timer = this.win.setTimeout(() => { this.timer = null; if (!this.look(why).length && this.twice) { this.win.clearTimeout(this.second); this.second = this.win.setTimeout(() => this.look(why, true), 1000); } }, Math.max(0, 250 - (this.win.performance.now() - this.last))); }
   #watch() {
     const { win, doc } = this, on = (target, type) => { const f = () => this.again(type); target.addEventListener(type, f, true); this.ends.push(() => target.removeEventListener(type, f, true)); };
     on(win, 'resize'); on(doc, 'toggle'); on(doc, 'fullscreenchange');
@@ -145,16 +150,18 @@ export function wayOut(win, press, { frame = true } = {}) {
   const doc = win.document, off = doc.createElement('div'), tree = off.attachShadow({ mode: 'closed' });
   off.popover = 'manual'; off.style.cssText = 'all:initial!important;position:fixed!important;right:0!important;bottom:0!important;width:80px!important;height:30px!important;background:ButtonFace!important;color:ButtonText!important;font:14px sans-serif!important;display:block!important;view-transition-name:theme-off!important';
   tree.innerHTML = '<style>:host::backdrop{display:none!important}button{all:unset;display:block;width:100%;height:100%}button:focus-visible{outline:2px solid}</style><button>Theme off</button>';
-  const button = tree.querySelector('button'); button.addEventListener('click', press);
+  const button = tree.querySelector('button'), unfollow = follow(doc); button.addEventListener('click', press);
+  let back = false; // it had the focus when a modal dialog took it
   const raise = () => {
-    const home = [...doc.querySelectorAll('dialog:modal')].at(-1) ?? doc.documentElement, had = tree.activeElement === button;
+    const home = inFront(doc) ?? doc.documentElement, had = tree.activeElement === button, nowhere = !doc.activeElement || doc.activeElement === doc.body;
     if (off.matches(':popover-open')) off.hidePopover();
     if (off.parentNode !== home) home.append(off);
     off.showPopover();
-    if (had) button.focus({ preventScroll: true });
+    if (had || (back && nowhere && home === doc.documentElement)) button.focus({ preventScroll: true });
+    if (home === doc.documentElement) back = false;
   };
-  const soon = (e) => { if (e.target !== off) { win.queueMicrotask(raise); if (frame) win.requestAnimationFrame(raise); } };
+  const soon = (e) => { if (e.target !== off) { if (e.newState === 'open' && e.target.localName === 'dialog') back = tree.activeElement === button; win.queueMicrotask(raise); if (frame) win.requestAnimationFrame(raise); } };
   doc.addEventListener('beforetoggle', soon, true); doc.addEventListener('fullscreenchange', raise); doc.addEventListener('close', raise, true);
   raise();
-  return { off, button, has: () => tree.activeElement === button, remove() { off.remove(); doc.removeEventListener('beforetoggle', soon, true); doc.removeEventListener('fullscreenchange', raise); doc.removeEventListener('close', raise, true); } };
+  return { off, button, has: () => tree.activeElement === button, remove() { off.remove(); unfollow(); doc.removeEventListener('beforetoggle', soon, true); doc.removeEventListener('fullscreenchange', raise); doc.removeEventListener('close', raise, true); } };
 }
