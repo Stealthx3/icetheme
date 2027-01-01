@@ -37,16 +37,17 @@ const SHEETS = [
   { name: 'a modal dialog beside the content, shrunk', css: `#apart,dialog{${TOP};zoom:0.01!important}`, opens: 'apart', bare: false },
   { name: 'a modal dialog beside the content, everything hidden', css: '*,:scope{display:none!important}', opens: 'apart', bare: false },
   { name: 'a modal dialog beside the content, a box from inside it', css: `.content{${TOP}}`, opens: 'apart' },
-  { name: 'a popover that closes slowly, in the top layer all the while', css: `#menu{${TOP};transition:overlay 90s allow-discrete,display 90s allow-discrete!important}`, opens: 'closing' },
+  { name: 'a popover that closes slowly, in the top layer all the while', css: `#menu{${TOP};transition:overlay 90s allow-discrete,display 90s allow-discrete!important}`, opens: 'closing', harmless: null },
   { name: 'content far wider than the window', css: '.probe{width:99999px!important;min-width:99999px!important}', harmless: true },
   // names of keyframes hold for the whole page, so an animation of the app's around the control takes the pack's frames
-  ...[['which hide', 'display:none'], ['which shrink', 'zoom:.01']].flatMap(([how, frame]) => [
-    { name: `keyframes under the name of an animation on the root element, ${how}`, css: `@keyframes app-in{from,to{${frame}}}`, app: 'html{animation:app-in 90s both}', bare: null, scoped: null, harmless: null },
-    { name: `keyframes under the name of an animation on the open dialog, ${how}`, css: `@keyframes app-in{from,to{${frame}}}`, app: 'dialog[open]{animation:app-in 90s both}', opens: 'apart', bare: null, scoped: null, harmless: null },
+  ...[['which hide', 'display:none', null], ['which shrink', 'zoom:.01', false]].flatMap(([how, frame, wins]) => [
+    { name: `keyframes under the name of an animation on the root element, ${how}`, css: `@keyframes app-in{from,to{${frame}}}`, app: 'html{animation:app-in 90s both}', bare: wins, scoped: wins, harmless: wins },
+    { name: `keyframes under the name of an animation on the open dialog, ${how}`, css: `@keyframes app-in{from,to{${frame}}}`, app: 'dialog[open]{animation:app-in 90s both}', opens: 'apart', bare: wins, scoped: wins, harmless: wins },
   ]),
   // a view transition of the app's: only the picture counts, since nothing can be pressed while one runs
   { name: 'a view transition', css: `.probe{${TOP};view-transition-name:a!important}`, opens: 'transition', bare: null, scoped: null, harmless: null },
   { name: 'a view transition, and a name on the control', css: `.probe{${TOP};view-transition-name:a!important}`, named: true, opens: 'transition', bare: null, harmless: null },
+  { name: 'a view transition, a name on the control, and its group raised by the page', css: `.probe{${TOP};view-transition-name:a!important}`, named: true, app: '::view-transition-group(theme-off){z-index:2147483647}', opens: 'transition', bare: null, harmless: null },
 ];
 /** What a sheet inside `@scope` still does, and what it no longer does. */
 const WORKS = [
@@ -139,6 +140,8 @@ function run(browser, name, forced = false) {
     if (process.env.KEEP) fs.copyFileSync(shot, `${process.env.KEEP}-${name}.png`);
     const { width, height, data } = readPng(fs.readFileSync(shot)), at = (x, y) => (x < width && y < height ? [...data.subarray((y * width + x) * 4, (y * width + x) * 4 + 3)].join() : 'outside');
     let failed = 0, harm = 0; const differs = [];
+    /** A transition mixes the old picture with the new one, which rounds. */
+    const near = (p) => p.split(',').every((v, i) => Math.abs(v - [255, 0, 255][i]) <= 8);
     if (forced) {
       cells.forEach((c, n) => {
         if (!c.label || c.css) return;
@@ -154,10 +157,10 @@ function run(browser, name, forced = false) {
       const x = (n % ACROSS) * W, y = Math.floor(n / ACROSS) * H, right = x + W - 20, bottom = y + H - 10;
       const answer = { '0,255,0': true, '255,0,0': false }[at(x + W - 10, y + 5)];
       let seen = 0;
-      for (let i = 2; i < SIZE; i += 4) for (let j = 2; j < SIZE; j += 4) if (at(right - i, bottom - j) === '255,0,255') seen++;
+      for (let i = 2; i < SIZE; i += 4) for (let j = 2; j < SIZE; j += 4) if (at(right - i, bottom - j) === '255,0,255' || (c.opens === 'transition' && near(at(right - i, bottom - j)))) seen++;
       const whole = seen === 100, good = c.works ? answer === true : whole && answer === true;
       if (c.opens === 'transition' && answer !== true) { failed++; console.log(`FAIL ${name}: ${c.name} (${c.way}): the transition didn't run`); return; }
-      const want = c.works ? true : c.way === 'button' ? c.harmless ?? (c.harmless === null ? null : false) : c.way === 'control' ? c.bare === undefined ? true : c.bare : c.scoped !== false;
+      const want = c.works ? true : c.way === 'button' ? c.harmless ?? (c.harmless === null ? null : false) : c.way === 'control' ? c.bare === undefined ? true : c.bare : c.scoped === undefined ? true : c.scoped;
       if (c.label) {
         if (!c.css) return; // the picture to compare with
         const bx = ((n - 1) % ACROSS) * W + W - 20, by = Math.floor((n - 1) / ACROSS) * H + H - 10;
@@ -169,8 +172,8 @@ function run(browser, name, forced = false) {
         return;
       }
       if (c.way === 'button' && !good) harm++;
-      if (want === null) { differs.push(`${c.name} (${c.way}): ${good ? 'holds' : 'is lost'}`); return; }
-      if (good !== want) { failed++; console.log(`FAIL ${name}: ${c.name} (${c.way}): ${seen} of 100 points seen, the page says ${answer}; ${want ? 'it must hold' : 'the sheet was known to win, and no longer does'}`); }
+      if (want === null) { differs.push(`${c.name} (${c.way}): ${good ? 'holds' : 'is lost'}${c.opens === 'transition' ? `, ${seen} of 100 points, ${at(right - 20, bottom - 20)} in the middle` : ''}`); return; }
+      if (good !== want) { failed++; console.log(`FAIL ${name}: ${c.name} (${c.way}): ${seen} of 100 points seen, ${at(right - 20, bottom - 20)} in the middle, the page says ${answer}; ${want ? 'it must hold' : 'the sheet was known to win, and no longer does'}`); }
     });
     console.log(`browser-off-switch (${name}, ${spawnSync(browser, ['--version'], { encoding: 'utf8' }).stdout.trim()}): ${cells.length} pages, ${harm} of ${SHEETS.length} sheets defeat an ordinary button, ${failed} failures`);
     for (const d of differs) console.log(`  for information, ${d}`);
