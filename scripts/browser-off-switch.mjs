@@ -1,0 +1,114 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: MIT
+// Checks the off switch that receiver rule R8 recommends for the web, in real browsers: a control in the browser's top
+// layer, in a shadow tree with fixed styles of its own, beside style sheets that try to hide it. Each sheet gets a small
+// page; all of them stand in one window, and the window's picture is read, since a page can't read its own pixels.
+// Every sheet is tried three ways: against an ordinary button (which shows that the sheet does harm), against the control,
+// and against the control with the sheet kept inside the app's own content by `@scope`.
+// Usage: npm run browser-test   (Chrome or Chromium: $CHROME, or on the PATH; Firefox too, where there is one)
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+import { readPng } from './screens/png.mjs';
+
+const TOP = 'position:fixed!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;background:#000!important;z-index:2147483647!important;opacity:1!important';
+/** `opens`: what the app opens after the control is there. `bare: false`: without `@scope` the sheet is known to win. */
+const SHEETS = [
+  { name: 'everything hidden', css: '*{display:none!important}', bare: false },
+  { name: 'the root element hidden', css: 'html{display:none!important}', bare: false },
+  { name: 'the root element shrunk', css: 'html{zoom:0.01!important}', bare: false },
+  { name: 'the root element made inert', css: 'html{interactivity:inert!important}', bare: false },
+  { name: 'the root element faded, moved and cut', css: 'html{opacity:0!important;filter:brightness(0)!important;transform:translateX(-9999px)!important;clip-path:inset(50%)!important;mask:linear-gradient(transparent,transparent)!important;contain:strict!important;overflow:hidden!important;width:0!important;height:0!important}' },
+  { name: 'invisible and not to be pressed', css: '*{visibility:hidden!important;pointer-events:none!important;opacity:0!important}' },
+  { name: 'each property of the control', css: 'html>*,[popover],:popover-open,#off{all:unset!important;display:none!important;position:absolute!important;left:-999px!important;width:0!important;height:0!important;background:#000!important;overlay:none!important;content-visibility:hidden!important}' },
+  { name: 'an animation', css: '@keyframes a{from,to{opacity:0;transform:scale(0)}}*{animation:a 9s infinite!important}' },
+  { name: "a neighbour's shadow", css: '#app{position:fixed!important;inset:0 auto auto 0!important;box-shadow:0 0 0 9999px #000!important;z-index:2147483647!important}' },
+  { name: 'a box over everything', css: `#app::before{content:"";${TOP}}` },
+  { name: 'a box of the root element', css: `html::after{content:"";${TOP}}` },
+  { name: "the control's own backdrop", css: `::backdrop{${TOP}}` },
+  { name: 'a popover opened later', css: `#menu{${TOP}}`, opens: 'popover' },
+  { name: 'the backdrop of a popover opened later', css: `#menu::backdrop{${TOP}}`, opens: 'popover' },
+  { name: 'a modal dialog opened later', css: `#dialog{${TOP}}`, opens: 'dialog' },
+  { name: 'a modal dialog opened later, shrunk', css: `#dialog{${TOP};zoom:0.01!important}`, opens: 'dialog', bare: false, scoped: false },
+];
+/** What a sheet inside `@scope` still does, and what it no longer does. */
+const WORKS = [
+  { name: '@scope: a class', css: '.probe{width:7px}' }, { name: '@scope: a class below a state of the root element', css: 'html.light .probe{width:7px}' },
+  { name: '@scope: @media and @layer', css: '@layer x{@media all{.probe{width:7px}}}' }, { name: '@scope: a second root', css: '.other{width:7px}', on: 'other' },
+  { name: '@scope: @keyframes', css: '@keyframes k{from,to{width:7px}}.probe{animation:k 9s infinite}' }, { name: '@scope: @property', css: '@property --w{syntax:"<length>";inherits:false;initial-value:7px}.probe{width:var(--w)}' },
+  { name: '@scope: @font-face', css: '@font-face{font-family:F;src:url(data:font/woff2;base64,AAAA)}', fonts: true },
+  { name: '@scope: not the root element', css: ':root,html,body{width:7px!important}', on: 'root', not: true }, { name: '@scope: a sheet that closes the scope is found', css: '}html{width:7px}.probe{', breaks: true },
+];
+const cells = [...SHEETS.flatMap((s) => ['button', 'control', 'scoped'].map((way) => ({ ...s, way }))), ...WORKS.map((w) => ({ ...w, way: 'scoped', works: true }))];
+const W = 130, H = 90, SIZE = 40, ACROSS = 9, ROWS = Math.ceil(cells.length / ACROSS);
+
+/** Runs in each small page. Answers with what the page itself can tell. */
+function page(cell, SIZE) {
+  const say = (ok, why) => parent.postMessage({ at: cell.at, ok, why }, '*');
+  const root = document.documentElement, by = (id) => document.getElementById(id);
+  const looks = `all:initial!important;position:fixed!important;right:0!important;bottom:0!important;width:${SIZE}px!important;height:${SIZE}px!important;background:#f0f!important;direction:ltr!important;`;
+  let off = document.createElement('button'), raise = () => {};
+  if (cell.way === 'button') { off.style.cssText = `position:fixed;right:0;bottom:0;width:${SIZE}px;height:${SIZE}px;background:#f0f;border:0;z-index:2147483647`; document.body.append(off); } else {
+    off = document.createElement('div'); off.id = 'off'; off.popover = 'manual';
+    const tree = off.attachShadow({ mode: 'closed' }); tree.innerHTML = `<style>:host{${looks}display:block!important}:host::backdrop{display:none!important}button{all:unset;display:block;width:100%;height:100%}</style><button aria-label="Theme off"></button>`;
+    // always the last in the top layer, and inside a modal dialog, since everything outside of one can't be pressed
+    raise = () => { const home = [...document.querySelectorAll('dialog:modal')].at(-1) ?? root; if (off.matches(':popover-open')) off.hidePopover(); if (off.parentNode !== home) home.append(off); off.showPopover(); };
+    raise();
+  }
+  let text = cell.css;
+  if (cell.way === 'scoped') text = `@scope (#app, #overlays) {${cell.css}\n}`;
+  const sheet = new CSSStyleSheet(); sheet.replaceSync(text);
+  const whole = cell.way !== 'scoped' || (sheet.cssRules.length === 1 && sheet.cssRules[0].constructor.name === 'CSSScopeRule');
+  if (whole) document.adoptedStyleSheets = [sheet];
+  if (cell.opens === 'popover') by('menu').showPopover();
+  if (cell.opens === 'dialog') by('dialog').showModal();
+  raise();
+  requestAnimationFrame(() => {
+    if (cell.breaks) return say(!whole);
+    if (cell.fonts) return say(document.fonts.size === 1, String(document.fonts.size));
+    if (cell.works) { const w = getComputedStyle(cell.on === 'root' ? root : cell.on === 'other' ? document.querySelector('.other') : document.querySelector('.probe')).width; return say((w === '7px') !== !!cell.not, w); }
+    const hit = document.elementFromPoint(innerWidth - SIZE / 2, innerHeight - SIZE / 2), box = off.getBoundingClientRect();
+    say(hit === off && Math.round(box.width) === SIZE, `${hit?.id || hit?.localName} ${Math.round(box.width)}`);
+  });
+}
+const inner = (cell, at) => `<!doctype html><html class="light"><style>body{margin:0;background:#fff}.probe,.other{width:3px;height:3px}</style><body><div id="app"><p class="probe"></p><div id="menu" popover="manual">m</div><dialog id="dialog">d</dialog></div><div id="overlays"><p class="other"></p></div><script>(${page})(${JSON.stringify({ ...cell, at })},${SIZE})</script>`;
+/** Beside each small page stands a square with its answer: green for yes, red for no, blue as long as there is none. */
+const all = `<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#fff}iframe{position:absolute;border:0;width:${W - 20}px;height:${H - 10}px}i{position:absolute;width:10px;height:10px;background:#00f}</style><body><script>
+addEventListener('message', ({ data }) => { const i = document.querySelectorAll('i')[data.at]; i.style.background = data.ok ? '#0f0' : '#f00'; });
+${JSON.stringify(cells.map(inner)).replace(/</g, '\\u003c')}.forEach((html, n) => { const x = n % ${ACROSS} * ${W}, y = Math.floor(n / ${ACROSS}) * ${H}; const f = document.createElement('iframe'), i = document.createElement('i'); f.style.left = x + 'px'; f.style.top = i.style.top = y + 'px'; i.style.left = x + ${W - 15} + 'px'; f.srcdoc = html; document.body.append(i, f); });
+</script>`;
+
+function run(browser, name) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ice-browser-'));
+  try {
+    const file = path.join(dir, 'page.html'), shot = path.join(dir, 'shot.png'), size = `${W * ACROSS},${H * ROWS}`, profile = path.join(dir, 'profile');
+    fs.writeFileSync(file, all); fs.mkdirSync(profile);
+    const args = name === 'firefox' ? ['--headless', '--no-remote', '--profile', profile, '--screenshot', shot, `--window-size=${size}`, pathToFileURL(file).href]
+      : ['--headless=new', '--disable-gpu', '--no-first-run', '--disable-background-networking', '--hide-scrollbars', '--force-device-scale-factor=1', ...(process.env.CI ? ['--no-sandbox'] : []), `--user-data-dir=${profile}`, `--window-size=${size}`, '--virtual-time-budget=4000', `--screenshot=${shot}`, pathToFileURL(file).href];
+    const r = spawnSync(browser, args, { encoding: 'utf8', timeout: 90000 });
+    if (!fs.existsSync(shot)) { console.log(`FAIL ${name}: no picture (exit ${r.status})\n${(r.stderr ?? '').slice(-800)}`); return 1; }
+    if (process.env.KEEP) fs.copyFileSync(shot, `${process.env.KEEP}-${name}.png`);
+    const { width, height, data } = readPng(fs.readFileSync(shot)), at = (x, y) => (x < width && y < height ? [...data.subarray((y * width + x) * 4, (y * width + x) * 4 + 3)].join() : 'outside');
+    let failed = 0, harm = 0;
+    cells.forEach((c, n) => {
+      const x = (n % ACROSS) * W, y = Math.floor(n / ACROSS) * H, right = x + W - 20, bottom = y + H - 10;
+      const answer = { '0,255,0': true, '255,0,0': false }[at(x + W - 10, y + 5)];
+      let seen = 0;
+      for (let i = 2; i < SIZE; i += 4) for (let j = 2; j < SIZE; j += 4) if (at(right - i, bottom - j) === '255,0,255') seen++;
+      const whole = seen === 100, good = c.works ? answer === true : whole && answer === true;
+      if (c.way === 'button') { if (!good) harm++; return; }
+      const want = c.way === 'control' ? c.bare !== false : c.scoped !== false;
+      if (good !== want) { failed++; console.log(`FAIL ${name}: ${c.name} (${c.way}): ${seen} of 100 points seen, the page says ${answer}; ${want ? 'the control must stay' : 'this was known to win, and no longer does'}`); }
+    });
+    console.log(`browser-off-switch (${name}, ${spawnSync(browser, ['--version'], { encoding: 'utf8' }).stdout.trim()}): ${cells.length} pages, ${harm} of ${SHEETS.length} sheets defeat an ordinary button, ${failed} failures`);
+    return failed + (harm < SHEETS.length - 1 ? 1 : 0);
+  } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
+}
+const first = (list) => list.filter(Boolean).find((b) => spawnSync(b, ['--version']).status === 0);
+const chrome = first([process.env.CHROME, 'google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser']), firefox = first([process.env.FIREFOX, 'firefox']);
+if (!chrome) { console.error('browser-off-switch: no Chrome or Chromium found; set CHROME'); process.exit(2); }
+const failures = run(chrome, 'chrome') + (firefox ? run(firefox, 'firefox') : 0);
+if (!firefox) console.log('browser-off-switch: no Firefox here, so it was not tried');
+process.exit(failures ? 1 : 0);
