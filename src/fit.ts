@@ -13,6 +13,7 @@ import { PLATFORM_SETTINGS, declarationOf, platformReads, selectableContexts, ty
 import { targetsOf } from './targets.ts';
 import { fontListsIn, faceFor, familySet, isGeneric } from './check/index.ts';
 import { strictJsonBytes } from './json.ts';
+import { slotFamily } from './still.ts';
 import { assetsOf, modifiersOf, variantFor, referenceProblems, standInFor, lostParameters } from './compiled.ts';
 
 export interface Problem { rule: string; message: string }
@@ -84,7 +85,6 @@ export function verifyCompiledBytes(buf: Uint8Array, assetsDir?: string, specs: 
 
 const GROUP_FAMILY: Record<string, string> = { surfaces: 'color', text: 'color', accent: 'color', 'lines-focus-states': 'color', status: 'color', shape: 'shape', type: 'typography', elevation: 'elevation', motion: 'motion-basics' };
 const OPTION_FAMILY = (k: string) => (k === 'density' ? 'density' : k === 'focus.effect' ? 'focus-effects' : 'component-options');
-const SLOT_FAMILY = (k: string) => (/^(background\.|wallpaper$)/.test(k) ? 'backgrounds' : /^music\.|^app\.[a-z0-9-]+\.music\./.test(k) ? 'music' : k === 'font.files' ? 'fonts' : 'image-slots');
 const MATERIAL_CHAIN = ['glass', 'translucent', 'solid'];
 
 export interface FitOptions { profile?: any; trust: Trust; assetsDir?: string; state?: State }
@@ -309,15 +309,26 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
       items.push(rel ? { kind: 'app-namespace', id: `app.${a}`, status: 'adapted', ...rel } : { kind: 'app-namespace', id: `app.${a}`, status: 'applied' });
     }
     // slots and sounds; a picture that moves waits too, and is shown still until then (R7)
-    const mine = (k: string) => !foreign(k) && (!profile || (profile.slots ?? []).includes(k)) && !blocked(SLOT_FAMILY(k)), filesOf = (k: string): string[] => [doc.slots[k]].flat().map((a: any) => a?.path).filter((f: any) => typeof f === 'string');
+    const mine = (k: string) => !foreign(k) && (!profile || (profile.slots ?? []).includes(k)) && !blocked(slotFamily(k)), filesOf = (k: string): string[] => [doc.slots[k]].flat().map((a: any) => a?.path).filter((f: any) => typeof f === 'string');
     const drawings = new Set(Object.keys(doc.slots ?? {}).filter(mine).flatMap(filesOf)), dir = opts.assetsDir, pictures = dir && drawings.size ? sortFiles(doc, (f) => fs.readFileSync(path.join(dir, f)), opts.trust, (f) => drawings.has(f)) : null;
-    for (const k of Object.keys(doc.slots ?? {})) if (foreign(k)) familiesSeen.add(SLOT_FAMILY(k)); else push('slot', k, SLOT_FAMILY(k), () => (profile && !(profile.slots ?? []).includes(k) ? { kind: 'slot', id: k, status: 'declined', why: `${app} has no ${k} slot`, family: SLOT_FAMILY(k) } : filesOf(k).some((f) => pictures?.needs.has(f)) ? { kind: 'slot', id: k, status: 'adapted', how: 'standing still, or as if it were missing', why: "it moves by itself, and may not for everyone who hasn't said yes to `animations`", family: SLOT_FAMILY(k), rule: 'consent' } : null));
+    /** Whether a picture of this slot moves by itself; undefined without the pack's files. */
+    const moves = (k: string) => pictures && filesOf(k).some((f) => pictures.moving.has(f));
+    for (const k of Object.keys(doc.slots ?? {})) if (foreign(k)) familiesSeen.add(slotFamily(k)); else push('slot', k, slotFamily(k), () => {
+      const family = slotFamily(k), of = k.replace(/\.still$/, ''), quiet = `${k}.still`;
+      if (!mine(k)) {
+        // the still picture of a slot belongs to that slot, so it is used where the app has only the other one
+        if (of !== k && mine(of) && of in doc.slots && moves(of) !== false) return { kind: 'slot', id: k, status: 'applied', how: `in ${of}, while the picture there may not move`, family };
+        return { kind: 'slot', id: k, status: 'declined', why: `${app} has no ${k} slot`, family };
+      }
+      if (!filesOf(k).some((f) => pictures?.needs.has(f))) return null;
+      return { kind: 'slot', id: k, status: 'adapted', how: quiet in doc.slots ? `the pack's ${quiet}` : 'standing still, or as if it were missing', why: "it moves by itself, and may not for everyone who hasn't said yes to `animations`", family, rule: 'consent' };
+    });
     // slots the app uses that the pack leaves empty (G13). What the app covers well is information (`applied`
     // with `how`), so a pack can still be clean; only the app's own brand art in a pack's colours is `adapted`.
     if (profile) for (const k of profile.slots ?? []) {
       const v = vocabulary.slots.find((x: any) => x.id === k);
       if (!v || !['image', 'image-list'].includes(v.kind) || k in (doc.slots ?? {})) continue;
-      const fam = SLOT_FAMILY(k);
+      const fam = slotFamily(k);
       let fb = v.fallback; while (fb && !(fb in (doc.slots ?? {}))) fb = vocabulary.slots.find((x: any) => x.id === fb)?.fallback;
       if (fb) items.push({ kind: 'slot', id: k, status: 'applied', how: `the pack's ${fb}`, family: fam });
       else if (k === 'brand.logo' || k === 'brand.mark') items.push({ kind: 'slot', id: k, status: 'applied', how: `${app}'s own logo`, family: fam });

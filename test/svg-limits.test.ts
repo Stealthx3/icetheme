@@ -121,7 +121,6 @@ test('calm animations pass', () => {
     'half a turn in space each second': css('.a{animation:c 1s linear infinite alternate}', '@keyframes c{to{transform:rotateY(180deg)}}'),
     'as many angles in keyframes as anyone counts': css('.a{animation:c 9s}', `@keyframes c{${Array.from({ length: 100 }, (_, i) => `${i / 2}%`).join()}{${Array.from({ length: 100 }, (_, i) => `--x${i}:1`).join(';')}}}`),
     'maths and variables around an angle that stands still': svg('<style>.a{--t:9turn;transform:rotate(var(--t));filter:hue-rotate(calc(1turn / 7))}</style><rect class="a" filter="hue-rotate(calc(1turn / 7))"/>'),
-    'a transition, which nothing in a picture starts again and again': css('.a{transition:transform .2s cubic-bezier(.34,1.56,.64,1),fill var(--t) steps(calc(9))}.a:hover{transform:rotate(99turn)}'),
     '`!important`, which makes no axis': css('.a{animation:c 1s linear infinite}', '@keyframes c{from{opacity:1}to{rotate:0deg}}.b{rotate:900deg!important}'),
     'a turn, with the old spelling too': css('.a{animation:c .8s linear infinite}', '@keyframes c{to{-webkit-transform:rotate(1turn);transform:rotate(1turn)}}'),
     'angles that are no turning': css('.a{animation:c 5s infinite;background:conic-gradient(red 90deg,blue 180deg 270deg,red 360deg,blue 9turn);color:hsl(9turn 1% 1%);left:calc(9px * cos(9turn))}', '@keyframes c{to{color:hsl(9turn 1% 1%)}}'),
@@ -168,8 +167,15 @@ test('a path in a style sheet stands there as it is, so that its points can be c
   for (const d of ['none', 'path("M0 0h9")', 'path(evenodd, "M0 0h9")!important']) assert.equal(says(svg(`<style>.a{d:${d}}</style><path class="a"/>`)), '', d);
 });
 
+test('a transition stands in no SVG, since each change of the size of a picture can start it, also where nothing may move', () => {
+  for (const one of ['transition:width 9s', 'TRANSITION:all 1s', 'tr\\61nsition-duration:9s', '-webkit-transition:width 9s', '-moz-transition-property:all', 'transition-behavior:allow-discrete']) {
+    assert.match(says(svg(`<style>.a{width:50vw;${one}}</style><rect class="a"/>`)), /transition[a-z-]* not allowed/, one);
+    assert.match(says(svg(`<rect style="width:50vw;${one}"/>`)), /transition[a-z-]* not allowed/, one);
+  }
+});
+
 test('a curve that may swing at will stands in no style sheet of an SVG either', () => {
-  for (const one of ['animation:b 3s linear(0,1,0,1)', 'transition:opacity 5s linear(0,1,0,1)', '--e:linear(0,1,0,1)', 'x:0}@keyframes b{50%{animation-timing-function:linear(0,1,0,1)}']) assert.match(says(css(`.a{${one}}`)), /linear\(\) not allowed/, one);
+  for (const one of ['animation:b 3s linear(0,1,0,1)', '--e:linear(0,1,0,1)', 'x:0}@keyframes b{50%{animation-timing-function:linear(0,1,0,1)}']) assert.match(says(css(`.a{${one}}`)), /linear\(\) not allowed/, one);
 });
 
 test('what goes round without an angle is on no list', () => {

@@ -84,9 +84,9 @@ export function consentNeeds({ needs }: Pick<SortedFiles, 'needs'>, animations: 
 /**
  * The checked files that may be drawn as they are for one person: none that is refused, and one that needs something only
  * with a yes to all of it, for this pack's hash. Reduced motion wins over every yes, so nothing that moves is among them
- * then. Neither is it while R8's note stands, and no style sheet either.
+ * then. Neither is a picture that moves in low-power mode or while R8's note stands, and no style sheet either under the note.
  */
-export function usedFiles({ checked, declined, needs, sheets, moving }: SortedFiles, hash: string, consent?: Consent | null, reducedMotion = false, note = false): string[] {
+export function usedFiles({ checked, declined, needs, sheets, moving }: SortedFiles, hash: string, consent?: Consent | null, reducedMotion = false, note = false, low = false): string[] {
   const no = new Set(declined.map((d) => d.path)), yes = (need: Need) => saysYes(need, hash, consent) && !(need === 'motion' && reducedMotion);
-  return checked.filter((path) => !no.has(path) && !((reducedMotion || note) && moving.has(path)) && !(note && sheets.has(path)) && [...needs.get(path)?.keys() ?? []].every(yes));
+  return checked.filter((path) => !no.has(path) && !((reducedMotion || low || note) && moving.has(path)) && !(note && sheets.has(path)) && [...needs.get(path)?.keys() ?? []].every(yes));
 }

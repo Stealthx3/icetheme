@@ -3,7 +3,7 @@
 // `svg.maxDrawn`): how often the values that one spot of it takes can turn, and how many elements it draws once every
 // reference is followed.
 // Neither looks at the picture. Both count the most the file could do, and refuse what can't be counted.
-import { cssText, cssTokens, type Token } from './css-read.ts';
+import { cssText, cssTokens, trimmed, type Token } from './css-read.ts';
 import type { XmlElement } from './xml.ts';
 
 /** The block of a style rule. */
@@ -141,7 +141,7 @@ const STILL = /^(?:.*-gradient|rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-m
 const IN_SPACE = /^rotate(?:x|y|3d)$/i;
 /** More angles than this in the keyframes of one drawing aren't worked out. */
 const MOST_ANGLES = 10000;
-const ANGLE = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(deg|grad|rad|turn)$/i, DEGREES: Record<string, number> = { deg: 1, grad: 0.9, rad: 180 / Math.PI, turn: 360 };
+const ANGLE = /^([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)(deg|grad|rad|turn)$/i, DEGREES: Record<string, number> = { deg: 1, grad: 0.9, rad: 180 / Math.PI, turn: 360 };
 
 /** The angles in a value, in degrees, those of a turn in space twice. @param plain whether a number without a unit is one, as in an SVG's own attributes */
 function anglesOf(name: string, value: Token[], plain = false): Angles {
@@ -212,7 +212,7 @@ function times({ swings, first, again, last }: Course, period: number, cycles: n
   return out;
 }
 
-const PLAIN_TIME = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?(m?s)$/i;
+const PLAIN_TIME = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?(m?s)$/i;
 const ms = (t: Token) => { const m = PLAIN_TIME.exec(t.value); return m ? parseFloat(t.value) * (m[1].length === 2 ? 1 : 1000) : null; };
 
 /** What one declaration makes of its elements: the most swings in a second. */
@@ -232,7 +232,7 @@ function cssUses({ declarations, keyframes }: Sheet, base: Map<string, number>):
     if (turn) base.set(as, Math.max(base.get(as) ?? 0, turn));
   }
   for (const { name, value, under } of declarations) {
-    if (!/^animation(?:-|$)/.test(name)) continue; // nothing in an image starts a transition again and again
+    if (!/^animation(?:-|$)/.test(name)) continue; // the policy refuses a transition
     if (name === 'animation-timeline' && !value.every((t) => t.type === 'ident' && /^auto$/i.test(t.value))) throw new Unknown('animation-timeline, which follows the scrolling');
     const items: { names: string[]; times: number[]; cycles: number }[] = [{ names: [], times: [], cycles: 1 }];
     for (let k = 0; k < value.length; k++) {
@@ -302,7 +302,7 @@ function courseOf({ texts, angles }: Frames, base: Map<string, number>, travel: 
 
 /** An SMIL clock value in ms, or null when it isn't a plain one. */
 function clock(value: string): number | null {
-  const v = value.trim(), full = /^(?:(\d+):)?([0-5]\d):([0-5]\d(?:\.\d+)?)$/.exec(v), short = /^([+-]?)(\d+\.?\d*|\.\d+)(h|min|s|ms)?$/.exec(v);
+  const v = value.trim(), full = /^(?:(\d+):)?([0-5]\d):([0-5]\d(?:\.\d+)?)$/.exec(v), short = /^([+-]?)(\d+(?:\.\d*)?|\.\d+)(h|min|s|ms)?$/.exec(v);
   if (full) return ((Number(full[1] ?? 0) * 60 + Number(full[2])) * 60 + Number(full[3])) * 1000;
   return short ? (short[1] === '-' ? -1 : 1) * Number(short[2]) * { h: 3600000, min: 60000, s: 1000, ms: 1 }[short[3] ?? 's']! : null;
 }
@@ -331,7 +331,7 @@ function smilSwings(all: XmlElement[], way: Reading, byId: Map<string, XmlElemen
   return new Map([...targets].map(([el, { exact, rest }]) => [el, inOneSecond(exact) + rest]));
 }
 
-const SMIL = /^(?:animate|animateTransform|set)$/;
+export const SMIL = /^(?:animate|animateTransform|set)$/;
 const attributesOf = (el: XmlElement, way: Reading): Record<string, string | undefined> => Object.fromEntries(el.attributes.map((x) => [x[0], x[way]]));
 /** The elements that an animation changes: where its address leads, else the one around it. */
 function animated(el: XmlElement, a: Record<string, string | undefined>, byId: Map<string, XmlElement>): XmlElement[] {
@@ -339,7 +339,7 @@ function animated(el: XmlElement, a: Record<string, string | undefined>, byId: M
   return to.length ? [...new Set(to)] : el.parent ? [el.parent] : [];
 }
 
-const NUMBERS = /[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?/gi;
+const NUMBERS = /[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?/gi;
 /** Attributes whose plain numbers are degrees. */
 const IN_DEGREES = /^(?:azimuth|elevation|limitingConeAngle|orient|rotate|values)$/;
 
@@ -383,7 +383,7 @@ function idsOf(all: XmlElement[], way: Reading): Map<string, XmlElement> {
 
 /** What `#name` leads to; a browser takes the name as written, else with its percent signs decoded, those it can. Only spaces, tabs and line feeds around it don't count. */
 function targetsOf(address: string, byId: Map<string, XmlElement>): XmlElement[] {
-  const raw = address.replace(/^[ \t\n]+|[ \t\n]+$/g, '').replace(/^#/, ''), names = [raw];
+  const raw = trimmed(address).replace(/^#/, ''), names = [raw];
   if (raw.includes('%')) {
     const bytes = Uint8Array.from(raw.split(/(%[\da-f]{2})/i).flatMap((part, i) => (i % 2 ? parseInt(part.slice(1), 16) : [...new TextEncoder().encode(part)])));
     for (const ignoreBOM of [true, false]) names.push(new TextDecoder('utf-8', { ignoreBOM }).decode(bytes));

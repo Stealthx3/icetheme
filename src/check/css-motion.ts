@@ -124,7 +124,7 @@ const byComma = (value: Token[]): Token[][] => {
   return out;
 };
 const DIRECTIONS = ['normal', 'reverse', 'alternate', 'alternate-reverse'];
-const msOf = (t: Token): number | null => { const m = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?(m?s)$/i.exec(t.value); return t.type === 'number' && m ? parseFloat(t.value) * (m[1].length === 2 ? 1 : 1000) : null; };
+const msOf = (t: Token): number | null => { const m = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?(m?s)$/i.exec(t.value); return t.type === 'number' && m ? parseFloat(t.value) * (m[1].length === 2 ? 1 : 1000) : null; };
 const countOf = (t: Token): number | null => (word(t) === 'infinite' ? Infinity : t.type === 'number' && /^\+?[\d.]+(?:e[+-]?\d+)?$/i.test(t.value) ? Number(t.value) : null);
 
 /** One part of an `animation` between its commas; null when something in it can't be read here. */

@@ -19,7 +19,7 @@ import { lines } from '../../scripts/lines.mjs';
 
 const page = () => ({
   sheet: (text) => ({ text }), empty() {}, font: async () => ({}), dropFont() {}, address: (_, media) => `blob:${media}`, dropAddress() {},
-  show() {}, holds: () => false, marks: () => () => {}, now: () => 0, animate: () => ({ cancel() {}, over() {}, gone: () => false }), shows: () => false, reducedMotion: () => false, value: () => '', watch: () => () => {},
+  show() {}, holds: () => false, marks: () => ({ around() {}, end() {} }), now: () => 0, animate: () => ({ cancel() {}, over() {}, gone: () => false }), shows: () => false, reducedMotion: () => false, value: () => '', watch: () => () => {},
 });
 const profile = { format: 'icetheme-app-profile', spec: '0.2.0', app: 'harness', receiver: 'web', version: '1.0.0', web: { scopes: [':root'] }, roles: {}, capabilities: { 'web-css': 1, fonts: 1, 'image-slots': 1 } };
 /** The pack's folder as a server would give it. */
@@ -52,9 +52,9 @@ const ops = {
     const { doc } = await checked(compiled), held = tokensIn(doc, contexts); // no profile comes with the question, so what a variant lacks is the default's
     return { colors: Object.fromEntries(tokens.map((t) => [t, `#${cssValue(held[t] ?? inDefault(doc, t), { name: t, format: 'rgb-channels' }, { registered: {}, without: () => '' }).split(' ').map((n) => Number(n).toString(16).padStart(2, '0')).join('')}`])) };
   },
-  async sanitize({ compiled, trust, consent, reducedMotion, note }) {
+  async sanitize({ compiled, trust, consent, reducedMotion, lowPower, note }) {
     const receiver = new WebReceiver({ page: page(), profile, trustOf: () => trust });
-    receiver.setReducedMotion(reducedMotion === true);
+    receiver.setReducedMotion(reducedMotion === true); if (lowPower === true) receiver.setContexts({ motion: 'low' });
     const r = await receiver.load(folder(compiled), { answer: consent });
     if (r.outcome !== 'applied') return { error: JSON.stringify(r) };
     if (note) receiver.sheetsOff();

@@ -57,7 +57,9 @@ export class FakePage implements Page {
   holds(element: unknown) { return this.holding.has(element); }
   /** Tells the receiver that marked elements came or went, while it follows them. */
   marksChanged: (() => void) | null = null;
-  marks(changed: () => void) { this.marksChanged = changed; return () => { this.marksChanged = null; }; }
+  marks(changed: () => void) { this.marksChanged = changed; this.followed.clear(); return { around: (e: unknown) => { this.followed.add(e); }, end: () => { this.marksChanged = null; } }; }
+  /** The elements whose shadow trees it follows. */
+  followed = new Set<unknown>();
   animate(element: unknown, frames: Frame[], timing: Timing) {
     this.#call('animate'); let over = (_: boolean) => {};
     const m = { element, frames, timing, on: true, end: (finished = true) => { m.on = finished && /forwards|both/.test(timing.fill); over(finished); } }; this.moving.push(m);
@@ -85,6 +87,38 @@ export class FakePage implements Page {
     for (;;) { const [next] = [...this.timers].filter(([, t]) => t.at <= end).sort((a, b) => a[1].at - b[1].at); if (!next) break; this.timers.delete(next[0]); this.time = next[1].at; next[1].f(); }
     this.time = end;
   }
+  // the app's own <img> elements, each a FakeImage, and how the page loads a picture
+  /** Addresses whose text or bytes can't be shown, by what is in them; `policy` forbids every one. */
+  policy = false;
+  spoilt: string[] = [];
+  /** How often an element was given another picture. */
+  puts: [element: unknown, src: string | null][] = [];
+  /** Waited for before a picture has loaded. */
+  slow: (address: string) => unknown = () => {};
+  #own(e: unknown): FakeImage { if (!(e instanceof FakeImage)) throw new TypeError('no <img>'); return e; }
+  picture(e: unknown) { this.#call('picture'); return { ...this.#own(e).attributes }; }
+  putPicture(e: unknown, what: string | Record<string, string | null>) {
+    this.#call('putPicture');
+    if (typeof what === 'string' && !this.addresses.has(what)) throw new Error(`${what} leads nowhere`);
+    const image = this.#own(e); image.attributes = typeof what === 'string' ? { src: what, srcset: null } : { ...what } as FakeImage['attributes'];
+    this.puts.push([e, image.attributes.src]);
+    const { src } = image.attributes, text = src?.startsWith('blob:') ? this.text(src) : src;
+    if (src === null || this.#held.has(src)) { image.drawn = text; return; }
+    void (async () => { await null; await this.slow(src); if (image.attributes.src === src) image.drawn = this.dead.includes(src) ? 'broken' : text; })(); // until then the old one goes on
+  }
+  /** The app's own addresses behind which there is nothing. */
+  dead: string[] = [];
+  /** Addresses that have loaded and that somebody still holds. */
+  #held = new Set<string>();
+  keepsPicture(e: unknown, address: string) { const a = this.#own(e).attributes; return a.src === address && a.srcset === null; }
+  loadPicture(address: string, done: (ok: boolean) => void) {
+    this.#call('loadPicture'); let on = true;
+    void (async () => { await null; await this.slow(address); if (!on) return; const ok = !this.policy && !this.spoilt.some((t) => this.text(address).includes(t)); if (ok) this.#held.add(address); done(ok); })();
+    return () => { on = false; this.#held.delete(address); };
+  }
+  text(address: string) { const b = this.addresses.get(address); return b ? new TextDecoder().decode(b) : ''; }
+  /** What an element shows: the text of the pack's drawing, or the app's own address. */
+  seen(e: FakeImage) { const { src } = e.attributes; return src?.startsWith('blob:') ? this.text(src) || 'gone' : src; }
   sheet(text: string) { this.#call('sheet'); const s = { text }; this.sheets.add(s); return s; }
   empty(s: object) { this.#call('empty'); (s as { text: string }).text = ''; this.sheets.delete(s as { text: string }); }
   async font(name: string) { this.#call('font'); await null; const f = {}; this.fonts.set(f, name); return f; }
@@ -105,6 +139,9 @@ export class FakePage implements Page {
   /** All of it, to compare before and after. */
   all() { return JSON.stringify([this.texts(), this.attributes, this.control_, [...this.fonts.values()], [...this.addresses.keys()]]); }
 }
+
+/** An `<img>` of the app's. `drawn` is what is on the screen, which as in a browser stays until the next one has loaded. */
+export class FakeImage { attributes: { src: string | null; srcset: string | null }; drawn: string | null; constructor(src: string | null = 'own.png', srcset: string | null = null) { this.attributes = { src, srcset }; this.drawn = src; } }
 
 export interface Built { doc: any; files: Map<string, Uint8Array>; source: MemorySource }
 /** A source that says what was asked of it, and lets a test hold an answer back or change it. */

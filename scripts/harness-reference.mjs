@@ -49,7 +49,7 @@ for await (const line of lines(process.stdin)) {
       if (problems.length) reply({ id, error: problems.map((p) => p.message).slice(0, 3).join('; ') });
       else {
         const files = sortFiles(doc, (f) => fs.readFileSync(path.join(dir, f)), req.trust);
-        reply({ id, refused: files.declined.map((f) => f.path), consent: Object.fromEntries([...files.needs].map(([f, needs]) => [f, [...needs.keys()]])), used: usedFiles(files, doc.hash, req.consent, req.reducedMotion === true, req.note === true), detail: files.declined.map((f) => f.message) });
+        reply({ id, refused: files.declined.map((f) => f.path), consent: Object.fromEntries([...files.needs].map(([f, needs]) => [f, [...needs.keys()]])), used: usedFiles(files, doc.hash, req.consent, req.reducedMotion === true, req.note === true, req.lowPower === true), detail: files.declined.map((f) => f.message) });
       }
     } else if (op === 'animations') {
       const { doc, problems } = verifyCompiledBytes(fs.readFileSync(req.compiled), path.dirname(req.compiled));
