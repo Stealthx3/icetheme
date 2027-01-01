@@ -2,7 +2,7 @@
 
 **Worktree:** `icetheme-wt-themes`, beside the main checkout (never the receiver thread's checkout). One fresh branch from `main` per PR.
 
-**PRs:** #8 to #14, #16 to #19, #21, #23, #25 to #27, #29 to #31, #33 and #34 are merged, and H1 is #15. Arcade, Baseline, Harbor, Mosaic and Orbit are `feat/icefin-themes`.
+**PRs:** #8 to #14, #16 to #19, #21, #23, #25 to #27, #29 to #31, #33, #34 and #39 are merged, and H1 is #15. The screen comparison for all IceRom and IceFin packs is `feat/screens-other-themes`.
 
 **Exchange rows sent:** 2 and 8 (licence files, `licenseFiles` ruled by the coordinator), 3 (contrast on translucent surfaces, a receiver fault), and 5–7 (icons, browser-bar colour, gradient angle; the coordinator agrees with the proposals, pending the receiver thread). Row 4: IceRom's light status colours, an app limit. Coordinator's ruling: fixed in IceRom in R1, then reconvert; the pack stays a draft.
 
@@ -10,7 +10,7 @@
 **Next, in order:**
 1. When IceRom carries the high-contrast fix: convert those two packs again from that commit, and remove `AHEAD` from `src/convert/cli.ts`.
 2. After `icebreaker-client#8`: `appComputed` for `accentInk` and `focusLabel`, and its new colours.
-3. When the receivers exist: the screen comparisons, with a lab slot from the coordinator.
+3. When the receivers exist: the screen comparisons, with a lab slot from the coordinator. Start with the first round of every pack (`docs/themes/screen-comparison.md`).
 4. After IceFin's R1: Lumen (448 hard-coded places, and blur, tint and parallax settings no converted theme has), then all seven converted themes again from IceFin's new commit. Their R1 list is E to F in `docs/themes/leaving-draft.md`; E3 starts with Mosaic's unreadable dark mode.
 5. Tide and Media Center wait for IceFin (row 14).
 
