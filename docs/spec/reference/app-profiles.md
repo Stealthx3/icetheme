@@ -17,7 +17,7 @@ An **app profile** describes one app as **data only**: which shared roles and ap
 | `readsPrefix` | 0.2, web only: `true` if the app also reads every role under its `--ice-` name. Default `false` |
 | `roles` | Role id → the app's targets (below). An empty list or a missing role means the app doesn't draw it, unless `readsPrefix` is true |
 | `aliases` | Old names kept as aliases of new ones (IceRom's `--r-*` → `--ice-*`, binding decision 5) |
-| `appTokens` | The app namespace: `{path, type, targets?, fallback?, meaning?}` |
+| `appTokens` | The app namespace: `{path, type, targets?, fallback?, meaning?}`. In a mode where the pack doesn't give the token, its targets take `fallback`, else the value of the pack's `default` variant, else the app's own (R4) |
 | `derive` | Values generated from roles, such as an 11-stop scale or a Vuetify palette: `{target, from}` |
 | `slots`, `soundEvents` | Slot ids and sound events the app uses |
 | `options` | Each option it supports and the values it can show |
@@ -38,12 +38,13 @@ An **app profile** describes one app as **data only**: which shared roles and ap
 
 ## Targets
 
-A target is a name: a CSS variable, a QML property or a Compose slot. From 0.2 it may also be an object `{name, part?, format?, angle?, relative?}`:
+A target is a name: a CSS variable, a QML property or a Compose slot. From 0.2 it may also be an object `{name, part?, format?, angle?, relative?, ownFonts?}`:
 
 - **`part`** takes one part of a composite token: `fontFamily`, `fontSize`, `fontWeight`, `lineHeight` or `letterSpacing` of a `typography` token; `color`, `offsetX`, `offsetY`, `blur` or `spread` of a `shadow`; `duration`, `delay` or `timingFunction` of a `transition`; `first` or `last`, the end colours of a `gradient`. IceRom's eight font sizes take `fontSize` from the type roles this way.
 - **`format`** says how a colour is written: `value` (the receiver's usual form, the default), `rgb-channels` (`R G B`, 0–255, as IceFin Player's `--icefin-*-channel` variables) or `rgb-channels-comma` (`R,G,B`, as Vuetify's `--v-theme-*` variables). Alpha is dropped. Only colours (a shadow's `color` part and a gradient's end colours included) take a channel format.
 - **A gradient** has colour stops and, in DTCG, no direction: the app gives that. On the web, `{"name": "--r-color-avatar-gradient", "format": "linear-gradient", "angle": 135}` writes `linear-gradient(135deg, …)` with the pack's stops, positions as percentages. `angle` defaults to 180 (top to bottom), and a plain name on a gradient token means the same. A QML or Compose profile takes the parts `first` and `last`, or the stops as they are if the app draws the gradient itself; without a direction of its own, that too runs from top to bottom.
 - **`relative: false`** (web, on a `dimension`) says that the target takes no `em` or `%`: a border's width takes no `%`, and a script may expect pixels. The receiver writes the token's plain `value` there, and the fit report says `adapted`. Mark every such target an `app.*` or `radius.*` token feeds; nothing else can find out. An alias can't be marked: it is a second name for a role's `--ice-` name, which always carries the length as the pack gives it. List the variable as an ordinary target of the role instead.
+- **`ownFonts`** (web, on a target that takes font families) is the app's own font list, as the target has it without a pack: `{"name": "--r-font-family-sans", "ownFonts": ["Inter", "sans-serif"]}`. The receiver writes it after the pack's list (R5), so a letter that no font of the pack has still gets the app's. Write names without quotes. Without it, the receiver reads the value on the root element before the first pack, which finds nothing where your app sets the variable on another element, as IceRom does. A target that takes a whole `typography` token gets the list only from here. Keep it the same as your style sheet.
 - **A shadow with several layers** gives `part` its first layer. An empty shadow list leaves the target unset.
 
 **The browser bar (0.2).** `meta:theme-color` is the one target that isn't a style: a colour the web receiver puts in the page's `<meta name="theme-color">` and changes with the active variant. Give it as a plain name, on a colour role, an app token or a derivation. IceRom maps it from its own token, with the background as fallback: `{"path": "app.icerom.color.browser-bar", "type": "color", "targets": ["meta:theme-color"], "fallback": {"role": "color.background"}}`. A pin can't name it, since a pin covers an element and the bar belongs to the whole page.
@@ -74,6 +75,7 @@ A modifier left out is picked on a pack preferences page when the app has one. O
 **On the web**, an `app` or `platform` context gives each context value a `condition`, a `media` query or both:
 
 - A `condition` is a compound-selector fragment the app puts on its root element, such as `.r-v2-dark`. It replaces `&` in each of `web.scopes`, which may have one `&` each.
+- **Only one context of a modifier should hold at a time.** Where more do, the last of them in the pack's `contexts` list is drawn. The pack's default gives way to any other, and reduced motion wins over any other.
 - A `{name}` in a scope stands for the page's own state for modifier `name`, so `.v-theme--{scheme}` becomes `.v-theme--dark`. A block for no particular context of `name` takes the app's fixed value or every listed one, whatever the pack has.
 - Every scope starts with `:root`, where the receiver marks the active contexts.
 - A `media` value is one query, or a list of queries any of which selects the context: `["(prefers-contrast: more)", "(forced-colors: active)"]` selects a `high-contrast` preset. A query joins features with `and` only; commas are refused, because joining `A, B` with another condition would change its meaning. Each modifier's media wraps the block in its own nested `@media`.
@@ -82,7 +84,7 @@ A modifier left out is picked on a pack preferences page when the app has one. O
 **What the web receiver writes:**
 
 1. **The base block**, unconditional, always: the pack's `default` variant with every `fixed` context applied. In it, each `{name}` placeholder expands to the fixed context, or else to every value the profile lists for that modifier. So a pack with no `scheme` still covers `.v-theme--dark` and `.v-theme--light`; a pack never disappears under a context it doesn't define (`prefers-contrast: less`, or light mode for a dark-only pack); and an app fixed at light is drawn light.
-2. **One block per variant the app can select**, overriding the base. That way the app's own switch picks Glacier's matching variant with no script. A context the profile gives no page condition (a preset picked on a pack preferences page, reduced motion under R6, a platform setting the receiver reads in script) is selected by `[data-ice-context-<modifier>="<context>"]`, an attribute the receiver itself sets on the root element. So is a context whose condition a scope can't carry. Every scope gets every variant. Reduced motion chosen by `media` is written under the attribute as well, for the app's own switch.
+2. **One block per variant the app can select**, overriding the base. That way the app's own switch picks Glacier's matching variant with no script. A context the profile gives no page condition (a preset picked on a pack preferences page, reduced motion under R6, a platform setting the receiver reads in script) is selected by `[data-ice-context-<modifier>="<context>"]`, an attribute the receiver itself sets on the root element, with every dot in the modifier's name as `_`. So is a context whose condition a scope can't carry. Every scope gets every variant. Reduced motion chosen by `media` is written under the attribute as well, for the app's own switch.
 3. **The pins**, in the profile's order.
 4. **The user's overrides**, under the selectors and media of every block before them, the pins' included, so none is more specific.
 

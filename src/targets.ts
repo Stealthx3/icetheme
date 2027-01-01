@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Where an app reads its values: the targets an app profile writes.
 
-export interface Target { name: string; part?: string; format?: string; angle?: number; relative?: false; from: string; path: string; kind: 'role' | 'appToken' | 'derive' | 'alias' }
+export interface Target { name: string; part?: string; format?: string; angle?: number; relative?: false; ownFonts?: string[]; from: string; path: string; kind: 'role' | 'appToken' | 'derive' | 'alias' }
 /** A target that isn't a style: the receiver sets it by script, never in CSS (exchange row 6). */
 export const isDocumentTarget = (name: string) => name.startsWith('meta:');
 
-const asTarget = (t: any): { name: string; part?: string; format?: string; angle?: number; relative?: false } => (typeof t === 'string' ? { name: t } : t);
+const asTarget = (t: any): { name: string; part?: string; format?: string; angle?: number; relative?: false; ownFonts?: string[] } => (typeof t === 'string' ? { name: t } : t);
 
 /** Every target the profile writes, with the role, app token, derivation or alias it comes from. */
 export function targetsOf(profile: any): Target[] {

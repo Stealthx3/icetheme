@@ -1,0 +1,1 @@
+{"since":"0.2","checks":[{"contexts":{},"colors":{"app.icerom.a":"#ff0000","app.icerom.b":"#00ff00"}},{"contexts":{"scheme":"light"},"colors":{"app.icerom.a":"#ff0000","app.icerom.b":"#0000ff"}}],"why":"An app token that the active variant lacks takes the value of the pack's `default` variant, where no profile gives a `fallback`"}

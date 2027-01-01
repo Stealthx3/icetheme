@@ -23,12 +23,14 @@ It can't test the app's own part in R7:
 - how its style sheets write animations beside extension CSS;
 - what it says when it asks, whether it stores answers for each person, and whether it passes the right ones on when people change or an administrator switches them off.
 
+Nor can it test the app's part in R8: the marks, and a way to switch style sheets off on every kind of input. `npm run browser-test` tries the way that R8 recommends for the web, but not an app's own.
+
 **By review only:** that a receiver forgets every answer when another person takes over, that it never asks the user itself, and never takes an answer from a pack, a profile or a stored report.
 
 It has no cases yet for:
 
 - what else overlays carry (R4): the lengths converted for QML and Compose, an overlay for another variant than the default;
-- the order of blocks and overrides (R4);
+- the order of blocks and overrides, which context counts where two hold at once, and the name of the attribute for a context (R4);
 - fallbacks and font lists (R5);
 - reduced motion (R6);
 - what plays in place of an effect (R4, R5, R6): a missing token, low-power mode, too little trust;

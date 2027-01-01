@@ -44,6 +44,9 @@ export function tokensAt(doc: any, receiver: string, ctx: Contexts): Record<stri
   return { ...doc.variants[key], ...(doc.overlays?.[receiver]?.[key] ?? {}) };
 }
 
+/** An app token for these contexts: one the variant lacks takes the profile's `fallback`, else the value in the pack's default variant (R4). */
+export const appTokenAt = (doc: any, receiver: string, ctx: Contexts, id: string, fallback?: any): any => tokensAt(doc, receiver, ctx)[id] ?? fallback ?? tokensAt(doc, receiver, {})[id];
+
 const TRANSFORMS = ['translateX', 'translateY', 'scale', 'rotate'];
 const IDENTITY: Record<string, number> = { scale: 1, rotate: 0 };
 const isIdentity = (k: string, v: any) => (k === 'translateX' || k === 'translateY' ? (v?.value ?? 0) === 0 : v === undefined || v === IDENTITY[k]);

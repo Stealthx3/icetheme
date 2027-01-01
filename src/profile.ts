@@ -66,6 +66,10 @@ export function validateProfile(profile: any): ProfileProblem[] {
       if (!web) bad(`${t.name}: relative is web only; no other receiver draws em or %`, t.path);
       if ((type && type !== 'dimension') || t.part) bad(`${t.name}: relative goes with a whole dimension`, t.path);
     }
+    if (t.ownFonts) {
+      if (!web) bad(`${t.name}: ownFonts is web only; another receiver picks one family, and the app has its own font`, t.path);
+      if (!(type === 'fontFamily' || (type === 'typography' && (!t.part || t.part === 'fontFamily')))) bad(`${t.name}: ownFonts goes with font families`, t.path);
+    }
     if (t.angle !== undefined && t.format !== 'linear-gradient') bad(`${t.name}: angle goes with format linear-gradient`, t.path);
     if (t.format === 'linear-gradient') { // exchange row 7: the app fixes the direction, the pack gives the stops
       if (!web) bad(`${t.name}: format linear-gradient is web only; take the parts first and last`, t.path);

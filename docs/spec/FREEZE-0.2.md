@@ -42,7 +42,7 @@ A style sheet can't load anything from the internet or run a program. But it can
 - **In an app that several people share,** each person answers for their own view, and an administrator can switch that off. People with administrator rights are also told that a disguised button matters most for them.
 - **A theme that an administrator trusts** brings its style sheet without this question. The question about animations still comes. If the trust is taken back, the app forgets the answers about that style sheet too.
 - **A changed theme is a new theme,** so the app asks again.
-- **Our own themes:** only two have a style sheet, IceRom's High Contrast Dark and Light, each with a short one that keeps text readable. They ship with IceRom, so nobody is asked about them.
+- **Our own themes:** none has a style sheet today. IceRom's High Contrast Dark and Light will get one with IceRom 2.0.6, a short one that keeps text readable. They ship with IceRom, so nobody is asked about them.
 
 ## What a mistake costs after the freeze
 

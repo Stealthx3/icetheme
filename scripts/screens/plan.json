@@ -1,46 +1,69 @@
 {
-  "comment": "What the screen comparison shoots. docs/themes/screen-comparison.md says why. {names} are filled in from the test library.",
-  "rule": { "tolerance": 2, "control": 0.01 },
+  "comment": "What the screen comparison shoots. docs/themes/screen-comparison.md says why. {names} are filled in from the test library, <parts> from the theme. first: the short first round. reduced: shot with reduced motion, because the screen has pictures that move by themselves.",
+  "rule": {"tolerance": 2, "control": 0.01},
   "apps": {
     "icerom": {
-      "pack": "icerom-signal", "theme": "signal", "profile": "profiles/icerom.json", "fixture": "test/fixtures/icerom-signal-e1ca4a757.json",
+      "profile": "profiles/icerom.json",
       "modes": ["dark", "light"],
-      "sizes": { "desktop": [1280, 800], "phone": [390, 844] },
+      "sizes": {"desktop": [1280, 800], "phone": [390, 844]},
       "roots": ["html", ".r-v2", ".r-v2-auth", ".v-theme--{mode}"],
-      "local": { "settings.widgetRandomPick": "false", "settings.widgetAnniversaries": "false" },
+      "local": {"settings.widgetRandomPick": "false", "settings.widgetAnniversaries": "false"},
       "screens": [
-        { "id": "login", "path": "/login", "signedOut": true, "sizes": ["desktop", "phone"] },
-        { "id": "home", "path": "/", "sizes": ["desktop", "phone"] },
-        { "id": "home-keyboard", "path": "/", "steps": [{ "key": "Tab", "times": 6 }] },
-        { "id": "platform", "path": "/platform/{platform}" },
-        { "id": "game", "path": "/rom/{rom}", "sizes": ["desktop", "phone"] },
-        { "id": "search", "path": "/search" },
-        { "id": "settings", "path": "/user-interface" },
-        { "id": "classic-home", "ui": "v1", "path": "/" },
-        { "id": "classic-platform", "ui": "v1", "path": "/platform/{platform}" },
-        { "id": "classic-game", "ui": "v1", "path": "/rom/{rom}" }
-      ]
+        {"id": "login", "path": "/login", "signedOut": true, "sizes": ["desktop", "phone"], "reduced": true, "first": true},
+        {"id": "home", "path": "/", "sizes": ["desktop", "phone"], "first": true},
+        {"id": "home-keyboard", "path": "/", "steps": [{"key": "Tab", "times": 6}]},
+        {"id": "platform", "path": "/platform/{platform}"},
+        {"id": "game", "path": "/rom/{rom}", "sizes": ["desktop", "phone"], "first": true},
+        {"id": "search", "path": "/search"},
+        {"id": "settings", "path": "/user-interface"},
+        {"id": "classic-home", "ui": "v1", "path": "/", "first": true},
+        {"id": "classic-platform", "ui": "v1", "path": "/platform/{platform}"},
+        {"id": "classic-game", "ui": "v1", "path": "/rom/{rom}"}
+      ],
+      "themes": {
+        "signal": {"pack": "icerom-signal", "fixture": "test/fixtures/icerom-signal-e1ca4a757.json"},
+        "default": {"pack": "icerom-default", "fixture": "test/fixtures/icerom-stock-e1ca4a757.json", "own": "none", "control": "loud"},
+        "aurora": {"pack": "icerom-aurora", "fixture": "test/fixtures/icerom-aurora-e1ca4a757.json"},
+        "cabinet": {"pack": "icerom-cabinet", "fixture": "test/fixtures/icerom-cabinet-e1ca4a757.json"},
+        "carbon": {"pack": "icerom-carbon", "fixture": "test/fixtures/icerom-carbon-e1ca4a757.json"},
+        "contrast-dark": {"pack": "icerom-contrast-dark", "fixture": "test/fixtures/icerom-contrast-dark-e1ca4a757.json"},
+        "contrast-light": {"pack": "icerom-contrast-light", "fixture": "test/fixtures/icerom-contrast-light-e1ca4a757.json"},
+        "ember": {"pack": "icerom-ember", "fixture": "test/fixtures/icerom-ember-e1ca4a757.json"},
+        "handheld": {"pack": "icerom-handheld", "fixture": "test/fixtures/icerom-handheld-e1ca4a757.json"},
+        "neon": {"pack": "icerom-neon", "fixture": "test/fixtures/icerom-neon-e1ca4a757.json"},
+        "phosphor": {"pack": "icerom-phosphor", "fixture": "test/fixtures/icerom-phosphor-e1ca4a757.json"}
+      }
     },
     "icefin": {
-      "pack": "icefin-plaza", "theme": "plaza", "profile": "profiles/icefin.json", "fixture": "test/fixtures/icefin-plaza-d7d0fb44.json",
+      "profile": "profiles/icefin.json",
       "modes": ["light", "dark"],
-      "sizes": { "tv": [1920, 1080], "small": [1280, 720] },
+      "sizes": {"tv": [1920, 1080], "small": [1280, 720]},
       "roots": ["html"],
       "screens": [
-        { "id": "home", "path": "#/home", "sizes": ["tv", "small"] },
-        { "id": "search", "path": "#/search" },
-        { "id": "movies", "path": "#/movies?topParentId={view:movies}&collectionType=movies&serverId={server}", "sizes": ["tv", "small"] },
-        { "id": "movies-sort", "path": "#/movies?topParentId={view:movies}&collectionType=movies&serverId={server}", "steps": [{ "click": ".pz-tab-sort" }] },
-        { "id": "shows", "path": "#/tv?topParentId={view:tvshows}&collectionType=tvshows&serverId={server}" },
-        { "id": "music", "path": "#/music?topParentId={view:music}&collectionType=music&serverId={server}" },
-        { "id": "movie", "path": "#/details?id={item:Movie}&serverId={server}", "sizes": ["tv", "small"] },
-        { "id": "movie-menu", "path": "#/details?id={item:Movie}&serverId={server}", "steps": [{ "click": "[data-action=\"more\"]" }] },
-        { "id": "series", "path": "#/details?id={item:Series}&serverId={server}" },
-        { "id": "album", "path": "#/details?id={item:MusicAlbum}&serverId={server}" },
-        { "id": "settings", "path": "#/mypreferencesdisplay?userId={user}" },
-        { "id": "signin", "path": "#/login?serverid={server}" },
-        { "id": "player", "path": "#/home", "steps": [{ "play": "{item:Movie}" }], "hover": true }
-      ]
+        {"id": "home", "path": "#/home", "sizes": ["tv", "small"], "first": true, "reduced": true, "wait": "<home>"},
+        {"id": "search", "path": "#/search"},
+        {"id": "movies", "path": "#/movies?topParentId={view:movies}&collectionType=movies&serverId={server}", "sizes": ["tv", "small"], "first": true, "wait": "<list>"},
+        {"id": "movies-sort", "path": "#/movies?topParentId={view:movies}&collectionType=movies&serverId={server}", "steps": "<sort>", "first": true, "wait": "<list>"},
+        {"id": "shows", "path": "#/tv?topParentId={view:tvshows}&collectionType=tvshows&serverId={server}"},
+        {"id": "music", "path": "#/music?topParentId={view:music}&collectionType=music&serverId={server}"},
+        {"id": "movie", "path": "#/details?id={item:Movie}&serverId={server}", "sizes": ["tv", "small"], "first": true, "wait": "<details>"},
+        {"id": "movie-menu", "path": "#/details?id={item:Movie}&serverId={server}", "steps": "<menu>", "wait": "<details>"},
+        {"id": "series", "path": "#/details?id={item:Series}&serverId={server}", "wait": "<details>"},
+        {"id": "album", "path": "#/details?id={item:MusicAlbum}&serverId={server}", "wait": "<details>"},
+        {"id": "guide", "path": "#/livetv?tab=1&serverId={server}", "wait": "<guide>", "reduced": true},
+        {"id": "settings", "path": "#/mypreferencesdisplay?userId={user}"},
+        {"id": "signin", "path": "#/login?serverid={server}"},
+        {"id": "player", "path": "#/home", "steps": [{"play": "{item:Movie}"}], "hover": true, "first": true}
+      ],
+      "themes": {
+        "plaza": {"pack": "icefin-plaza", "fixture": "test/fixtures/icefin-plaza-d7d0fb44.json", "patch": "patches/icefin-player/plaza-named-colours.patch", "parts": {"sort": [{"click": ".pz-tab-sort"}], "menu": [{"click": "[data-action=\"more\"]"}]}, "skip": ["guide"]},
+        "almanac": {"pack": "icefin-almanac", "fixture": "test/fixtures/icefin-almanac-d7d0fb44.json", "patch": "patches/icefin-player/almanac-named-colours.patch", "parts": {"home": "#icefin-theme-root[data-al-ready]", "list": "#icefin-theme-root[data-al-ready]", "details": "#icefin-theme-root[data-icefin-details-ready]", "guide": ".icefin-guide-cell:not(.icefin-guide-gap)", "sort": [{"act": "menu", "wait": ".al-panel .al-row"}, {"click": ".al-panel .al-row", "text": "Sort and filter", "wait": ".al-panel .al-sec"}], "menu": [{"act": "menu", "wait": ".al-panel .al-row"}]}},
+        "arcade": {"pack": "icefin-arcade", "fixture": "test/fixtures/icefin-arcade-d7d0fb44.json", "patch": "patches/icefin-player/arcade-named-colours.patch", "parts": {"home": "#icefin-theme-root[data-ar-ready]", "list": ".ac-main .ac-t", "details": "#icefin-theme-root[data-icefin-details-ready]", "guide": ".icefin-guide-cell:not(.icefin-guide-gap)", "sort": [{"act": "menu", "wait": ".ac-panel .ac-row"}, {"click": ".ac-panel .ac-row", "text": "Sort and filter", "wait": ".ac-panel .ac-sec"}], "menu": [{"act": "menu", "wait": ".ac-panel .ac-row"}]}},
+        "baseline": {"pack": "icefin-baseline", "fixture": "test/fixtures/icefin-baseline-d7d0fb44.json", "patch": "patches/icefin-player/baseline-named-colours.patch", "parts": {"home": ".bl-card", "list": ".bl-items-grid .bl-card", "details": "#icefin-theme-root[data-icefin-details-ready]", "guide": ".icefin-guide-cell:not(.icefin-guide-gap)", "sort": [{"click": ".bl-ibtn[aria-label=\"Sort\"]", "wait": ".bl-panel .bl-row"}], "menu": [{"act": "menu", "wait": ".bl-panel .bl-row"}]}},
+        "harbor": {"pack": "icefin-harbor", "fixture": "test/fixtures/icefin-harbor-d7d0fb44.json", "patch": "patches/icefin-player/harbor-named-colours.patch", "parts": {"home": ".icefin-content[data-hb-ready]:not([data-hb-ready=\"0\"])", "list": ".hr-main .hr-t", "details": "#icefin-theme-root[data-icefin-details-ready]", "guide": ".icefin-guide-cell:not(.icefin-guide-gap)", "sort": [{"act": "menu", "wait": ".hr-panel .hr-row"}, {"click": ".hr-panel .hr-row", "text": "Sort and filter", "wait": ".hr-panel .hr-sec"}], "menu": [{"act": "menu", "wait": ".hr-panel .hr-row"}]}},
+        "mosaic": {"pack": "icefin-mosaic", "fixture": "test/fixtures/icefin-mosaic-d7d0fb44.json", "patch": "patches/icefin-player/mosaic-named-colours.patch", "parts": {"home": "#icefin-theme-root[data-pv-ready]:not([data-pv-ready=\"0\"])", "list": ".ms-main .ms-t", "details": "#icefin-theme-root[data-icefin-details-ready]", "guide": ".icefin-guide-cell:not(.icefin-guide-gap)", "sort": [{"act": "menu", "wait": ".ms-panel .ms-row"}, {"click": ".ms-panel .ms-row", "text": "Sort and filter", "wait": ".ms-panel .ms-sec"}], "menu": [{"act": "menu", "wait": ".ms-panel .ms-row"}]}},
+        "orbit": {"pack": "icefin-orbit", "fixture": "test/fixtures/icefin-orbit-d7d0fb44.json", "patch": "patches/icefin-player/orbit-named-colours.patch", "parts": {"home": "#icefin-theme-root[data-ob-ready]:not([data-ob-ready=\"0\"])", "list": ".or-main .or-t", "details": "#icefin-theme-root[data-icefin-details-ready]", "guide": ".icefin-guide-cell:not(.icefin-guide-gap)", "sort": [{"act": "menu", "wait": ".or-panel .or-row"}, {"click": ".or-panel .or-row", "text": "Sort and filter", "wait": ".or-panel .or-sec"}], "menu": [{"act": "menu", "wait": ".or-panel .or-row"}]}, "only": ["tv"]}
+      }
     }
   }
 }

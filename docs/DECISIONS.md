@@ -385,3 +385,46 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
     - A picture over the pixel limit, or whose header gives no size, is left out and the pack applies (R2, decoding). The harness answers `sanitize` by R7 alone, as the protocol says, since the suite's pictures are only headers.
     - When the page fails while a yes is taken back, the sheet is emptied anyway and the app gets the error.
   — _why:_ a receiver written before the freeze shows whether a rule can be followed while it can still be changed
+- **2027-01-01** · decision · **R8 says what it can hold for style sheets, and the app must have a way to switch them off** (coordinating session; the owner's veto is open). It goes in before the freeze, as a change of its own
+  - The standard had promised that no pack's sheet ever hides or covers a reserved command. No web page can keep that, since it can't read its own pixels, and the question for `style-sheet` (R7) tells people the opposite.
+  - **A check finds the plain cases:** at the switch and after every change of the page. If a sheet broke a command, all of the pack's sheets go, and stay out for that hash until someone asks for them anew.
+  - **The way out is the real protection:** on every kind of input the app supports, at every trust level, and told to each person before the first sheet is used. A key alone isn't enough: a phone has none.
+  - **On the web it should be a visible control** that no sheet can reach. That is a recommendation, and the duty stays on the effect, because other kinds of app do it differently.
+  - **The policy claims only what something checks.** `css.strict.reservedHide` said that no rule may hide a command, which nothing checked. It is `css.strict.reserved` now and names the one thing that is refused. The checker's rule `reserved` says so too.
+  - **After its review** (coordinating session, the owner's veto is open):
+    - The exemptions hold only for a pack that ships inside the app and was tested with it, never for a signature alone. Such a pack's sheet may come in without a marked element and without `@scope`, and the app may leave the telling out, but not the way itself. Otherwise IceRom's high-contrast themes would lose the edges of buttons and fields on the sign-in page, which has no reserved command.
+    - QML components and shaders stand on the side of the style sheets: the way out covers them too.
+    - That the sheets are off is a note of its own, for one hash and person. Only a call that the user asked for lifts it, never an answer. It is never "worse" (R9).
+    - Transitions and animations are off while the receiver looks, and it looks once more after a second. An element that the app plainly put away doesn't count. For others the receiver may skip the second look, since looking twice may flicker or cost too much; the prototype measures it.
+    - A declaration or a `;` outside every rule is declined: it means nothing in a sheet of its own and counts inside `@scope`, so an animation that nobody can allow got past the count.
+    - A page that a sheet makes too slow can't be prevented. The standard says so, and an app should start without the sheets after a start that never got as far as the first check.
+    - The checker sets no rule for the names of fonts: that would end accidents only, since a stranger's sheet can disguise a button anyway. R7 no longer says that a pack can never replace the app's font.
+  - **By claude:**
+    - The sheet goes into `@scope` with the app's content as its root, which is the one exception to R7's "never wrapped in a rule". Without it a sheet hides the whole page, the control included; tried in Chrome and Firefox (`scripts/browser-off-switch.mjs`).
+    - Rules for `html`, `body` and `:root` do nothing there, so authors write `:scope` and `:is(html.light *)`. No pack in this repository has a style sheet. IceRom's two high-contrast themes get one with its version 2.0.6, which isn't released; its first selector is written for both readings.
+    - A modal dialog stands beside the app's content, not inside it, and the scope leaves out the `<dialog>` itself. Otherwise a sheet hides the dialog with what is around it, and the control, which has to be in the dialog then.
+    - A pack whose values alone break a command may be refused, with rule `reserved`.
+    - The control's look stands in its own `style`, all `!important`, instead of in its shadow tree. Its `view-transition-name` has to belong to the page, and a shadow tree's `all: initial !important` would remove one that the page gives it.
+    - The control's label is real text in a generic font. In both browsers a sheet could replace neither `sans-serif` nor `system-ui`, but it could replace a named font, and in Chrome the default one.
+    - The look after a second is made with animations on, or one that hides a command would never be seen.
+  — _why:_ a promise that can't be kept is found out by the first receiver, and after the freeze a new duty on apps would have to wait for 0.3
+- **2027-01-01** · decision · **Nine gaps in the rules that the first web receiver showed are closed before the freeze** (coordinating session, in the words of the web receiver's review; the owner's veto is open)
+  - **Declined files (R7, R2):** a page that checks the files itself refuses a pack with one missing, so its host serves a declined file too, as `application/octet-stream`.
+  - **Files that can't be decoded (R9, R2)** are always left out. They never make a receiver keep the last pack.
+  - **The attribute for a context (R4)** has dots as `_`, not as dashes: `app.icetome.reader-x` and `app.icetome-reader.x` would have shared one. Attributes of shared modifiers stay as they are.
+  - **Two contexts of one modifier at once (R4):** the last in the pack's list counts.
+  - **The app's own font list (R5)** may stand in the profile, beside each target (`ownFonts`). Without it the receiver reads it on the root element before the first pack, as it did. The profile's member couldn't come after the freeze; a way for the app to pass the list to the receiver can.
+  - **Addresses in a sheet (R7):** a page that checks the files itself points them at the bytes it checked, and its policy allows `blob:`.
+  - **One byte-order mark (R7)** is dropped, never a second, so the check and the page read the same text.
+  - **A missing `media` (R2)** means what the name's ending says, everywhere.
+  - **Trust (R9):** the app tells the receiver at once when it changes.
+  - **R8, from the second reading of its change:**
+    - The note and the way out take out QML components and shaders with the sheets. The standard no longer promises that the way out is safe from such code, which runs in the app's own engine.
+    - For the look a second after the switch, the look without the sheets is made with animations on too and never skipped, or a sheet could be kept out for an animation of the app's own.
+  - **From the review of this change** (coordinating session, the owner's veto is open):
+    - Reduced motion counts also where the profile shows it by a class and only the system asks, and where it is the pack's own default.
+    - An app token that only some modes have takes the profile's `fallback`, then the value of the pack's `default` variant, then the app's own. The web would have shown the dark value on a light page, and QML the app's own.
+    - The app may pass the receiver another font list while it runs, so that way stays open after the freeze. The app's list is never renamed.
+    - A page whose host checks the files may use the addresses at which that host serves them, and no other. Otherwise a style sheet could show no picture there.
+  - **By claude, for two contexts at once:** "the last in the list" alone wasn't what a page draws. The pack's default has no block of its own, so it counts first. A context with two classes beat a later one with only `media`, so blocks for the same modifiers are now raised to at least the weight of the earlier ones. Reduced motion counts last wherever it stands, or a pack's third `motion` context could bring motion back for someone who switched it off. Nothing changes for the profiles we have.
+  — _why:_ a pack or an app could follow the old words to the letter and still get a page that shows something else than the receiver says

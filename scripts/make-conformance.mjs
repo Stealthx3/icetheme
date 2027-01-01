@@ -302,6 +302,9 @@ refusedProfile('motion-fixed-full', (p) => { p.contexts.motion = { source: 'fixe
 refusedProfile('pin-value-undeclared', (p) => { p.pins[0].values = { '--r-color-bg-elevated': 'app.icerom.color.nope' }; }, 'A pin that names an app token the profile does not declare');
 refusedProfile('css-condition-pseudo-class', (p) => { p.contexts.scheme.values.light.condition = ':hover'; }, 'A condition with a pseudo-class');
 refusedProfile('relative-on-colour', (p) => { p.roles['color.text'] = [{ name: '--r-color-fg', relative: false }]; }, '`relative: false` on a target that takes a colour');
+profile('ok-own-fonts', (p) => { p.roles['font.body'] = [{ name: '--r-font-family-sans', ownFonts: ['Inter', 'Noto "Sans"', 'sans-serif'] }]; }, { accepts: true, why: "The app's own font list beside a target (R5)" });
+refusedProfile('own-fonts-on-colour', (p) => { p.roles['color.text'] = [{ name: '--r-color-fg', ownFonts: ['Inter'] }]; }, '`ownFonts` on a target that takes a colour');
+refusedProfile('own-fonts-empty', (p) => { p.roles['font.body'] = [{ name: '--r-font-family-sans', ownFonts: [] }]; }, 'An empty `ownFonts`, which would say that the app has no font');
 
 for (const [receiver, app] of [['qml', 'icefin'], ['compose', 'icebreaker']]) {
   const p = { format: 'icetheme-app-profile', spec: SPEC_VERSION, app, version: '0', receiver, capabilities: { color: 1 }, roles: { 'color.background': ['cs.background'], 'color.text': ['cs.text'] }, contexts: { scheme: { source: 'app' } } };
@@ -357,6 +360,22 @@ lengths('relative-false-pin', {
   why: "`relative: false` holds inside a pin too: for the pinned context's own values, and for a value the pin takes from an app token",
 });
 
+const PLAIN = 'app.icerom.size.own', BACKED = 'app.icerom.size.backed', LATE = 'app.icerom.size.late', long = (n) => ({ type: 'dimension', value: px(n) });
+lengths('app-token-in-one-mode', {
+  modifiers: { scheme },
+  variants: { default: { [PLAIN]: long(10), [BACKED]: long(20) }, 'scheme=light': { [LATE]: long(30) } },
+  profile: {
+    roles: { 'color.text': ['--text'] },
+    appTokens: [{ path: PLAIN, type: 'dimension', targets: ['--own'] }, { path: BACKED, type: 'dimension', targets: ['--backed'], fallback: { value: px(2) } }, { path: LATE, type: 'dimension', targets: ['--late'] }],
+    contexts: { scheme: { source: 'app', values: { dark: { condition: '.dark' }, light: { condition: '.light' } } } },
+  },
+  checks: [
+    { contexts: { scheme: 'dark' }, lengths: { '--own': '10px', '--backed': '20px' } },
+    { contexts: { scheme: 'light' }, lengths: { '--own': '10px', '--backed': '2px', '--late': '30px' } },
+  ],
+  why: "An app token that the active variant lacks takes the profile's `fallback`, else the value in the pack's `default` variant, else the app's own, which is not written",
+});
+
 // ---------- the colours drawn (R4), for every receiver ----------
 const srgb = (...components) => ({ colorSpace: 'srgb', components });
 const color = (value) => ({ type: 'color', value });
@@ -380,6 +399,13 @@ const WIDE = { a: [{ colorSpace: 'display-p3', components: [0.2, 0.9, 0.3] }, '#
 colors('outside-srgb', mutate((d) => { for (const [k, [value]] of Object.entries(WIDE)) d.variants.default[`app.icerom.${k}`] = color(value); }),
   [{ contexts: {}, colors: Object.fromEntries(Object.entries(WIDE).map(([k, [, hex]]) => [`app.icerom.${k}`, hex])) }],
   'A colour outside sRGB is converted, then each channel is limited to 0 to 1 on its own', { receiver: ['qml', 'compose'] });
+
+colors('app-token-in-one-mode', mutate((d) => {
+  const base = d.variants.default;
+  d.modifiers = { scheme: S };
+  d.variants = { default: { ...base, 'app.icerom.a': color(srgb(1, 0, 0)), 'app.icerom.b': color(srgb(0, 1, 0)) }, 'scheme=light': { ...base, 'app.icerom.b': color(srgb(0, 0, 1)) } };
+}), [{ contexts: {}, colors: { 'app.icerom.a': '#ff0000', 'app.icerom.b': '#00ff00' } }, { contexts: { scheme: 'light' }, colors: { 'app.icerom.a': '#ff0000', 'app.icerom.b': '#0000ff' } }],
+"An app token that the active variant lacks takes the value of the pack's `default` variant, where no profile gives a `fallback`");
 
 // each receiver has its own overlay here. One that never reads overlays, or reads another's, draws another colour
 const OVERLAID = { web: [srgb(1, 0, 0), '#ff0000'], qml: [srgb(0, 1, 0), '#00ff00'], compose: [srgb(0, 0, 1), '#0000ff'] };
@@ -617,6 +643,13 @@ inCss('css-edges', [
   ['A comment never closed, which would swallow what follows the sheet', 'a{color:red}/*'],
   ['`</style`, even in a string', 'a{content:"</style><b>"}'],
   ['A byte-order mark before `@font-face` with a font of the system', '\ufeff@font-face{font-family:x;src:local(Arial)}'],
+  ['A declaration outside every rule, which means nothing in a sheet of its own but counts inside `@scope`', '@keyframes b{50%{opacity:0}}animation:b .1s infinite;'],
+  ['The same at the end, without its `;`', 'a{color:red}color:red'],
+  ['The same inside `@media`', '@media (min-width:1px){a{color:red}color:red}'],
+  ['A `;` outside every rule, which swallows the next rule in one reading only', 'a{color:red};@keyframes b{50%{opacity:0}}'],
+  ['A custom property with a block, which is a rule to one reading', '--x:{color:red}a{color:red}'],
+  [null, '@layer a,b;@layer a{@media (min-width:1px){a{color:red;&:hover{color:blue};color:green}}}@supports (color:red){}', 'At-rules that end in `;`, and declarations between nested rules'],
+  [null, '\ufeff\ufeff@font-face{font-family:x;src:local(Arial)}', 'Two byte-order marks: only the first is dropped, and the second makes the rule one that means nothing'],
 ], 'A style sheet ends where it began, and nothing in it reaches out');
 // what moves in a style sheet needs the `motion` answer, at every trust level; beside the sheets stands a drawing that moves, in a slot, where it may
 const mixed = { receiver: 'web', at: (n, data) => (data.kind ? `assets/a${n}.svg` : `extensions/web/a${n}.css`), place: (d, assets) => { const svgs = assets.filter((a) => a.path.endsWith('.svg')); d.slots = Object.fromEntries(svgs.map((a, i) => [`app.icerom.a${i + 1}`, a])); d.extensions = { web: assets.filter((a) => !svgs.includes(a)) }; } };
@@ -732,6 +765,7 @@ sanitize('pictures', { files: [
   ['A WebP with the animation flag', webp(['VP8X', [2, 0, 0, 0]])],
   ['A WebP with a chunk of an animation, after one of an odd length', webp(['VP8X', [0, 0, 0, 0]], ['ICCP', [1, 2, 3]], ['ANIM', [0, 0]])],
   ['An SVG without `media`, which its name makes one', Object.assign(as('svg', svg('<script>x()</script>')), { unnamed: true })],
+  ['An SVG that calls itself a PNG, without `media`', Object.assign(as('png', svg('<script>x()</script>')), { unnamed: true })],
 ], at: (n, data) => `assets/a${n}.${data.kind}`, place: (d, assets) => { d.slots = Object.fromEntries(assets.map((a, i) => [`app.icerom.a${i + 1}`, a])); }, why: 'A picture starts as its type says and does not move' });
 
 // most packs need nothing new and carry 0.1's stamp; a receiver of 0.2 checks their files all the same

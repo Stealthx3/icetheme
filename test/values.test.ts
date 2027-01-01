@@ -71,6 +71,14 @@ test('shared options and layouts take the vocabulary\'s values, the app\'s own a
   assert.match(errors(sample((m) => { m.preferences = [{ id: 'd', label: 'D', controls: { option: 'density', values: ['tiny'] } }]; })), /tiny is not a value of density/);
 });
 
+test('a target that takes font families may name the app\'s own list (R5)', () => {
+  const own = { ownFonts: ['Inter', 'sans-serif'] }, on = (role: string, t: any) => said({ ...profile, roles: { ...profile.roles, [role]: [t] }, pins: [], fixedPairs: [], keepAppValues: {} });
+  for (const [role, part] of [['font.body'], ['type.body', 'fontFamily'], ['type.body']]) assert.equal(on(role, { name: '--r-test', ...own, ...(part ? { part } : {}) }), '', `${role} ${part}`);
+  for (const [role, part] of [['color.scrim'], ['radius.medium'], ['type.body', 'fontSize']]) assert.match(on(role, { name: '--r-test', ...own, ...(part ? { part } : {}) }), /ownFonts goes with font families/, `${role} ${part}`);
+  assert.match(on('font.body', { name: '--r-test', ownFonts: [] }), /schema|fewer/);
+  assert.match(said({ format: 'icetheme-app-profile', spec: '0.2.0-draft', app: 'icebreaker', version: '0', receiver: 'compose', capabilities: { typography: 1 }, roles: { 'font.body': [{ name: 'a.font', ...own }] } }), /ownFonts is web only/);
+});
+
 test('a target can say that it takes no relative length', () => {
   const [role, name] = ['radius.medium', '--r-test-radius'];
   const target = (t: any, more: any = {}) => ({ ...profile, roles: { ...profile.roles, [role]: [t] }, pins: [], fixedPairs: [], keepAppValues: {}, ...more });
