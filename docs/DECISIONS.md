@@ -466,3 +466,8 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
   - **By claude:** a proposal has to be readable on the page, cards and raised panels, not only on cards, where the checker looks. The value that only clears the checker stands beside it.
   - **By claude:** where a theme has a fitting colour of its own, that one is proposed, even if another is nearer. So bright accents stay and the text on them turns dark.
   - IceRom's first proposals (leaving-draft B and C) missed raised panels on a card, and are replaced.
+- **2027-01-01** · action · **Plaza's and Mosaic's focus are measured as the app draws them, and the music's new levels are a work order** (coordinating session's order; lowering the music needs no answer from the owner, whose veto is open). No pack and no app is changed
+  - Plaza's proposed focus blue is now `#027ea8` with white text. The first, `#1292c2` with dark text, failed on the field's stripes, empty channels and the bottom bar. Exchange row 25
+  - Mosaic's dark mode keeps `#009a00` for the focus, apart from the new green, with dark text on it.
+  - **By claude:** the rings that Plaza draws half-transparent or in the accent, and Mosaic's ring low on its light field, are proposed too, since a better focus colour alone wouldn't reach them.
+  - **By claude:** the music's levels (work order W1 in `docs/exchange/LOG.md`) aim at −16.3 LUFS and were tried out on the recipes. Lumen, Media Center and Tide are included.

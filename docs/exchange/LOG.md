@@ -43,3 +43,69 @@ Each discovery made while converting a theme is one numbered row: the theme, wha
 | 22 | 2026-12-31 | IceFin's Almanac | The checker passes its colours, but four pairs in its stylesheet are too weak: white on the "now" colour 3.10 in both modes, lyrics not yet sung 4.06 light and 4.14 dark, the second line of a played song 2.88 and 3.11, and the now line and recording dot on what is on now 2.68 in light mode. Its start and goodbye music are −11.7 and −14.1 LUFS | `icefin-player` d7d0fb44 `themes/almanac/styles.css` lines 203, 213, 214, 241, 410 and 411; `docs/themes/almanac.md` | app limit | Converted as it looks. Fixed in IceFin, then converted again; the list is E2 in `docs/themes/leaving-draft.md` | R1 (IceFin) | themes |
 | 23 | 2026-12-31 | IceFin's Arcade, Baseline, Harbor, Mosaic and Orbit | **Mosaic's dark mode can't be read on its panels:** they are hard-coded white and the text turns near-white, 1.11. **Baseline's dark mode never reaches its own screens,** because its stylesheet fixes its colours. Also dark text on Arcade's dark focus band in dark mode (1.93), text straight on Orbit's light sky (1.40 in its default mode), white on accents and greens (2.24 to 4.27), and `--icefin-color-tile`, which Arcade and Harbor use and never set. Two values have no place in the format: Orbit's corners in `vh` and the lowercase title of Mosaic's player | `icefin-player` d7d0fb44 `themes/<theme>/styles.css`, `themes/baseline/kit.js` line 234; places and values in `docs/themes/leaving-draft.md`, E3 | app limit; the two values a format gap | Converted as they look. Fixed in IceFin, then converted again. The corners are written as they are at 1080p, and the title's case stays with IceFin's own theme | R1 (IceFin) | themes |
 | 24 | 2027-01-01 | IceRom's two high-contrast themes | **Their style sheet can't be used through IceTheme yet.** IceRom 2.0.6 fixes the classic screens partly with CSS (`classic.css`): text on covers and the login picture, links, notes, and the edges of fields and buttons. R8 lets an app use a pack's sheets only when it has a way to switch them off that no sheet can reach, and marked reserved commands. IceRom has neither | `romm-themeable` 052f25002 `themeable/packs/contrast-*/classic.css`; `spec/receiver-standard.md` R8 | app limit | The packs carry the sheet unchanged. IceRom's profile doesn't turn on `web-css`, so a receiver leaves the sheet out and says so. Without it, text on the page, cards and top layer still reaches 7:1. What is lost is the text on pictures, links in their own colour, and the edges. In IceRom: the control R8 describes, and `data-ice-command` on its commands. The sheet was read against R8 as merged on 1 January 2027 and can stay as it is: it works inside `@scope`, and it loses nothing where the scope ends, since the classic interface has no `<dialog>` and styles nothing in what fills the screen. IceRom has to name `#app` and `.v-overlay-container` as the content roots. With `.v-application` as the root, the stronger secondary text in light mode would be lost, as that class stands on the same element as `.v-theme--light`. Then the profile turns `web-css` on | with IceRom's web receiver | IceRom, themes |
+| 25 | 2027-01-01 | IceFin's Plaza and Mosaic | **The focus can't be seen well even with a better focus colour, because the stylesheets draw it in other ways.** Plaza's round buttons draw the ring at 35% (1.16 to 1.32 in light mode, about 2 in dark), and its pills, tabs, rows and pointer ring use the accent (2.16). Mosaic draws most of its focus with `tile`, and low on its light field that is 1.45 | `icefin-player` d7d0fb44 `themes/plaza/styles.css` lines 79, 130, 170, 294, 451, 544, 561, 562, 866, 927, 1051, 1127, 1181 and 1402; `themes/mosaic/styles.css` lines 15 and 690 to 911; `native/icefin/jellyfin-web.css` 158 | app limit | Values and lines proposed in `docs/themes/contrast-proposals.md`. The checker can't see this, as it reads colours and not stylesheets. Waits for the owner's answer on the colours | R1 (IceFin) | themes |
+
+## Work orders
+
+### W1: IceFin's music down to the limit
+
+**Ready. For IceFin's session, with IceFin 2.0** (coordinating session, 1 January 2027; the owner's veto is open). It answers the music in rows 10, 22 and 23.
+
+**Target:** every start, goodbye and menu piece at −16 LUFS integrated or quieter, with a true peak of −1 dBTP or lower. The levels below aim at −16.3, so that another encoder version doesn't push a piece over.
+
+**How the levels were found:** each piece was rendered from its recipe at IceFin d7d0fb44, encoded as `theme-music.py` does it, and measured. At today's levels this gave the same loudness as IceFin's own files. Lumen, Media Center and Tide aren't converted to packs yet, but need the same.
+
+| Theme | Piece | Level today | New level | Loudness (LUFS) | True peak (dBTP) |
+| --- | --- | --- | --- | --- | --- |
+| Plaza | startup | −16.0 | **−21.0** | −11.3 → −16.3 | −1.0 → −4.8 |
+| Plaza | resume | −16.0 | **−20.4** | −11.9 → −16.3 | −1.0 → −4.4 |
+| Plaza | nextup | −16.0 | **−19.6** | −12.7 → −16.3 | −1.8 → −5.3 |
+| Plaza | movies | −16.0 | **−19.4** | −12.9 → −16.2 | −1.7 → −4.5 |
+| Plaza | tvshows | −16.0 | **−20.5** | −11.8 → −16.3 | −1.0 → −5.0 |
+| Plaza | music | −16.0 | **−20.0** | −12.3 → −16.3 | −3.2 → −7.4 |
+| Plaza | livetv | −16.0 | **−21.8** | −10.5 → −16.3 | −0.7 → −4.2 |
+| Plaza | homevideos | −16.0 | **−21.0** | −11.3 → −16.3 | −2.1 → −6.9 |
+| Plaza | photos | −16.0 | **−21.2** | −11.1 → −16.5 | −0.5 → −3.9 |
+| Plaza | books | −16.0 | **−20.8** | −11.5 → −16.3 | −1.4 → −5.4 |
+| Plaza | boxsets | −16.0 | **−20.4** | −11.9 → −16.3 | −0.7 → −3.6 |
+| Plaza | playlists | −16.0 | **−18.3** | −14.0 → −16.3 | −1.9 → −3.7 |
+| Plaza | folder | −16.0 | **−18.9** | −13.4 → −16.3 | −1.3 → −3.7 |
+| Almanac | startup | −16.0 | **−20.6** | −11.7 → −16.3 | −1.6 → −5.5 |
+| Almanac | goodbye | −17.0 | **−19.2** | −14.1 → −16.3 | −3.9 → −6.1 |
+| Arcade | startup | −16.0 | **−20.6** | −11.7 → −16.3 | −1.0 → −3.5 |
+| Arcade | goodbye | −17.0 | **−22.3** | −11.0 → −16.3 | −1.6 → −6.5 |
+| Baseline | startup | −16.0 | **−21.6** | −10.7 → −16.3 | −0.4 → −5.0 |
+| Baseline | goodbye | −16.0 | **−21.7** | −10.6 → −16.2 | −0.9 → −6.2 |
+| Harbor | startup | −16.0 | **−21.0** | −11.3 → −16.3 | −1.0 → −4.6 |
+| Harbor | goodbye | −17.0 | **−21.7** | −11.6 → −16.3 | −1.6 → −6.0 |
+| Mosaic | startup | −16.0 | **−21.6** | −10.9 → −16.3 | −0.3 → −2.2 |
+| Mosaic | guide | −21.0 | **−21.8** | −15.5 → −16.4 | −6.6 → −7.5 |
+| Mosaic | goodbye | −17.0 | **−22.3** | −11.0 → −16.3 | −1.2 → −5.4 |
+| Orbit | startup | −16.0 | **−17.0** | −15.3 → −16.3 | −1.2 → −1.6 |
+| Orbit | guide | −21.0 | **−22.4** | −14.9 → −16.3 | −3.2 → −4.7 |
+| Orbit | goodbye | −17.0 | **−19.4** | −13.9 → −16.3 | −1.3 → −2.5 |
+| Lumen | startup | −16.0 | **−21.7** | −10.6 → −16.3 | −0.5 → −3.5 |
+| Lumen | menu | −22.0 | **−25.8** | −12.5 → −16.3 | −3.7 → −7.5 |
+| Lumen | goodbye | −17.0 | **−21.1** | −12.2 → −16.3 | −1.0 → −3.9 |
+| Media Center | startup | −16.8 | **−21.8** | −11.3 → −16.3 | −1.3 → −5.6 |
+| Tide | startup | −16.0 | **−22.2** | −10.1 → −16.2 | −0.6 → −4.6 |
+| Tide | goodbye | −20.5 | **−23.0** | −13.8 → −16.3 | −1.2 → −3.0 |
+
+**Steps, in IceFin's repository**
+
+1. In `scripts/icefin/theme_music/<theme>.py`, set the new levels in `LEVELS`. Plaza and Baseline have no `LEVELS` yet, and a piece that isn't listed there plays at −16.0. Media Center's file is `media_center.py`.
+2. Render: `python3 scripts/icefin/theme-music.py plaza almanac arcade baseline harbor mosaic orbit lumen media-center tide`. This writes the files and the lock files, and renders the background pieces again too.
+3. Check the files against the recipes: `python3 scripts/icefin/theme-music.py --check`.
+4. Measure every file, the background pieces too:
+
+   ```bash
+   for f in themes/*/music/*.ogg; do echo "$f $(ffmpeg -hide_banner -nostats -i "$f" -af ebur128=peak=true -f null - 2>&1 | sed -n '/Summary/,$p' | grep -E 'I:|Peak:' | tr -s ' \n' ' ')"; done
+   ```
+
+   `I:` must be −16.0 or lower, `Peak:` −1.0 or lower. If a piece misses, lower its level by the difference plus 0.3 and render again.
+5. Only then look at the default volume (60%), after all themes are measured. It applies to the background pieces too, and people who set their own keep it.
+6. Send the theme thread the commit. It converts the seven packs again and runs `icetheme check packs/icefin-<theme> --state submitted`, which measures with the same limits.
+
+**What stays:** the background pieces, and the menu pieces of Arcade and Harbor, which are −16.0 already (level −21.0).
+
+**One thing to judge by ear:** menu and guide pieces are quieter than the goodbye on purpose, by 4 to 5 dB (Orbit 1). With the levels above they come out equally loud. To keep the distance, use these instead: Arcade menu −26.3 (−21.3 LUFS), Harbor menu −25.7 (−20.7), Mosaic guide −26.3 (−20.8), Orbit guide −23.4 (−17.3). Both ways pass.

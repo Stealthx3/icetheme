@@ -17,8 +17,8 @@ The checker refuses 16 packs when they are submitted. This page gives a new valu
 
 ## For the owner: where the look changes most
 
-1. **Dark text instead of white on bright buttons** (IceBreaker in dark mode, Plaza, Arcade, Baseline). The accent itself stays. To keep white, the accent would have to get much darker: IceBreaker's `#40c6d6` would become `#1a828f`, Plaza's `#34bdf2` `#117fa9` and Arcade's `#1a9fff` `#0279ce`.
-2. **Plaza's focus ring** gets a stronger blue in light mode.
+1. **Dark text instead of white on bright buttons** (IceBreaker in dark mode, Plaza's accent, Arcade, Baseline). The accent itself stays. To keep white, the accent would have to get much darker: IceBreaker's `#40c6d6` would become `#1a828f`, Plaza's `#34bdf2` `#117fa9` and Arcade's `#1a9fff` `#0279ce`.
+2. **Plaza's focus blue** gets clearly darker in light mode, `#027ea8`, and the text on it stays white. (The first version of this page had `#1292c2` with dark text. That fails on the screen itself, see [Plaza](#plaza).)
 3. **Orbit's text gets a panel under it** where it stands on the bright sky. Without one, either the sky or the text would have to turn dark.
 4. **IceRom's green and amber** get clearly darker in light mode. No lighter shade of them can be read on its pages.
 
@@ -56,9 +56,12 @@ The checker refuses 16 packs when they are submitted. This page gives a new valu
 
 | Pair | Mode | Today | Lowest | Proposed | Lowest then | Step | What changes in the app |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Focus ring ✓ | light | `#34bdf2` | 1.83 | `#1292c2` | 3.00 | 13 | focus, in light mode only |
+| Focus ring ✓ | light | `#34bdf2` | 1.42 | `#027ea8` (`#1292c2`) | 3.03 | 20 | focus, in light mode only |
 | Text on the accent ✓ | light | `#ffffff` | 2.16 | `#062433` | 7.42 | 75 | onAccent takes the dark mode's own value; the accent stays |
-| Text on the focus colour | light | `#ffffff` | 2.16 | `#062433` on `#1292c2` | 4.52 | 75 | onFocus, the same way |
+| Text on the focus colour | light | ground `#34bdf2` | 2.16 | ground `#027ea8` | 4.61 | 20 | nothing more: the text stays white |
+| Ring of a focused round button | light | `#34bdf2 at 35%` | 1.16 | `#027ea8` | 3.03 | 35 | lines 130, 451, 562, 927 and 1051 (and 79, at 50%): the ring at full strength |
+| Ring of a focused round button | dark | `#34bdf2 at 35%` | 1.90 | `#34bdf2` | 5.54 | 30 | the same lines; the colour stays |
+| Ring of a focused or hovered pill, tab or row | light | `#34bdf2` | 2.03 | `#027ea8` | 4.34 | 20 | lines 170, 294, 544, 561, 866, 1127, 1181 and 1402: focus instead of accent |
 | Error ✓ | light | `#e0514a` | 3.26 | `#c83031` (`#d5403f`) | 4.53 | 8 | error |
 | Error ✓ | dark | `#e0514a` | 3.11 | `#fb7768` (`#f1685d`) | 4.53 | 10 | error, a value of its own for dark |
 | Secondary text | light | `#3a4148 at 66%` | 3.61 | `#3a4148 at 76%` | 4.62 | 7 | textSecondary: 76% instead of 66% |
@@ -67,8 +70,12 @@ The checker refuses 16 packs when they are submitted. This page gives a new valu
 
 <!-- end -->
 
-- **The focus blue** has to be readable against the light page and carry dark text, and few blues do both. This one does, with little to spare.
-- **Two gradients mix the old and new blues,** and need one end changed. Line 514 should use the accent alone under its dark text. Line 759 should use the strong accent alone, with white in light mode (5.35).
+- **The focus blue, measured as the app draws it** (read from its stylesheet, not from a screen). The first proposal, `#1292c2`, fell below its limits:
+  - **The ring** was 3.00 on the plain page colour. But the field has fine darker stripes (2.84), and rings also stand on empty channels (2.83) and the bottom bar (2.33). `#027ea8` is 3.03 on the bar and 3.68 or more elsewhere.
+  - **The dark text** was 4.52, but 3.67 where IceFin's shared dialogs draw the second line of a focused row at 85% strength. White on `#027ea8` is 4.61 at full strength, but 3.79 at 85%. So that line (`native/icefin/jellyfin-web.css` 158) has to go to full strength too, for every theme.
+  - **Rounding** changes nothing: all values are measured after rounding to whole colour steps, and at 720p the thinnest ring is still over 2 pixels wide.
+  - **A better colour alone isn't enough.** Round buttons draw their ring at 35%, which is 1.47 to 1.62 even with the new blue. Pills, tabs and rows draw it in the accent, which stays at 2.16. The pointer shows that same ring (line 544). The three ring rows in the table fix these.
+- **One gradient mixes the old and new blues.** Line 514 should use the accent alone under its dark text. Line 759 (focus to strong accent) can stay: white on it is 4.61 to 5.35 in light mode, and the dark text 6.07 or more in dark mode.
 - **Line 1065** has white hard-coded on the accent. It takes `onAccent`.
 
 ### Almanac
@@ -141,11 +148,16 @@ White on the cyan asks for a darker cyan, and the backdrop asks for a lighter on
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Text on the white panels | dark | ground `#ffffff` | 1.11 | ground `#1f2326` | 14.24 | 75 | mosaicPanel takes the dark mode's own surface (22 places) |
 | White on green ✓ | both | ground `#009a00` | 3.74 | ground `#008a00` | 4.53 | 5 | green |
+| Text on the focus colour | dark | `#ffffff` | 3.74 | `#111315` | 4.99 | 81 | onFocus takes the page's own near-black; focus keeps #009a00, as a value of its own |
+| Focus ring | light | `#009a00` | 1.45 | `#106000` | 3.03 | 18 | focus, in light mode; the rings read focus instead of tile |
 | Error ✓ | dark | `#c8372d` | 2.60 | `#f16c5b` (`#e45e4e`) | 4.53 | 14 | error, a value of its own for dark |
 
 <!-- end -->
 
-In dark mode the new green is 2.99 as a focus colour on raised panels, just under 3. The checker tests the page and cards, where it is 4.11 and 3.49. Mosaic's own darker green `#007a00` would be weaker there.
+- **Dark mode's focus gets a value of its own: today's `#009a00`.** The new, darker green is only 2.99 on raised panels, where `#009a00` is 3.62. No green is both 3 there and dark enough for white text, so the text on it turns dark (4.99).
+- **Focus has to use the focus colour.** Lines 690 to 911 draw most of it with `tile` and a hard-coded white. Those lines take `focus` and `onFocus`, or the value above never reaches the screen. The white text over video can stay as it is.
+- **New: light mode's ring is too weak low on the page.** The field darkens from `#ececee` to `#a2a1a4` at 82% of the height. Today's ring falls to 1.45 there, and Mosaic's own darker green `#007a00` to 2.16. `#106000` holds to that point. The last strip below it gets darker still, and only hints stand there.
+- **Open: a focused home tile has a white ring** (`--ms-lift`, line 543). On the light field that is 1.37, so only the tile's growth and its shadow show the focus. Changing it alters the look of the home screen, so no value is proposed here.
 
 ### Orbit
 
@@ -235,6 +247,6 @@ The error colour is measured on cards only, because Orbit's own stylesheet never
 | Orbit | guide | −14.9 | −3.2 | 1.2 |
 | Orbit | startup | −15.3 | −1.2 | 0.8 |
 
-- **Render them again from their recipes** rather than lowering the finished files. Those are compressed already, and a second round costs quality. The recipes set each piece's level in one number (`LEVELS` in `scripts/icefin/theme_music/`), which goes down by the amount above. The soft limiter then works less, so a piece may come out up to a few tenths louder than expected: measure after rendering.
+- **Render them again from their recipes** rather than lowering the finished files. Those are compressed already, and a second round costs quality. The recipes set each piece's level in one number (`LEVELS` in `scripts/icefin/theme_music/`). The soft limiter then works less, so the amounts above don't fit exactly. The new level of each piece, tried out on the recipes, is in work order W1 in the [exchange log](../exchange/LOG.md#w1-icefins-music-down-to-the-limit).
 - **The background pieces stay as they are** (−19.0 to −22.5 LUFS). So the start pieces stand out less from them: by 3 to 7 dB instead of 7 to 10.
 - **All pieces get quieter for people at the default volume** of 60%. By the coordinator's ruling the default volume is set again only together with this, after every theme is measured. Raising it lifts the background pieces too.
