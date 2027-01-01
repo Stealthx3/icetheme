@@ -5,6 +5,8 @@
 // the test server; docs/themes/screen-comparison.md has the whole recipe.
 // Usage: node scripts/screens/capture.mjs icerom --url http://127.0.0.1:8099 --creds <creds.json> --server <name> --compiled <dir> --apply <apply.js> --out <dir>
 //        node scripts/screens/capture.mjs icefin --port 9391 --compiled <dir> --apply <apply.js> --out <dir>      (after start-icefin.py)
+//        … --theme <name>      another theme of the plan than signal or plaza
+//        … --first             the short first round: few screens, one size
 //        … --only home,login   some screens only
 // apply.js is one expression: a function (pack) => Promise, run in the page, that starts the web receiver on
 // pack = { compiled, profile, assets }. `assets` is a URL the compiled pack's files are served under.
@@ -12,6 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Cdp, Page, browserVersion, launchBrowser, sleep } from './cdp.mjs';
+import { aheadSheet, loudSheet, patchNames, pickTheme } from './looks.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
@@ -32,7 +35,8 @@ const FREEZE = `(async () => {
   await document.fonts.ready;
   return document.readyState === 'complete' && [...document.images].every((i) => i.complete);
 })()`;
-const visible = (sel) => `[...document.querySelectorAll(${JSON.stringify(sel)})].find((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden')`;
+const visible = (sel, text = '') => `[...document.querySelectorAll(${JSON.stringify(sel)})].find((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && e.textContent.includes(${JSON.stringify(text)}))`;
+const putSheet = (id, css) => `(() => { const s = document.createElement('style'); s.id = ${JSON.stringify(id)}; s.textContent = ${JSON.stringify(css)}; document.head.append(s); return true; })()`;
 
 /** Set up once per page, before it loads anything. */
 async function prepare(page, o) {
@@ -53,10 +57,10 @@ async function settle(page, hover) {
   return { shot: last, steady: false };
 }
 
-/** What each of the profile's targets is on the page, for each element a pack writes them on. */
+/** What each of the profile's targets is on the page, for each element a pack writes them on. A length by the screen's height is read as pixels. */
 const values = (names, roots) => `(() => {
   const out = {};
-  for (const sel of ${JSON.stringify(roots)}) { const e = document.querySelector(sel); if (!e) continue; const cs = getComputedStyle(e); out[sel] = Object.fromEntries(${JSON.stringify(names)}.map((n) => [n, cs.getPropertyValue(n).trim()])); }
+  for (const sel of ${JSON.stringify(roots)}) { const e = document.querySelector(sel); if (!e) continue; const cs = getComputedStyle(e); out[sel] = Object.fromEntries(${JSON.stringify(names)}.map((n) => [n, cs.getPropertyValue(n).trim().replace(/^([\\d.]+)vh$/, (_, v) => v * innerHeight / 100 + 'px')])); }
   const bar = document.querySelector('meta[name="theme-color"]'); if (bar) out.document = { 'meta:theme-color': bar.content };
   return out;
 })()`;
@@ -76,17 +80,20 @@ function icerom(app, o) {
       const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank', browserContextId });
       const page = new Page(cdp, (await cdp.send('Target.attachToTarget', { targetId, flatten: true })).sessionId);
       const local = { 'settings.theme': mode, 'settings.uiVersion': ui, ...app.local };
+      page.mode = mode;
       await prepare(page, o);
       await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `for (const [k, v] of Object.entries(${JSON.stringify(local)})) localStorage.setItem(k, v);` });
       page.end = () => cdp.send('Target.disposeBrowserContext', { browserContextId });
       return page;
     },
     async go(page, look, where) {
-      const u = new URL(where, o.url); u.searchParams.set('romm-theme', look === 'app' || look === 'again' ? app.theme : 'none');
+      const own = look === 'app' || look === 'again', u = new URL(where, o.url); u.searchParams.set('romm-theme', own ? app.own ?? app.theme : 'none');
       await page.eval('window.__iceOld = true');
       await page.send('Page.navigate', { url: String(u) });
       await page.until("!window.__iceOld && document.readyState === 'complete' && document.body.innerText.trim()", u.pathname);
       await sleep(1000);
+      if (own && app.ahead) await page.eval(putSheet('ice-ahead', aheadSheet(app.ahead, page.mode)));
+      if (!own && app.control === 'loud') { const l = loudSheet(app.targets, page.mode); await page.eval(putSheet('ice-loud', l.css)); o.note('left as they were by the control', l.left); }
       if (look === 'pack') await o.apply(page);
     },
     async signIn(page) {
@@ -113,7 +120,7 @@ export const BLANK = `(() => {
     if (/^\\d+[ ,]+\\d+[ ,]+\\d+$/.test(v.trim())) loud[n] = '255 0 255';
     else if (/gradient\\(/.test(v)) loud[n] = 'linear-gradient(#f0f, #f0f)';
     else if (CSS.supports('color', v.trim())) loud[n] = '#ff00ff';
-    else if (/^[\\d.]+(px|em|rem|%)$/.test(v.trim())) loud[n] = '37px';
+    else if (/^[\\d.]+(px|em|rem|%|vh)$/.test(v.trim())) loud[n] = '37px';
     else left.push(n);
   }
   document.getElementById('ice-blank')?.remove();
@@ -140,6 +147,10 @@ function icefin(app, o) {
       await page.until(`!window.__iceOld && ${ready}`, 'IceFin to load');
       await page.eval(`new Promise((r) => window.api.theme.select(${JSON.stringify(app.theme)}, '', ${JSON.stringify(mode === app.modes[0] ? '' : mode)}, r))`);
       await page.until(`window.icefinTheme.active()?.id === ${JSON.stringify(app.theme)} && (document.documentElement.getAttribute('data-icefin-scheme') || ${JSON.stringify(app.modes[0])}) === ${JSON.stringify(mode)} && window.icefinTokenEngine.current()`, `${app.theme} in ${mode}`);
+      if (app.patch) {
+        const css = await page.eval('window.icefinTokenEngine.current()'), none = patchNames(fs.readFileSync(path.join(ROOT, app.patch), 'utf8')).filter((n) => !css.includes(`--icefin-color-${n}:`) && !css.includes(`--icefin-color-${n} `));
+        if (none.length) throw new Error(`this IceFin doesn't know ${none.length} of ${app.theme}'s colours (${none[0]}): apply ${app.patch} to the test copy`);
+      }
       await sleep(1500);
       if (look === 'control' || look === 'pack') { const b = await page.eval(BLANK); if (!b.blanked) throw new Error('nothing was blanked: the engine wrote no tokens'); o.note('left as they were by the control', b.left); }
       if (look === 'pack') await o.apply(page);
@@ -163,32 +174,40 @@ function icefin(app, o) {
 
 async function step(page, s, names) {
   if (s.key) for (let i = 0; i < (s.times ?? 1); i++) for (const type of ['keyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key: s.key, code: s.key, windowsVirtualKeyCode: { Tab: 9 }[s.key] });
-  if (s.click) { await page.until(visible(s.click), s.click, 10000); await page.eval(`${visible(s.click)}.click()`); }
+  if (s.act) await page.eval(`window.icefinTheme.handleAction(${JSON.stringify(s.act)})`);
+  if (s.click) { await page.until(visible(s.click, s.text), s.click, 10000); await page.eval(`${visible(s.click, s.text)}.click()`); }
   if (s.play) {
     await page.eval(`window.icefinTheme.ctx.play({ ids: [${JSON.stringify(fill(s.play, names))}], serverId: window.ApiClient.serverId() }); true`);
     await page.until("location.hash.startsWith('#/video') && window.icefinPlaybackManager.currentTime() > 500", 'the film to play');
     await page.eval('window.icefinPlaybackManager.pause(); window.icefinPlaybackManager.seekPercent(50); true');
   }
+  if (s.wait) await page.until(visible(s.wait), s.wait, 10000);
   await sleep(700);
 }
 
+/** The sizes a screen is shot at: its own, or the app's first; only the theme's (`only`), and one in the first round. */
+export const sizesOf = (app, s, first) => (s.sizes ?? [Object.keys(app.sizes)[0]]).filter((z) => !app.only || app.only.includes(z)).slice(0, first ? 1 : undefined);
+
 export async function capture(app, driver, o) {
-  const names = [...new Set(readJson(path.join(ROOT, app.fixture)).targets.map((t) => t.target.name))].filter((n) => n.startsWith('--'));
+  const fixture = readJson(path.join(ROOT, app.fixture)); app = { ...app, ahead: fixture.ahead, targets: fixture.targets };
+  const names = [...new Set(fixture.targets.map((t) => t.target.name))].filter((n) => n.startsWith('--'));
   const drv = { icerom, icefin }[driver](app, o), run = { pack: app.pack, theme: app.theme, shots: {}, notes: o.notes ?? {} };
   fs.mkdirSync(o.out, { recursive: true });
   if (fs.readdirSync(o.out).length) throw new Error(`${o.out} isn't empty: old and new pictures would mix`);
   try {
     run.browser = await drv.version();
     for (const mode of app.modes) for (const look of LOOKS) for (const ui of [...new Set(app.screens.map((s) => s.ui ?? 'v2'))]) {
-      const screens = app.screens.filter((s) => (s.ui ?? 'v2') === ui && (!o.only || o.only.includes(s.id))).sort((a, b) => !!b.signedOut - !!a.signedOut);
+      const screens = app.screens.filter((s) => (s.ui ?? 'v2') === ui && (!o.only || o.only.includes(s.id)) && (!o.first || s.first)).sort((a, b) => !!b.signedOut - !!a.signedOut);
       if (!screens.length) continue;
       const page = await drv.open(look, mode, ui);
       let library = null;
-      for (const s of screens) for (const size of s.sizes ?? [Object.keys(app.sizes)[0]]) {
+      for (const s of screens) for (const size of sizesOf(app, s, o.first)) {
         const [width, height] = app.sizes[size], id = `${mode}-${s.id}-${size}`;
         await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
         if (!s.signedOut && !library) { if (driver === 'icerom') await drv.go(page, 'control', '/login'); library = await drv.signIn(page); }
+        await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: s.reduced ? 'reduce' : 'no-preference' }] });
         await drv.go(page, look, fill(s.path, library ?? {}));
+        if (s.wait) await page.until(`!!${visible(s.wait)}`, `${s.id} to be drawn (${s.wait})`);
         for (const x of s.steps ?? []) await step(page, x, library);
         const { shot, steady } = await settle(page, s.hover);
         fs.mkdirSync(path.join(o.out, look), { recursive: true });
@@ -225,9 +244,9 @@ export function applier(app, compiledDir, applyFile) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [driver, ...rest] = process.argv.slice(2), a = Object.fromEntries(rest.flatMap((v, i) => (v.startsWith('--') ? [[v.slice(2), rest[i + 1]]] : [])));
-  const app = readJson(path.join(ROOT, 'scripts/screens/plan.json')).apps[driver], need = driver === 'icerom' ? ['url', 'creds', 'server'] : ['port'];
-  if (!app || ![...need, 'compiled', 'apply', 'out'].every((k) => a[k])) { console.error(`capture: icerom|icefin, and --${[...need, 'compiled', 'apply', 'out'].join(' --')}`); process.exit(2); }
-  const notes = {}, note = (k, v) => { notes[k] = v; };
+  const [driver, ...rest] = process.argv.slice(2), a = Object.fromEntries(rest.flatMap((v, i) => (v === '--first' ? [['first', true]] : v.startsWith('--') ? [[v.slice(2), rest[i + 1]]] : [])));
+  const plan = readJson(path.join(ROOT, 'scripts/screens/plan.json')), need = driver === 'icerom' ? ['url', 'creds', 'server'] : ['port'];
+  if (!plan.apps[driver] || ![...need, 'compiled', 'apply', 'out'].every((k) => a[k])) { console.error(`capture: icerom|icefin, and --${[...need, 'compiled', 'apply', 'out'].join(' --')}`); process.exit(2); }
+  const app = pickTheme(plan, driver, a.theme ?? { icerom: 'signal', icefin: 'plaza' }[driver]), notes = {}, note = (k, v) => { notes[k] = v; };
   await capture(app, driver, { ...a, only: a.only?.split(','), now: Date.now(), notes, note, apply: applier(app, a.compiled, a.apply) });
 }
