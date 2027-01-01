@@ -918,6 +918,18 @@
     },
     {
       "target": {
+        "name": "--v-theme-romm-gray",
+        "format": "rgb-channels-comma"
+      },
+      "type": "color",
+      "path": "app.icerom.vuetify.romm-gray",
+      "values": {
+        "dark": "#5d5d5d",
+        "light": "#5d5d5d"
+      }
+    },
+    {
+      "target": {
         "name": "--v-medium-emphasis-opacity"
       },
       "type": "number",

@@ -1,23 +1,8 @@
 {
   "app": "icerom",
   "repository": "romm-themeable",
-  "ref": "e1ca4a757",
+  "ref": "052f25002",
   "theme": "icerom-contrast-light",
-  "ahead": {
-    "why": "exchange row 20: text on the classic screens",
-    "vuetify": {
-      "on-background": "#000000",
-      "on-surface": "#000000",
-      "toplayer": "#f3f3f3",
-      "on-toplayer": "#000000",
-      "romm-red": "#a50e0e",
-      "romm-green": "#0a5424"
-    },
-    "mediumEmphasis": {
-      "dark": "0.7",
-      "light": "0.7"
-    }
-  },
   "inputs": {
     "pointer": "3px",
     "keyboard": "3.5px",
@@ -831,8 +816,8 @@
       "type": "color",
       "path": "app.icerom.vuetify.accent",
       "values": {
-        "dark": "#e1a38d",
-        "light": "#e1a38d"
+        "dark": "#7a2e00",
+        "light": "#7a2e00"
       }
     },
     {
@@ -929,6 +914,18 @@
       "values": {
         "dark": "#0a5424",
         "light": "#0a5424"
+      }
+    },
+    {
+      "target": {
+        "name": "--v-theme-romm-gray",
+        "format": "rgb-channels-comma"
+      },
+      "type": "color",
+      "path": "app.icerom.vuetify.romm-gray",
+      "values": {
+        "dark": "#474747",
+        "light": "#474747"
       }
     },
     {

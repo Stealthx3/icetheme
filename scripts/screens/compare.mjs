@@ -57,7 +57,6 @@ export function compare(app, dir, rule) {
     '| Screen | Verdict | Pixels different | Where (x, y, width, height) | Largest step | Control differs by | Values different |', '| --- | --- | --- | --- | --- | --- | --- |',
     ...rows.map((r) => `| ${r.id} | ${r.verdict}${r.moved.length ? ` (${r.moved.join(', ')})` : ''} | ${r.diff.size ?? r.diff.count} | ${r.diff.box?.join(', ') ?? ''} | ${r.diff.largest} | ${pct(r.control)} | ${r.values.length} |`),
     ...(bad.size ? ['', '## Values that differ', '', '| Target | App | Pack | Screens |', '| --- | --- | --- | --- |', ...[...bad].map(([k, ids]) => { const [n, a, b] = k.split('\u0000'); return `| \`${n}\` | \`${a || 'not set'}\` | \`${b || 'not set'}\` | ${new Set(ids).size} |`; })] : []),
-    ...(fixture.ahead ? [`\nThe app's own pictures carry the corrections this pack is ahead of it by (${fixture.ahead.why}).`] : []),
     ...Object.entries(run.notes).map(([k, v]) => `\n${k}: ${[v].flat().join(', ') || 'none'}`)].join('\n');
   fs.writeFileSync(path.join(dir, 'report.md'), `${md}\n`);
   fs.writeFileSync(path.join(dir, 'report.json'), `${JSON.stringify({ pass, browser: run.browser, rule, rows }, null, 1)}\n`);
