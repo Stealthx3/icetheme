@@ -11,7 +11,7 @@ import { verifyCompiledBytes } from '../dist/src/fit.js';
 import { validateProfile } from '../dist/src/profile.js';
 import { SPEC_MINORS } from '../dist/src/spec.js';
 import { lengthValues } from '../dist/src/webplan.js';
-import { tokensAt } from '../dist/src/compiled.js';
+import { appTokenAt } from '../dist/src/compiled.js';
 import { srgbColor, toSrgb } from '../dist/src/color.js';
 import { sortFiles, usedFiles } from '../dist/src/sanitize.js';
 import { lines } from './lines.mjs';
@@ -42,7 +42,7 @@ for await (const line of lines(process.stdin)) {
     } else if (op === 'colors') { // each receiver has its own overlay; this harness stands for all of them
       const { doc, problems } = verifyCompiledBytes(fs.readFileSync(req.compiled), path.dirname(req.compiled));
       if (problems.length) reply({ id, error: problems.map((p) => p.message).slice(0, 3).join('; ') });
-      else { const tokens = tokensAt(doc, req.receiver, req.contexts); reply({ id, colors: Object.fromEntries(req.tokens.map((t) => [t, srgbColor(toSrgb(tokens[t].value)).hex])) }); }
+      else reply({ id, colors: Object.fromEntries(req.tokens.map((t) => [t, srgbColor(toSrgb(appTokenAt(doc, req.receiver, req.contexts, t).value)).hex])) });
     } else if (op === 'sanitize') {
       const dir = path.dirname(req.compiled), { doc, problems } = verifyCompiledBytes(fs.readFileSync(req.compiled), dir);
       if (problems.length) reply({ id, error: problems.map((p) => p.message).slice(0, 3).join('; ') });

@@ -157,7 +157,12 @@ test('the length cases catch a receiver that gets relative lengths wrong, and ar
   assert.equal(failed(plain).length, 5);
   // nobody but the runner can skip a case
   const shy = altered("if (o.lengths) { delete o.lengths; o.skipped = 'not today' }", 'lengths/');
-  assert.deepEqual([shy.status, failed(shy).length], [1, 5]);
+  assert.deepEqual([shy.status, failed(shy).length], [1, 7]);
+  // a token that the active mode lacks left out, or the default variant's value taken over the profile's fallback
+  const bare = altered("if (o.lengths && q.contexts.scheme === 'light') delete o.lengths['--own']", 'lengths/');
+  assert.deepEqual(failed(bare), ['app-token-in-one-mode#2']);
+  const eager = altered("if (o.lengths && o.lengths['--backed']) o.lengths['--backed'] = '20px'", 'lengths/');
+  assert.deepEqual(failed(eager), ['app-token-in-one-mode#2']);
 });
 
 test('the sanitizing cases name each file a receiver gets wrong, in every direction', () => {

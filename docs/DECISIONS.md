@@ -400,3 +400,23 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
     - The control's label is real text in a generic font. In both browsers a sheet could replace neither `sans-serif` nor `system-ui`, but it could replace a named font, and in Chrome the default one.
     - The look after a second is made with animations on, or one that hides a command would never be seen.
   — _why:_ a promise that can't be kept is found out by the first receiver, and after the freeze a new duty on apps would have to wait for 0.3
+- **2027-01-01** · decision · **Nine gaps in the rules that the first web receiver showed are closed before the freeze** (coordinating session, in the words of the web receiver's review; the owner's veto is open)
+  - **Declined files (R7, R2):** a page that checks the files itself refuses a pack with one missing, so its host serves a declined file too, as `application/octet-stream`.
+  - **Files that can't be decoded (R9, R2)** are always left out. They never make a receiver keep the last pack.
+  - **The attribute for a context (R4)** has dots as `_`, not as dashes: `app.icetome.reader-x` and `app.icetome-reader.x` would have shared one. Attributes of shared modifiers stay as they are.
+  - **Two contexts of one modifier at once (R4):** the last in the pack's list counts.
+  - **The app's own font list (R5)** may stand in the profile, beside each target (`ownFonts`). Without it the receiver reads it on the root element before the first pack, as it did. The profile's member couldn't come after the freeze; a way for the app to pass the list to the receiver can.
+  - **Addresses in a sheet (R7):** a page that checks the files itself points them at the bytes it checked, and its policy allows `blob:`.
+  - **One byte-order mark (R7)** is dropped, never a second, so the check and the page read the same text.
+  - **A missing `media` (R2)** means what the name's ending says, everywhere.
+  - **Trust (R9):** the app tells the receiver at once when it changes.
+  - **R8, from the second reading of its change:**
+    - The note and the way out take out QML components and shaders with the sheets. The standard no longer promises that the way out is safe from such code, which runs in the app's own engine.
+    - For the look a second after the switch, the look without the sheets is made with animations on too and never skipped, or a sheet could be kept out for an animation of the app's own.
+  - **From the review of this change** (coordinating session, the owner's veto is open):
+    - Reduced motion counts also where the profile shows it by a class and only the system asks, and where it is the pack's own default.
+    - An app token that only some modes have takes the profile's `fallback`, then the value of the pack's `default` variant, then the app's own. The web would have shown the dark value on a light page, and QML the app's own.
+    - The app may pass the receiver another font list while it runs, so that way stays open after the freeze. The app's list is never renamed.
+    - A page whose host checks the files may use the addresses at which that host serves them, and no other. Otherwise a style sheet could show no picture there.
+  - **By claude, for two contexts at once:** "the last in the list" alone wasn't what a page draws. The pack's default has no block of its own, so it counts first. A context with two classes beat a later one with only `media`, so blocks for the same modifiers are now raised to at least the weight of the earlier ones. Reduced motion counts last wherever it stands, or a pack's third `motion` context could bring motion back for someone who switched it off. Nothing changes for the profiles we have.
+  — _why:_ a pack or an app could follow the old words to the letter and still get a page that shows something else than the receiver says

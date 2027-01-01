@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { directorySource } from '../src/source.ts';
 import { compile } from '../src/compile.ts';
-import { blockPlan, specificity, atLeast, fontStack, cssString } from '../src/webplan.ts';
+import { blockPlan, contextAttribute, documentValues, lengthValues, specificity, atLeast, fontStack, cssString } from '../src/webplan.ts';
 import { ROOT } from '../src/spec.ts';
 import { packHash } from '../src/hash.ts';
 import { element, winner, type El } from './css-match.ts';
@@ -194,6 +194,70 @@ test('row 17: a pin\'s app token follows the mode wherever the pack sets it, the
     }
   }
   assert.ok(states >= 48, `${states}`);
+});
+
+test('two contexts of one modifier at once: the later in the pack\'s list is drawn, whether a class or media shows it, pins included; the default gives way', () => {
+  const orders = [['soft', 'standard', 'high-contrast'], ['high-contrast', 'soft', 'standard'], ['standard', 'high-contrast', 'soft']];
+  const shows: Record<string, any> = { soft: { condition: '.soft.very' }, standard: { condition: '.std' }, 'high-contrast': { media: '(prefers-contrast: more)' } };
+  const p = { ...profile, contexts: { ...profile.contexts, preset: { source: 'app', values: shows } }, pins: [{ screen: 'login', selector: '.pinned', contexts: { scheme: 'dark' }, why: 'test' }] };
+  for (const contexts of orders) {
+    const doc = changed(glacier, (d) => { d.modifiers.preset = { contexts, default: 'standard' }; for (const k of Object.keys(d.variants).filter((x) => x.includes('preset'))) d.variants[k.replace('high-contrast', 'soft')] = d.variants[k]; });
+    const plan = blockPlan(doc, p, web), last = contexts.filter((c) => c !== 'standard').at(-1);
+    assertSpecificity(plan);
+    for (const sch of ['dark', 'light']) for (const scope of ['.r-v2', '.v-theme']) {
+      const root = element(`:root.r-v2.r-v2-${sch}.soft.very.std`); root.attrs = { 'data-ice-pack': 'x' };
+      const page = scope === '.r-v2' ? [root] : [root, element(`.v-theme--${sch}`)];
+      // the Vuetify scope may take a context from the receiver's attribute, which names the one that counts
+      root.attrs['data-ice-context-preset'] = last!; root.attrs['data-ice-context-scheme'] = sch;
+      assert.equal(winner(plan, page, ['(prefers-contrast: more)'])?.key, `${sch === 'light' ? 'scheme=light,' : ''}preset=${last}`, `${contexts}, ${sch}, ${scope}`);
+      const pin = winner(plan, [...page, element('.pinned')], ['(prefers-contrast: more)']);
+      assert.deepEqual([pin?.kind, pin?.key], ['pin', `preset=${last}`], `${contexts}, ${sch}, ${scope}: pinned`);
+    }
+  }
+});
+
+test('reduced motion counts whatever else the page shows, wherever the pack lists it (R6)', () => {
+  for (const contexts of [['full', 'reduced', 'calm'], ['full', 'calm', 'reduced']]) {
+    const doc = changed(glacier, (d) => { d.modifiers = { motion: { contexts, default: 'full' } }; const v = d.variants.default; d.variants = { default: v, 'motion=reduced': v, 'motion=calm': v }; });
+    const plan = blockPlan(doc, { ...profile, contexts: { motion: { source: 'app', values: { calm: { condition: '.calm.very' }, reduced: { media: '(prefers-reduced-motion: reduce)' } } } }, pins: [] }, web);
+    const root = element(':root.r-v2.calm.very');
+    root.attrs = { 'data-ice-pack': 'x' };
+    assert.equal(winner(plan, [root])?.key, 'motion=calm');
+    assert.equal(winner(plan, [root], ['(prefers-reduced-motion: reduce)'])?.key, 'motion=reduced', 'the system asks');
+    root.attrs['data-ice-context-motion'] = 'reduced';
+    assert.equal(winner(plan, [root])?.key, 'motion=reduced', 'the app\'s own switch asks');
+  }
+});
+
+test('reduced motion counts where the profile shows it by a class and only the system asks, and where it is the pack\'s own default (R4, R6)', () => {
+  const plan = (def: string, values: any) => blockPlan(changed(glacier, (d) => { d.modifiers = { motion: { contexts: ['full', 'reduced'], default: def } }; const v = d.variants.default; d.variants = { default: v, [`motion=${def === 'full' ? 'reduced' : 'full'}`]: v }; }), { ...profile, contexts: { motion: { source: 'app', values } }, pins: [{ selector: '.pinned', contexts: { scheme: 'dark' }, why: 'test' }] }, web);
+  const at = (classes: string, active: string) => { const root = element(`:root.r-v2${classes}`); root.attrs = { 'data-ice-pack': 'x', 'data-ice-context-motion': active }; return root; };
+  const byClass = plan('full', { reduced: { condition: '.calm' } });
+  for (const [root, key] of [[at('', 'reduced'), 'motion=reduced'], [at('.calm', 'reduced'), 'motion=reduced'], [at('', 'full'), 'default']] as [El, string][]) for (const chain of [[root], [root, element('.pinned')]]) assert.equal(winner(byClass, chain)?.key, key);
+  for (const full of [{ condition: '.lively' }, { media: '(prefers-reduced-motion: no-preference)' }, { condition: '.lively.very' }]) {
+    const byDefault = plan('reduced', { full }), media = [(full as any).media ?? ''];
+    assert.equal(winner(byDefault, [at('.lively.very', 'full')], media)?.key, 'motion=full', 'nobody asks for less');
+    for (const end of [[], [element('.pinned')]]) assert.equal(winner(byDefault, [at('.lively.very', 'reduced'), ...end], media)?.key, 'default', 'the app or the system asks');
+  }
+});
+
+test('an app token that one mode lacks: the profile\'s fallback, else the pack\'s default variant, else nothing (R4)', () => {
+  const bar = 'app.icerom.color.browser-bar', size = 'app.icerom.test.size', red = { type: 'color', value: { colorSpace: 'srgb', components: [1, 0, 0] } }, blue = { colorSpace: 'srgb', components: [0, 0, 1] };
+  const px = (n: number) => ({ type: 'dimension', value: { value: n, unit: 'px' } });
+  const doc = changed(glacier, (d) => { d.variants.default[bar] = red; d.variants.default[size] = px(3); d.overlays = { ...d.overlays, web: { ...d.overlays?.web, default: { ...d.overlays?.web?.default, [size]: px(5) } } }; for (const k of Object.keys(d.variants)) if (k !== 'default') delete d.variants[k][bar]; });
+  const p = (fallback?: any) => ({ ...profile, appTokens: [{ path: bar, type: 'color', targets: ['meta:theme-color'], ...(fallback ? { fallback } : {}) }, { path: size, type: 'dimension', targets: ['--size'] }] });
+  const at = (fallback?: any) => documentValues(doc, p(fallback), { scheme: 'light' })['meta:theme-color'];
+  assert.equal(at(), '#ff0000');
+  assert.equal(at({ value: blue }), '#0000ff');
+  assert.equal(documentValues(doc, p({ value: blue }), {})['meta:theme-color'], '#ff0000', 'the pack\'s own value comes first');
+  assert.deepEqual(lengthValues(doc, p(), { scheme: 'light' }), { ...lengthValues(doc, p(), { scheme: 'light' }), '--size': '5px' }, 'the default variant with the receiver\'s overlay');
+  assert.ok(!('meta:theme-color' in documentValues(glacier, { ...p(), appTokens: [{ path: 'app.icerom.color.nowhere', type: 'color', targets: ['meta:theme-color'] }] }, {})), 'no value anywhere: the app keeps its own');
+});
+
+test('no two modifiers share the attribute that names their context', () => {
+  const names = ['scheme', 'app.icetome-reader.x', 'app.icetome.reader-x', 'app-icetome-reader-x'];
+  assert.equal(new Set(names.map(contextAttribute)).size, names.length);
+  assert.equal(contextAttribute('app.icerom.x'), 'data-ice-context-app_icerom_x');
 });
 
 test('a receiver that reads no platform setting writes no platform-selected variant', () => {

@@ -1,0 +1,427 @@
+{
+ "$schema": "../schema/app-profile.schema.json",
+ "$comment": "Example for spec 0.2, from the Phase 3 spike. Every target is a name IceRom (RomM 5.4.1) has: its token catalog plus the cover and Vuetify variables its compiler writes (test/fixtures/catalog.icerom.txt). IceSuite's real profiles live in icesuite-theme-profiles.",
+ "format": "icetheme-app-profile",
+ "spec": "0.2.0",
+ "app": "icerom",
+ "version": "0.2.0-example",
+ "receiver": "web",
+ "targetPrefix": "--ice-",
+ "readsPrefix": false,
+ "roles": {
+  "color.background": [
+   "--r-color-bg",
+   "--r-color-canvas-bg",
+   "--r-color-canvas-bg-deep",
+   {
+    "name": "--v-theme-background",
+    "format": "rgb-channels-comma"
+   }
+  ],
+  "color.surface": [
+   "--r-color-surface",
+   {
+    "name": "--v-theme-surface",
+    "format": "rgb-channels-comma"
+   }
+  ],
+  "color.surface.raised": [
+   "--r-color-bg-elevated",
+   "--r-color-panel",
+   "--themeable-cover-base"
+  ],
+  "color.surface.overlay": [
+   "--r-color-toast-bg",
+   "--r-color-tooltip-bg"
+  ],
+  "color.scrim": [
+   "--r-color-overlay-scrim-strong"
+  ],
+  "color.text": [
+   "--r-color-fg",
+   "--r-color-fg-heading",
+   "--themeable-cover-icon"
+  ],
+  "color.text.muted": [
+   "--r-color-fg-muted",
+   "--r-color-fg-secondary"
+  ],
+  "color.text.subtle": [
+   "--r-color-fg-faint"
+  ],
+  "color.accent": [
+   "--r-color-brand-primary",
+   "--themeable-cover-warm",
+   {
+    "name": "--v-theme-primary",
+    "format": "rgb-channels-comma"
+   }
+  ],
+  "color.accent.hover": [
+   "--r-color-brand-primary-hover"
+  ],
+  "color.accent.secondary": [
+   "--r-color-brand-secondary",
+   {
+    "name": "--v-theme-secondary",
+    "format": "rgb-channels-comma"
+   }
+  ],
+  "color.border": [
+   "--r-color-border"
+  ],
+  "color.border.strong": [
+   "--r-color-border-strong"
+  ],
+  "color.focus": [
+   "--r-color-focus"
+  ],
+  "color.state.hover": [
+   "--r-color-surface-hover"
+  ],
+  "color.status.success": [
+   "--r-color-success"
+  ],
+  "color.status.warning": [
+   "--r-color-warning"
+  ],
+  "color.status.error": [
+   "--r-color-danger"
+  ],
+  "color.status.info": [
+   "--r-color-info"
+  ],
+  "radius.small": [
+   "--r-radius-sm"
+  ],
+  "radius.medium": [
+   "--r-radius-md"
+  ],
+  "radius.large": [
+   "--r-radius-lg"
+  ],
+  "radius.card": [
+   "--r-radius-card"
+  ],
+  "size.focus.width": [
+   "--r-focus-ring-width"
+  ],
+  "font.body": [
+   {
+    "name": "--r-font-family-sans",
+    "ownFonts": [
+     "Inter",
+     "Noto \"Sans\"",
+     "sans-serif"
+    ]
+   }
+  ],
+  "font.display": [
+   {
+    "name": "--r-font-family-display",
+    "ownFonts": [
+     "Twemoji Country Flags",
+     "Segoe UI",
+     "-apple-system",
+     "BlinkMacSystemFont",
+     "system-ui",
+     "Inter",
+     "Roboto",
+     "sans-serif"
+    ]
+   }
+  ],
+  "type.display": [
+   {
+    "name": "--r-font-size-3xl",
+    "part": "fontSize"
+   }
+  ],
+  "type.title": [
+   {
+    "name": "--r-font-size-xl",
+    "part": "fontSize"
+   }
+  ],
+  "type.body": [
+   {
+    "name": "--r-font-size-md",
+    "part": "fontSize"
+   }
+  ],
+  "type.label": [
+   {
+    "name": "--r-font-size-sm",
+    "part": "fontSize"
+   }
+  ],
+  "shadow.low": [
+   "--r-elev-1"
+  ],
+  "shadow.high": [
+   "--r-elev-3"
+  ],
+  "motion.duration.short": [
+   "--r-motion-fast"
+  ],
+  "motion.duration.medium": [
+   "--r-motion-med"
+  ],
+  "motion.duration.long": [
+   "--r-motion-slow"
+  ],
+  "motion.easing.standard": [
+   "--r-motion-ease-out"
+  ]
+ },
+ "aliases": {
+  "--r-color-brand-accent": "--ice-color-accent-secondary"
+ },
+ "appTokens": [
+  {
+   "path": "app.icerom.color.browser-bar",
+   "type": "color",
+   "targets": [
+    "meta:theme-color"
+   ],
+   "fallback": {
+    "role": "color.background"
+   },
+   "meaning": "The browser bar and window colour. IceRom's own is #2a0145, not its background, so IceRom's default pack sets this token"
+  },
+  {
+   "path": "app.icerom.color.signin-field",
+   "type": "color",
+   "meaning": "The sign-in screen's text fields, for a pack that wants them to follow the mode as IceRom's own do. Without it they take the dark raised surface"
+  },
+  {
+   "path": "app.icerom.color.identity-gold",
+   "type": "color",
+   "targets": [
+    "--r-color-romm-gold"
+   ],
+   "fallback": {
+    "role": "color.status.warning"
+   },
+   "meaning": "RomM's gold identity colour"
+  },
+  {
+   "path": "app.icerom.font.mono",
+   "type": "fontFamily",
+   "targets": [
+    {
+     "name": "--r-font-family-mono",
+     "ownFonts": [
+      "ui-monospace",
+      "SFMono-Regular",
+      "SF Mono",
+      "Menlo",
+      "Consolas",
+      "monospace"
+     ]
+    }
+   ],
+   "fallback": {
+    "value": [
+     "ui-monospace",
+     "monospace"
+    ]
+   }
+  }
+ ],
+ "derive": [
+  {
+   "target": "--r-color-brand-primary-pressed",
+   "from": {
+    "derive": "mix",
+    "of": "color.accent.hover",
+    "toward": "color.text",
+    "amount": 0.08
+   }
+  }
+ ],
+ "contexts": {
+  "scheme": {
+   "source": "app",
+   "values": {
+    "dark": {
+     "condition": ".r-v2-dark"
+    },
+    "light": {
+     "condition": ".r-v2-light"
+    }
+   }
+  },
+  "preset": {
+   "source": "platform",
+   "platform": "contrast",
+   "values": {
+    "high-contrast": {
+     "media": [
+      "(prefers-contrast: more)",
+      "(forced-colors: active)"
+     ]
+    }
+   }
+  },
+  "input": {
+   "source": "app",
+   "values": {
+    "keyboard": {
+     "condition": "[data-input=\"key\"]"
+    },
+    "gamepad": {
+     "condition": "[data-input=\"pad\"]"
+    }
+   }
+  }
+ },
+ "web": {
+  "scopes": [
+   ":root[data-ice-pack].r-v2&",
+   ":root[data-ice-pack]& .r-v2",
+   {
+    "template": ":root[data-ice-pack] .v-theme--{scheme}",
+    "for": [
+     "scheme",
+     "preset"
+    ]
+   }
+  ]
+ },
+ "pins": [
+  {
+   "screen": "login",
+   "selector": ".r-v2-auth",
+   "contexts": {
+    "scheme": "dark"
+   },
+   "targets": [
+    "--r-color-canvas-bg-deep",
+    "--r-color-bg-elevated"
+   ],
+   "values": {
+    "--r-color-bg-elevated": "app.icerom.color.signin-field"
+   },
+   "why": "IceRom's sign-in screen fixes its text, lines and surfaces to light-on-dark in both modes, so its card and text fields stay dark too"
+  }
+ ],
+ "keepAppValues": {
+  "input": [
+   "--r-focus-ring-width"
+  ]
+ },
+ "fixedPairs": [
+  {
+   "role": "color.surface.raised",
+   "against": "#ffffff",
+   "layer": "fixed-on-top",
+   "min": 4.5,
+   "screen": "login",
+   "target": "--r-color-bg-elevated",
+   "where": "white text in the sign-in screen's fields (hard-coded)"
+  },
+  {
+   "role": "color.accent",
+   "against": "#ffffff",
+   "layer": "fixed-on-top",
+   "min": 3,
+   "where": "white label text on solid primary buttons (hard-coded)"
+  }
+ ],
+ "appFonts": [
+  "Twemoji Country Flags"
+ ],
+ "slots": [
+  "brand.logo",
+  "brand.mark",
+  "background.signin",
+  "background.signin.still",
+  "cover.missing",
+  "cover.unmatched",
+  "font.files"
+ ],
+ "neutralArt": [
+  "background.signin",
+  "background.signin.still",
+  "cover.missing",
+  "cover.unmatched"
+ ],
+ "soundEvents": [],
+ "options": {
+  "density": [
+   "compact",
+   "normal",
+   "spacious"
+  ],
+  "card.title": [
+   "below",
+   "overlay",
+   "hidden"
+  ],
+  "focus.effect": [
+   "ring",
+   "outline",
+   "glow"
+  ]
+ },
+ "layoutPresets": [
+  {
+   "id": "grid",
+   "screens": [
+    "library"
+   ]
+  },
+  {
+   "id": "shelf",
+   "screens": [
+    "home"
+   ]
+  },
+  {
+   "id": "detail",
+   "screens": [
+    "game"
+   ]
+  }
+ ],
+ "screens": [
+  "login",
+  "home",
+  "library",
+  "game",
+  "settings"
+ ],
+ "regions": [
+  "shelf.first",
+  "header",
+  "sidebar"
+ ],
+ "states": [],
+ "animationHooks": [
+  "card.appear",
+  "focus.enter",
+  "screen.enter"
+ ],
+ "effects": [
+  "crt",
+  "shimmer"
+ ],
+ "capabilities": {
+  "color": 1,
+  "typography": 1,
+  "fonts": 1,
+  "shape": 1,
+  "density": 1,
+  "elevation": 1,
+  "motion-basics": 1,
+  "animations": 1,
+  "focus-effects": 1,
+  "layout-presets": 1,
+  "component-options": 1,
+  "image-slots": 1,
+  "backgrounds": 1,
+  "input-contexts": 1,
+  "web-css": 1
+ }
+}

@@ -52,7 +52,7 @@ A `load` reads the file's bytes itself, the way the receiver would (assets sit b
 - So every checked file stands in `refused` or in `used`, or is left out of both because a yes that `consent` names for it is missing. Under reduced motion a file that needs `motion` isn't used, whatever was answered.
 - The runner puts a case's requests one after the other, in the order of its list, so that an answer that is taken back is asked about too.
 
-**How `colors` is written.** As receiver standard R4 says for a receiver that draws in sRGB: convert the components to gamma-encoded sRGB, limit each channel to 0–1, multiply by 255 and round to the nearest whole number. One step of difference is allowed. Every colour in the cases is opaque. The case with colours outside sRGB (`outside-srgb`) is for QML and Compose only, since a browser may use its own mapping; the web receiver isn't asked.
+**How `colors` is written.** As receiver standard R4 says for a receiver that draws in sRGB: convert the components to gamma-encoded sRGB, limit each channel to 0–1, multiply by 255 and round to the nearest whole number. One step of difference is allowed. Every colour in the cases is opaque. The case with colours outside sRGB (`outside-srgb`) is for QML and Compose only, since a browser may use its own mapping; the web receiver isn't asked. No profile comes with the request, so an app token that the variant lacks takes the value of the pack's `default` variant (R4).
 
 **`lengths`, `colors` and `sanitize` are provisional in protocol 1.** One operation for all applied values, on every receiver, may replace them in protocol 2. The cases stay.
 

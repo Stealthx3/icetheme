@@ -4,7 +4,7 @@
 import { apps, validate, roles, registry, vocabulary } from './spec.ts';
 
 export interface ProfileProblem { rule: 'schema' | 'target'; message: string; path?: string }
-export interface Target { name: string; part?: string; format?: string; angle?: number; relative?: false; from: string; path: string; kind: 'role' | 'appToken' | 'derive' | 'alias' }
+export interface Target { name: string; part?: string; format?: string; angle?: number; relative?: false; ownFonts?: string[]; from: string; path: string; kind: 'role' | 'appToken' | 'derive' | 'alias' }
 
 const COMPOSITE_PARTS: Record<string, string[]> = {
   typography: ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing'],
@@ -23,7 +23,7 @@ export const DOCUMENT_TARGETS: any[] = vocabulary.documentTargets ?? [];
 export const isDocumentTarget = (name: string) => name.startsWith('meta:');
 export const PLATFORM_SETTINGS: any[] = vocabulary.platformSettings ?? [];
 
-const asTarget = (t: any): { name: string; part?: string; format?: string; angle?: number; relative?: false } => (typeof t === 'string' ? { name: t } : t);
+const asTarget = (t: any): { name: string; part?: string; format?: string; angle?: number; relative?: false; ownFonts?: string[] } => (typeof t === 'string' ? { name: t } : t);
 
 /** Every target the profile writes, with the role, app token, derivation or alias it comes from. */
 export function targetsOf(profile: any): Target[] {
@@ -76,6 +76,10 @@ export function validateProfile(profile: any): ProfileProblem[] {
     if (t.relative === false) {
       if (!web) bad(`${t.name}: relative is web only; no other receiver draws em or %`, t.path);
       if ((type && type !== 'dimension') || t.part) bad(`${t.name}: relative goes with a whole dimension`, t.path);
+    }
+    if (t.ownFonts) {
+      if (!web) bad(`${t.name}: ownFonts is web only; another receiver picks one family, and the app has its own font`, t.path);
+      if (!(type === 'fontFamily' || (type === 'typography' && (!t.part || t.part === 'fontFamily')))) bad(`${t.name}: ownFonts goes with font families`, t.path);
     }
     if (t.angle !== undefined && t.format !== 'linear-gradient') bad(`${t.name}: angle goes with format linear-gradient`, t.path);
     if (t.format === 'linear-gradient') { // exchange row 7: the app fixes the direction, the pack gives the stops
