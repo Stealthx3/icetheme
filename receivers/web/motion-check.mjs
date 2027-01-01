@@ -20,7 +20,7 @@ const row = (name, ...values) => ({ ...plain, keyframes: values.map((v, i) => ({
 const COUNTED = {
   'a fade in': [1, row('opacity', 0, 1)], 'a fade out': [1, row('opacity', 1, 0)], 'two passes': [3, { ...row('opacity', 0, 1, 0), iterations: 2 }], 'three passes': [4, { ...row('opacity', 0, 1, 0), iterations: 3 }],
   'three passes after a delay that shows the first picture': [3, { ...row('opacity', 0, 1, 0), iterations: 3, delay: 900, fill: 'backwards' }], 'there and back in two passes': [2, { ...row('opacity', 1, 0), iterations: 10, direction: 'alternate' }], 'without an end': [5, { ...row('opacity', 1, 0), iterations: 'infinite' }],
-  'an easing that swings beyond its ends': [7, { ...row('opacity', 0.3, 0.7), iterations: 'infinite', direction: 'alternate', timingFunction: [0.3, 4, 0.7, -3] }], 'a size': [2, row('scale', 0, 1, 0)], 'a size that hardly changes': [0, { ...row('scale', 1, 0.95, 1), iterations: 'infinite' }],
+  'an easing that swings beyond its ends': [7, { ...row('opacity', 0.3, 0.7), duration: 210, iterations: 'infinite', direction: 'alternate', timingFunction: [0.3, 4, 0.7, -3] }], 'a size': [2, row('scale', 0, 1, 0)], 'a size that hardly changes': [0, { ...row('scale', 1, 0.95, 1), iterations: 'infinite' }],
   'black and white': [5, { ...row('backgroundColor', grey(0), grey(1), grey(0)), iterations: 'infinite' }], 'black and white in another colour space': [5, { ...row('backgroundColor', ...[0, 1, 0].map((l) => ({ colorSpace: 'oklch', components: [l, 0, 0] }))), iterations: 'infinite' }], 'a white that comes and goes': [2, row('backgroundColor', grey(1, 0), grey(1), grey(1, 0), grey(1), grey(1, 0))],
   'movement': [0, { ...row('rotate', 0, 180, 0), iterations: 'infinite' }],
 };
@@ -32,14 +32,14 @@ async function run() {
   const { WebReceiver, browserPage, httpSource } = await import('/dist/receivers/web/src/index.js'), { framesOf, timingOf } = await import('/dist/receivers/web/src/animations.js'), { flashesOf } = await import('/dist/src/flashes.js');
   const { profile, hash, counted } = await (await fetch('/given.json')).json(), got = { counts: {} }, page = browserPage(document), app = document.querySelector('#app'), back = document.querySelector('.back');
   const box = () => { const e = document.createElement('p'); e.textContent = 'a'; app.append(e); return e; }, wait = (ms) => new Promise((done) => { setTimeout(done, ms); }), frame = () => new Promise((done) => { requestAnimationFrame(done); }), live = (e) => e.getAnimations().length;
-  /** When a row of values turns, each way at least `step`. */
-  const turns = (values, step) => { const out = []; let [, from] = values[0], top = values[0], way = 0; for (const p of values) { const up = p[1] - top[1]; if (!way) { if (Math.abs(p[1] - from) >= step) { way = Math.sign(p[1] - from); top = p; } } else if (up * way >= 0) { if (up) top = p; } else if (Math.abs(up) >= step) { out.push(top[0]); way = -way; top = p; } } if (way) out.push(top[0]); return out; };
+  /** When a row of values turns, each way at least `step`. `cut`: the row stops in the middle of a movement, so its last value is no turn. */
+  const turns = (values, step, cut = false) => { const out = []; let [, from] = values[0], top = values[0], way = 0; for (const p of values) { const up = p[1] - top[1]; if (!way) { if (Math.abs(p[1] - from) >= step) { way = Math.sign(p[1] - from); top = p; } } else if (up * way >= 0) { if (up) top = p; } else if (Math.abs(up) >= step) { out.push(top[0]); way = -way; top = p; } } if (way && !cut) out.push(top[0]); return out; };
   const worst = (times) => Math.max(0, ...times.map((t) => times.filter((x) => x >= t && x < t + 999).length)), linear = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
   const light = (e) => { const s = getComputedStyle(e), [r, , , a = 1] = (s.backgroundColor.match(/[\d.]+/g) ?? [0, 0, 0, 0]).map(Number), k = s.scale === 'none' ? 1 : Number(s.scale.split(' ')[0]); return { opacity: Number(s.opacity), size: Math.min(1, k * k), onBlack: linear((r / 255) * a), onWhite: linear((r / 255) * a + 1 - a) }; };
   for (const [name, a] of Object.entries(counted)) {
     const e = box(), rows = [[-1, light(e)]], of = page.animate(e, framesOf(a), timingOf(a, false)), [drawn] = e.getAnimations(), last = Math.min(2600, a.delay + a.duration * (a.iterations === 'infinite' ? Infinity : a.iterations)); drawn.pause();
     for (let t = 0; t < last; t += 5) { drawn.currentTime = t; rows.push([t, light(e)]); } of.cancel(); if (last < 2600) rows.push([last, light(e)]); e.remove();
-    got.counts[name] = [Math.floor(Math.max(...['opacity', 'size', 'onBlack', 'onWhite'].map((k) => worst(turns(rows.map(([t, l]) => [t, l[k]]), k === 'size' ? 0.25 : 0.1)))) / 2), flashesOf([a])];
+    got.counts[name] = [Math.floor(Math.max(...['opacity', 'size', 'onBlack', 'onWhite'].map((k) => worst(turns(rows.map(([t, l]) => [t, l[k]]), k === 'size' ? 0.25 : 0.1, last === 2600)))) / 2), flashesOf([a])];
   }
   const receiver = new WebReceiver({ page, profile }), source = () => httpSource(new URL('/pack/', location.href).href), yes = { pack: hash, animations: true }, CARD = { hook: 'card.appear' }, PULSE = { hook: 'screen.enter' }, EVER = { id: 'motion.animation.ever' };
   got.loaded = (await receiver.load(source())).outcome;

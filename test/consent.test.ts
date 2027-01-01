@@ -10,7 +10,7 @@ import { directorySource } from '../src/source.ts';
 import { compile, compiledBytes } from '../src/compile.ts';
 import { fitGotWorse, fitReport, untrustedView } from '../src/fit.ts';
 import { sortCss } from '../src/check/css.ts';
-import { mayStart, playedFor, sortAnimations, startedBy, type Start } from '../src/animations.ts';
+import { couldPlay, mayStart, playedFor, sortAnimations, startedBy, type Start } from '../src/animations.ts';
 import { flashesOf } from '../src/flashes.ts';
 import { consentNeeds, declinedFiles, sortFiles, usedFiles } from '../src/sanitize.ts';
 import { packHash, sha256 } from '../src/hash.ts';
@@ -271,4 +271,10 @@ test('without the family `animations` nothing of a pack plays, and the report sa
   const r = fitReport(doc, web, { trust: 'untrusted' }) as any, own = r.items.filter((i: any) => i.kind === 'animation');
   assert.equal(own.length, 3); for (const i of own) assert.match(i.why, /None plays, and no `reduced` alternative either$/);
   assert.equal(r.consent.some((c: any) => c.for === 'animations'), false);
+});
+
+test('what a hook starts is counted once, however many animations name it: a pack could make the count take minutes', () => {
+  const one = { trigger: 'card.appear', duration: 200, delay: 0, timingFunction: [0, 0, 1, 1], iterations: 1, cost: 'light', reduced: 'none', keyframes: [{ offset: 0, opacity: 0 }, { offset: 1, opacity: 1 }] };
+  const doc = { animations: Object.fromEntries(Array.from({ length: 200 }, (_, i) => [`motion.animation.a${i}`, one])) }, sorted = sortAnimations(doc as any, 'untrusted');
+  for (const [flashes, left] of [[3, 200], [4, 0]]) { const asked: string[] = []; assert.equal(couldPlay(doc, sorted, 'web', undefined, (hook) => { asked.push(hook); return flashes; }).length, left); assert.deepEqual(asked, ['card.appear']); }
 });
