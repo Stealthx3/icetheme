@@ -22,6 +22,18 @@ test('a run that ends in time keeps its words, its arguments and its exit code',
   }
 });
 
+test('a run that is through but never ends keeps its verdict, and says so', () => {
+  // as Node 24 does at times: `process.exit()` waits for a thread of V8 that waits for the main one
+  const never = (code: number) => `process.on('exit', () => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0)); console.log('ran'); process.exit(${code});`;
+  for (const code of [0, 3]) {
+    const r = run(never(code), 20000);
+    assert.deepEqual([r.status, r.stdout], [code, 'ran\n']);
+    assert.match(r.stderr, /^it was through, with exit code \d, but Node didn't end/);
+  }
+  const broken = run(never(0).replace("console.log('ran');", "throw new Error('broken');"), 20000);
+  assert.equal(broken.status, 1, 'an error that nobody caught is no verdict of 0');
+});
+
 test('a run that hangs ends with an error, and says what is still open', { skip: process.platform !== 'linux' && 'reads /proc' }, () => {
   const waits = run("const c = spawn('sleep', ['60']); console.log(c.pid); setInterval(() => {}, 1000);");
   assert.equal(waits.status, 1);

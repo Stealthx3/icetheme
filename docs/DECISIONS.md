@@ -519,6 +519,7 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
     - A running animation stops at once when a yes is taken back, trust is withdrawn or reduced motion comes on
     - An app tells the administrator that trusting a pack lets its animations play
 - **2027-01-01** · decision · **The trial of reserved commands has a time limit of five minutes** and prints what is still open (coordinating session). It once hung after its last line until CI's own limit
+  - Since seen twice in a row on Node 24, after every check had passed: Node itself can hang in `process.exit()`, and no process was left that the trial had started. So a run hands its verdict over before it ends, and that one counts. It is printed when it happens
 - **2027-01-01** · decision · **One frame without the way out passes in the trial, within limits** (coordinating session; the owner's veto is open). It came once in 366 observations, in Firefox
   - Only in Firefox, one frame in a whole run, and directly at a change of full screen. The way out is there and usable in the next frame
   - The keyboard reaches it all the time. The trial checks that it can take the focus in that frame, and says that a key pressed in that very frame can't be tried
