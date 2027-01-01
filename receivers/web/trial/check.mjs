@@ -37,7 +37,7 @@ export class Reserved {
    * @param twice a look with animations on a second after every look that something on the page caused, and not only after the switch
    */
   constructor(win, { control = null, still = 'seek', more = false, twice = true, below = 'wait', keepScroll = true, told = () => {} } = {}) {
-    Object.assign(this, { win, doc: win.document, control, still, more, twice, below, keepScroll, told, ours: [], timer: null, last: -1e9, looks: 0, ends: [], scrolled: new Set() });
+    Object.assign(this, { win, doc: win.document, control, still, more, twice, below, keepScroll, told, ours: [], timer: null, second: null, owed: false, scrolling: null, last: -1e9, looks: 0, ends: [], scrolled: new Set() });
     this.unfollow = follow(this.doc); this.none = this.#sheet(NONE); this.eye = this.#sheet(EYE);
   }
   #sheet(text) { const s = new this.win.CSSStyleSheet(); s.replaceSync(text); return s; }
@@ -48,11 +48,11 @@ export class Reserved {
     this.ours = texts.map((t) => this.#sheet(t));
     this.doc.adoptedStyleSheets = [...this.doc.adoptedStyleSheets, ...this.ours];
     const bad = this.look('switch');
-    if (!bad.length) { this.#watch(); this.second = this.win.setTimeout(() => this.look('second', true), 1000); }
+    if (!bad.length) { this.#watch(); this.#secondLook('second'); }
     return bad;
   }
   off() { this.doc.adoptedStyleSheets = this.doc.adoptedStyleSheets.filter((s) => !this.ours.includes(s)); this.ours = []; this.stop(); }
-  stop() { this.unfollow(); this.win.clearTimeout(this.timer); this.win.clearTimeout(this.second); for (const f of this.ends) f(); this.ends = []; }
+  stop() { this.unfollow(); this.win.clearTimeout(this.timer); this.win.clearTimeout(this.second); this.win.clearTimeout(this.scrolling); for (const f of this.ends) f(); this.ends = []; }
 
   // ---- one look ----
   /** @param moving with animations and transitions on, as a second after the switch */
@@ -138,27 +138,40 @@ export class Reserved {
   }
   #more(e, x, y, box, hits) {
     const look = (n) => this.win.getComputedStyle(n);
+    const clear = (c) => /^(transparent|rgba\(.*, 0\)|.*\/ 0\))$/.test(c);
     let opacity = 1;
+    // Only what plainly hides counts. A glow, cut corners, a blend or a picture as a mask can be harmless, and no page can tell: the sheet stays, and the way out is there.
     for (const n of outwards(e)) {
       const s = look(n); opacity *= Number(s.opacity);
-      if (s.filter !== 'none' || (s.maskImage && s.maskImage !== 'none') || s.clipPath !== 'none' || s.mixBlendMode !== 'normal') return 'drawn through a filter, mask or blend';
+      for (const [, how, by] of s.filter.matchAll(/(opacity|brightness|contrast|blur)\(([\d.e-]+)/g)) {
+        if (how === 'opacity') opacity *= Number(by); else if (how === 'blur' ? Number(by) >= Math.min(box.width, box.height) / 2 : Number(by) < 0.05) return 'hidden by a filter';
+      }
+      const mask = s.maskImage ?? 'none', colours = mask.match(/\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([^()]*\)/g) ?? [];
+      if (mask !== 'none' && !mask.includes('url(') && colours.length && colours.every(clear)) return 'hidden by a mask';
     }
-    if (opacity < 0.5) return 'nearly transparent';
-    if (box.width < 24 || box.height < 24) return 'smaller than 24 pixels';
-    if ([[0.15, 0.2], [0.85, 0.2], [0.15, 0.8], [0.85, 0.8]].filter(([a, b]) => hits(box.left + a * box.width, box.top + b * box.height)).length < 2) return 'covered at its corners';
+    if (opacity < 0.1) return 'nearly transparent';
+    if (box.width < 8 || box.height < 8) return 'smaller than 8 pixels';
+    if ([[0.25, 0.3], [0.75, 0.3], [0.25, 0.7], [0.75, 0.7]].filter(([a, b]) => hits(box.left + a * box.width, box.top + b * box.height)).length < 2) return 'covered around its middle';
     if (this.more !== 'cheap' && !this.#with(this.eye, () => hits(x, y))) return 'covered by what lets a press through';
-    const clear = (c) => /^(transparent|rgba\(.*, 0\)|.*\/ 0\))$/.test(c);
-    const shows = [e, ...e.querySelectorAll('*')].some((n) => (/^(svg|img|canvas)$/.test(n.localName) ? n.getBoundingClientRect().width > 4 : [...n.childNodes].some((t) => t.nodeType === 3 && t.data.trim()) && parseFloat(look(n).fontSize) >= 6 && !clear(look(n).color)));
+    const painted = (s) => s.backgroundImage !== 'none' || (s.maskImage ?? 'none') !== 'none', text = (s) => parseFloat(s.fontSize) >= 6 && !clear(s.webkitTextFillColor ?? s.color);
+    const drawn = (n, which) => { const s = this.win.getComputedStyle(n, which); return !/^(none|normal)$/.test(s.content) && (painted(s) || (/[^\s"]/.test(s.content) && text(s))); };
+    const shows = [e, ...e.querySelectorAll('*')].some((n) => (/^(svg|img|canvas)$/.test(n.localName) ? n.getBoundingClientRect().width > 4 : painted(look(n)) || drawn(n, '::before') || drawn(n, '::after') || ([...n.childNodes].some((t) => t.nodeType === 3 && t.data.trim()) && text(look(n)))) || !!n.shadowRoot);
     return shows ? null : 'empty';
   }
 
   // ---- when ----
   /** At once, or so that looks are a quarter of a second apart. */
-  again(why) { if (this.timer === null) this.timer = this.win.setTimeout(() => { this.timer = null; if (!this.look(why).length && this.twice) { this.win.clearTimeout(this.second); this.second = this.win.setTimeout(() => this.look(why, true), 1000); } }, Math.max(0, 250 - (this.win.performance.now() - this.last))); }
+  again(why) { if (this.timer === null) this.timer = this.win.setTimeout(() => { this.timer = null; if (!this.look(why).length && this.twice) this.#secondLook(why); }, Math.max(0, 250 - (this.win.performance.now() - this.last))); }
+  /** The look with animations on, a second later. One that is due stays due whatever else changes, and a change before it gets one of its own after it. */
+  #secondLook(why) {
+    if (this.second !== null) { this.owed = true; return; }
+    this.second = this.win.setTimeout(() => { this.second = null; const owed = this.owed; this.owed = false; if (!this.look(why, true).length && owed) this.#secondLook(why); }, 1000);
+  }
   #watch() {
     const { win, doc } = this, on = (target, type) => { const f = () => this.again(type); target.addEventListener(type, f, true); this.ends.push(() => target.removeEventListener(type, f, true)); };
     on(win, 'resize'); on(doc, 'toggle'); on(doc, 'fullscreenchange');
-    const scrolled = (ev) => { if (ev.target !== doc) this.scrolled.add(ev.target); }; doc.addEventListener('scroll', scrolled, true); this.ends.push(() => doc.removeEventListener('scroll', scrolled, true));
+    // what follows the scrolling, or comes to lie over an element by it: one look for all that is scrolled within .7 s
+    const scrolled = (ev) => { if (ev.target !== doc) this.scrolled.add(ev.target); this.scrolling ??= win.setTimeout(() => { this.scrolling = null; this.again('scroll'); }, 700); }; doc.addEventListener('scroll', scrolled, true); this.ends.push(() => doc.removeEventListener('scroll', scrolled, true));
     const sizes = new win.ResizeObserver(() => this.again('size')), seen = new win.IntersectionObserver(() => this.again('in view'), { threshold: [0, 0.5, 1] }), follow = () => { for (const e of doc.querySelectorAll('[data-ice-command]')) { sizes.observe(e); seen.observe(e); } };
     const changes = new win.MutationObserver(() => { follow(); this.again('change'); });
     changes.observe(doc, { subtree: true, childList: true, attributes: true }); follow();
