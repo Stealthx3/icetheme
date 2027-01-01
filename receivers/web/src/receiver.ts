@@ -4,7 +4,7 @@
 // app passes on with `answer()` holds for that one pack. Every answer, context and trust level is looked at in the moment
 // the page changes, never before, so nothing that came while a pack was loading is missed.
 import { policy, type Trust } from '../../../src/data.ts';
-import { assetsOf } from '../../../src/compiled.ts';
+import { assetsOf, mediaOf } from '../../../src/compiled.ts';
 import type { ReceiverLike } from '../../../src/contexts.ts';
 import { consentNeeds, sortFiles, type ConsentNeed, type SortedFiles } from '../../../src/sanitize.ts';
 import { withAddresses } from './extension.ts';
@@ -12,7 +12,8 @@ import { checkPack, MissingFile, Refused, type Checked, type PackSource, type Re
 import type { Font, Page, Sheet } from './page.ts';
 import { schemaProblem } from './schema.ts';
 import { targetsOf } from '../../../src/targets.ts';
-import { contextsNow, sizeProblem, valueSheet } from './values.ts';
+import { contextAttribute } from '../../../src/webplan.ts';
+import { contextsNow, sizeProblem, unknownFonts, valueSheet } from './values.ts';
 
 /** A person's answers for one pack. Only `true` is a yes, and what is left out is a no. */
 export interface Answer { pack: string; 'style-sheet'?: boolean; motion?: boolean }
@@ -41,6 +42,8 @@ export interface State {
   undecodable: Undecodable[];
   contexts: Record<string, string>;
   reducedMotion: boolean;
+  /** The app's font targets whose own list neither the profile (`ownFonts`) nor the page's root element gives (R5). With a pack in use, a letter that no font of the pack has may lose its font there. */
+  unknownFonts: string[];
 }
 
 export interface Options {
@@ -55,7 +58,8 @@ export interface Options {
 const SELF: ReceiverLike = { id: 'web', platformSettings: { 'reduced-motion': '(prefers-reduced-motion: reduce)', contrast: '(prefers-contrast: more), (forced-colors: active)' } };
 const LEVELS: Trust[] = ['untrusted', 'trusted', 'built-in'];
 const ATTRIBUTE = 'data-ice-pack';
-const contextAttribute = (m: string) => `data-ice-context-${m.replace(/\./g, '-')}`;
+/** Keeps a byte-order mark, so that exactly one is dropped and the page reads the text that was checked (R7). */
+const SHEET = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
 /** An answer as it was passed on, with the trust the pack had then. */
 interface Held { pack: string; sheet: boolean; motion: boolean; trust: Trust }
@@ -88,6 +92,7 @@ export class WebReceiver {
   #attributes = new Set<string>();
   #count = 0;
   #last = '';
+  #left = false; // a pack that was taken away may still stand on the page
 
   constructor({ page, profile, trustOf = () => undefined }: Options) {
     const problem = schemaProblem('app-profile', profile) ?? (profile.receiver === 'web' ? null : `is for the ${profile.receiver} receiver`);
@@ -123,7 +128,7 @@ export class WebReceiver {
       if (!this.#current) for (const t of targetsOf(this.#profile)) this.#own.set(t.name, this.#page.value(t.name));
       // from here on nothing waits: what is true now is true when the page changes
       const trust = this.#trust(doc.hash), old = this.#current, oldAnswer = this.#answer;
-      const next: Pack = { ...checked, name: pack, load: n, level: { trust, sorted: this.#sort(checked, trust), built: new Map() }, undecodable, values: this.#page.sheet(valueSheet(doc, this.#profile, SELF, { registered, without: (t) => this.#own.get(t) ?? '' })), fonts };
+      const next: Pack = { ...checked, name: pack, load: n, level: { trust, sorted: this.#sort(checked, trust), built: new Map() }, undecodable, values: this.#page.sheet(valueSheet(doc, this.#profile, SELF, { registered, without: this.#without })), fonts };
       this.#current = next; this.#answer = mine.answers.get(doc.hash) ?? null;
       try { this.#show(); } catch (e) { this.#current = old; this.#answer = oldAnswer; this.#dropSheets(next.level); throw e; }
       this.#load = null; fonts = [];
@@ -167,13 +172,13 @@ export class WebReceiver {
   /** The app's own switch for reduced motion. The system's setting counts beside it: either one is enough. */
   setReducedMotion(on: boolean): void { this.#reduced = on === true; this.#again(); }
 
-  /** Takes the pack off the page, and gives up one that is on its way. */
+  /** Takes the pack off the page, and gives up one that is on its way. When it throws, the page failed: the pack's sheets are empty, and another call takes the rest away. */
   remove(): void {
     this.#load?.stop.abort(); this.#load = null;
     const old = this.#current;
-    if (!old) return;
-    this.#current = null; this.#answer = null;
-    try { this.#show(); } finally { this.#drop(old); }
+    if (!old && !this.#left) return;
+    this.#current = null; this.#answer = null; this.#left = true;
+    try { this.#show(); } finally { if (old) this.#drop(old); this.#shown = []; this.#last = ''; }
   }
 
   /** The same, and the receiver no longer follows the page. */
@@ -188,13 +193,15 @@ export class WebReceiver {
       pack: p && { ...p.name }, trust: p && p.level.trust, waiting: uses ? consentNeeds(p.level.sorted).map((c) => ({ ...c, files: [...c.files], reasons: [...c.reasons] })) : [],
       answers: { 'style-sheet': yes?.sheet ?? false, motion: yes?.motion ?? false }, sheets: [...this.#shown],
       declined: (p?.level.sorted.declined ?? []).map(({ path, rule, message }) => ({ path, rule, message })), undecodable: (p?.undecodable ?? []).map((u) => ({ ...u })),
-      contexts: p ? this.#contexts(p) : {}, reducedMotion: this.#still(),
+      contexts: p ? this.#contexts(p) : {}, reducedMotion: this.#still(), unknownFonts: p ? unknownFonts(this.#profile, this.#without) : [],
     };
   }
 
   // ---- what holds now ----
   #uses(family: string) { return Object.hasOwn(this.#profile.capabilities, family); }
-  #still() { return this.#reduced || this.#page.reducedMotion(); }
+  /** Reduced motion counts whoever asks for it: the app's call, the system, or the class or setting that stands for it in the profile. */
+  #still() { const c = this.#profile.contexts?.motion; return this.#reduced || this.#page.reducedMotion() || (c?.source === 'fixed' ? c.value === 'reduced' : !!c?.values?.reduced && this.#page.shows(c.values.reduced)); }
+  readonly #without = (target: string) => this.#own.get(target) ?? '';
   #contexts(p: Pack) { return contextsNow(p.doc, this.#profile, this.#said, this.#still(), (how) => this.#page.shows(how)); }
   /** Whoever can't say clearly that a pack is trusted hasn't said it. */
   #trust(hash: string): Trust { let level: unknown; try { level = this.#trustOf(hash); } catch { /* no level */ } return LEVELS.find((l) => l === level) ?? 'untrusted'; }
@@ -214,7 +221,8 @@ export class WebReceiver {
   #sort({ doc, files }: Checked, trust: Trust): SortedFiles { return sortFiles(doc, (p) => files.get(p)!, trust); }
   #tooLarge({ doc, files }: Checked): Undecodable[] {
     const seen = new Set<string>();
-    return assetsOf(doc).flatMap(({ asset: { path, media } }) => {
+    return assetsOf(doc).flatMap(({ asset }) => {
+      const path: string = asset.path, media = mediaOf(asset);
       if (seen.has(path) || !media?.startsWith('image/') || media === 'image/svg+xml') return [];
       seen.add(path);
       const message = sizeProblem(media, files.get(path)!);
@@ -238,13 +246,13 @@ export class WebReceiver {
   }
 
   #build(p: Pack, { trust, sorted }: Level, path: string): Extension {
-    const addresses: string[] = [], no = new Set([...sorted.declined, ...p.undecodable].map((d) => d.path)), media = new Map(assetsOf(p.doc).map(({ asset }) => [asset.path, asset.media])), known = new Map<string, string>();
+    const addresses: string[] = [], no = new Set([...sorted.declined, ...p.undecodable].map((d) => d.path)), media = new Map(assetsOf(p.doc).map(({ asset }) => [asset.path, mediaOf(asset)])), known = new Map<string, string>();
     const addressOf = (file: string) => {
       if (no.has(file) || !p.files.has(file)) return null;
       if (!known.has(file)) { const a = this.#page.address(p.files.get(file)!, media.get(file) ?? 'application/octet-stream'); addresses.push(a); known.set(file, a); }
       return known.get(file)!;
     };
-    try { return { sheet: this.#page.sheet(withAddresses(new TextDecoder().decode(p.files.get(path)!), path, policy.trustLevels[trust].css, addressOf)), addresses }; } catch (e) { this.#dropAddresses(addresses); throw e; }
+    try { return { sheet: this.#page.sheet(withAddresses(SHEET.decode(p.files.get(path)!), path, policy.trustLevels[trust].css, addressOf)), addresses }; } catch (e) { this.#dropAddresses(addresses); throw e; }
   }
 
   /** Something changed that may change the page. A sheet that may not be shown any more goes, whatever else fails. */
@@ -253,8 +261,12 @@ export class WebReceiver {
     if (!p) return;
     try { this.#show(); } catch (e) {
       let stays = new Set<string>();
-      try { if (this.#trust(p.name.hash) === p.level.trust) stays = new Set(this.#allowed(p, p.level.sorted)); } catch { /* then none stays */ }
-      this.#dropSheets(p.level, stays);
+      const was = p.level;
+      try {
+        const trust = this.#trust(p.name.hash);
+        if (trust === was.trust) stays = new Set(this.#allowed(p, was.sorted)); else p.level = { trust, sorted: this.#sort(p, trust), built: new Map() }; // what the app is told is true all the same
+      } catch { /* then none stays */ }
+      this.#dropSheets(was, stays);
       this.#shown = this.#shown.filter((path) => stays.has(path));
       this.#last = ''; // the page isn't as it was, so the same again is something new
       throw e;
@@ -265,7 +277,7 @@ export class WebReceiver {
   #show(): void {
     const p = this.#current, attributes: Record<string, string | null> = { [ATTRIBUTE]: p && `${p.name.id}@${p.name.version}` };
     for (const name of this.#attributes) attributes[name] = null;
-    if (!p) { this.#page.show([], attributes); this.#shown = []; this.#attributes.clear(); this.#last = ''; return; }
+    if (!p) { this.#page.show([], attributes); this.#shown = []; this.#attributes.clear(); this.#last = ''; this.#left = false; return; }
     if (this.#answer) this.#settle(this.#answer);
     const trust = this.#trust(p.name.hash), was = p.level;
     const level: Level = trust === was.trust ? was : { trust, sorted: this.#sort(p, trust), built: new Map() }; // nothing of the other level is kept
@@ -277,7 +289,7 @@ export class WebReceiver {
       for (const path of allowed) if (!level.built.has(path)) { const x = this.#build(p, level, path); made.push(x); level.built.set(path, x); }
       this.#page.show([p.values, ...allowed.map((path) => level.built.get(path)!.sheet)], { ...attributes, ...Object.fromEntries(contexts) });
     } catch (e) { for (const [path, x] of level.built) if (made.includes(x)) { level.built.delete(path); this.#dropAddresses(x.addresses); } throw e; }
-    this.#last = now; this.#shown = allowed; this.#attributes = new Set(contexts.map(([name]) => name)); p.level = level;
+    this.#last = now; this.#left = false; this.#shown = allowed; this.#attributes = new Set(contexts.map(([name]) => name)); p.level = level;
     if (level !== was) this.#dropSheets(was);
     this.#dropSheets(level, new Set(allowed));
   }

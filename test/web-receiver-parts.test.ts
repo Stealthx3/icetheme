@@ -10,6 +10,8 @@ import { canonicalJson, parseJson, parseJsonBytes } from '../receivers/web/src/j
 import { schemaProblem } from '../receivers/web/src/schema.ts';
 import { hashOf, sha256 } from '../receivers/web/src/sha256.ts';
 import { withAddresses } from '../receivers/web/src/extension.ts';
+import { entriesOf } from '../receivers/web/src/pack.ts';
+import { assetsOf } from '../src/compiled.ts';
 import { contextsNow, cssColor, cssValue, pictureSize, targetValues, valueSheet } from '../receivers/web/src/values.ts';
 import { strictJson, strictJsonBytes } from '../src/json.ts';
 import { canonicalize } from '../src/jcs.ts';
@@ -108,6 +110,9 @@ test('each kind of token as CSS', () => {
     [css('color', srgb(1, 0.5, 0)), 'rgb(255 127.5 0)'], [css('color', { ...srgb(1, 0, 0), hex: '#00ff00' }), 'rgb(255 0 0)'], [css('color', srgb(0, 0, 0, 0.25)), 'rgb(0 0 0 / 0.25)'],
     [css('color', { colorSpace: 'srgb', components: ['none', 2, -1] }), 'rgb(0 255 0)'], [css('color', { colorSpace: 'hsl', components: [120, 100, 50] }), 'rgb(0 255 0)'],
     [css('color', { colorSpace: 'oklch', components: [0.7, 0.1, 'none'], alpha: 0.5 }), 'oklch(0.7 0.1 0 / 0.5)'], [css('color', { colorSpace: 'display-p3', components: [1, 0, 1e-9] }), 'color(display-p3 1 0 0)'],
+    [css('color', { colorSpace: 'oklch', components: [1e308, 0, 0] }), 'oklch(1e+308 0 0)'], [css('color', { colorSpace: 'hsl', components: [1e308, 1e308, 1e308] })?.replace(/[\d.]+/g, '0') ?? null, 'rgb(0 0 0)'],
+    [css('typography', { fontFamily: 'Arial', fontSize: px(16), fontWeight: 400 }, { name: '--app-font' }), '400 16px "Arial"'], [css('typography', { fontFamily: 'Arial', fontSize: px(16), fontWeight: 400 }, { ownFonts: ['Inter', 'sans-serif'] }), '400 16px "Arial", "Inter", sans-serif'],
+    [css('fontFamily', 'IBM Plex Sans', { name: '--app-font', ownFonts: ['IBM Plex Sans', 'system-ui'] }), '"ice-x-1-0", "IBM Plex Sans", system-ui'],
     [css('color', srgb(1, 0.5, 0), { format: 'rgb-channels' }), '255 128 0'], [css('color', srgb(1, 0.5, 0, 0.5), { format: 'rgb-channels-comma' }), '255,128,0'],
     [css('dimension', px(-0)), '0px'], [css('dimension', px(1e-7)), '1e-7px'], [css('dimension', px(8, 'dp')), null],
     [css('dimension', px(8), {}, { relative: px(50, '%') }), '50%'], [css('dimension', px(8), { relative: false }, { relative: px(50, '%') }), '8px'],
@@ -176,6 +181,117 @@ test('contexts: fixed by the profile, then reduced motion, the page, the app, th
   assert.deepEqual(now({ scheme: { source: 'fixed', value: 'light' } }, { scheme: 'dark' }), { scheme: 'light', motion: 'full' });
   assert.deepEqual(now({ scheme }, { scheme: 'sepia', __proto__: { motion: 'reduced' } }), { scheme: 'dark', motion: 'full' });
 });
+
+test('contexts that the page shows at once: the last in the pack\'s list, never its default, and reduced motion over all', () => {
+  const now = (m: string, contexts: string[], def: string, on: string[], reduced = false) => contextsNow({ modifiers: { [m]: { contexts, default: def } } }, { contexts: { [m]: { source: 'app', values: Object.fromEntries(contexts.map((c) => [c, { condition: `.${c}` }])) } } }, {}, reduced, (how) => on.includes(how.condition!))[m];
+  assert.equal(now('preset', ['soft', 'high-contrast', 'standard'], 'standard', ['.soft', '.high-contrast', '.standard']), 'high-contrast');
+  assert.equal(now('preset', ['high-contrast', 'soft'], 'high-contrast', ['.soft', '.high-contrast']), 'soft');
+  assert.equal(now('preset', ['soft', 'standard'], 'standard', ['.standard']), 'standard');
+  assert.equal(now('motion', ['reduced', 'calm', 'full'], 'full', ['.reduced', '.calm']), 'reduced');
+  assert.equal(now('motion', ['full', 'reduced'], 'reduced', ['.full']), 'full');
+  assert.equal(now('motion', ['full', 'reduced'], 'reduced', ['.full'], true), 'reduced');
+});
+
+// Written by hand, since the code that says both is partly the compiler's: a fault in it would be on both sides of every other test.
+test('every place where a pack can name a file', () => {
+  const file = (path: string) => ({ path, hash: `sha256:${'0'.repeat(64)}`, bytes: 1 });
+  const { doc } = built('spec/samples/minimal');
+  Object.assign(doc, {
+    slots: { 'brand.logo': file('a/logo.svg'), wallpaper: [file('a/one.png'), file('a/two.png')], 'app.icerom.x': file('a/own.svg'), 'app.icerom.y': [file('a/own.ogg')] },
+    sounds: { 'ui.select': file('a/select.ogg') },
+    fonts: [{ family: 'F', license: 'OFL-1.1', files: { web: file('a/f.woff2'), qml: file('a/f.ttf'), compose: file('a/f.otf') }, licenseFile: file('a/f.txt') }],
+    licenseFiles: [file('a/l.txt')],
+    extensions: { web: [file('extensions/web/x.css')], qml: [file('extensions/qml/x.qml')], compose: [file('extensions/compose/x.json')], shaders: [file('extensions/shaders/x.qsb')] },
+    preview: { layout: file('preview/layout.svg'), layoutByReceiver: { qml: file('preview/qml.svg') } },
+  });
+  const all = ['a/f.otf', 'a/f.ttf', 'a/f.txt', 'a/f.woff2', 'a/l.txt', 'a/logo.svg', 'a/one.png', 'a/own.ogg', 'a/own.svg', 'a/select.ogg', 'a/two.png', 'extensions/compose/x.json', 'extensions/qml/x.qml', 'extensions/shaders/x.qsb', 'extensions/web/x.css', 'preview/layout.svg', 'preview/qml.svg'];
+  assert.equal(schemaProblem('compiled-pack', doc), null);
+  assert.deepEqual(entriesOf(doc).map((e) => e.path).sort(), all);
+  assert.deepEqual(assetsOf(doc).map((a) => a.asset.path).sort(), all);
+  // and the schema has no other place: each way it speaks of a file is one of these
+  const kinds = new Set([...fs.readFileSync(path.join(ROOT, 'spec/schema/compiled-pack.schema.json'), 'utf8').matchAll(/"(\w+)": \{ "\$ref": "#\/\$defs\/asset"/g)].map((m) => m[1]));
+  assert.deepEqual([...kinds].sort(), ['appSlotFile', 'artFile', 'backgroundFile', 'fontFile', 'iconFile', 'items', 'layoutPreview', 'licenseText', 'musicFile', 'soundFile', 'wallpaperFile'], 'a new kind of file needs a line above (`items` are the extensions)');
+});
+
+test('one whole style sheet, as the standard has it: two modifiers, a pin, an alias, and reduced motion by media', () => {
+  const A = 'app.icerom.size.a', text = (v: number) => ({ type: 'color', value: srgb(v, v, v) }), size = (v: number) => ({ [A]: { type: 'dimension', value: px(v) } }), serif = { 'font.body': { type: 'fontFamily', value: 'serif' } };
+  const doc = { modifiers: { scheme: { contexts: ['dark', 'light'], default: 'dark' }, motion: { contexts: ['full', 'reduced'], default: 'full' } }, overlays: {}, variants: {
+    default: { 'color.text': text(1), ...size(3), 'font.body': { type: 'fontFamily', value: ['IBM Plex Sans', 'serif'] } },
+    'motion=reduced': { 'color.text': text(1), ...size(0), ...serif },
+    'scheme=light': { 'color.text': text(0), ...serif }, // lacks the app's token, so it takes the default's (R4)
+    'scheme=light,motion=reduced': { 'color.text': text(0), ...size(0), ...serif },
+  } };
+  const profile = { roles: { 'color.text': ['--t'], 'font.body': [{ name: '--f', ownFonts: ['Inter', 'sans-serif'] }] }, appTokens: [{ path: A, type: 'dimension', targets: ['--a'] }], aliases: { '--old': '--ice-color-text' }, web: { scopes: [':root&'] },
+    contexts: { scheme: { source: 'app', values: { dark: { condition: '.dark' }, light: { condition: '.light' } } }, motion: { source: 'platform', platform: 'reduced-motion', values: { reduced: { media: '(prefers-reduced-motion: reduce)' } } } },
+    pins: [{ screen: 'login', selector: '.login', contexts: { scheme: 'dark' }, targets: ['--t'], why: 'always dark' }] };
+  assert.equal(valueSheet(doc, profile, { id: 'web', platformSettings: { 'reduced-motion': 'x' } }, fonts), SHEET_BY_HAND);
+});
+const SHEET_BY_HAND = `:root {
+--ice-color-text: rgb(255 255 255);
+--ice-font-body: "ice-x-1-0", serif;
+--t: rgb(255 255 255);
+--f: "ice-x-1-0", serif, "Inter", sans-serif;
+--a: 3px;
+--old: var(--ice-color-text);
+}
+:root.light {
+--ice-color-text: rgb(0 0 0);
+--ice-font-body: serif;
+--t: rgb(0 0 0);
+--f: serif, "Inter", sans-serif;
+--a: 3px;
+--old: var(--ice-color-text);
+}
+@media (prefers-reduced-motion: reduce) {
+:root {
+--ice-color-text: rgb(255 255 255);
+--ice-font-body: serif;
+--t: rgb(255 255 255);
+--f: serif, "Inter", sans-serif;
+--a: 0px;
+--old: var(--ice-color-text);
+}
+}
+:root[data-ice-context-motion="reduced"] {
+--ice-color-text: rgb(255 255 255);
+--ice-font-body: serif;
+--t: rgb(255 255 255);
+--f: serif, "Inter", sans-serif;
+--a: 0px;
+--old: var(--ice-color-text);
+}
+@media (prefers-reduced-motion: reduce) {
+:root.light {
+--ice-color-text: rgb(0 0 0);
+--ice-font-body: serif;
+--t: rgb(0 0 0);
+--f: serif, "Inter", sans-serif;
+--a: 0px;
+--old: var(--ice-color-text);
+}
+}
+:root[data-ice-context-motion="reduced"].light {
+--ice-color-text: rgb(0 0 0);
+--ice-font-body: serif;
+--t: rgb(0 0 0);
+--f: serif, "Inter", sans-serif;
+--a: 0px;
+--old: var(--ice-color-text);
+}
+:root :is(.login),
+:root:root:is(.login, .login *) {
+--t: rgb(255 255 255);
+}
+@media (prefers-reduced-motion: reduce) {
+:root :is(.login),
+:root:root:is(.login, .login *) {
+--t: rgb(255 255 255);
+}
+}
+:root[data-ice-context-motion="reduced"] :is(.login),
+:root[data-ice-context-motion="reduced"]:is(.login, .login *) {
+--t: rgb(255 255 255);
+}`;
 
 test('every address in a style sheet goes to the checked bytes, and nothing else changes', () => {
   const at = (s: string, no: string[] = []) => withAddresses(s, 'extensions/web/pack.css', 'strict', (p) => (no.includes(p) ? null : `blob:x/${p}`));

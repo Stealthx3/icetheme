@@ -428,3 +428,12 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
     - A page whose host checks the files may use the addresses at which that host serves them, and no other. Otherwise a style sheet could show no picture there.
   - **By claude, for two contexts at once:** "the last in the list" alone wasn't what a page draws. The pack's default has no block of its own, so it counts first. A context with two classes beat a later one with only `media`, so blocks for the same modifiers are now raised to at least the weight of the earlier ones. Reduced motion counts last wherever it stands, or a pack's third `motion` context could bring motion back for someone who switched it off. Nothing changes for the profiles we have.
   — _why:_ a pack or an app could follow the old words to the letter and still get a page that shows something else than the receiver says
+- **2027-01-01** · decision · **The web receiver after its review** (coordinating session): the four findings and the small ones are fixed, and it follows the rules that were closed since
+  - **What was found:** a sheet with two byte-order marks was checked as one text and used as another; a picture without `media` passed the pixel limit; of two contexts at once the page drew one and the attribute named the other; two modifiers could share an attribute.
+  - **By claude:**
+    - The fonts nobody knows are a list in `state()`, and nothing is written to the console: a shared part reports, and the app decides who hears it.
+    - The app's own list passed while it runs isn't built yet. It stands among what is missing.
+    - Reduced motion also counts where the profile ties it to a class or fixes it, whether or not the pack has a `motion` modifier. Before, such a page kept a pack's moving sheets.
+    - When `remove()` fails because the page does, the app calls it again. The receiver doesn't try by itself.
+    - Two tests have expected results written by hand, since the compiler's code is on both sides of every other one.
+  — _why:_ the first review of a receiver, by someone who hadn't written it, found what the suite can't see

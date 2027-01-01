@@ -19,6 +19,8 @@ export class FakePage implements Page {
   sheets = new Set<{ text: string }>();
   fonts = new Map<object, string>();
   addresses = new Map<string, Uint8Array>();
+  /** The media type that came with each address. */
+  media: Record<string, string> = {};
   system = { reduced: false, media: [] as string[] };
   /** The conditions that the root element meets. */
   conditions: string[] = [];
@@ -34,7 +36,7 @@ export class FakePage implements Page {
   empty(s: object) { this.#call('empty'); (s as { text: string }).text = ''; this.sheets.delete(s as { text: string }); }
   async font(name: string) { this.#call('font'); await null; const f = {}; this.fonts.set(f, name); return f; }
   dropFont(f: object) { this.#call('dropFont'); this.fonts.delete(f); }
-  address(bytes: Uint8Array) { this.#call('address'); const a = `blob:page/${++this.#n}`; this.addresses.set(a, bytes); return a; }
+  address(bytes: Uint8Array, media: string) { this.#call('address'); const a = `blob:page/${++this.#n}`; this.addresses.set(a, bytes); this.media[a] = media; return a; }
   dropAddress(a: string) { this.#call('dropAddress'); this.addresses.delete(a); }
   show(sheets: object[], attributes: Record<string, string | null>) {
     this.#call('show');

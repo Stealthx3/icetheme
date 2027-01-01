@@ -10,11 +10,12 @@ import { variantOf } from './pack.ts';
 
 interface Token { type: string; value: any; relative?: any }
 type Tokens = Record<string, Token>;
-/** What the page gives: the receiver's names for the pack's fonts, and what a target holds without a pack. */
+/** What the page gives: the receiver's names for the pack's fonts, and the font list a target holds without a pack, as CSS; '' when nobody knows it. */
 export interface Fonts { registered: Record<string, string>; without: (target: string) => string }
 
-const number = (n: number) => JSON.stringify(n + 0); // as RFC 8785 writes it
-const clean = (c: Color) => c.components.map((x) => number(x === 'none' ? 0 : Math.round(x * 1e6) / 1e6));
+/** As RFC 8785 writes it. A sum that left the range of numbers becomes one that CSS still reads and limits. */
+const number = (n: number) => JSON.stringify(Number.isFinite(n) ? n + 0 : n > 0 ? 1e30 : n < 0 ? -1e30 : 0);
+const clean = (c: Color) => c.components.map((x) => number(x === 'none' ? 0 : Math.abs(x) < 1e9 ? Math.round(x * 1e6) / 1e6 : x));
 const WEIGHTS: Record<string, number> = {
   thin: 100, hairline: 100, 'extra-light': 200, 'ultra-light': 200, light: 300, normal: 400, regular: 400, book: 400, medium: 500,
   'semi-bold': 600, 'demi-bold': 600, bold: 700, 'extra-bold': 800, 'ultra-bold': 800, black: 900, heavy: 900, 'extra-black': 950, 'ultra-black': 950,
@@ -29,7 +30,7 @@ export function cssColor(c: Color): string {
     default: return `color(${c.colorSpace} ${a} ${b} ${d}${end})`;
   }
 }
-const channels = (c: Color, by: string) => toSrgb(c).map((x) => Math.round(x * 255)).join(by);
+const channels = (c: Color, by: string) => toSrgb(c).map((x) => number(Math.round(x * 255))).join(by);
 
 /** `dp` and `sp` are Compose's; CSS has no such lengths, so the target keeps the app's own value. */
 const cssLength = (d: any): string | null => (['px', 'rem', 'em', '%'].includes(d.unit) ? number(d.value) + d.unit : null);
@@ -48,11 +49,17 @@ function partOf(t: Token, part: string): Token | null {
 }
 
 /** A token as CSS for one target; null where CSS has nothing for it, and the app keeps its own value. */
-export function cssValue(token: Token, target: Pick<Target, 'name' | 'part' | 'format' | 'angle' | 'relative'>, fonts: Fonts): string | null {
+export function cssValue(token: Token, target: Pick<Target, 'name' | 'part' | 'format' | 'angle' | 'relative' | 'ownFonts'>, fonts: Fonts): string | null {
   const t = target.part ? partOf(token, target.part) : token;
   if (!t) return null;
   const v = t.value;
-  const family = (list: unknown) => { const last = fonts.without(target.name).trim(); return fontStack([list].flat() as string[], fonts.registered) + (last ? `, ${last}` : ''); };
+  /** The pack's list and then the app's own (R5), from the profile or from the page. The page has a whole `font` where a target takes a typography token, so that is no list. */
+  const family = (list: unknown, whole = false) => {
+    const pack = [list].flat() as string[];
+    if (target.ownFonts) return fontStack(pack, fonts.registered, target.ownFonts);
+    const last = whole ? '' : fonts.without(target.name).trim();
+    return fontStack(pack, fonts.registered) + (last ? `, ${last}` : '');
+  };
   const weight = (w: number | string) => number(typeof w === 'number' ? w : WEIGHTS[w]);
   switch (t.type) {
     case 'color': return target.format === 'rgb-channels' ? channels(v, ' ') : target.format === 'rgb-channels-comma' ? channels(v, ',') : cssColor(v);
@@ -67,7 +74,7 @@ export function cssValue(token: Token, target: Pick<Target, 'name' | 'part' | 'f
     case 'gradient': return gradient(v, target.angle);
     case 'strokeStyle': return typeof v === 'string' ? v : 'dashed';
     case 'border': return all([cssLength(v.width), typeof v.style === 'string' ? v.style : 'dashed', cssColor(v.color)]);
-    case 'typography': { const size = cssLength(v.fontSize); return size && `${weight(v.fontWeight)} ${size}${v.lineHeight === undefined ? '' : `/${number(v.lineHeight)}`} ${fontStack([v.fontFamily].flat(), fonts.registered)}`; }
+    case 'typography': { const size = cssLength(v.fontSize); return size && `${weight(v.fontWeight)} ${size}${v.lineHeight === undefined ? '' : `/${number(v.lineHeight)}`} ${family(v.fontFamily, true)}`; }
     default: return null;
   }
 }
@@ -88,6 +95,9 @@ function instead(f: any, tokens: Tokens, type?: string): Token | null {
 export const tokensOf = (doc: any, key: string): Tokens => Object.assign(Object.create(null), doc.variants[key], doc.overlays.web && Object.hasOwn(doc.overlays.web, key) ? doc.overlays.web[key] : {});
 export const tokensIn = (doc: any, contexts: Record<string, string>) => tokensOf(doc, variantOf(doc, contexts));
 
+/** An app token's value in the pack's `default` variant, for the modes that lack it where the profile has no `fallback` (R4). */
+export const inDefault = (doc: any, id: string): Token | undefined => { const own = (o: any) => (o && Object.hasOwn(o, id) ? o[id] : undefined); return own(doc.overlays.web?.default) ?? own(doc.variants.default); };
+
 /** What goes into each target for a variant's tokens; with `from`, a target takes the app token named there. */
 export function valuesFor(doc: any, profile: any, tokens: Tokens, fonts: Fonts, only?: string[], from: Record<string, string> = {}): Map<string, string> {
   const out = new Map<string, string>(), prefix: string = profile.targetPrefix ?? '--ice-';
@@ -102,7 +112,7 @@ export function valuesFor(doc: any, profile: any, tokens: Tokens, fonts: Fonts, 
     if (t.kind === 'alias') out.set(t.name, `var(${profile.aliases[t.name]})`);
     else if (Object.hasOwn(from, t.name)) put(t, tokens[from[t.name]]);
     else if (t.kind === 'derive') put(t, instead(profile.derive[at].from, tokens));
-    else put(t, tokens[t.from] ?? (t.kind === 'appToken' ? instead(profile.appTokens[at].fallback, tokens, profile.appTokens[at].type) : null));
+    else put(t, tokens[t.from] ?? (t.kind === 'appToken' ? instead(profile.appTokens[at].fallback, tokens, profile.appTokens[at].type) ?? inDefault(doc, t.from) : null));
   }
   return out;
 }
@@ -129,10 +139,22 @@ export function valueSheet(doc: any, profile: any, receiver: ReceiverLike, fonts
   return blockPlan(doc, profile, receiver).map(write).filter(Boolean).join('\n');
 }
 
+/** The targets whose own font list nobody knows, neither the profile nor the page (R5): a letter that no font of the pack has may lose its font there. */
+export function unknownFonts(profile: any, without: Fonts['without']): string[] {
+  const typeOf = new Map(roles.roles.map((r) => [r.id, r.type])), prefix: string = profile.targetPrefix ?? '--ice-';
+  const fontRole = new Set(roles.roles.filter((r) => r.type === 'fontFamily').map((r) => prefix + r.id.replace(/\./g, '-')));
+  return targetsOf(profile).filter((t) => {
+    if (t.kind === 'alias') return fontRole.has(profile.aliases[t.name]); // a second name for the pack's list, which nothing follows
+    const type = t.kind === 'role' ? typeOf.get(t.from) : t.kind === 'appToken' ? profile.appTokens[Number(t.path.split('/')[2])].type : undefined;
+    return !t.ownFonts && ((type === 'typography' && !t.part) || ((type === 'fontFamily' || t.part === 'fontFamily') && !without(t.name).trim()));
+  }).map((t) => t.name);
+}
+
 /**
  * The contexts that hold now (R4): what the profile fixes, what the page shows, what the app said, else the pack's default.
  * Where the profile ties a context to the page, the page decides, as it does in the style sheet; were the app's word to
- * count there, the root element would name one context while the blocks show another.
+ * count there, the root element would name one context while the blocks show another. Of two that the page shows at once
+ * the last in the pack's list counts, as in the blocks; the pack's default gives way, and reduced motion wins over all.
  */
 export function contextsNow(doc: any, profile: any, said: Record<string, string>, reduced: boolean, shows: (how: { condition?: string; media?: string | string[] }) => boolean): Record<string, string> {
   return Object.fromEntries(Object.entries<any>(doc.modifiers).map(([m, def]) => {
@@ -140,8 +162,8 @@ export function contextsNow(doc: any, profile: any, said: Record<string, string>
     if (c?.source === 'fixed') return [m, has(c.value) ? c.value : def.default];
     if (m === 'motion' && reduced && has('reduced')) return [m, 'reduced'];
     const setting = c?.source === 'platform' ? vocabulary.platformSettings.find((s: any) => s.id === c.platform) : null;
-    const shown = Object.entries<any>(c?.values ?? {}).find(([x, how]) => has(x) && (c.source !== 'platform' || setting?.selects.includes(x)) && shows(how));
-    if (shown) return [m, shown[0]];
+    const holds = (def.contexts as string[]).filter((x) => c?.values && Object.hasOwn(c.values, x) && (c.source !== 'platform' || setting?.selects.includes(x)) && shows(c.values[x]));
+    if (holds.length) return [m, m === 'motion' && holds.includes('reduced') ? 'reduced' : holds.filter((x) => x !== def.default).at(-1) ?? def.default];
     return [m, Object.hasOwn(said, m) && has(said[m]) && !Object.hasOwn(c?.values ?? {}, said[m]) ? said[m] : def.default];
   }));
 }

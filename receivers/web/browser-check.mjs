@@ -13,17 +13,19 @@ import { built } from '../../dist/test/web-page.js';
 const DIST = path.join(path.dirname(new URL(import.meta.url).pathname), '../../dist');
 const browser = [process.env.CHROME, 'google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'].filter(Boolean).find((b) => spawnSync(b, ['--version']).status === 0);
 if (!browser) { console.error('browser-check: no Chrome or Chromium found; set CHROME'); process.exit(2); }
-const POLICY = "default-src 'none'; connect-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'";
+const POLICY = "default-src 'none'; connect-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; font-src 'self' blob:";
 
 const SPIN = '@keyframes pack-full__turn{to{transform:rotate(360deg)}}.ice-card{animation:pack-full__turn 4s infinite}';
 const full = built('spec/samples/full', { moves: SPIN }), glacier = built('packs/glacier'), broken = built('spec/samples/full');
+/** A sheet that brings one of the pack's fonts under a name of its own. */
+const lettered = built('packs/glacier', { letters: '@font-face{font-family:glacier__own;src:url("../../assets/fonts/dejavu-sans.woff2") format("woff2")}.ice-card{font-family:glacier__own}' });
 broken.files.set('assets/brand/logo.svg', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'));
-const packs = { full, glacier, broken };
+const packs = { full, glacier, broken, lettered };
 
 /** Runs in the page, as a module. */
 async function run() {
   const { WebReceiver, browserPage, httpSource } = await import('/dist/receivers/web/src/index.js');
-  const { profile, hash } = await (await fetch('/given.json')).json(), got = {}, root = document.documentElement, card = document.querySelector('.ice-card'), brand = document.querySelector('.ice-brand');
+  const { profile, hash, letters } = await (await fetch('/given.json')).json(), got = {}, root = document.documentElement, card = document.querySelector('.ice-card'), brand = document.querySelector('.ice-brand');
   const own = new CSSStyleSheet(); own.replaceSync(':root{--r-color-canvas-bg:app}'); document.adoptedStyleSheets = [own];
   const receiver = new WebReceiver({ page: browserPage(document), profile }), from = (name) => httpSource(new URL(`/packs/${name}/`, location.href).href);
   const value = () => getComputedStyle(root).getPropertyValue('--r-color-canvas-bg').trim(), moving = () => getComputedStyle(card).animationName;
@@ -38,6 +40,8 @@ async function run() {
   receiver.answer({ pack: hash }); got.no = [moving(), getComputedStyle(brand).backgroundImage, document.adoptedStyleSheets.length];
   got.revoked = await fetch(address).then(() => 'still there', () => 'gone');
   const was = value(); got.broken = [(await receiver.load(from('broken'))).refusals?.[0].rule, value() === was, root.getAttribute('data-ice-pack')?.split('@')[0]];
+  got.letters = (await receiver.load(from('lettered'), { answer: { pack: letters, 'style-sheet': true } })).outcome;
+  try { got.letter = (await document.fonts.load('16px glacier__own')).map((f) => f.status); } catch (e) { got.letter = String(e); }
   const dark = (await receiver.load(from('glacier'))).outcome; got.glacier = [dark, value() !== was, root.getAttribute('data-ice-context-scheme')];
   const night = value(); root.classList.replace('r-v2-dark', 'r-v2-light'); got.light = value() !== night; await new Promise((done) => setTimeout(done, 50)); got.attribute = root.getAttribute('data-ice-context-scheme');
   got.fonts = [...document.fonts].every((f) => f.status === 'loaded' && /^"?ice-glacier-/.test(f.family)) && document.fonts.size > 0;
@@ -47,7 +51,7 @@ async function run() {
 }
 const script = `(${run})().then((got) => ({ got }), (e) => ({ error: String(e?.stack ?? e) })).then((body) => fetch('/result', { method: 'POST', body: JSON.stringify(body) }));`;
 const page = '<!doctype html><html class="r-v2 r-v2-dark"><meta charset="utf-8"><title>a</title><p class="ice-card">a</p><p class="ice-brand">b</p><script type="module" src="/run.js"></script></html>';
-const fixed = { '/': ['text/html', page], '/run.js': ['text/javascript', script], '/given.json': ['application/json', JSON.stringify({ profile: JSON.parse(fs.readFileSync(path.join(DIST, '../spec/examples/app-profile.icerom.json'), 'utf8')), hash: full.doc.hash })] };
+const fixed = { '/': ['text/html', page], '/run.js': ['text/javascript', script], '/given.json': ['application/json', JSON.stringify({ profile: JSON.parse(fs.readFileSync(path.join(DIST, '../spec/examples/app-profile.icerom.json'), 'utf8')), hash: full.doc.hash, letters: lettered.doc.hash })] };
 
 const asked = [], dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ice-browser-'));
 let answer;
@@ -85,6 +89,7 @@ const checks = {
   'an answer that is taken back takes the sheets out at once': [got?.no, ['none', 'none', 2]],
   "the picture's address is gone with them": [got?.revoked, 'gone'],
   'a pack with a changed file changes nothing': [got?.broken, ['integrity', true, full.doc.pack.id]],
+  'a font that a sheet brings is loaded from the checked bytes': [[got?.letters, got?.letter], ['applied', ['loaded']]],
   'another pack takes its place': [got?.glacier, ['applied', true, 'dark']],
   "the page's own switch to light shows at once": [got?.light, true],
   'and the root element names it': [got?.attribute, 'light'],

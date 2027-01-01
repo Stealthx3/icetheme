@@ -129,6 +129,9 @@ export const MEDIA: Record<string, string> = {
   css: 'text/css', qml: 'text/x-qml', qsb: 'application/octet-stream', json: 'application/json',
 };
 
+/** An asset's media type: what the pack says, else what its name's ending means (R2). */
+export const mediaOf = ({ path, media }: { path: string; media?: string }): string | undefined => media ?? MEDIA[path.slice(path.lastIndexOf('.') + 1)];
+
 /** Every asset a compiled pack names, with where it is named. */
 export function assetsOf(doc: any): { where: string; asset: any }[] {
   const out: { where: string; asset: any }[] = [];

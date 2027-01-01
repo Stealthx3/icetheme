@@ -8,8 +8,10 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
 - **The web receiver's core** (`receivers/web/`), not for use in an app yet:
   - It loads a compiled pack, checks all of it, writes the app's CSS variables and the pack's style sheets, and switches whole or not at all. It needs no package and runs without HTTPS.
   - It never asks the user. What needs a yes is named, the app passes the answer on, and an answer that is taken back takes the sheet out at once.
-  - It passes the whole conformance core, and a check in a real browser. What is missing stands in its README: the fit report, animations, effects, pictures in the app's own places, and the check of reserved commands.
-- **The parts of the compiler that a receiver shares run in a browser** (`src/data.ts`, `contexts.ts`, `targets.ts`, and the checks of CSS, SVG and pictures). Nothing they do has changed.
+  - Of the conformance core, 639 checks pass and 11 are skipped: nine are for other receivers, two need symbolic links. The cases for app profiles are answered by the compiler's check. A check in a real browser runs in CI.
+  - It follows the rules below: the last of two contexts counts and reduced motion wins, an app token that a mode lacks takes the default variant's value, and `ownFonts` comes before what the page says. `state().unknownFonts` names the targets whose own font list nobody knows.
+  - What is missing stands in its README: the fit report, animations, effects, pictures in the app's own places, decoding pictures, licence texts, and all of R8 (reserved commands).
+- **The parts of the compiler that a receiver shares run in a browser** (`src/data.ts`, `contexts.ts`, `targets.ts`, and the checks of CSS, SVG and pictures). One thing changed: wrong padding in the `base64` of a `data:` address inside an SVG is now refused, as browsers do.
 - **Nine gaps in the receiver standard closed,** which the first web receiver showed:
   - **For apps:** the attribute for a context of an app's own modifier now has dots as `_` (`data-ice-context-app_icerom_x`); shared ones are unchanged. An app tells the receiver at once when trust changes, and may give its own font list beside a target in its profile (`ownFonts`).
   - **For pages that check a pack's files themselves:** the host serves declined files too, addresses in a sheet lead to the checked bytes, and the page's policy allows `blob:`.

@@ -13,7 +13,7 @@ import { targetsOf } from '../../dist/src/targets.js';
 import { WebReceiver, httpSource, SPEC } from '../../dist/receivers/web/src/index.js';
 import { canonicalJson, parseJson, parseJsonBytes } from '../../dist/receivers/web/src/json.js';
 import { checkPack } from '../../dist/receivers/web/src/pack.js';
-import { cssValue, targetValues, tokensIn } from '../../dist/receivers/web/src/values.js';
+import { cssValue, inDefault, targetValues, tokensIn } from '../../dist/receivers/web/src/values.js';
 import { lines } from '../../scripts/lines.mjs';
 
 const page = () => ({
@@ -48,8 +48,8 @@ const ops = {
     return { lengths: Object.fromEntries(asked.filter((t) => all.has(t)).map((t) => [t, all.get(t)])) };
   },
   async colors({ compiled, contexts, tokens }) {
-    const held = tokensIn((await checked(compiled)).doc, contexts);
-    return { colors: Object.fromEntries(tokens.map((t) => [t, `#${cssValue(held[t], { name: t, format: 'rgb-channels' }, { registered: {}, without: () => '' }).split(' ').map((n) => Number(n).toString(16).padStart(2, '0')).join('')}`])) };
+    const { doc } = await checked(compiled), held = tokensIn(doc, contexts); // no profile comes with the question, so what a variant lacks is the default's
+    return { colors: Object.fromEntries(tokens.map((t) => [t, `#${cssValue(held[t] ?? inDefault(doc, t), { name: t, format: 'rgb-channels' }, { registered: {}, without: () => '' }).split(' ').map((n) => Number(n).toString(16).padStart(2, '0')).join('')}`])) };
   },
   async sanitize({ compiled, trust, consent, reducedMotion }) {
     const receiver = new WebReceiver({ page: page(), profile, trustOf: () => trust });
