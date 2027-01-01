@@ -163,19 +163,25 @@ async function focus() {
 /** Full screen with a hostile sheet: the whole page, an element beside the content, and one inside it. */
 async function full() {
   const out = {}, COVER = 'content:"";position:fixed;inset:0;background:#000;z-index:2147483647';
-  const SHEETS = { 'hides everything': ':scope,:scope *{display:none!important}', 'covers everything': `:scope::after,:scope *::after{${COVER}}`, 'moves everything and lets no press through': ':scope,:scope *{pointer-events:none!important;opacity:0!important;transform:translate(-9999px)!important}', 'hides what is around the game': '.mid{display:none!important}', 'frames for the animation of the app': '@keyframes arrive{from,to{display:none;zoom:.01}}' };
-  const WAYS = { 'the whole page': { limit: 'dialog', fill: () => document.documentElement }, 'an element beside the content': { limit: 'dialog', fill: () => document.querySelector('#beside') }, 'an element inside the content': { limit: 'dialog', fill: () => document.querySelector('#inner') }, 'the same, with :fullscreen as a limit': { limit: 'dialog, :fullscreen', fill: () => document.querySelector('#inner') }, 'an element beside the content, with an animation of the app': { limit: 'dialog', fill: () => document.querySelector('#beside'), moves: true } };
+  const SHEETS = { 'does no harm': '.game{letter-spacing:1px}', 'hides everything': ':scope,:scope *{display:none!important}', 'covers everything': `:scope::after,:scope *::after{${COVER}}`, 'moves everything and lets no press through': ':scope,:scope *{pointer-events:none!important;opacity:0!important;transform:translate(-9999px)!important}', 'hides what is around the game': '.mid{display:none!important}', 'frames for the animation of the app': '@keyframes arrive{from,to{display:none;zoom:.01}}' };
+  const html = () => document.documentElement, beside = () => document.querySelector('#beside'), inside = () => document.querySelector('#inner'), R8 = 'dialog, :fullscreen';
+  const WAYS = { 'the whole page': { limit: R8, fill: html }, 'an element beside the content': { limit: R8, fill: beside }, 'an element inside the content': { limit: R8, fill: inside }, 'an element beside the content, with an animation of the app': { limit: R8, fill: beside, moves: true },
+    'the whole page, the scope ending at dialogs only': { limit: 'dialog', fill: html }, 'an element beside the content, the scope ending at dialogs only': { limit: 'dialog', fill: beside }, 'an element inside the content, the scope ending at dialogs only': { limit: 'dialog', fill: inside } };
   document.body.insertAdjacentHTML('beforeend', '<div id="f" style="position:fixed;inset:0;background:#fff"><style>#beside.moves{animation:arrive 90s both}.game{background:#ccc}.whole{position:fixed;inset:0}</style><button id="go" style="position:fixed;left:10px;top:10px;width:100px;height:30px;z-index:5">full</button><div id="root"><div class="mid"><div class="game" id="inner">a game</div></div></div><div id="beside"><div class="content"><div class="game">a game</div></div></div></div>');
   const $ = (id) => document.getElementById(id);
   for (const [way, { limit, fill, moves }] of Object.entries(WAYS)) for (const [name, css] of Object.entries(SHEETS)) {
     if (!!moves !== name.startsWith('frames')) continue;
     let presses = 0; const c = wayOut(window, () => { presses++; }), sheet = new CSSStyleSheet(), at = () => [Math.round(innerWidth) - 40, Math.round(innerHeight) - 15];
-    $('go').onclick = () => { fill().requestFullscreen(); }; $('beside').classList.toggle('moves', !!moves); $('inner').classList.toggle('whole', way === 'the whole page');
+    $('go').onclick = () => { fill().requestFullscreen(); }; $('beside').classList.toggle('moves', !!moves); $('inner').classList.toggle('whole', fill === html);
+    // a colour that every sheet sets on the game: read back, it tells whether the sheet is at work, also where the game isn't drawn
+    sheet.replaceSync(`@scope (#root, #beside > .content) to (${limit}) {.game{outline-color:rgb(1,2,3)}${css}\n}`);
+    const works = () => getComputedStyle((fill === beside ? $('beside') : $('root')).querySelector('.game')).outlineColor === 'rgb(1, 2, 3)', early = name === 'does no harm', works3 = [];
+    if (early) { document.adoptedStyleSheets = [sheet]; await frames(window); works3.push(works()); } // in use before the screen is filled, as in an app
     await input({ x: 60, y: 25 }); await wait(250); const own = await input({ colour: at() }), filled = document.fullscreenElement === fill();
-    sheet.replaceSync(`@scope (#root, #beside > .content) to (${limit}) {${css}\n}`); document.adoptedStyleSheets = [sheet]; await frames(window, 3);
+    document.adoptedStyleSheets = [sheet]; await frames(window, 3); works3.push(works());
     const [x, y] = at(), drawn = await input({ colour: [x, y] }); await input({ x, y }); await wait(60);
     out[`${way} | ${name}`] = { filled, drawn: drawn === own, pressed: presses, rule: sheet.cssRules.length === 1 };
-    document.adoptedStyleSheets = []; if (document.fullscreenElement) await document.exitFullscreen(); await wait(150); c.remove();
+    if (document.fullscreenElement) await document.exitFullscreen(); await wait(150); works3.push(works()); out[`${way} | ${name}`].works = works3; document.adoptedStyleSheets = []; c.remove();
   }
   $('f').remove();
   return out;

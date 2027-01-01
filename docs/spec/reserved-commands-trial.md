@@ -55,13 +55,14 @@ A video, picture or frame that fills the screen alone can't hold the control. Th
 
 **Full screen with a hostile sheet,** in both browsers. The sheets hide everything, cover everything, move everything and let no press through, or hide what is around the game:
 
-| What fills the screen | The control |
-| --- | --- |
-| **The whole page** (`<html>`), with the app's element laid over the window | works with all four. It stays where it is |
-| An element beside the content | works with all four |
-| The same, with an animation of the app on it | gone, if the sheet brings its own frames under that name |
-| An element inside the content | gone with three of the four |
-| The same, where the sheet's scope ends at `:fullscreen` | gone with two of the four |
+| What fills the screen | The control | The theme's sheet |
+| --- | --- | --- |
+| **The whole page** (`<html>`), with the app's element laid over the window | works with all four. It stays where it is | stays at work |
+| **An element beside the content** | works with all four | stays at work |
+| The same, with an animation of the app on it | gone, if the sheet brings its own frames under that name | stays at work |
+| An element inside the content | gone with two of the four | doesn't reach that element while it fills the screen |
+
+The sheet's scope ends at `dialog` and `:fullscreen` here, as R8 asks. Where it ends at dialogs only, the first two rows are the same, and an element inside the content loses the control with three of the four. A harmless sheet was tried each way too: a colour that it sets was read back before, during and after the full screen.
 
 ## How long it takes
 

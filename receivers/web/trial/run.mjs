@@ -101,9 +101,10 @@ function report(name, version, got, text) {
   for (const k of ['a press on the control', 'Enter on the control after a popover opened']) if (at[k]?.presses !== 1) fail(`${k}: ${at[k]?.presses} presses`);
   for (const [k, v] of Object.entries(got.full)) {
     console.log(`  full screen, ${k}: ${JSON.stringify(v)}`); const held = v.drawn && v.pressed === 1;
-    if (!v.filled || !v.rule) fail(`full screen wasn't tried: ${k}`); else if (/^(the whole page|an element beside the content \|)/.test(k) && !held) fail(`full screen, the way out is gone: ${k}`);
+    if (!v.filled || !v.rule) fail(`full screen wasn't tried: ${k}`); else if (/^(the whole page|an element beside the content)( \||, the scope)/.test(k) && !held) fail(`full screen, the way out is gone: ${k}`);
+    if (v.works?.includes(false) && !k.startsWith('an element inside the content |')) fail(`full screen, the sheet isn't at work: ${k}`);
   }
-  for (const k of ['an element inside the content | hides everything', 'an element beside the content, with an animation of the app | frames for the animation of the app']) { const v = got.full[k]; if (v?.drawn && v.pressed === 1) fail(`full screen, the way out holds where R8 warns: ${k}`); }
+  for (const k of ['an element inside the content | hides everything', 'an element inside the content, the scope ending at dialogs only | covers everything', 'an element beside the content, with an animation of the app | frames for the animation of the app']) { const v = got.full[k]; if (v?.drawn && v.pressed === 1) fail(`full screen, the way out holds where R8 warns: ${k}`); }
   for (const c of got.cost ?? []) { console.log(`  time with ${c.elements} elements and ${c.rules} rules, in ms (middle of 15, longest):`); for (const [k, v] of Object.entries(c)) if (Array.isArray(v)) console.log(`    ${String(v[0]).padStart(6)} ${String(v[1]).padStart(6)}  ${k}`); if (c.wrong) fail(c.wrong); }
   console.log(`reserved commands (${name}): ${CASES.length + KEEPS.length} cases, ${failed} failures`);
   return failed;
