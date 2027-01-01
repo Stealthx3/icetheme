@@ -20,25 +20,37 @@ const full = built('spec/samples/full', { moves: SPIN }), glacier = built('packs
 /** A sheet that brings one of the pack's fonts under a name of its own. */
 const lettered = built('packs/glacier', { letters: '@font-face{font-family:glacier__own;src:url("../../assets/fonts/dejavu-sans.woff2") format("woff2")}.ice-card{font-family:glacier__own}' });
 broken.files.set('assets/brand/logo.svg', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'));
-const packs = { full, glacier, broken, lettered };
+/** One that hides Back, which the check has to find before anything is drawn. */
+const hides = built('spec/samples/full', { hides: '.back{display:none}' });
+const packs = { full, glacier, broken, lettered, hides, again: full };
 
 /** Runs in the page, as a module. */
 async function run() {
   const { WebReceiver, browserPage, httpSource } = await import('/dist/receivers/web/src/index.js');
-  const { profile, hash, letters } = await (await fetch('/given.json')).json(), got = {}, root = document.documentElement, card = document.querySelector('.ice-card'), brand = document.querySelector('.ice-brand');
+  const { profile, hash, letters, hidden } = await (await fetch('/given.json')).json(), got = {}, root = document.documentElement, card = document.querySelector('.ice-card'), brand = document.querySelector('.ice-brand');
   const own = new CSSStyleSheet(); own.replaceSync(':root{--r-color-canvas-bg:app}'); document.adoptedStyleSheets = [own];
-  const receiver = new WebReceiver({ page: browserPage(document), profile }), from = (name) => httpSource(new URL(`/packs/${name}/`, location.href).href);
+  const told = [], receiver = new WebReceiver({ page: browserPage(document), profile, styleSheets: { roots: ['#app'], control: 'Theme off', off: (n) => { told.push([n.because, n.commands.join()]); } } }), from = (name) => httpSource(new URL(`/packs/${name}/`, location.href).href);
   const value = () => getComputedStyle(root).getPropertyValue('--r-color-canvas-bg').trim(), moving = () => getComputedStyle(card).animationName;
   const yes = { pack: hash, 'style-sheet': true, motion: true };
-  got.before = value();
+  const back = document.querySelector('.back'), control = () => { const e = root.lastElementChild; if (e === document.body) return null; const b = e.getBoundingClientRect(), s = getComputedStyle(e); return [b.height >= 44 && b.width >= 44 && Math.round(b.right) === root.clientWidth && Math.round(b.bottom) === innerHeight, document.elementFromPoint(b.left + 9, b.top + 9) === e, s.borderTopWidth]; };
+  const page = browserPage(document), says = (f) => { try { return f(); } catch { return 'throws'; } };
+  got.roots = [['#app'], ['#app', 'html'], ['body'], ['*'], ['div'], ['[popover]'], [], ['#app', ' '], ['#app{}'], ['a b >']].map((roots) => says(() => page.contains(roots)));
+  got.limits = ['.a{color:red}', '', '@media all{.a{color:red}}', '.a{color:red}} body{display:none}', '} body{display:none} @scope (body) {'].map((text) => says(() => page.extension(text, ['#app']) !== null));
+  got.before = value(); got.noControl = control();
   got.without = [(await receiver.load(from('full'))).outcome, moving(), getComputedStyle(brand).backgroundImage];
   got.drawn = value() !== 'app' && value() !== ''; got.own = document.adoptedStyleSheets[0] === own;
-  receiver.answer(yes); got.yes = [moving(), document.adoptedStyleSheets.length];
+  receiver.answer(yes); got.yes = [moving(), document.adoptedStyleSheets.length]; got.control = control();
   const address = /^url\("(blob:[^"]+)"\)$/.exec(getComputedStyle(brand).backgroundImage)?.[1], image = new Image();
   image.src = address ?? ''; try { await image.decode(); got.picture = image.naturalWidth > 0; } catch (e) { got.picture = String(e); }
   receiver.setReducedMotion(true); got.still = moving(); receiver.setReducedMotion(false); got.moves = moving();
   receiver.answer({ pack: hash }); got.no = [moving(), getComputedStyle(brand).backgroundImage, document.adoptedStyleSheets.length];
   got.revoked = await fetch(address).then(() => 'still there', () => 'gone');
+  receiver.answer(yes); receiver.setFullScreen(true); got.full = [moving(), control()]; receiver.setFullScreen(false); got.fullOver = moving();
+  receiver.sheetsOff(); got.off = [moving(), control(), value() !== 'app']; receiver.answer(yes); got.stillOff = [moving(), receiver.state().withheld]; receiver.sheetsAgain(); got.again = moving();
+  let drawn = 0; const frame = () => { if (!back.checkVisibility()) drawn++; if (drawn >= 0) requestAnimationFrame(frame); }; requestAnimationFrame(frame);
+  await receiver.load(from('hides'), { answer: { pack: hidden, 'style-sheet': true } }); got.hides = [back.checkVisibility(), receiver.state().sheets.length, receiver.state().withheld, control()];
+  await new Promise((done) => setTimeout(done, 50)); got.hiddenFrames = drawn; drawn = -1; got.told = told.splice(0);
+  await receiver.load(from('again'), { answer: yes }); document.querySelector('#tick').click(); await new Promise((done) => setTimeout(done, 1600)); got.later = [moving(), receiver.state().withheld];
   const was = value(); got.broken = [(await receiver.load(from('broken'))).refusals?.[0].rule, value() === was, root.getAttribute('data-ice-pack')?.split('@')[0]];
   got.letters = (await receiver.load(from('lettered'), { answer: { pack: letters, 'style-sheet': true } })).outcome;
   try { got.letter = (await document.fonts.load('16px glacier__own')).map((f) => f.status); } catch (e) { got.letter = String(e); }
@@ -50,8 +62,8 @@ async function run() {
   return got;
 }
 const script = `(${run})().then((got) => ({ got }), (e) => ({ error: String(e?.stack ?? e) })).then((body) => fetch('/result', { method: 'POST', body: JSON.stringify(body) }));`;
-const page = '<!doctype html><html class="r-v2 r-v2-dark"><meta charset="utf-8"><title>a</title><p class="ice-card">a</p><p class="ice-brand">b</p><script type="module" src="/run.js"></script></html>';
-const fixed = { '/': ['text/html', page], '/run.js': ['text/javascript', script], '/given.json': ['application/json', JSON.stringify({ profile: JSON.parse(fs.readFileSync(path.join(DIST, '../spec/examples/app-profile.icerom.json'), 'utf8')), hash: full.doc.hash, letters: lettered.doc.hash })] };
+const page = '<!doctype html><html class="r-v2 r-v2-dark"><meta charset="utf-8"><title>a</title><div id="app"><button class="back" data-ice-command="back">Back</button><input id="tick" type="checkbox"><p class="ice-card">a</p><p class="ice-brand">b</p></div><script type="module" src="/run.js"></script></html>';
+const fixed = { '/': ['text/html', page], '/run.js': ['text/javascript', script], '/given.json': ['application/json', JSON.stringify({ profile: JSON.parse(fs.readFileSync(path.join(DIST, '../spec/examples/app-profile.icerom.json'), 'utf8')), hash: full.doc.hash, letters: lettered.doc.hash, hidden: hides.doc.hash })] };
 
 const asked = [], dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ice-browser-'));
 let answer;
@@ -79,10 +91,20 @@ try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 
 const checks = {
   'the page ran to its end': [error, undefined],
   "without a pack the app's own value shows": [got?.before, 'app'],
+  'content roots that take in the page or the control are refused, and what is no selector throws': [got?.roots, [true, false, false, false, false, false, false, 'throws', 'throws', 'throws']],
+  'a sheet whose text breaks out of the content is refused': [got?.limits, [true, true, true, false, false]],
   'without an answer the pack is applied without its style sheets': [got?.without, ['applied', 'none', 'none']],
   "the pack's values show": [got?.drawn, true],
   "the app's own style sheet stays, before the pack's": [got?.own, true],
   'with a yes both sheets are in use': [got?.yes, ['pack-full__turn', 4]],
+  'without a sheet there is no control': [got?.noControl, null],
+  'with one it stands in its corner, under a policy that allows no inline style': [got?.control, [true, true, '1px']],
+  'while the app fills the screen both are gone, and then they are back': [[got?.full, got?.fullOver], [['none', null], 'pack-full__turn']],
+  "the way out takes out the sheets and leaves the pack's values": [got?.off, ['none', null, true]],
+  'a yes does not bring them back, and the call for it does': [[got?.stillOff, got?.again], [['none', 'note'], 'pack-full__turn']],
+  'a sheet that hides Back is gone before anything is drawn': [[got?.hides, got?.hiddenFrames], [[true, 0, 'note', null], 0]],
+  'and the app hears of each': [got?.told, [['way-out', ''], ['command', 'back']]],
+  'a page that changes keeps a sheet that does no harm': [got?.later, ['pack-full__turn', null]],
   'a picture that a sheet names is drawn from the checked bytes': [got?.picture, true],
   'reduced motion stops what moves at once': [got?.still, 'none'],
   'and lets it go on': [got?.moves, 'pack-full__turn'],

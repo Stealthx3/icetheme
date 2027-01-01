@@ -4,7 +4,7 @@ _Receiver thread · 1 January 2027 · Chrome 158 and Firefox 161 on GitHub's Lin
 
 **In short:** the check can be kept, and it is cheap. It found each plain way to hide or block a marked button that we tried, mostly before anything is drawn. It doesn't find disguise, as R8 says. Six sentences of R8 asked for something that harms the page or isn't enough, and some things were missing. R8 says it differently since.
 
-The check in the trial is a prototype. The receiver doesn't have it yet, so no app should use a pack's style sheets before it does.
+**Since then** the check, the note and the control are in [the web receiver](../../receivers/web/README.md), and the trial runs the receiver's own code. What follows is what the prototype showed, with what changed since at the end.
 
 ## What it finds
 
@@ -104,3 +104,37 @@ Not said at all: which of two modal dialogs is in front (no page can ask), that 
 ## Not tried
 
 Safari, phones and touch, controllers, screen readers, browser zoom, a real screen, and IceRom itself: its gallery was rebuilt by size and number of rules, not taken. Full screen was tried in browsers without a screen only.
+
+## What changed on the way into the receiver
+
+**Three of the further tests called harmless things a fault.** They count less now:
+
+- **Dark filters:** `brightness(0)` is a common way to make an icon black, or white together with `invert(1)`. It is no longer a fault, so a button that a filter turns into a black box isn't found.
+- **Animations without an end:** a slow pulse is faint for a moment, and the look may come just then. So where such an animation changes how faint something is, only what R8 asks for is looked at, and one that keeps the button nearly transparent all the time isn't found. An animation that changes something else counts for nothing. `filter: opacity(0)` is always a fault, as it hides like `opacity: 0`.
+- **Buttons drawn with colour only,** such as a menu button of two lines, aren't empty.
+
+**Three things are new:**
+
+- **A ticked box** is found when a person ticks it, since that tells the page. The table above says otherwise because the trial ticked it by script.
+- **The control gives way.** Where it would stand on a marked button, it goes to the next corner, and then to the middles of the edges. With a marked button in all eight places there is no control and no sheet.
+- **The control comes back** before the next draw when the page throws it out, for example with a dialog that is removed while it is open.
+
+**Scrolled away, or under a bar that stays in place.** The trial's windows are 300 pixels high, which hid a mistake. In a tall window, 32 more cases try what R8 says about it:
+
+| Stays | Goes out |
+| --- | --- |
+| A button scrolled out of its list, also when the sheet's taller rows push it out | The same button, hidden, or moved to where nobody can scroll |
+| A button that lies under the app's fixed or sticky header for the moment, also when the sheet makes the header a little taller | A header that the sheet makes so tall, or two bars that it makes so large, that the button can't come out |
+| A button that always lies under the app's bar: that is the app's fault | A part of the app's that the sheet fixes in place, makes sticky or puts over the button |
+| A list of another size, with a border or cut off lower down, as long as its button still comes out | A list that the sheet makes scroll in another way: turned round, always jumping back to its first entry, or closed to the finger or the mouse, also by a cover over it |
+| | A list, a bar or a box around them so low that no usable piece of the button (8 pixels) shows |
+
+**One rule for all of it: a button that isn't in sight is excused only if it can be scrolled the same way without the sheets.** The receiver compares which parts move the button when they are scrolled, and how, not their sizes, places or looks. It also asks the browser what stands at nine points of each of these parts: at most of them it has to be that part or something in it, where a finger can scroll. It doesn't work out where a sheet's own way of scrolling leads. So a harmless sheet that changes how the page scrolls around a marked button goes as soon as that button is out of sight.
+
+To find out whether a button can come out from under a bar, the receiver goes along the way it can be scrolled, from one edge of what covers it to the next, and asks the browser what stands there. Nothing moves. One look asks at most 600 times. Where that isn't enough, the sheet goes for ten seconds if the button works without it, and no note is set.
+
+**Its limits:**
+
+- It takes the page as it is now, so a bar that gets smaller while the page scrolls counts with its size of this moment.
+- It tries one direction at a time.
+- An app's bar that it has found harmless stays so until the bar or something around it changes. A change beside the bar that fixes it in place by a rule such as `.open + .bar` isn't noticed until the next full look.
