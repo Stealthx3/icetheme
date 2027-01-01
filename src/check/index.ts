@@ -89,6 +89,10 @@ export function check(model: PackModel, opts: CheckOptions): CheckFinding[] {
     const first = motion.slice(0, 3).map((x) => x.message).join('; '), more = motion.length - 3;
     add('consent', `needs the \`motion\` answer, since nobody can judge how fast it may flash: ${first}${more > 0 ? `; and ${more} more` : ''}${mixed ? '. Without that answer the other rules of this sheet are left out too: put the animations into a sheet of their own, listed last in `extensions.web`' : ''}`, motion[0].line ? `${f}:${motion[0].line}` : f);
   }, f);
+  if (opts.state !== 'built-in' && policy.consent.motion.packAnimations.includes(opts.trust)) {
+    const own = [...model.union.values()].filter((d) => d.ext[ANIMATION]);
+    if (own.length) add('consent', `${own.length > 1 ? `the pack's ${own.length} animations need` : "the pack's animation needs"} the \`motion\` answer: until an administrator trusts this pack, each person is asked before one is played`, own[0].file);
+  }
   for (const f of source.files.filter((x) => x.rel.toLowerCase().endsWith('.svg') && source.has(x.rel))) guard('sanitize-svg', () => {
     if (f.bytes > policy.svg.maxBytes) { add('sanitize-svg', `larger than ${policy.svg.maxBytes} bytes`, f.rel); return; }
     const src = utf8Text(source.read(f.rel));

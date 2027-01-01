@@ -19,15 +19,16 @@ const BEHAVIOUR = path.join(ROOT, 'spec/samples/behaviour'), RECEIVER = path.joi
 const receiver = JSON.parse(fs.readFileSync(RECEIVER, 'utf8'));
 const built = compile(directorySource(BEHAVIOUR), { state: 'submitted', trust: 'trusted', audio: false });
 assert.ok(built.ok);
-const VIEW = 'until an administrator trusts this pack, users get it as untrusted: 3 effects give way to their fallback; off: 1 effect, 2 scripted actions';
+const VIEW = 'until an administrator trusts this pack, users get it as untrusted: off: 1 effect, 2 scripted actions; each person is asked before 2 animations are played';
 const changed = (fn: (doc: any) => void) => { const doc = structuredClone(built.compiled) as any; fn(doc); doc.hash = packHash(doc); return doc; };
 
 test('the untrusted view counts what trust holds back, and nothing else', () => {
   assert.equal(untrustedView(built.compiled), VIEW);
-  assert.equal(untrustedView(changed((d) => { delete d.effects; delete d.coverage.families.effects; d.actions = [d.actions[0]]; })), 'until an administrator trusts this pack, users get it as untrusted: off: 1 scripted action');
+  assert.equal(untrustedView(changed((d) => { delete d.effects; delete d.coverage.families.effects; d.actions = [d.actions[0]]; })), 'until an administrator trusts this pack, users get it as untrusted: off: 1 scripted action; each person is asked before 2 animations are played');
   const plain = compile(directorySource(path.join(ROOT, 'packs/glacier')), { state: 'draft', trust: 'untrusted', audio: false });
   assert.ok(plain.ok);
-  assert.equal(untrustedView(plain.compiled), null, 'a pack that needs no trust says nothing');
+  assert.equal(untrustedView(plain.compiled), 'until an administrator trusts this pack, users get it as untrusted: each person is asked before 2 animations are played');
+  assert.equal(untrustedView({ ...plain.compiled, animations: {} }), null, 'a pack that needs no trust says nothing');
 });
 
 test('compile and fit say it unasked, fit beside its JSON', () => {

@@ -5,6 +5,15 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
 ## [Unreleased]
 
 ### Added
+- **A stranger's animations wait for a yes, and no receiver plays one that flashes too fast** (receiver standard R6 to R9, not built into a receiver yet):
+  - **For receivers:** count the flashes of a pack's own animations at load, as R7 now says step by step. More than three in a second are never played, whatever the trust or the answer. In an untrusted pack the others need the `motion` answer, and no answer is a no. Reduced motion wins over every answer.
+  - **For apps:** ask before an untrusted pack's animations play. Where no style sheet waits as well, the question may be calmer, by what was counted; the [guide](spec/guide.md#extensions) has an example. Never tell a person that a theme is safe for people with photosensitive epilepsy.
+  - **The way out stops a pack's animations too,** and none plays while the sheets are switched off.
+  - **For authors:** the checker warns when an untrusted pack has animations (`consent`), and the line on what untrusted users get names them.
+  - **Formats:** the fit report's `consent` has `animations` with the count of each, its `files` may be empty, and there is a reason `pack-animation`. The policy has `consent.motion.packAnimations`.
+  - **Conformance suite:** animation cases, a request `animations`, and `animations: false` for a harness whose receiver plays none.
+  - R8's check and way out were tried on the web only, so a patch may word them more exactly for QML and Compose, without asking for less.
+- **The trial of reserved commands ends after five minutes** and says what was still open (`scripts/time-limit.mjs`). One missing frame while the browser changes to or from full screen is printed and no longer fails.
 - **R8's check on reserved commands, tried in Chrome and Firefox** (`receivers/web/trial/`, part of `npm run browser-test`). [What it finds, misses and costs](spec/reserved-commands-trial.md).
 - **The checker's rule `flash` sees far more** (`src/flashes.ts`, [how it counts](spec/reference/motion.md#flashes)). It now counts colours by their relative luminance, saturated red, brightness together with opacity, sizes, and a change made in many small steps, as WCAG 2.3.1 defines them. Before, only single steps of half or more of opacity or brightness counted. No pack in `packs/` is refused by it. What it can't see is listed there too.
 - **R8 says what its trial showed** (receiver standard):

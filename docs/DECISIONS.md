@@ -505,3 +505,18 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
   - An animation that flashes more than 3 times a second is never played, whatever anyone answers. A stranger's animations wait for a person's yes, as the owner asked on 2026-12-31. Both come with the standard.
   - **By claude:** sizes count by a quarter of the area, WCAG's own share, with the element taken as filling the screen. Seven moments between two stops are looked at.
   - No pack in `packs/` and no sample is refused, apart from the one made for this rule.
+- **2027-01-01** · decision · **A stranger's animations wait for a yes, as the standard now says** (coordinating session, after the owner's words of 2026-12-31: ask, and warn about untrusted animations; the owner's veto is open)
+  - **Asked about:** every kind of animation of an untrusted pack, by the app. No answer is a no
+  - **Never played:** more than 3 flashes a second, whatever the trust or the answer
+  - **Counted at load** by every receiver, in the way the checker counts. That text moved into the standard (R7). The suite's cases are the measure for QML and Compose
+  - **Reduced motion** wins over every answer
+  - **No promise:** nobody tells a person that a theme is safe for people with photosensitive epilepsy
+  - **Size stays in the count,** with a quarter of the area, which is WCAG's own share
+  - **R8 for QML and Compose:** a patch may make the wording more exact, as long as it doesn't ask for less
+  - **By claude:**
+    - Judged is the animation that would really play. Under full motion no alternative stands in for one that is too fast or waits, and under reduced motion the alternative needs the yes too
+    - The way out also stops a pack's animations, and an app needs a way to turn them off before it passes on a yes
+    - A running animation stops at once when a yes is taken back, trust is withdrawn or reduced motion comes on
+    - An app tells the administrator that trusting a pack lets its animations play
+- **2027-01-01** · decision · **The trial of reserved commands has a time limit of five minutes** and prints what is still open (coordinating session). It once hung after its last line until CI's own limit
+  - **By claude:** one missing frame while the browser changes to or from full screen is printed and doesn't fail. It came once in 366 observations. Two or more still fail

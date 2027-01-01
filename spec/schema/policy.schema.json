@@ -34,6 +34,6 @@
   "additionalProperties": false,
 
   "$defs": {
-    "need": { "type": "object", "required": ["meaning", "trust", "reasons"], "properties": { "meaning": { "type": "string" }, "trust": { "type": "array", "items": { "enum": ["untrusted", "trusted", "built-in"] } }, "reasons": { "type": "array", "minItems": 1, "items": { "type": "string" } } }, "additionalProperties": false }
+    "need": { "type": "object", "required": ["meaning", "trust", "reasons"], "properties": { "meaning": { "type": "string" }, "trust": { "type": "array", "items": { "enum": ["untrusted", "trusted", "built-in"] } }, "packAnimations": { "type": "array", "uniqueItems": true, "items": { "enum": ["untrusted", "trusted", "built-in"] }, "description": "The trust levels at which a pack's own animations need this answer too" }, "reasons": { "type": "array", "minItems": 1, "items": { "type": "string" } } }, "additionalProperties": false }
   }
 }

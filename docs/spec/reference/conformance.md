@@ -16,7 +16,8 @@ One suite, run against all three receivers. **A spec item counts as done only wh
 - how a variant is found, and that a colour's components are drawn (R4);
 - that a receiver's own overlay lies over the variant (R4);
 - on the web, the lengths written for a pack and a profile (R4);
-- which SVGs and other pictures and, on the web, which style sheets are refused, which wait for a yes, and what is used for each answer, trust level and setting of reduced motion (R7).
+- which SVGs and other pictures and, on the web, which style sheets are refused, which wait for a yes, and what is used for each answer, trust level and setting of reduced motion (R7);
+- how often each of a pack's own animations flashes, which are never played, which wait for a yes, and what plays for each answer, trust level and setting of reduced motion (R6, R7).
 
 It can't test the app's own part in R7:
 
@@ -32,14 +33,14 @@ It has no cases yet for:
 - what else overlays carry (R4): the lengths converted for QML and Compose, an overlay for another variant than the default;
 - the order of blocks and overrides, which context counts where two hold at once, and the name of the attribute for a context (R4);
 - fallbacks and font lists (R5);
-- reduced motion (R6);
+- the rest of reduced motion (R6): the `motion=reduced` variant, the app's own switch, a change while the app runs;
 - what plays in place of an effect (R4, R5, R6): a missing token, low-power mode, too little trust;
 - trust or an answer withdrawn while a pack is applied (R9): the protocol has no operation that changes either for a loaded pack. The suite asks about the same pack again without them, which shows the result but not the switch;
 - the rest of R7, the headers of a pack's files too;
 - reserved commands (R8);
 - keeping the last good pack (R9).
 
-For reduced motion and effects, the harness protocol has no operation yet. Of effects and scripted actions, which are provisional in 0.2, the suite tests only the frozen part: which packs are refused or accepted. Nothing in it says where an effect shows or how an action's steps follow each other.
+For effects, the harness protocol has no operation yet. Of effects and scripted actions, which are provisional in 0.2, the suite tests only the frozen part: which packs are refused or accepted. Nothing in it says where an effect shows or how an action's steps follow each other.
 
 ## What the suite holds
 
@@ -56,6 +57,7 @@ For reduced motion and effects, the harness protocol has no operation yet. Of ef
 | **Length cases** (0.2, web): a pack, a profile and the text the web receiver writes into each dimension target: a relative length as given, `relative: false` on a target, and `relative: false` under a pin | `spec/conformance/lengths/`, `expect.json` `{receiver, checks: [{contexts, pin?, lengths}], why}` | in place (0.2) |
 | **Colour cases** (0.2, every receiver): a pack and the colours drawn for some of its tokens: variants found by their set of contexts, the receiver's own overlay, components drawn instead of `hex`, and colours outside sRGB (QML and Compose) | `spec/conformance/colors/`, `expect.json` `{checks: [{receiver?, contexts, colors}], why}` | in place (0.2) |
 | **Sanitizing cases** (0.2, SVG for every receiver, CSS for the web): packs with many small drawings, pictures or style sheets, each wrong in one way or in none, asked about with different trust, answers and reduced motion: which are refused, which wait for a yes and which are used | `spec/conformance/sanitize/`, `expect.json` `{files: {<path>: why}, requests: [{ask, answer, why?}], why}` | in place (0.2) |
+| **Animation cases** (0.2, every receiver that plays a pack's animations): one pack with an animation for each thing that counts as a flash or doesn't, and two with a stranger's and a trusted pack's animations under each answer, trust level and reduced motion | `spec/conformance/animations/`, `expect.json` `{animations: {<id>: what it is}, requests: [{ask, answer, why?}], why}` | in place (0.2) |
 | The suite's version and the SHA-256 of every file in it, the protocol and the runner | `spec/conformance/suite.json` | in place (0.2) |
 | Expected applied values per receiver | per sample, per receiver | Phase 4 |
 | Expected fit reports per receiver and test profile | per sample, per receiver | Phase 4 |

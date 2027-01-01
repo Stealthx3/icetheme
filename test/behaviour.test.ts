@@ -63,11 +63,12 @@ test('effects, trusted: each receiver draws what it can and follows the fallback
   }
 });
 
-test('effects, untrusted: every chain ends at the animation, which untrusted packs may play', () => {
+test('effects, untrusted: every chain ends at the animation, which waits for a yes', () => {
   for (const id of RECEIVERS) for (const profile of [undefined, app(id)]) {
-    const r = report(id, 'untrusted', profile), gives = `adapted, fallback ${RISE}, rule trust`;
+    const r = report(id, 'untrusted', profile), gives = 'declined, rule consent';
     assert.deepEqual(lines(r, 'effect'), { [`${E}depth`]: gives, [`${E}panel`]: gives, [`${E}sheen`]: gives, [`${E}scanlines`]: 'declined, rule trust' }, id);
-    assert.deepEqual(lines(r, 'animation'), { [RISE]: 'applied', [FADE]: 'applied' }, id);
+    assert.deepEqual(lines(r, 'animation'), { [RISE]: gives, [FADE]: gives }, id);
+    assert.deepEqual(r.consent, [{ for: 'motion', files: [], reasons: ['pack-animation'], animations: [RISE, FADE].map((a) => ({ id: a, flashes: 0 })) }], id);
   }
 });
 

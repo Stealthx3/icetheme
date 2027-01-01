@@ -98,9 +98,9 @@ Reference: [contexts](reference/contexts.md).
 }
 ```
 
-Mark anything that animates blur or shadows `heavy`. Never flash more than three times a second. **Write animations here, as data,** and not in extension CSS: every app can count and reduce them here, and nobody has to be asked ([extensions](#extensions)). Avoid large areas of strong stripes, still ones too: they can trigger seizures as well, more so when they move, and no check looks for them. Epilepsy Action names 5 to 8 pairs of stripes or more as the riskier range on screens. Engine effects (`glass`, `crt`, …) need a trusted pack and always name a fallback.
+Mark anything that animates blur or shadows `heavy`. Never flash more than three times a second. **Write animations here, as data,** and not in extension CSS: every app can count and reduce them here, and once an administrator trusts your pack, nobody has to be asked ([extensions](#extensions)). Until then each person is asked before your animations play, so make sure the pack works without them. Avoid large areas of strong stripes, still ones too: they can trigger seizures as well, more so when they move, and no check looks for them. Epilepsy Action names 5 to 8 pairs of stripes or more as the riskier range on screens. Engine effects (`glass`, `crt`, …) need a trusted pack and always name a fallback.
 
-**For receiver authors.** Play animations with your platform's animation API from the compiled `animations` block. Under the system's reduced-motion setting, play `reduced` instead; in low-power mode, also replace `heavy` ones (rule R6).
+**For receiver authors.** Play animations with your platform's animation API from the compiled `animations` block. Under the system's reduced-motion setting, play `reduced` instead; in low-power mode, also replace `heavy` ones (rule R6). Count each animation's flashes at load and never play one that is too fast. An untrusted pack's wait for a yes to `motion` (rule R7).
 
 Reference: [motion](reference/motion.md).
 
@@ -182,6 +182,16 @@ Until an administrator trusts your pack, each person is asked before your sheet 
 > **If it flashes:** cover one eye with your hand and look away. Don't just close your eyes. Then press **<key>** or **<controller button>** to turn the animations off. You don't need to look at the screen for that.
 >
 > **[Leave them off]** · [Turn them on]
+
+**An example for `motion` where only the pack's own animations wait,** and all were counted as slow. Name the highest count if there is one.
+
+> **Play this theme's animations?**
+>
+> They come from the theme's author, <author>, and no administrator has trusted this theme. We counted no fast flashes, but a count can't see everything. Flashing can cause seizures, also in people with no prior history of epilepsy.
+>
+> The theme works without them. You can turn them off at any time with **<key>** or **<controller button>**, without looking at the screen.
+>
+> **[Leave them off]** · [Play them]
 
 **An example for `style-sheet`.**
 

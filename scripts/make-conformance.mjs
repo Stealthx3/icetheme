@@ -8,6 +8,7 @@
 //   lengths/<case>/   a pack, a profile and the text the web writes into each dimension target (relative lengths, R4)
 //   colors/<case>/    a pack and the colours any receiver draws for some of its tokens (R4)
 //   sanitize/<case>/  a pack with many small SVGs or style sheets, of which a receiver refuses some and uses others only after a yes (R7)
+//   animations/<case>/  a pack with many animations: how often each flashes, which wait for a yes, and what plays (R6, R7)
 //   suite.json        the suite's version, and the SHA-256 of every file in it and of what judges the answers
 // The cases are made from the minimal and full samples' compiled packs. While the suite's version is a draft, it
 // follows the compiler. After that its files never change: a run adds the cases and vectors that are new, raises the
@@ -782,6 +783,87 @@ sanitize('stamped-0.1-css', { ...mixed, stamp: M.spec, files: [
 ], requests: [asked('untrusted'), asked('untrusted', 'style-sheet')], why: 'A style sheet needs nothing new, so most packs with one are stamped 0.1; it needs a yes there too' });
 
 // ---------- the suite's version and files ----------
+// ---------- a pack's own animations (R6, R7) ----------
+/**
+ * One pack with many animations, numbered in the order given. Of each: how often it flashes, worked out by hand from the
+ * standard's text, what it is about, and its data. Unless it says otherwise, one takes 200 ms, never ends and is linear,
+ * so that what goes there and back in one pass flashes five times a second.
+ */
+const MOVES = (id) => `motion.animation.${id}`;
+function animations(id, { list: all, requests, why }) {
+  const doc = mutate2((d) => { d.animations = Object.fromEntries(all.map(([, , a], i) => [MOVES(`a${i + 1}`), { duration: 200, delay: 0, timingFunction: [0, 0, 1, 1], iterations: 'infinite', cost: 'light', ...a, reduced: a.reduced ? MOVES(a.reduced) : 'none' }])); });
+  const names = all.map((_, i) => MOVES(`a${i + 1}`)), flashes = Object.fromEntries(all.map(([n], i) => [names[i], n])), refused = names.filter((n) => flashes[n] > 3);
+  emit(id, minimal, { doc, dir: path.join(OUT, 'animations', id), expect: (d) => ({
+    since: '0.2', animations: Object.fromEntries(all.map(([, about], i) => [names[i], about])),
+    requests: requests.map(({ trust, yes, raw, hash, reducedMotion, why: about }) => {
+      const consent = raw ?? yes ? { pack: hash ?? d.hash, ...(raw ?? Object.fromEntries(yes.map((n) => [n, true]))) } : null, waits = trust === 'untrusted', may = !waits || (consent?.pack === d.hash && consent.motion === true);
+      const plays = names.flatMap((n) => { const x = reducedMotion ? d.animations[n].reduced : n; return x === 'none' || refused.includes(x) || !may ? [] : [[n, x]]; });
+      return { ...(about ? { why: about } : {}), ask: { trust, ...(consent ? { consent } : {}), ...(reducedMotion ? { reducedMotion } : {}) }, answer: { flashes, refused, consent: waits ? names.filter((n) => !refused.includes(n)) : [], plays: Object.fromEntries(plays) } };
+    }), why }) });
+}
+const grey = (v, alpha) => ({ ...srgb(v, v, v), ...(alpha === undefined ? {} : { alpha }) });
+/** Keyframes with these values of one member, evenly over the time. */
+const frames = (name, ...values) => ({ keyframes: values.map((v, i) => ({ offset: i / (values.length - 1), [name]: v })) });
+const WILD = [0.3, 4, 0.7, -3]; // goes far beyond 1, far below 0 and then to 1
+animations('flashes', { list: [
+  [5, 'Opacity, from nothing to full and back', frames('opacity', 0, 1, 0)],
+  [5, 'Less than half of the opacity', frames('opacity', 1, 0.6, 1)],
+  [5, 'The same change in many small steps', frames('opacity', 0, 0.24, 0.48, 0.72, 0.96, 0.72, 0.48, 0.24, 0)],
+  [0, 'A change of opacity that is too small to count', frames('opacity', 1, 0.94, 1)],
+  [5, 'One way only: the jump back at each repeat is the other change', frames('opacity', 1, 0)],
+  [2, 'There in one pass and back in the next', { ...frames('opacity', 1, 0), direction: 'alternate' }],
+  [5, 'Brightness that falls', frames('brightness', 1, 0.4, 1)],
+  [5, 'Brightness that rises: what is grey gets white', frames('brightness', 1, 3, 1)],
+  [5, 'Opacity and brightness, each too small to count, together', { keyframes: [0, 0.5, 1].map((offset) => ({ offset, opacity: offset === 0.5 ? 0.93 : 1, brightness: offset === 0.5 ? 0.93 : 1 })) }],
+  [5, 'Brightness that a stop with `blur` leaves out is 1 there', { cost: 'heavy', keyframes: [{ offset: 0, brightness: 0.3 }, { offset: 0.5, blur: px(0) }, { offset: 1, brightness: 0.3 }] }],
+  [0, 'Brightness that a stop without `blur` leaves out goes on as it was', { keyframes: [{ offset: 0, brightness: 0.3 }, { offset: 0.5, opacity: 1 }, { offset: 1, brightness: 0.3 }] }],
+  ...['color', 'backgroundColor', 'borderColor', 'outlineColor'].map((name) => [5, `\`${name}\` between black and white`, frames(name, grey(0), grey(1), grey(0))]),
+  [5, 'Black and white written in another colour space', frames('backgroundColor', ...[0, 1, 0].map((l) => ({ colorSpace: 'oklch', components: [l, 0, 0] })))],
+  [0, 'Two light colours: the darker one has a luminance above 0.8', frames('backgroundColor', grey(1), grey(0.93), grey(1))],
+  [5, 'White and a light grey with a luminance below 0.8', frames('backgroundColor', grey(1), grey(0.85), grey(1))],
+  [0, 'Two dark colours: the luminance changes by less than 0.1', frames('backgroundColor', grey(0.1), grey(0.28), grey(0.1))],
+  [5, 'A light colour that comes and goes, seen on black', frames('backgroundColor', grey(1, 0), grey(1, 0.8), grey(1, 0))],
+  [5, 'A dark one, seen on white', frames('backgroundColor', grey(0, 0), grey(0, 0.8), grey(0, 0))],
+  [5, "Nobody knows the element's own colour, so the ground shows", { keyframes: [{ offset: 0, opacity: 1 }, { offset: 0.5, backgroundColor: grey(1) }, { offset: 1, opacity: 1 }] }],
+  [5, 'Saturated red and a grey of the same luminance', frames('backgroundColor', srgb(1, 0, 0), grey(0.5), srgb(1, 0, 0))],
+  [0, 'Two saturated reds', frames('backgroundColor', srgb(1, 0, 0), srgb(1, 0.1, 0.1), srgb(1, 0, 0))],
+  [0, 'Blue and a grey of nearly the same luminance: only red is counted by itself', frames('backgroundColor', srgb(0, 0, 1), grey(0.3), srgb(0, 0, 1))],
+  [5, 'A size that goes to nothing', frames('scale', 0, 1, 0)],
+  [0, 'Less than a quarter of the area', frames('scale', 1, 0.95, 1)],
+  [0, 'A size that fills the screen all the while', frames('scale', 1, 4, 1)],
+  [7, 'An easing that swings beyond its ends: up, down and up again in each pass', { ...frames('opacity', 0.3, 0.7), direction: 'alternate', timingFunction: WILD }],
+  [7, "A stop's own easing comes before the animation's", { direction: 'alternate', keyframes: [{ offset: 0, opacity: 0.3, easing: WILD }, { offset: 1, opacity: 0.7 }] }],
+  [6, 'The worst second counts, not the average', { duration: 4000, iterations: 1, keyframes: [{ offset: 0, opacity: 1 }, ...Array.from({ length: 12 }, (_, i) => ({ offset: (i + 1) / 64, opacity: i % 2 })), { offset: 1, opacity: 1 }] }],
+  [5, 'The stops in another order', { keyframes: [{ offset: 1, opacity: 0 }, { offset: 0.5, opacity: 1 }, { offset: 0, opacity: 0 }] }],
+  [3, 'Three passes', { ...frames('opacity', 0, 1, 0), iterations: 3 }],
+  [4, 'Four passes', { ...frames('opacity', 0, 1, 0), iterations: 4 }],
+  [3, 'Three times a second may be played', { ...frames('opacity', 0, 1, 0), duration: 320 }],
+  [4, 'Four times a second may not', { ...frames('opacity', 0, 1, 0), duration: 250 }],
+  [2, 'Opacity and a colour that turn at the same moments count once', { duration: 400, keyframes: [0, 0.5, 1].map((offset) => ({ offset, opacity: offset === 0.5 ? 0.5 : 1, backgroundColor: grey(offset === 0.5 ? 1 : 0) })) }],
+  [12, 'Twelve or more', { ...frames('opacity', 0, 1, 0), duration: 10 }],
+  [12, 'No time at all', { ...frames('opacity', 0, 1, 0), duration: 0 }],
+  [0, 'Movement and turning are not counted', { keyframes: [{ offset: 0, translateX: px(0), rotate: 0 }, { offset: 0.5, translateX: px(900), rotate: 180 }, { offset: 1, translateX: px(0), rotate: 0 }] }],
+], requests: [{ trust: 'trusted' }, { trust: 'built-in' }, { trust: 'untrusted', yes: ['motion'], why: 'A yes lifts no refusal' }], why: 'How often each animation flashes in its worst second; more than three times is never played, whatever the trust or the answer' });
+
+const FADE = { ...frames('opacity', 0, 1), duration: 300, iterations: 1 }, SLIDE = { ...frames('translateY', px(20), px(0)), duration: 300, iterations: 1 }, STROBE = frames('opacity', 0, 1, 0);
+const answered = [
+  [0, 'A fade without an alternative', FADE], [0, 'Moves; its alternative is the fade', { ...SLIDE, reduced: 'a1' }],
+  [5, 'Flashes; its alternative is the fade', { ...STROBE, reduced: 'a1' }], [0, 'Moves; its alternative flashes', { ...SLIDE, reduced: 'a5' }], [5, 'Flashes, without an alternative', STROBE],
+];
+animations('answers', { list: answered, requests: [
+  { trust: 'untrusted', why: 'No answer is a no' },
+  { trust: 'untrusted', yes: ['motion'] },
+  { trust: 'untrusted', yes: ['style-sheet'], why: 'A yes to something else' },
+  { trust: 'untrusted', raw: { motion: 'yes' }, why: 'Only `true` is a yes' },
+  { trust: 'untrusted', yes: ['motion'], hash: `sha256:${'0'.repeat(64)}`, why: 'A yes for another pack' },
+  { trust: 'untrusted', yes: ['motion'], reducedMotion: true, why: 'Reduced motion wins over a yes: only alternatives play' },
+  { trust: 'untrusted', reducedMotion: true, why: 'An alternative needs the yes too' },
+  { trust: 'untrusted', why: 'The yes is taken back' },
+], why: "A stranger's animations wait for a yes to `motion`, their alternatives too" });
+animations('trust', { list: answered, requests: [
+  { trust: 'untrusted', yes: ['motion'], why: 'A yes, before anyone trusted the pack' }, { trust: 'trusted', why: 'Trusted, without an answer' }, { trust: 'trusted', reducedMotion: true }, { trust: 'built-in' }, { trust: 'untrusted', why: 'Trust taken back: the old yes is gone too' },
+], why: 'Trust stands in for the answer about animations, and never lets one flash' });
+
 const list = (dir) => fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.relative(dir, path.join(e.parentPath, e.name)).split(path.sep).join('/')).sort();
 const suiteAt = path.join(TARGET, 'suite.json'), committed = path.join(ROOT, 'spec/conformance/suite.json');
 const previous = fs.existsSync(suiteAt) ? JSON.parse(fs.readFileSync(suiteAt, 'utf8')) : null;
@@ -811,4 +893,4 @@ const hashes = { ...Object.fromEntries([...made.map((f) => [`conformance/${f}`, 
 write(TARGET, 'suite.json', `${JSON.stringify({ format: 'icetheme-conformance-suite', version, spec: '0.2', protocol: 1, note: 'The version is the suite\'s own. `files` holds the SHA-256 of every file, by its path in spec/; once the version is no draft, none of them changes, and cases that are added raise it. A case found wrong is named in `withdrawn` with the reason, and nobody is asked it any more. `rules` holds the same for the protocol and the runner, by their path in the repository: a change to them raises the version too.', rules, ...(previous?.withdrawn ? { withdrawn: previous.withdrawn } : {}), files: Object.fromEntries(Object.entries(hashes).sort(([a], [b]) => (a < b ? -1 : 1))) }, null, 1)}\n`);
 fs.rmSync(OUT, { recursive: true, force: true });
 const count = (kind) => new Set(Object.keys(hashes).filter((f) => f.startsWith(`conformance/${kind}/`)).map(caseOf)).size;
-console.log(`conformance suite ${version}: ${vectors.length} JCS vectors, ${count('load')} load, ${count('profile')} profile, ${count('lengths')} length, ${count('colors')} colour and ${count('sanitize')} sanitizing cases -> ${path.relative(ROOT, TARGET) || TARGET}${frozen ? ` (${new Set(made.map((f) => caseOf(`conformance/${f}`))).size} added)` : ''}`);
+console.log(`conformance suite ${version}: ${vectors.length} JCS vectors, ${count('load')} load, ${count('profile')} profile, ${count('lengths')} length, ${count('colors')} colour, ${count('sanitize')} sanitizing and ${count('animations')} animation cases -> ${path.relative(ROOT, TARGET) || TARGET}${frozen ? ` (${new Set(made.map((f) => caseOf(`conformance/${f}`))).size} added)` : ''}`);

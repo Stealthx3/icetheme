@@ -30,7 +30,7 @@ const folder = (compiled) => httpSource(BASE, async (url) => {
 const checked = (compiled) => checkPack(folder(compiled), new AbortController().signal);
 
 const ops = {
-  hello: () => ({ protocol: 1, receiver: 'web', spec: SPEC, files: false }),
+  hello: () => ({ protocol: 1, receiver: 'web', spec: SPEC, files: false, animations: false }), // it doesn't play a pack's animations yet
   canonicalize({ json }) { try { return { canonical: canonicalJson(parseJson(json)) }; } catch (e) { return { refused: e.message }; } },
   async load({ compiled, trust }) {
     const r = await new WebReceiver({ page: page(), profile, trustOf: () => trust }).load(folder(compiled));

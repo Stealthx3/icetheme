@@ -5,11 +5,20 @@
  "protocol": 1,
  "note": "The version is the suite's own. `files` holds the SHA-256 of every file, by its path in spec/; once the version is no draft, none of them changes, and cases that are added raise it. A case found wrong is named in `withdrawn` with the reason, and nobody is asked it any more. `rules` holds the same for the protocol and the runner, by their path in the repository: a change to them raises the version too.",
  "rules": {
-  "spec/harness-protocol.md": "15dbe2aceb10dcd64d48a09ee96b8b52f3de40e62d7f057f57c023eff7ce3d31",
-  "scripts/conformance.mjs": "06d5f1e78a07af8e6f4a8d64dad78b46707fc7a72eafca7953796dc5cebe43d0",
+  "spec/harness-protocol.md": "f1d906353838616b94726e4044990a524c89602eeb112c67c20089a192fc81a3",
+  "scripts/conformance.mjs": "eb2e9eb9608dc2d0a302ff73571d1a7326a49d49b009783038a8f9b2f5bd5017",
   "scripts/lines.mjs": "bf51ba05e41f0534a82b253ff3061bd61b59f46625adc60f8e3871fcb9495b22"
  },
  "files": {
+  "conformance/animations/answers/compiled.json": "d2fcfff4409287d3c856d02b9dbce24f8c199ddbc79b34451b3bdd551ef9f4dc",
+  "conformance/animations/answers/expect.json": "08decb52864ef79f912b999d9d9b5c2c59810a731c7d34a6cdf00d3fd8e9a9be",
+  "conformance/animations/answers/preview/layout.svg": "0d8ad5258dd99d64965b6b9aca8bcc2c92302a65615a290e6c8b30f583d8a442",
+  "conformance/animations/flashes/compiled.json": "cc820ab64d6f17e0ad46f9de19127c087990997cd5d235c09f35d39ed592f258",
+  "conformance/animations/flashes/expect.json": "1cd044b9e16295f685d7f158f17970ce67a2261d5e01ce9e22861ceb5f3485f3",
+  "conformance/animations/flashes/preview/layout.svg": "0d8ad5258dd99d64965b6b9aca8bcc2c92302a65615a290e6c8b30f583d8a442",
+  "conformance/animations/trust/compiled.json": "d2fcfff4409287d3c856d02b9dbce24f8c199ddbc79b34451b3bdd551ef9f4dc",
+  "conformance/animations/trust/expect.json": "7c2959697c075a4b4ab0eda7761949cfd5b51eee22b6d75f253ec8dd5be97695",
+  "conformance/animations/trust/preview/layout.svg": "0d8ad5258dd99d64965b6b9aca8bcc2c92302a65615a290e6c8b30f583d8a442",
   "conformance/colors/app-token-in-one-mode/compiled.json": "d58c1bdccbb19f502c28b82bae4ad9ead5329290f565a54d3ebcc1f9b1615fc3",
   "conformance/colors/app-token-in-one-mode/expect.json": "790b8014051db9b0759e27e13ef601869e149658e94213e1d9b91ac04a350e19",
   "conformance/colors/app-token-in-one-mode/preview/layout.svg": "0d8ad5258dd99d64965b6b9aca8bcc2c92302a65615a290e6c8b30f583d8a442",

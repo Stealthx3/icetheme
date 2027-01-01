@@ -11,9 +11,9 @@ import { movesIn, pictureProblem, svgProblems, utf8Text } from './check/svg.ts';
 /** What a file can need a yes for (policy `consent`). */
 export type Need = 'style-sheet' | 'motion';
 export const NEEDS: Need[] = ['style-sheet', 'motion'];
-export type Reason = 'untrusted' | MotionReason;
-/** An entry of the fit report's `consent`. */
-export interface ConsentNeed { for: Need; files: string[]; reasons: Reason[] }
+export type Reason = 'untrusted' | 'pack-animation' | MotionReason;
+/** An entry of the fit report's `consent`. `files` is empty where only the pack's own animations wait; each of those comes with how often it was counted to flash in a second, which is no promise. */
+export interface ConsentNeed { for: Need; files: string[]; reasons: Reason[]; animations?: { id: string; flashes: number }[] }
 /** A person's answers for one pack, as the app passes them in. Only `true` is a yes. */
 export interface Consent { pack: string; 'style-sheet'?: boolean; motion?: boolean }
 
@@ -58,14 +58,21 @@ export function sortFiles(doc: any, read: (path: string) => Uint8Array, trust: T
   return out;
 }
 
+/** Whether a person's answer for this pack is a yes to this. */
+export const saysYes = (need: Need, hash: string, consent?: Consent | null): boolean => consent?.pack === hash && consent[need] === true;
+
 /** The files a receiver must not use at all. One that only waits for a yes isn't among them: it may be served, but not loaded for a person who hasn't said yes. */
 export const declinedFiles = (doc: any, read: (path: string) => Uint8Array, trust: Trust) => sortFiles(doc, read, trust).declined;
 
-/** What the fit report says about the files that need a yes: the same whatever anyone has answered. */
-export function consentNeeds({ needs }: Pick<SortedFiles, 'needs'>): ConsentNeed[] {
+/**
+ * What the fit report says about what needs a yes: the same whatever anyone has answered.
+ * @param animations the pack's own that wait (`sortAnimations()`)
+ */
+export function consentNeeds({ needs }: Pick<SortedFiles, 'needs'>, animations: { id: string; flashes: number }[] = []): ConsentNeed[] {
   return NEEDS.flatMap((need) => {
-    const of = [...needs].filter(([, n]) => n.has(need)), reasons = new Set(of.flatMap(([, n]) => [...n.get(need)!]));
-    return of.length ? [{ for: need, files: of.map(([path]) => path), reasons: (policy.consent[need].reasons as Reason[]).filter((r) => reasons.has(r)) }] : [];
+    const of = [...needs].filter(([, n]) => n.has(need)), reasons = new Set(of.flatMap(([, n]) => [...n.get(need)!])), moving = need === 'motion' && animations.length > 0;
+    if (moving) reasons.add('pack-animation');
+    return of.length || moving ? [{ for: need, files: of.map(([path]) => path), reasons: (policy.consent[need].reasons as Reason[]).filter((r) => reasons.has(r)), ...(moving ? { animations } : {}) }] : [];
   });
 }
 
@@ -74,6 +81,6 @@ export function consentNeeds({ needs }: Pick<SortedFiles, 'needs'>): ConsentNeed
  * to all of it, for this pack's hash. Reduced motion wins over a yes to `motion`.
  */
 export function usedFiles({ checked, declined, needs }: SortedFiles, hash: string, consent?: Consent | null, reducedMotion = false): string[] {
-  const no = new Set(declined.map((d) => d.path)), yes = (need: Need) => consent?.pack === hash && consent[need] === true && !(need === 'motion' && reducedMotion);
+  const no = new Set(declined.map((d) => d.path)), yes = (need: Need) => saysYes(need, hash, consent) && !(need === 'motion' && reducedMotion);
   return checked.filter((path) => !no.has(path) && [...needs.get(path)?.keys() ?? []].every(yes));
 }
