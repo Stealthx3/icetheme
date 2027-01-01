@@ -177,16 +177,27 @@ for (const f of files.filter((x) => x.endsWith('/expect.json'))) {
   };
   if (reason || kind === 'load') consider(kind, id, reason, inCopy(async ({ compiled }) => verdict(await ask({ op: 'load', compiled, trust: 'untrusted' }), expect)));
   else if (kind === 'profile') consider(kind, id, null, inCopy(async ({ profile }) => verdict(await ask({ op: 'profile', profile }), expect)));
-  else if (kind === 'sanitize') { // asked once; each file is a result of its own, so one gap doesn't hide another
-    let answer;
-    const each = (part, judge) => consider(kind, `${id}#${part}`, partly(part), async () => {
-      const r = await (answer ??= inCopy(({ compiled }) => ask({ op: 'sanitize', compiled, trust: 'untrusted' }))());
-      if (typeof r === 'string') return r; // the files weren't written
-      const listed = r.error === undefined && Array.isArray(r.declined) && r.declined.every((x) => typeof x === 'string') ? r.declined : null;
-      return judge(listed, r.error ?? show(r));
+  else if (kind === 'sanitize') { // each file is a result of its own for each request, so one gap doesn't hide another
+    let answers; // the requests are put one after the other, in the case's own order, since a later answer replaces an earlier one
+    const putAll = inCopy(async ({ compiled }) => { const all = []; for (const one of expect.requests) all.push(await ask({ op: 'sanitize', compiled, ...one.ask })); return all; });
+    const isList = (x) => Array.isArray(x) && x.every((y) => typeof y === 'string');
+    const asList = (x) => (isList(x) ? [...new Set(x)].sort() : x);
+    expect.requests.forEach(({ ask: { trust, consent, reducedMotion }, answer: want, why: about }, n) => {
+      const yes = Object.keys(consent ?? {}).filter((x) => consent[x] === true), told = [trust, ...(yes.length ? [`yes to ${yes.join(' and ')}`] : []), ...(reducedMotion ? ['reduced motion'] : []), ...(about ? [about] : [])].join(', ');
+      const each = (part, judge) => consider(kind, `${id}#${expect.requests.length > 1 ? `${n + 1}/` : ''}${part}`, partly(part), async () => {
+        const all = await (answers ??= putAll());
+        if (typeof all === 'string') return all; // the files weren't written
+        const r = all[n];
+        return judge(r.error === undefined && isList(r.refused) && isList(r.used) && isMap(r.consent) && Object.values(r.consent).every(isList) ? r : null, r.error ?? show(r));
+      });
+      const of = (r, file) => ({ refused: r.refused.includes(file), needs: Object.hasOwn(r.consent, file) ? asList(r.consent[file]) : [], used: r.used.includes(file) });
+      const say = ({ refused, needs, used }) => [...(refused ? ['refused'] : []), ...(needs.length ? [`needing ${needs.join(' and ')}`] : []), used ? 'used' : 'not used'].join(', ');
+      for (const [file, why] of Object.entries(expect.files)) each(file, (r, said) => {
+        const right = say(of(want, file)), got = r ? say(of(r, file)) : said;
+        return got === right ? null : `expected it ${right} (${why}; ${told}); got ${got}`;
+      });
+      each('others', (r, said) => { const others = r ? [...r.refused, ...Object.keys(r.consent)].filter((f) => !Object.hasOwn(expect.files, f)) : null; return others?.length === 0 ? null : `expected no other file refused or waiting; got ${others?.join(', ') ?? said}`; });
     });
-    for (const [file, { declines, why }] of Object.entries(expect.files)) each(file, (listed, said) => (listed && listed.includes(file) === declines ? null : `expected it ${declines ? 'declined' : 'used'} (${why}); got ${listed ? 'the opposite' : said}`));
-    each('others', (listed, said) => { const others = listed?.filter((f) => !Object.hasOwn(expect.files, f)); return others?.length === 0 ? null : `expected no other file declined; got ${others?.join(', ') ?? said}`; });
   } else for (const [i, c] of expect.checks.entries()) {
     const want = c[kind];
     // the receiver whose values are meant: the harness's own, and for the reference one the case is for

@@ -28,7 +28,7 @@ Every receiver ships a **harness**: a command that loads compiled packs the way 
 | `{"id", "op": "profile", "profile": "<absolute path to profile.json>"}` | As for `load`: `accepted` when the profile may be used, else `refused`. A receiver whose app checks its profile at build time answers with that check (`icetheme profile-check`) |
 | `{"id", "op": "lengths", "receiver": "web", "compiled": "<path>", "profile": "<path>", "contexts": {"scheme": "light"}, "pin"?: 0}` | `{"id", "lengths": {"--card": "50%", …}}`: the text the receiver writes into each target of a `dimension` token for these contexts, or, with `pin` (an index into the profile's `pins`), inside that pin. Web only, **provisional** |
 | `{"id", "op": "colors", "receiver": "qml", "compiled": "<path>", "contexts": {"scheme": "light"}, "tokens": ["color.background", …]}` | `{"id", "colors": {"color.background": "#0033ff", …}}`: what the receiver draws for each of these tokens in these contexts, as lowercase `#rrggbb` in sRGB. Every receiver, **provisional**. `receiver`, here and in `lengths`, is the one whose values are meant. It is always the harness's own, except for the reference harness, which stands for all three |
-| `{"id", "op": "sanitize", "compiled": "<path>", "trust": "untrusted"}` | `{"id", "declined": ["assets/a2.svg", …]}`: the paths of the pack's SVGs, other pictures and web style sheets that R7 declines, whether or not the app would use them. The harness answers by the policy, not by stricter rules of its own (`stricter` in the declaration): one that declines more fails the good files. Every receiver, **provisional** |
+| `{"id", "op": "sanitize", "compiled": "<path>", "trust": "untrusted" \| "trusted" \| "built-in", "consent"?: {"pack": "sha256:…", "style-sheet"?: true, "motion"?: true}, "reducedMotion"?: true}` | `{"id", "refused": ["assets/a2.svg", …], "consent": {"extensions/web/a3.css": ["style-sheet", "motion"], …}, "used": ["assets/a1.svg", …]}`: what R7 makes of the pack's SVGs, other pictures and web style sheets, whether or not the app would use them (see below). The harness answers by the policy, not by stricter rules of its own (`stricter` in the declaration): one that refuses more fails the good files. Every receiver, **provisional** |
 
 A `load` reads the file's bytes itself, the way the receiver would (assets sit beside `compiled.json`), and runs R2. A case passes when:
 
@@ -36,7 +36,7 @@ A `load` reads the file's bytes itself, the way the receiver would (assets sit b
 - `refuses` cases come back `refused`, and `refusals` holds the expected rule id. Another one fails the case, since each pack has one fault (receiver standard R2 says which check names which rule), unless `allows` names it;
 - every vector's `canonical` matches, and the runner checks its SHA-256; a vector to refuse comes back with `refused` and its reason;
 - `lengths` come back exactly as expected, no target more or less;
-- `sanitize` declines a file where the case says so and no other; each file is a result of its own, and so is "no others";
+- `sanitize` sorts each file as the case says, for each request in the case's list. Each file is a result of its own for each request, and so is "no others": no file that the case doesn't name is refused or waiting;
 - `colors` name the tokens asked for, no more or fewer, each channel within one step (of 255) of the expected value.
 
 **What `lengths` holds.** The targets of the profile's roles and app tokens that take a `dimension` value from the pack or from the profile's fallback. Numbers are written as RFC 8785 writes them, with the unit right after (`0.5em`). It leaves out:
@@ -44,6 +44,13 @@ A `load` reads the file's bytes itself, the way the receiver would (assets sit b
 - derived targets, aliases and the `--ice-` names;
 - targets the app keeps (`keepAppValues`);
 - with `pin`, the targets the pin doesn't list.
+
+**What `sanitize` asks.** Whether the receiver sorts the files as R7 says, and then uses only what the answers allow.
+
+- In the request, `trust` always stands. `consent` is what the app would pass in: a missing one is a no, and so is a missing member, one that isn't `true`, and an answer for another `pack` hash. A missing `reducedMotion` means it is off.
+- In the response, `refused` lists the files that nobody can allow. `consent` lists what each other file needs, the same whatever was answered. `used` lists the files that may be drawn now.
+- So every checked file stands in `refused` or in `used`, or is left out of both because a yes that `consent` names for it is missing. Under reduced motion a file that needs `motion` isn't used, whatever was answered.
+- The runner puts a case's requests one after the other, in the order of its list, so that an answer that is taken back is asked about too.
 
 **How `colors` is written.** As receiver standard R4 says for a receiver that draws in sRGB: convert the components to gamma-encoded sRGB, limit each channel to 0–1, multiply by 255 and round to the nearest whole number. One step of difference is allowed. Every colour in the cases is opaque. The case with colours outside sRGB (`outside-srgb`) is for QML and Compose only, since a browser may use its own mapping; the web receiver isn't asked.
 
@@ -56,7 +63,7 @@ A `load` reads the file's bytes itself, the way the receiver would (assets sit b
 - `receiver` in `expect.json`: the case, or one of its checks, is for another receiver, or for those in a list. The reference harness answers for all of them;
 - `since`: the case tests a rule of 0.2, and the harness declares only 0.1;
 - `link`: the harness says `files: false`;
-- `withdrawn` in `suite.json`: the case, or one file or check of it (`<case>#<file>`, `<case>#<number>`), was found wrong, so nobody is asked it.
+- `withdrawn` in `suite.json`: the case, or one file or check of it (`<case>#<file>` for all its requests, `<case>#<number>`), was found wrong, so nobody is asked it.
 
 A harness can't skip: an answer without the result fails.
 
@@ -81,6 +88,7 @@ A harness can't skip: an answer without the result fails.
 | `receiver` | The receiver, or receivers, the case is for; also on one entry of `checks` |
 | `since` | `0.2`: a rule that a receiver which declares only 0.1 needn't know. Written by hand, for vectors too |
 | `make`, `link` | What the runner puts beside the case (see below) |
+| `files`, `requests` | For `sanitize`: what each file is about, and a list of what to `ask` (the request's members) with the `answer` to expect |
 | `checks` | For lengths and colours: what to ask and what to expect |
 | `why` | What the case is about |
 
