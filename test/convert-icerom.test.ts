@@ -104,6 +104,15 @@ test('a two-layer shadow parses layer by layer (no stock IceRom target has one)'
   assert.deepEqual(s.map((l) => [l.offsetY.value, l.blur.value, l.color.alpha ?? 1, !!l.inset]), [[1, 2, 0.3, false], [8, 24, 1, true]]);
 });
 
+// IceRom sets its fonts on `.r-v2`, where a receiver doesn't look, so its profile has to give them. IceFin's maps no font.
+test('each web target for fonts gives the app\'s own list, as its style sheet has it', () => {
+  const fonts = (app: string) => { const p = JSON.parse(fs.readFileSync(path.join(ROOT, `profiles/${app}.json`), 'utf8')); return [...Object.entries<any[]>(p.roles), ...p.appTokens.map((a: any) => [a.type === 'fontFamily' ? 'font.' : '', a.targets ?? []])].filter(([k]) => k.startsWith('font.')).flatMap(([, ts]) => ts); };
+  const stock = JSON.parse(fs.readFileSync(path.join(ROOT, 'test/fixtures/icerom-stock-e1ca4a757.json'), 'utf8')).targets;
+  assert.deepEqual(fonts('icerom').map((t) => t.name), ['--r-font-family-sans', '--r-font-family-display']);
+  for (const t of fonts('icerom')) assert.deepEqual(t.ownFonts, parseFontFamily(stock.find((x: any) => x.target.name === t.name).values.dark), t.name);
+  assert.deepEqual(fonts('icefin'), []);
+});
+
 test('the converter refuses to run without a licence', async () => {
   const { convertIceRom } = await import('../src/convert/icerom.ts');
   assert.throws(() => convertIceRom({ id: 'x', name: 'X' }, { ref: 'r', catalog: [], vuetify: { dark: {}, light: {} }, themeColor: '#000000' }, profile, () => Buffer.alloc(0), undefined as any), /licence/);
