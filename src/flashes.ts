@@ -65,8 +65,11 @@ function redSwings(row: [at: number, is: Place][]): number[] {
   return out;
 }
 
-/** When the changes of each part of an animation end, in ms from its first pass: as far as `reach` ms and a little more, or enough to be too many. @param rest count the jump into it too, from an element at rest */
-function* changesOf(a: any, reach: number, rest = false): Generator<number[]> {
+/**
+ * When the changes of each part of an animation end, in ms from its first pass, with the jump into it and out of it, from
+ * and to an element at rest. Of a long one the middle is left out, where every second is like the one before.
+ */
+function* changesOf(a: any, reach: number): Generator<number[]> {
   const { minStep, maxDarker, area, between: steps } = policy.motion.flash, ease = a.timingFunction ?? [0, 0, 1, 1];
   const stops: any[] = [...a.keyframes].sort((x, y) => x.offset - y.offset), offsets = [0, 1].flatMap((end) => (stops.some((k) => k.offset === end) ? [] : [end])).concat(stops.map((k) => k.offset)).sort((x, y) => x - y);
   // each stop, and some moments between two; where two stops stand at one moment, it stands twice
@@ -79,11 +82,11 @@ function* changesOf(a: any, reach: number, rest = false): Generator<number[]> {
   // `blur`, `brightness` and `saturate` are one property to a browser: one that stands beside another without its own value is at rest
   const opacity = plain('opacity')?.map(held), bright = of<number>((k) => k.brightness ?? (k.blur !== undefined || k.saturate !== undefined ? 1 : undefined), () => 1, between)?.map((v) => Math.max(0, v)), scale = plain('scale');
   const rows: { light: number[]; step: number; dark: number; colours?: Vec3[] }[] = [];
-  // the last entry of each row is the element at rest, where that counts
-  if (scale) rows.push({ light: [...scale, ...(rest ? [1] : [])].map((s) => Math.min(1, s * s)), step: area, dark: Infinity });
+  // the last entry of each row is the element at rest
+  if (scale) rows.push({ light: [...scale, 1].map((s) => Math.min(1, s * s)), step: area, dark: Infinity });
   const seen = (colour: (i: number) => Mixed, ground: number, reds: boolean) => {
     const drawn = ([r, g, b, alpha]: Mixed, o: number, by: number): Vec3 => { const back = ground * (1 - held(alpha) * o); return [r, g, b].map((v) => held(Math.min(held(alpha), Math.max(0, v) * by) * o + back)).map(linear) as Vec3; };
-    const colours = [...moments.map((_, i) => drawn(colour(i), opacity?.[i] ?? 1, bright?.[i] ?? 1)), ...(rest ? [drawn(reds ? [0, 0, 0, 0] : colour(0), 1, 1)] : [])];
+    const colours = [...moments.map((_, i) => drawn(colour(i), opacity?.[i] ?? 1, bright?.[i] ?? 1)), drawn(reds ? [0, 0, 0, 0] : colour(0), 1, 1)];
     rows.push({ light: colours.map(([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b), step: minStep, dark: maxDarker, ...(reds ? { colours } : {}) });
   };
   if (opacity || bright) {
@@ -94,9 +97,14 @@ function* changesOf(a: any, reach: number, rest = false): Generator<number[]> {
     const row = of<Mixed>((k) => (k[name] ? mixed(k[name]) : undefined), () => [0, 0, 0, 0], (x, y, t) => x.map((v, i) => between(v, y[i], t)) as Mixed); // nobody knows its own colour, so the ground shows
     if (row) for (const ground of [0, 1]) seen((i) => row[i], ground, true);
   }
-  const cycles = a.iterations === 'infinite' ? Infinity : a.iterations ?? 1, n = a.duration > 0 ? Math.min(cycles, Math.ceil(reach / a.duration) + 2, 24) : 2;
+  const cycles = a.iterations === 'infinite' ? Infinity : a.iterations ?? 1, most = a.duration > 0 ? Math.min(cycles, Math.ceil(reach / a.duration) + 2, 24) : 2;
+  const n = cycles < Infinity && /^alternate/.test(a.direction) && (cycles - most) % 2 ? most - 1 : most; // it ends at the same end
   const order = Array.from({ length: n }, (_, k) => { const back = a.direction === 'reverse' || (a.direction === 'alternate' && k % 2 === 1) || (a.direction === 'alternate-reverse' && k % 2 === 0); return moments.map((_, i) => { const at = back ? moments.length - 1 - i : i; return [(k + (back ? 1 - moments[at] : moments[at])) * (a.duration > 0 ? a.duration : 1), at] as const; }); }).flat();
-  if (rest) order.unshift([0, moments.length]);
+  if (a.duration > 0) { // what takes no time has no jump that anyone sees
+    const rest = moments.length, from = /^(?:backwards|both)$/.test(a.fill) ? -Math.max(0, a.delay ?? 0) : 0; // its first picture may stand there during the delay
+    order.unshift([from, rest], [from, order[0][1]]);
+    if (cycles < Infinity) order.push([(most === 24 ? cycles : n) * a.duration, rest]); // so many quick passes without a change in them end when they end
+  }
   for (const { light, step, dark, colours } of rows) {
     const low = Math.min(...light), high = Math.max(...light), turns = light.map((v, i) => i === 0 || i >= moments.length - 1 || (v - light[i - 1]) * (light[i + 1] - v) <= 0);
     const general = high - low < step - 1e-9 || low >= dark ? [] : swings(order.filter(([, i]) => turns[i]).map(([t, i]) => [t, light[i]]), step, dark);
@@ -113,41 +121,30 @@ function changes(a: any): number {
   return most;
 }
 
-/**
- * The flashes in the worst second of an animation as `compiled.json` has it; exact below 12. `Infinity` where it takes no time.
- * Each part of the element (its content, and each colour that is animated) is counted alone and the worst one counts.
- * Not counted: movement, turning, blur, saturation, the jumps into the first pass and out of the last, and what several
- * parts or elements do together.
- */
-export const animationFlashes = (a: any): number => Math.floor(changes(a) / 2); // there and back is one
-
-/**
- * The flashes that one start of these animations brings to an element at rest, for the limit on starting again (R7): of
- * each the changes in its worst second, with the jump into it and one out of it, which may come at any moment since it can
- * be stopped. At rest opacity, brightness and scale are 1, and a colour is fully transparent, as nobody knows it.
- */
-export function startFlashes(all: any[]): number {
-  return all.reduce((sum, a) => { let most = 0; for (const times of changesOf(a, 1000, true)) most = Math.max(most, a.duration > 0 ? inWorst(times) : Infinity); return sum + Math.ceil(most / 2); }, 0);
-}
-
 /** It repeats for longer than two seconds, so it meets every other animation some time. */
 const lasting = (a: any) => a.duration > 0 && (a.iterations === 'infinite' || ((a.iterations ?? 1) > 1 && a.iterations * a.duration > 2000));
 
 /**
- * The flashes in the worst second of animations that start together, each after its own delay; exact below 12. The changes
- * of all of them add up, of each those of its worst part in that second. One that lasts adds its own worst second to every other.
+ * The flashes in the worst second of animations as `compiled.json` has them, which start together on an element at rest,
+ * each after its own delay; often only one. There opacity, brightness and scale are 1, and a colour is fully transparent,
+ * as nobody knows it. Exact below 12, `Infinity` where one takes no time. Each part of the element (its content, and each
+ * colour that is animated) is counted alone; of each animation the worst part counts, and the changes of several add up.
+ * One that lasts adds its own worst second to every other. Not counted: movement, turning, blur, saturation, and what
+ * several parts or elements do together.
+ * @param stopped they may be stopped at any moment, as when they start again and again (R7). That is a jump back to rest, so no animation has an odd number of changes
  */
-export function flashesTogether(all: any[]): number {
-  if (all.length < 2) return all.length ? animationFlashes(all[0]) : 0;
+export function flashesOf(all: any[], stopped = false): number {
+  const even = (n: number) => (stopped ? n + (n % 2) : n);
   let always = 0;
   const events: [at: number, of: number, part: number][] = [];
   for (const [i, a] of all.entries()) {
-    if (lasting(a) || !(a.duration > 0)) always += changes(a); else { let part = 0; for (const times of changesOf(a, 2000)) { for (const t of times) events.push([(a.delay ?? 0) + t, i, part]); part++; } }
-    if (always >= 2 * MANY) return always === Infinity ? Infinity : Math.floor(always / 2);
+    if (all.length < 2 || lasting(a) || !(a.duration > 0)) { const n = changes(a); always += n === Infinity ? n : even(n); } else { let part = 0; for (const times of changesOf(a, 2000)) { for (const t of times) events.push([(a.delay ?? 0) + t, i, part]); part++; } }
+    if (always >= 2 * MANY) break; // there and back is one
   }
+  if (always >= 2 * MANY) return Math.floor(always / 2);
   // a window of one second, its end left out, moves over all changes
   events.sort((x, y) => x[0] - y[0]);
-  const now = new Map<number, number[]>(), worst = (i: number) => Math.max(0, ...(now.get(i) ?? []).filter((n) => n > 0));
+  const now = new Map<number, number[]>(), worst = (i: number) => even(Math.max(0, ...(now.get(i) ?? []).filter((n) => n > 0)));
   let most = 0, sum = 0, from = 0;
   const count = ([, i, part]: typeof events[number], by: number) => { const was = worst(i), of = now.get(i) ?? []; of[part] = (of[part] ?? 0) + by; now.set(i, of); sum += worst(i) - was; };
   for (const e of events) { count(e, 1); while (e[0] - events[from][0] > 1000 - 1e-6) count(events[from++], -1); most = Math.max(most, sum); }

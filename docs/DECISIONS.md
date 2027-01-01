@@ -546,3 +546,10 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
   - **For `animations` alone a visible control is enough as the way out.** One that works without looking stays required for `motion`, because there nobody can count
   - **One dialog may hold all the questions,** each with its own choice, none chosen beforehand
   - **By claude:** an animation alone is still judged without its jumps, also in the suite's counts. So three pulses in a row, which count as 3, can bring 4 to an element at rest. Listed in `motion.md` as something the count can't see
+- **2027-01-01** · decision · **An animation's own count includes the jump into it and out of it** (coordinating session; the owner's veto is open). This replaces the last line of the entry above
+  - **Why:** flashing is what reaches the eye. Three quick pulses in a row make four flashes on an element at rest, which is one too many. One count everywhere is also easier to build three times
+  - **One without an end** has the jump in once, and only the worst second counts
+  - **One rule with one name:** `flashesOf()` counts one animation, what one hook starts and what a new start brings
+  - **By claude:**
+    - With `fill` the first picture stands there during the delay, so the jump in comes earlier. The last picture can be taken away at any moment, so the jump out counts at the end
+    - For the limit on starting again one change left over still counts as a flash, since a start can be stopped at any moment

@@ -832,6 +832,9 @@ const grey = (v, alpha) => ({ ...srgb(v, v, v), ...(alpha === undefined ? {} : {
 const frames = (name, ...values) => ({ keyframes: values.map((v, i) => ({ offset: i / (values.length - 1), [name]: v })) });
 const WILD = [0.3, 4, 0.7, -3]; // goes far beyond 1, far below 0 and then to 1
 const SLOW_THEN_QUICK = { duration: 4000, iterations: 1, keyframes: [{ offset: 0, opacity: 0 }, ...Array.from({ length: 8 }, (_, i) => ({ offset: (25 + i) / 50, opacity: 1 - (i % 2) })), { offset: 1, opacity: 0 }] };
+// 1 at once, then quick changes: the burst is odd, and the last change comes by itself three seconds in
+const BURST = { duration: 5000, keyframes: [...Array.from({ length: 8 }, (_, i) => ({ offset: i / 50, opacity: i % 2 })), { offset: 0.6, opacity: 0 }, { offset: 1, opacity: 0 }] };
+const HELD = { ...frames('brightness', 0.3, 0.3), iterations: 1 };
 animations('flashes', { list: [
   [5, 'Opacity, from nothing to full and back', frames('opacity', 0, 1, 0)],
   [5, 'Less than half of the opacity', frames('opacity', 1, 0.6, 1)],
@@ -862,8 +865,8 @@ animations('flashes', { list: [
   [7, "A stop's own easing comes before the animation's", { direction: 'alternate', keyframes: [{ offset: 0, opacity: 0.3, easing: WILD }, { offset: 1, opacity: 0.7 }] }],
   [6, 'The worst second counts, not the average', { duration: 4000, iterations: 1, keyframes: [{ offset: 0, opacity: 1 }, ...Array.from({ length: 12 }, (_, i) => ({ offset: (i + 1) / 64, opacity: i % 2 })), { offset: 1, opacity: 1 }] }],
   [5, 'The stops in another order', { keyframes: [{ offset: 1, opacity: 0 }, { offset: 0.5, opacity: 1 }, { offset: 0, opacity: 0 }] }],
-  [3, 'Three passes', { ...frames('opacity', 0, 1, 0), iterations: 3 }],
-  [4, 'Four passes', { ...frames('opacity', 0, 1, 0), iterations: 4 }],
+  [4, 'Three passes: six changes, and the jumps in and out', { ...frames('opacity', 0, 1, 0), iterations: 3 }],
+  [5, 'Four passes', { ...frames('opacity', 0, 1, 0), iterations: 4 }],
   [3, 'Three times a second may be played', { ...frames('opacity', 0, 1, 0), duration: 320 }],
   [4, 'Four times a second may not', { ...frames('opacity', 0, 1, 0), duration: 250 }],
   [2, 'Opacity and a colour that turn at the same moments count once', { duration: 400, keyframes: [0, 0.5, 1].map((offset) => ({ offset, opacity: offset === 0.5 ? 0.5 : 1, backgroundColor: grey(offset === 0.5 ? 1 : 0) })) }],
@@ -877,12 +880,24 @@ animations('flashes', { list: [
   [4, 'A slow rise and seven quick changes: eight of them end within a second', SLOW_THEN_QUICK],
   [3, 'The same backwards: the slow one ends last, long after the seven', { ...SLOW_THEN_QUICK, direction: 'reverse' }],
   [10, 'Two stops at one offset are a jump, and both of them count', { keyframes: [{ offset: 0, opacity: 0 }, { offset: 0.5, opacity: 1 }, { offset: 0.5, opacity: 0 }, { offset: 1, opacity: 1 }] }],
+  [3, 'Two passes: four changes, and the jumps in and out', { ...frames('opacity', 0, 1, 0), iterations: 2 }],
+  [1, 'A fade in: at rest the element is there, so it goes at once and comes back', { ...frames('opacity', 0, 1), iterations: 1 }],
+  [1, 'A fade out: it comes back at once at the end', { ...frames('opacity', 1, 0), iterations: 1 }],
+  [1, 'It never changes, and is darker than at rest', HELD],
+  [0, 'The same for longer than a second', { ...HELD, duration: 1200 }],
+  [1, 'A size that grows from nothing', { ...frames('scale', 0, 1), iterations: 1 }],
+  [1, "A colour that never changes: at rest nobody knows the element's own, so the ground shows", { ...frames('backgroundColor', grey(1), grey(1)), iterations: 1 }],
+  [4, 'Without an end: the jump in comes once, before seven quick changes', BURST],
+  [4, 'Three passes after a delay, at rest until then', { ...frames('opacity', 0, 1, 0), iterations: 3, delay: 900 }],
+  [3, 'With `fill` the first picture stands there from the start, so the jump in comes long before the others', { ...frames('opacity', 0, 1, 0), iterations: 3, delay: 900, fill: 'backwards' }],
+  [4, 'The same with a short delay', { ...frames('opacity', 0, 1, 0), iterations: 3, delay: 300, fill: 'both' }],
+  [4, 'With `fill` the last picture stays, and can be taken away at once', { ...frames('opacity', 0, 1, 0), iterations: 3, fill: 'forwards' }],
   [0, 'Movement and turning are not counted', { keyframes: [{ offset: 0, translateX: px(0), rotate: 0 }, { offset: 0.5, translateX: px(900), rotate: 180 }, { offset: 1, translateX: px(0), rotate: 0 }] }],
 ], requests: [{ trust: 'trusted' }, { trust: 'built-in' }, { trust: 'untrusted', yes: ['animations'], why: 'A yes lifts no refusal' }], why: 'How often each animation flashes in its worst second; more than three times is never played, whatever the trust or the answer' });
 
 const FADE = { ...frames('opacity', 0, 1), duration: 300, iterations: 1 }, SLIDE = { ...frames('translateY', px(20), px(0)), duration: 300, iterations: 1 }, STROBE = frames('opacity', 0, 1, 0);
 const answered = [
-  [0, 'A fade without an alternative', FADE], [0, 'Moves; its alternative is the fade', { ...SLIDE, reduced: 'a1' }],
+  [1, 'A fade without an alternative', FADE], [0, 'Moves; its alternative is the fade', { ...SLIDE, reduced: 'a1' }],
   [5, 'Flashes; its alternative is the fade', { ...STROBE, reduced: 'a1' }], [0, 'Moves; its alternative flashes', { ...SLIDE, reduced: 'a5' }], [5, 'Flashes, without an alternative', STROBE],
 ];
 animations('answers', { list: answered, requests: [
@@ -902,24 +917,24 @@ animations('note', { list: answered, requests: [
   { trust: 'untrusted', yes: ['animations'] }, { trust: 'untrusted', yes: ['animations'], note: true, why: 'The note wins over a yes' }, { trust: 'untrusted', yes: ['animations'], note: true, reducedMotion: true, why: 'Not even an alternative plays' },
   { trust: 'trusted', note: true, why: 'Nor does trust help' }, { trust: 'untrusted', yes: ['animations'], why: 'The note is lifted: the yes still holds' },
 ], why: 'While the note of R8 stands none of the pack\'s animations plays' });
-// one that flashes twice: four changes, 200 ms apart
-const TWICE = { ...frames('opacity', 0, 1, 0), duration: 400, iterations: 2 }, on = (trigger, a) => ({ ...a, trigger });
+// one that flashes three times: a jump in, four changes 200 ms apart, and a jump out with the last
+const THRICE = { ...frames('opacity', 0, 1, 0), duration: 400, iterations: 2 }, on = (trigger, a) => ({ ...a, trigger });
 animations('together', { list: [
-  [2, 'Flashes twice, on a hook with the next', on('card.press', TWICE)], [2, 'The same, at the same time', on('card.press', TWICE)],
-  [2, 'Flashes twice', on('card.appear', TWICE)], [2, 'The same, a second later', on('card.appear', { ...TWICE, delay: 1000 })],
-  [2, 'Flashes twice', on('screen.enter', TWICE)], [2, 'The same, 0.7 seconds later', on('screen.enter', { ...TWICE, delay: 700 })],
-  [5, 'Too fast by itself', on('focus.enter', STROBE)], [0, 'A fade beside it', on('focus.enter', FADE)],
-  [0, 'Moves; its alternative flashes twice', on('state.hover', { ...SLIDE, reduced: 'a11' })], [0, 'The same with another alternative', on('state.hover', { ...SLIDE, reduced: 'a12' })], [2, 'An alternative', TWICE], [2, 'Another one', { ...TWICE, duration: 390 }],
+  [3, 'Flashes three times, on a hook with the next', on('card.press', THRICE)], [3, 'The same, at the same time', on('card.press', THRICE)],
+  [3, 'Flashes three times', on('card.appear', THRICE)], [3, 'The same, a second later', on('card.appear', { ...THRICE, delay: 1000 })],
+  [3, 'Flashes three times', on('screen.enter', THRICE)], [3, 'The same, 0.7 seconds later', on('screen.enter', { ...THRICE, delay: 700 })],
+  [5, 'Too fast by itself', on('focus.enter', STROBE)], [1, 'A fade beside it', on('focus.enter', FADE)],
+  [0, 'Moves; its alternative flashes three times', on('state.hover', { ...SLIDE, reduced: 'a11' })], [0, 'The same with another alternative', on('state.hover', { ...SLIDE, reduced: 'a12' })], [3, 'An alternative', THRICE], [3, 'Another one', { ...THRICE, duration: 390 }],
   [0, 'Moves; its alternative is the fade', on('list.enter', { ...SLIDE, reduced: 'a8' })], [0, 'Another with the same alternative', on('list.enter', { ...SLIDE, reduced: 'a8' })],
-  [2, 'Twice a second without an end', on('state.busy', { ...frames('opacity', 0, 1, 0), duration: 500 })], [2, 'Flashes twice, five seconds later', on('state.busy', { ...TWICE, delay: 5000 })],
+  [2, 'Twice a second without an end', on('state.busy', { ...frames('opacity', 0, 1, 0), duration: 500 })], [3, 'Flashes three times, five seconds later', on('state.busy', { ...THRICE, delay: 5000 })],
 ], hooks: {
-  'card.press': ['Two that flash twice, at the same time', [4], [0]],
-  'card.appear': ['Two that flash twice, one after the other: no second holds more than two flashes', [2, 3, 4], [0]],
-  'screen.enter': ['The second begins before the first is a second old: six changes lie in one second', [3, 5, 6], [0]],
-  'focus.enter': ['One that is too fast by itself is left out, and the other plays', [0, 8], [0]],
-  'state.hover': ['Under reduced motion the alternatives are counted together', [0, 9, 10], [4]],
-  'list.enter': ['One alternative for both plays once', [0, 13, 14], [0, 8]],
-  'state.busy': ['What goes on without an end meets the other, however late that one comes', [4], [0]],
+  'card.press': ['Two that flash three times, at the same time', [6], [0]],
+  'card.appear': ['Two that flash three times, one after the other: no second holds more than six changes', [3, 3, 4], [0]],
+  'screen.enter': ['The second begins before the first is a second old: nine changes lie in one second', [4], [0]],
+  'focus.enter': ['One that is too fast by itself is left out, and the other plays', [1, 8], [0]],
+  'state.hover': ['Under reduced motion the alternatives are counted together', [0, 9, 10], [6]],
+  'list.enter': ['One alternative for both plays once', [0, 13, 14], [1, 8]],
+  'state.busy': ['What goes on without an end meets the other, however late that one comes', [5], [0]],
 }, requests: [
   { trust: 'trusted' }, { trust: 'trusted', reducedMotion: true }, { trust: 'trusted', note: true }, { trust: 'untrusted', why: 'No answer is a no' }, { trust: 'untrusted', yes: ['animations'], why: 'A yes lifts no refusal' },
 ], why: 'What one hook starts plays together, so it is counted together, each after its own delay. Too often, and none of it plays' });

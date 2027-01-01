@@ -12,7 +12,7 @@
   "author": "IceSuite",
   "license": "CC0-1.0"
  },
- "hash": "sha256:afa2aa0fd592769904d63c8b7cdfb7ad5f7164a12af1d1a118627c5cd22ac682",
+ "hash": "sha256:14cdda049ebf181f803e1df987d90702cab1d7f5afae8daeb6ed9322d1e99bf3",
  "modifiers": {},
  "variants": {
   "default": {
@@ -2348,6 +2348,351 @@
    "reduced": "none"
   },
   "motion.animation.a48": {
+   "duration": 200,
+   "delay": 0,
+   "timingFunction": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "iterations": 2,
+   "cost": "light",
+   "keyframes": [
+    {
+     "offset": 0,
+     "opacity": 0
+    },
+    {
+     "offset": 0.5,
+     "opacity": 1
+    },
+    {
+     "offset": 1,
+     "opacity": 0
+    }
+   ],
+   "reduced": "none"
+  },
+  "motion.animation.a49": {
+   "duration": 200,
+   "delay": 0,
+   "timingFunction": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "iterations": 1,
+   "cost": "light",
+   "keyframes": [
+    {
+     "offset": 0,
+     "opacity": 0
+    },
+    {
+     "offset": 1,
+     "opacity": 1
+    }
+   ],
+   "reduced": "none"
+  },
+  "motion.animation.a50": {
+   "duration": 200,
+   "delay": 0,
+   "timingFunction": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "iterations": 1,
+   "cost": "light",
+   "keyframes": [
+    {
+     "offset": 0,
+     "opacity": 1
+    },
+    {
+     "offset": 1,
+     "opacity": 0
+    }
+   ],
+   "reduced": "none"
+  },
+  "motion.animation.a51": {
+   "duration": 200,
+   "delay": 0,
+   "timingFunction": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "iterations": 1,
+   "cost": "light",
+   "keyframes": [
+    {
+     "offset": 0,
+     "brightness": 0.3
+    },
+    {
+     "offset": 1,
+     "brightness": 0.3
+    }
+   ],
+   "reduced": "none"
+  },
+  "motion.animation.a52": {
+   "duration": 1200,
+   "delay": 0,
+   "timingFunction": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "iterations": 1,
+   "cost": "light",
+   "keyframes": [
+    {
+     "offset": 0,
+     "brightness": 0.3
+    },
+    {
+     "offset": 1,
+     "brightness": 0.3
+    }
+   ],
+   "reduced": "none"
+  },
+  "motion.animation.a53": {
+   "duration": 200,
+   "delay": 0,
+   "timingFunction": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "iterations": 1,
+   "cost": "light",
+   "keyframes": [
+    {
+     "offset": 0,
+     "scale": 0
+    },
+    {
+     "offset": 1,
+     "scale": 1
+    }
+   ],
+   "reduced": "none"
+  },
+  "motion.animation.a54": {
+   "duration": 200,
+   "delay": 0,
+   "timingFunction": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "iterations": 1,
+   "cost": "light",
+   "keyframes": [
+    {
+     "offset": 0,
+     "backgroundColor": {
+      "colorSpace": "srgb",
+      "components": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "offset": 1,
+     "backgroundColor": {
+      "colorSpace": "srgb",
+      "components": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ],
+   "reduced": "none"
+  },
+  "motion.animation.a55": {
+   "duration": 5000,
+   "delay": 0,
+   "timingFunction": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "iterations": "infinite",
+   "cost": "light",
+   "keyframes": [
+    {
+     "offset": 0,
+     "opacity": 0
+    },
+    {
+     "offset": 0.02,
+     "opacity": 1
+    },
+    {
+     "offset": 0.04,
+     "opacity": 0
+    },
+    {
+     "offset": 0.06,
+     "opacity": 1
+    },
+    {
+     "offset": 0.08,
+     "opacity": 0
+    },
+    {
+     "offset": 0.1,
+     "opacity": 1
+    },
+    {
+     "offset": 0.12,
+     "opacity": 0
+    },
+    {
+     "offset": 0.14,
+     "opacity": 1
+    },
+    {
+     "offset": 0.6,
+     "opacity": 0
+    },
+    {
+     "offset": 1,
+     "opacity": 0
+    }
+   ],
+   "reduced": "none"
+  },
+  "motion.animation.a56": {
+   "duration": 200,
+   "delay": 900,
+   "timingFunction": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "iterations": 3,
+   "cost": "light",
+   "keyframes": [
+    {
+     "offset": 0,
+     "opacity": 0
+    },
+    {
+     "offset": 0.5,
+     "opacity": 1
+    },
+    {
+     "offset": 1,
+     "opacity": 0
+    }
+   ],
+   "reduced": "none"
+  },
+  "motion.animation.a57": {
+   "duration": 200,
+   "delay": 900,
+   "timingFunction": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "iterations": 3,
+   "cost": "light",
+   "keyframes": [
+    {
+     "offset": 0,
+     "opacity": 0
+    },
+    {
+     "offset": 0.5,
+     "opacity": 1
+    },
+    {
+     "offset": 1,
+     "opacity": 0
+    }
+   ],
+   "fill": "backwards",
+   "reduced": "none"
+  },
+  "motion.animation.a58": {
+   "duration": 200,
+   "delay": 300,
+   "timingFunction": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "iterations": 3,
+   "cost": "light",
+   "keyframes": [
+    {
+     "offset": 0,
+     "opacity": 0
+    },
+    {
+     "offset": 0.5,
+     "opacity": 1
+    },
+    {
+     "offset": 1,
+     "opacity": 0
+    }
+   ],
+   "fill": "both",
+   "reduced": "none"
+  },
+  "motion.animation.a59": {
+   "duration": 200,
+   "delay": 0,
+   "timingFunction": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "iterations": 3,
+   "cost": "light",
+   "keyframes": [
+    {
+     "offset": 0,
+     "opacity": 0
+    },
+    {
+     "offset": 0.5,
+     "opacity": 1
+    },
+    {
+     "offset": 1,
+     "opacity": 0
+    }
+   ],
+   "fill": "forwards",
+   "reduced": "none"
+  },
+  "motion.animation.a60": {
    "duration": 200,
    "delay": 0,
    "timingFunction": [

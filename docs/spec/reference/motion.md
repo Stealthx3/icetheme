@@ -32,6 +32,7 @@ The checker and every receiver count in the same way: [receiver standard R7](../
 - light and dark, by opacity, brightness or a colour, also in many small steps
 - to or from a saturated red
 - a size that covers or uncovers a quarter of the screen
+- the jump into the first pass and out of the last, from and to an element at rest: fully there, at its own brightness and size. So a fade in counts as one flash, and three quick pulses in a row count as four
 
 **More than three flashes in any one second are never played,** whoever trusts the pack and whatever anyone answers.
 
@@ -40,7 +41,6 @@ The checker and every receiver count in the same way: [receiver standard R7](../
 - movement, turning, blur and saturation, and a small element that grows within the screen
 - several parts of an element, or several elements, that flash in turn, though each is calm. That includes an element and one inside it
 - animations of different hooks that meet on one element: the count looks at each hook alone, and only the receiver's limit on starts sees them together
-- the jump into the first pass and out of the last. Only the limit on starting again counts them
 - what an app shows in the element, such as a moving picture
 - a striped or finely patterned ground
 
