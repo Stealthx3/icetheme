@@ -407,14 +407,14 @@ function sanitize(id, { files, at, place, why, receiver, stamp = SPEC_VERSION, r
   const doc = (stamp === SPEC_VERSION ? mutate2 : mutate)((d) => place(d, extra.map(([p, buf], i) => ({ path: p, hash: `sha256:${sha(buf)}`, bytes: buf.length, ...(files[i][1].unnamed ? {} : { media: MEDIA[path.extname(p)] }) }))));
   const listed = Object.fromEntries(files.map(([bad, , good], i) => [extra[i][0], bad?.untrusted ?? bad ?? good]));
   // what each request must bring, from what is written beside each file and not from any receiver
-  const expected = (d) => requests.map(({ trust, yes, no = [], hash, reducedMotion, why: about }) => {
-    const consent = yes ? { pack: hash ?? d.hash, ...Object.fromEntries(NEEDS.filter((n) => [...yes, ...no].includes(n)).map((n) => [n, yes.includes(n)])) } : null;
+  const expected = (d) => requests.map(({ trust, yes, no = [], raw, hash, reducedMotion, why: about }) => {
+    const consent = raw ? { pack: hash ?? d.hash, ...raw } : yes ? { pack: hash ?? d.hash, ...Object.fromEntries(NEEDS.filter((n) => [...yes, ...no].includes(n)).map((n) => [n, yes.includes(n)])) } : null;
     const out = { refused: [], consent: {}, used: [] };
     files.forEach(([bad, , , more = []], i) => {
       const f = extra[i][0], needs = NEEDS.filter((n) => more.includes(n) || (n === 'style-sheet' && trust === 'untrusted' && f.endsWith('.css')));
       if (bad?.untrusted ? trust === 'untrusted' : bad !== null) { out.refused.push(f); return; }
       if (needs.length) out.consent[f] = needs;
-      if (needs.every((n) => consent?.pack === d.hash && consent[n] && !(n === 'motion' && reducedMotion))) out.used.push(f);
+      if (needs.every((n) => consent?.pack === d.hash && consent[n] === true && !(n === 'motion' && reducedMotion))) out.used.push(f);
     });
     return { ...(about ? { why: about } : {}), ask: { trust, ...(consent ? { consent } : {}), ...(reducedMotion ? { reducedMotion } : {}) }, answer: out };
   });
@@ -623,7 +623,7 @@ const mixed = { receiver: 'web', at: (n, data) => (data.kind ? `assets/a${n}.svg
 const stirs = (why, css) => [null, css, why, ['motion']];
 sanitize('css-animations', { ...mixed, files: [
   [null, Object.assign(Buffer.from(smil('<animate attributeName="opacity" values="1;0;1" dur="4s" repeatCount="indefinite"/>')), { kind: 'svg' }), 'A drawing that moves, in a slot'],
-  [null, `.a{animation:none!important;-webkit-animation:unset}.b{animation-name:none!important;transition:opacity .15s cubic-bezier(.34,1.56,.64,1),color var(--ice-motion-fast) var(--e)}.b:hover{transition-duration:calc(1s / 9)}.c{all:revert}.d{transform:rotate(var(--tilt)) rotate(calc(360deg / 7))}.d:hover{transform:rotate(360deg)}.e{--stops:red 0deg 180deg,blue 180deg 360deg;background:conic-gradient(red 9turn,blue)}`, 'What only ends an animation, transitions with `var()` and `calc()`, angles up to one turn, and a list of them for a gradient'],
+  [null, `.a{animation:none!important;-webkit-animation:unset}.b{animation-name:none!important;transition:opacity .15s cubic-bezier(.34,1.56,.64,1),color var(--ice-motion-fast) var(--e)}.b:hover{transition-duration:1s}.b:focus{--quick:.2s;--pad:calc(1rem + 2px)}.c{all:revert}.d{transform:rotate(var(--tilt)) rotate(calc(360deg / 7))}.d:hover{transform:rotate(360deg)}.e{--stops:red 0deg 180deg,blue 180deg 360deg;background:conic-gradient(red 9turn,blue)}`, 'What only ends an animation, transitions of up to a second and with `var()`, angles up to one turn, and a list of them for a gradient'],
   stirs('`@keyframes`, though nothing uses them', '@keyframes pack-minimal__a{50%{opacity:0}}'),
   stirs('The same with an escape and a prefix', '@-webkit-\\6b eyframes a{50%{opacity:0}}'),
   stirs("An animation of the app's", '.a{animation:spin 2s infinite}'),
@@ -643,6 +643,16 @@ sanitize('css-animations', { ...mixed, files: [
   stirs('`offset-distance`, which goes round without an angle', '.a{offset-distance:36000%}'),
   ['An SVG that is no XML', Object.assign(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><animate>'), { kind: 'svg' })],
   [null, '.a{background:url(../../assets/a20.svg)}', 'Names the SVG that is no XML: only that one is declined'],
+  stirs('An animated SVG as a string in `image-set()`', '.a{background-image:image-set("../../assets/a1.svg" 1x)}'),
+  stirs('An animation in capitals', '.a{ANIMATION:spin 2s infinite}'),
+  stirs('An animation with an escape in its name', '.a{\\61nimation:spin 2s infinite}'),
+  stirs('A transition of ten seconds over stripes, which starts when the sheet loads', 'body{background:repeating-linear-gradient(90deg,#000 0 2000px,#fff 2000px 4000px);background-position:400000px 0;transition:background-position 10s linear}'),
+  stirs('A millisecond over a second, with a prefix', '.a{-webkit-transition-duration:1001ms}'),
+  stirs('Maths in a transition, which may give any time', '.a{transition:opacity calc(1s / 9)}'),
+  stirs('A long time in the other half of `var()`', '.a{transition:opacity var(--none,9s)}'),
+  stirs('A long time in a custom property, from which a transition may take it', ':root{--slow:9s}'),
+  stirs('The same by maths with a variable', ':root{--slow:calc(var(--ice-motion-slow) * 30)}'),
+  stirs('An escape in the unit of a time', '.a{transition:opacity 9\\73}'),
 ], requests: [asked('trusted'), asked('trusted', 'motion'), { ...asked('trusted', 'motion'), reducedMotion: true, why: 'Reduced motion wins over a yes' }], why: 'What moves in a style sheet needs a yes, in a trusted pack too' });
 const strobe = (how, frames = '50%{opacity:0}') => `@keyframes a{${frames}}.a{${how}}`, ALL = ['style-sheet', 'motion'];
 sanitize('css-too-fast', { ...mixed, files: [
@@ -663,6 +673,10 @@ sanitize('css-too-fast', { ...mixed, files: [
   stirs('Fast, but once', strobe('animation:a .1s')),
   stirs('A time that a variable hides', strobe('animation:a var(--t) infinite')),
   stirs('A time that another rule gives', strobe('animation-name:a;animation-iteration-count:infinite}.a{animation-duration:.1s')),
+  stirs('Keyframes whose name stands twice: nobody says which ones count', '@keyframes a{50%{opacity:0}}@keyframes a{50%{opacity:0}}.a{animation:a .1s infinite}'),
+  stirs('White and nearly white, which WCAG counts as no flash', strobe('animation:a .1s infinite', '0%{color:#fff}to{color:#f2f2f2}')),
+  ['White and a grey just below 0.80 of luminance', strobe('animation:a .1s infinite', '0%{color:#fff}to{color:#e5e5e5}')],
+  stirs('Red and green of much the same luminance, which are only asked about', strobe('animation:a .1s infinite', '0%{color:#f00}to{color:green}')),
   stirs('A start that nobody can see here', strobe('animation:a .2s infinite', '50%{color:#fff}')),
 ], requests: [asked('trusted'), { ...asked('untrusted', ...ALL), why: 'What is refused stays refused, whatever anyone answers' }], why: 'What plainly flashes more than three times a second is refused; what may not is asked about' });
 // one untrusted pack, asked in turn: every answer replaces the one before
@@ -679,6 +693,9 @@ sanitize('css-consent', { ...mixed, files: [
   { ...asked('untrusted', ...ALL), reducedMotion: true, why: 'Both, under reduced motion' },
   { ...asked('untrusted', ...ALL), hash: `sha256:${'0'.repeat(64)}`, why: 'Both, for another pack' },
   { ...asked('untrusted', ...ALL), why: 'Both again' },
+  { ...asked('untrusted'), raw: { 'style-sheet': 1, motion: 'no' }, why: 'Values that are no `true`, so each is a no' },
+  { ...asked('untrusted', 'style-sheet'), raw: { 'style-sheet': true, motion: 'true' }, why: 'The same for one of the two' },
+  { ...asked('untrusted', ...ALL), why: 'Both once more' },
   { ...asked('untrusted'), why: 'Taken back' },
 ], why: 'A style sheet is used after a yes to everything it needs, and not a moment longer' });
 // the same pack at two trust levels
@@ -686,7 +703,7 @@ sanitize('css-trust', { ...mixed, files: [
   [null, Object.assign(Buffer.from(svg('<path d="M0 0h1v1z"/>')), { kind: 'svg' }), 'A drawing in a slot'],
   [null, '.a{color:var(--ice-color-accent)}', 'A harmless style sheet'],
   [{ untrusted: '`@property`, which only trusted packs may use' }, "@property --a{syntax:'<color>';inherits:true;initial-value:red}.a{color:var(--a)}"],
-], requests: [asked('trusted'), { ...asked('untrusted'), why: 'Trust taken back' }], why: 'Trust stands in for the yes to a style sheet, and ends with it' });
+], requests: [{ ...asked('untrusted', 'style-sheet'), why: 'A yes, before anyone trusted the pack' }, { ...asked('trusted'), why: 'Trusted, without an answer' }, { ...asked('untrusted'), why: 'Trust taken back: the old yes is gone too' }], why: 'Trust stands in for the yes to a style sheet, and ends with it' });
 const START = { png: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13], jpg: [0xff, 0xd8, 0xff, 0xe0], webp: [...Buffer.from('RIFF\0\0\0\0WEBP')] };
 /** Only the first bytes: whether a receiver can decode the rest is not asked here. */
 const picture = (kind) => Object.assign(Buffer.from(START[kind]), { kind });
