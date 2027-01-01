@@ -520,4 +520,9 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
     - A running animation stops at once when a yes is taken back, trust is withdrawn or reduced motion comes on
     - An app tells the administrator that trusting a pack lets its animations play
 - **2027-01-01** · decision · **The trial of reserved commands has a time limit of five minutes** and prints what is still open (coordinating session). It once hung after its last line until CI's own limit
-  - **By claude:** one missing frame while the browser changes to or from full screen is printed and doesn't fail. It came once in 366 observations. Two or more still fail
+- **2027-01-01** · decision · **One frame without the way out passes in the trial, within limits** (coordinating session; the owner's veto is open). It came once in 366 observations, in Firefox
+  - Only in Firefox, one frame for each change of full screen, and directly at the change. The way out is there and usable in the next frame
+  - The keyboard reaches it all the time. The trial checks that it can take the focus in that frame, and says that a key pressed in that very frame can't be tried
+  - If a sheet can change full screen by itself, or make the browser change it again and again, the allowance goes. The trial counts the changes under each hostile sheet
+  - It is printed with browser, version and count, and its cause as a guess
+  - It is a rule of the trial, not of the standard: the way out is always there, and an app that sees this should treat it as a fault
