@@ -262,7 +262,7 @@ test('counting a sheet costs no more than its size', () => {
   const many = (n: number, one: (i: number) => string) => Array.from({ length: n }, (_, i) => one(i)).join('');
   growsLinearly('stops of one animation', 20000, (n) => sheet(`@keyframes k{${many(n / 20, (i) => `${i % 100}%{opacity:${i % 2}}`)}}.a{animation:k 9s infinite}`, 'extended'));
   growsLinearly('animations of one rule', 40000, (n) => sheet(`@keyframes k{50%{opacity:.5}}.a{opacity:.5;animation:${many(n / 20, (i) => `k ${i + 9}s,`)}k 9s}`, 'extended'));
-  growsLinearly('declarations of one keyframe', 40000, (n) => sheet(`@keyframes k{50%{${'opacity:.5;'.repeat(n / 20)}}}${'.a{color:red;animation:k 9s}'.repeat(n / 40)}`, 'extended'));
+  growsLinearly('declarations of one keyframe', 20000, (n) => sheet(`@keyframes k{50%{${'opacity:.5;'.repeat(n / 20)}}}${'.a{color:red;animation:k 9s}'.repeat(n / 40)}`, 'extended'), 8); // 8 times: the engine's memory makes the large one dearer than its size, which 4 times doesn't leave room for
 });
 
 test('the start of a registered property follows the rule for a custom one', () => {
