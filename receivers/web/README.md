@@ -9,6 +9,7 @@ It needs a browser and nothing else: no package, no build step of its own, no `e
 - **Loads a compiled pack whole or not at all.** It reads `compiled.json` and every file once, checks all of it (R2), and uses only the bytes it checked. A pack that is refused, or a failure halfway, leaves the page as it was.
 - **Writes the pack's values** as CSS variables, by the app's profile (R4, R5), with the pack's fonts under names of its own (R7).
 - **Sorts the pack's style sheets** into fine, refused, and waiting for a yes (R7), and loads the ones it may as style sheets of their own.
+- **Looks after the reserved commands** (R8). While a sheet is in use, it checks the app's marked buttons and shows a control that switches the sheets off.
 - **Never asks anyone anything.** It names what waits, and the app asks. Without an app's answer everything that needs one stays out.
 
 ## Use
@@ -19,8 +20,14 @@ import { WebReceiver, browserPage, httpSource } from '…/receivers/web/src/inde
 const receiver = new WebReceiver({
   page: browserPage(document),
   profile,                          // the app's profile, which has passed `icetheme profile-check`
-  trustOf: (hash) => bindings[hash] // 'trusted' or 'built-in' for exactly this hash; anything else is untrusted
+  trustOf: (hash) => bindings[hash], // 'trusted' or 'built-in' for exactly this hash; anything else is untrusted
+  styleSheets: {                    // without it no style sheet of a pack is used
+    roots: ['#app', '#overlays', 'dialog > .content'],
+    control: t('theme-off'),        // "Theme off" in the person's language
+    off: (note) => { store(person, note.pack.hash); tell(person, note); }
+  }
 });
+receiver.keepSheetsOff(stored(person));
 const result = await receiver.load(httpSource('https://app.example/themes/glacier/'), { answer });
 ```
 
@@ -28,14 +35,31 @@ const result = await receiver.load(httpSource('https://app.example/themes/glacie
 | --- | --- |
 | `load(source, { answer })` | `applied`, `refused` with the rule and the reason, or `superseded` when another `load()` or a `remove()` came first. The last call wins. Without `answer`, everything that needs a yes stays out, whatever was answered before |
 | `answer({ pack, 'style-sheet', motion })` | What this person answered for the pack with this hash. Only `true` is a yes. It replaces the whole earlier answer and holds at once, also for a pack that is still loading |
-| `newPerson(answer)` | Forgets every answer. Call it before the next person sees the page |
+| `newPerson(answer, off)` | Forgets every answer and every note that sheets are off; `off` is this person's list. Call it before the next person sees the page |
 | `trustChanged()` | Asks `trustOf` again. Where trust was withdrawn, the sheets and the answer about them go at once. **Call it the moment trust changes:** the receiver looks at trust only when something calls it, so until then the sheets stay |
 | `setContexts({ preset: … })` | The contexts that the app itself chooses, such as a preset from its preferences. Where the profile ties a context to a class or a system setting, the page decides, and one that the profile can't select is ignored. `motion: 'reduced'` always counts, like `setReducedMotion(true)` |
 | `setReducedMotion(on)` | The app's own switch. The system's setting counts beside it |
-| `state()` | What is in use, what waits and why, what was refused, which answers hold, and for which font targets nobody knows the app's own list (`unknownFonts`) |
+| `sheetsOff()` | The way out: every style sheet is gone before the next draw and stays away, for the pack in use and the one on its way. The receiver's control calls it. An app with a way out of its own calls it too. It never throws |
+| `sheetsAgain(pack)` | Lifts that note. **Only when the person asks for the style sheets again** |
+| `keepSheetsOff(packs)` | The packs whose sheets are off for this person, by their hashes, as the app stored them. Call it before the first `load()` |
+| `setFullScreen(on)` | No style sheet, and so no control, while something of the app's fills the screen. Call it with `true` before the screen is filled, and with `false` when it is free again. An app that fills the screen with the whole page doesn't need it |
+| `state()` | What is in use, what waits and why, what was refused, which answers hold, why sheets stay out although the answers allow them (`withheld`), and for which font targets nobody knows the app's own list (`unknownFonts`) |
 | `remove()`, `close()` | Takes the pack off the page; `close()` also stops following the page. When `remove()` throws, the page failed: the pack's sheets are empty, and another call takes the rest away |
 
+**For style sheets, the app passes `styleSheets`:**
+
+- **`roots`:** selectors of the elements below `<body>` that hold its content, those for menus and messages included. A sheet reaches nothing else. An element in a `<dialog>`, or in one that fills the screen, is a root of its own, and the dialog itself stands beside the others. Never `html` or `body`: then no sheet is used.
+- **`control`:** the label of the button that switches the sheets off. It says so in words. The receiver shows it, in a corner, as long as a sheet is in use. It goes to the next corner where it would stand on a marked button. `null` when the app has another way that no sheet can hide, cover, move or disable.
+- **`off`:** called when the sheets went off: by the way out, because one broke a command (`commands` names it), or because the check itself failed (`unknown`). Store it for this person, apart from the answers, and tell them.
+- **`shipped`:** says whether the pack with this hash ships inside the app and was tested with it. Only such a pack's sheets come in on a screen without a marked button.
+
 **What the app must do:**
+
+- Mark Back, Home, menu, quit, power and accessibility controls with `data-ice-command="<id>"`, on every screen, and put one away with `hidden` or `inert`. Otherwise each look takes the sheets out and puts them in again.
+- Have a second way out for every kind of input that the control doesn't serve, such as a controller. For sheets with motion there has to be one that works without looking at the screen (R7), such as a key. Both call `sheetsOff()`.
+- Tell each person about the way out before a sheet is used for them the first time. The visible control is enough.
+- Start without the sheets when the last start with them never got to the end of `load()`, since a sheet can make a page too slow to answer (R8).
+- Have no animation of its own on `<html>`, on a `<dialog>` or on an element that fills the screen: a sheet can bring frames under the same name.
 
 - Ask the two questions, store each person's answers and pass them on (R7, "what the app does"; example texts in the [guide](../../docs/spec/guide.md)).
 - Have a content security policy of its own, with `blob:` in `img-src`, and in `font-src` where style sheets bring fonts: what a sheet names is drawn from the checked bytes through such addresses. Without it the picture or font is missing and nothing says so. `browser-check.mjs` has a policy that works.
@@ -57,7 +81,7 @@ The conformance suite is made with the compiler, so where the receiver runs the 
 | How a variant is found; each value as CSS | Colour conversion (`color.ts`) |
 | What the answers, trust and reduced motion allow, and the switch | The policy, roles and vocabulary as data (`data.ts`) |
 
-`test/web-receiver-parts.test.ts` holds its own parts against the compiler's on thousands of spoilt documents, and `test/web-receiver.test.ts` tests what the suite can't see: packs that change while they load, switches that break off, and answers that come late or are taken back. Two tests have their expected result written by hand, because the code behind it is partly shared: every place where a pack can name a file, and one whole style sheet.
+`test/web-receiver-parts.test.ts` holds its own parts against the compiler's on thousands of spoilt documents, and `test/web-receiver.test.ts` tests what the suite can't see: packs that change while they load, switches that break off, and answers that come late or are taken back. `test/web-reserved.test.ts` tests when it looks at the marked buttons, the note and the way out. Two tests have their expected result written by hand, because the code behind it is partly shared: every place where a pack can name a file, and one whole style sheet.
 
 ## What is missing
 
@@ -69,7 +93,8 @@ The conformance suite is made with the compiler, so where the receiver runs the 
 - a pack's licence texts for the app to show (R7);
 - a font list that the app passes while it runs (R5), in place of the profile's or the page's;
 - pictures in the app's own places (logo, backgrounds, icon), the theme colour of the browser's bar, sounds, options and layout;
-- **reserved commands (R8): the check of the marked buttons, the note that a pack's sheets are off, and the call behind the app's way to switch them off.** No app should use a pack's style sheets before this is in place;
+- a choice of the corner in which the control starts;
+- refusing a pack whose values alone break a marked button (R8 allows it);
 - the last good pack across restarts (R9);
 - the user's own choices over the pack (R4, layer 5).
 
@@ -79,7 +104,7 @@ The conformance suite is made with the compiler, so where the receiver runs the 
 | --- | --- |
 | `npm test` | The tests above, without a browser |
 | `npm run conformance -- --harness "node receivers/web/harness.mjs" --receiver web` | The conformance core: 639 checks pass and 11 are skipped, nine because they are for other receivers and two because they need symbolic links, which a page can't see. The `profile` cases are answered by the compiler's check, which an app runs when it is built, so they say nothing about the receiver |
-| `npm run browser-test` | `browser-check.mjs`: the same receiver in a real browser, under a strict page policy, and `trial/`: a prototype of R8's check and way out, with [what it found](../../docs/spec/reserved-commands-trial.md). Runs in CI |
+| `npm run browser-test` | `browser-check.mjs`: the same receiver in a real browser, under a strict page policy, and `trial/`: its look at marked buttons and its control, against sheets that hide them, with [what that finds and misses](../../docs/spec/reserved-commands-trial.md). Runs in CI |
 
 ---
 

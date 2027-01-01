@@ -10,6 +10,7 @@ import { consentNeeds, sortFiles, type ConsentNeed, type SortedFiles } from '../
 import { withAddresses } from './extension.ts';
 import { checkPack, MissingFile, Refused, type Checked, type PackSource, type Refusal } from './pack.ts';
 import type { Font, Page, Sheet } from './page.ts';
+import { Looks, type Broken, type Control } from './reserved.ts';
 import { schemaProblem } from './schema.ts';
 import { targetsOf } from '../../../src/targets.ts';
 import { contextAttribute } from '../../../src/webplan.ts';
@@ -32,6 +33,8 @@ export interface State {
   trust: Trust | null;
   /** What needs a yes, the same whatever was answered (the fit report's `consent`). */
   waiting: ConsentNeed[];
+  /** Why style sheets stay out although the answers allow them, or null. */
+  withheld: Withheld | null;
   /** The answers that hold now. */
   answers: { 'style-sheet': boolean; motion: boolean };
   /** The pack's style sheets on the page now. */
@@ -46,12 +49,44 @@ export interface State {
   unknownFonts: string[];
 }
 
+/**
+ * Why no style sheet of the pack is in use, or not every one that the answers allow (R8):
+ * - `note`: one broke a reserved command, or the person switched them off. They stay off until `sheetsAgain()`
+ * - `full-screen`: the app said so with `setFullScreen()`
+ * - `no-way-out`: the app gave no `styleSheets`
+ * - `no-scope`: this browser can't keep them inside the app's content
+ * - `content-roots`: one of the app's content roots is the whole page
+ * - `no-marked-element`: nothing on this screen has `data-ice-command`. They come in when something does
+ */
+export type Withheld = 'note' | 'full-screen' | 'no-way-out' | 'no-scope' | 'content-roots' | 'no-marked-element';
+/** The note that a pack's style sheets are off (R8). The app stores it for this person and this hash. */
+export interface SheetsOff {
+  pack: PackName;
+  /** `unknown`: the check itself failed, so nobody knows whether a command still works. */
+  because: 'way-out' | 'command' | 'unknown';
+  /** What was broken, by the elements' `data-ice-command`. */
+  commands: string[];
+}
+/** What an app has to have before a pack's style sheets are used (R8). */
+export interface StyleSheets {
+  /** Selectors of the elements below `<body>` that hold the app's content, those for menus and messages included. Only what is in them can be changed. An element in a `<dialog>` is a root of its own (`dialog > .content`). Never `html` or `body`. */
+  roots: string[];
+  /** The label of the control that switches the sheets off, such as "Theme off", in the person's language. The receiver shows it while a sheet is in use. `null` when the app has another way that no sheet can hide, cover, move or disable, and that calls `sheetsOff()`. */
+  control: string | null;
+  /** The sheets went off. Store it, tell the person, and pass it on with `keepSheetsOff()` at the next start, before the first `load()`. */
+  off: (note: SheetsOff) => void;
+  /** Whether the pack with this hash ships inside the app and was tested with it. Only such a pack's sheets come in on a screen without a marked element. */
+  shipped?: (hash: string) => boolean;
+}
+
 export interface Options {
   page: Page;
   /** The app's profile, which has passed `icetheme profile-check`. */
   profile: any;
   /** The level that an administrator, or the app that ships the pack, bound to exactly this hash. Anything else is `untrusted`. */
   trustOf?: (hash: string) => Trust | undefined;
+  /** Without it the receiver uses no style sheet of any pack. */
+  styleSheets?: StyleSheets;
 }
 
 /** What this receiver reads of the system (standard §5). */
@@ -75,6 +110,8 @@ interface Pack extends Checked {
   undecodable: Undecodable[];
   values: Sheet;
   fonts: Font[];
+  /** Its style sheets on the page now. */
+  used: string[];
 }
 
 export class WebReceiver {
@@ -85,19 +122,35 @@ export class WebReceiver {
   readonly #stop: () => void;
   #current: Pack | null = null;
   #answer: Held | null = null; // for the pack in use
-  #load: { stop: AbortController; answers: Map<string, Held> } | null = null;
+  /** `off`: the person switched the sheets off while it was on its way; `again`: and wants those of these packs after all. */
+  #load: { stop: AbortController; answers: Map<string, Held>; off: boolean; again: Set<string> } | null = null;
+  readonly #sheets: StyleSheets | null;
+  readonly #control: Control | null = null;
+  readonly #looks: Looks;
+  /** The packs whose style sheets are off for this person. */
+  readonly #off = new Set<string>();
+  #full = false;
+  /** Sheets wait for a marked element. */
+  #waits = false;
   #said: Record<string, string> = {};
   #reduced = false;
-  #shown: string[] = [];
   #attributes = new Set<string>();
   #count = 0;
   #last = '';
   #left = false; // a pack that was taken away may still stand on the page
 
-  constructor({ page, profile, trustOf = () => undefined }: Options) {
+  constructor({ page, profile, trustOf = () => undefined, styleSheets }: Options) {
     const problem = schemaProblem('app-profile', profile) ?? (profile.receiver === 'web' ? null : `is for the ${profile.receiver} receiver`);
     if (problem) throw new Error(`the app's profile can't be used: ${problem}`);
     this.#page = page; this.#profile = structuredClone(profile); this.#trustOf = trustOf;
+    if (styleSheets) {
+      const { roots, control, off } = styleSheets;
+      if (!Array.isArray(roots) || !roots.length || typeof off !== 'function' || !(control === null || (typeof control === 'string' && control.trim()))) throw new Error('`styleSheets` needs the content roots, a label for the control or null, and `off`');
+      try { page.contains(roots); } catch (e) { throw new Error(`the content roots are no selectors: ${String(e)}`); }
+      if (control !== null && page.scopes) this.#control = page.control(control, () => this.sheetsOff());
+    }
+    this.#sheets = styleSheets ? { ...styleSheets, roots: [...styleSheets.roots] } : null;
+    this.#looks = new Looks(page, (moving) => { if (!moving) this.#quietly(() => this.#again()); return this.#look(moving); });
     const media = Object.values<any>(this.#profile.contexts ?? {}).flatMap((c) => Object.values<any>(c.values ?? {}).flatMap((h) => h.media ?? []));
     this.#stop = page.watch(media, () => this.#again());
   }
@@ -109,7 +162,7 @@ export class WebReceiver {
    */
   async load(source: PackSource, { answer }: { answer?: Answer | null } = {}): Promise<LoadResult> {
     this.#load?.stop.abort();
-    const mine = this.#load = { stop: new AbortController(), answers: new Map<string, Held>() }, gone = () => this.#load !== mine;
+    const mine = this.#load = { stop: new AbortController(), answers: new Map<string, Held>(), off: false, again: new Set<string>() }, gone = () => this.#load !== mine;
     this.#hold(mine.answers, answer);
     let fonts: Font[] = [];
     try {
@@ -128,9 +181,10 @@ export class WebReceiver {
       if (!this.#current && !this.#left) for (const t of targetsOf(this.#profile)) this.#own.set(t.name, this.#page.value(t.name));
       // from here on nothing waits: what is true now is true when the page changes
       const trust = this.#trust(doc.hash), old = this.#current, oldAnswer = this.#answer;
-      const next: Pack = { ...checked, name: pack, load: n, level: { trust, sorted: this.#sort(checked, trust), built: new Map() }, undecodable, values: this.#page.sheet(valueSheet(doc, this.#profile, SELF, { registered, without: this.#without })), fonts };
+      const next: Pack = { ...checked, name: pack, load: n, level: { trust, sorted: this.#sort(checked, trust), built: new Map() }, undecodable, values: this.#page.sheet(valueSheet(doc, this.#profile, SELF, { registered, without: this.#without })), fonts, used: [] };
+      if (mine.off && !mine.again.has(doc.hash)) this.#note(pack, 'way-out');
       this.#current = next; this.#answer = mine.answers.get(doc.hash) ?? null;
-      try { this.#show(); } catch (e) { this.#current = old; this.#answer = oldAnswer; this.#dropSheets(next.level); throw e; }
+      try { this.#show(); } catch (e) { this.#current = old; this.#answer = oldAnswer; this.#dropSheets(next.level); this.#guard(); throw e; }
       this.#load = null; fonts = [];
       if (old) this.#drop(old);
       const { declined, undecodable: left, waiting } = this.state();
@@ -152,13 +206,37 @@ export class WebReceiver {
     this.#again();
   }
 
-  /** Another person uses the app now: every answer is forgotten, and theirs, if the app has one, takes its place. */
-  newPerson(answer?: Answer | null): void {
-    this.#load?.answers.clear();
+  /**
+   * Another person uses the app now: every answer and every note that sheets are off is forgotten, and theirs take their place.
+   * @param off the packs whose style sheets are off for them, by their hashes
+   */
+  newPerson(answer?: Answer | null, off: string[] = []): void {
+    if (this.#load) { this.#load.answers.clear(); this.#load.off = false; this.#load.again.clear(); }
+    this.#off.clear(); for (const hash of [off].flat()) this.#off.add(hash);
     this.#answer = null;
     if (answer) this.answer(answer);
     this.#again();
   }
+
+  // ---- the way out (R8) ----
+  /** The way out: takes every style sheet off the page at once, before the next draw, and keeps them off for the pack in use and the one on its way. Never throws. */
+  sheetsOff(): void {
+    if (this.#load) { this.#load.off = true; this.#load.again.clear(); }
+    if (!this.#current) return;
+    this.#note(this.#current.name, 'way-out');
+    this.#quietly(() => this.#again()); // when the page fails, they are emptied all the same
+  }
+  /** The person asked for a pack's style sheets again. Nothing else brings them back, and no other reason is good enough for this call (R8). Without a hash it is for the pack in use and the one on its way. */
+  sheetsAgain(pack?: string): void {
+    if (this.#load) { if (pack === undefined) this.#load.off = false; else this.#load.again.add(pack); }
+    const hash = pack ?? this.#current?.name.hash;
+    if (hash !== undefined) this.#off.delete(hash);
+    this.#again();
+  }
+  /** The packs whose style sheets are off for this person, as the app stored it. Call it before the first `load()`. */
+  keepSheetsOff(packs: string[]): void { for (const hash of [packs].flat()) this.#off.add(hash); this.#again(); }
+  /** Something of the app's fills the screen from now on, or no longer does: meanwhile no style sheet is used, and no control stands over it. Call it before the screen is filled and after it is free again. For an app that wants the sheets to stay, there is nothing to call. */
+  setFullScreen(on: boolean): void { this.#full = on === true; this.#again(); }
 
   /** The app's trust in packs changed: `trustOf` is asked again, and the pack in use is checked anew for its level. */
   trustChanged(): void {
@@ -178,7 +256,7 @@ export class WebReceiver {
     const old = this.#current;
     if (!old && !this.#left) return;
     this.#current = null; this.#answer = null; this.#left = true;
-    try { this.#show(); } finally { if (old) this.#drop(old); this.#shown = []; this.#last = ''; }
+    try { this.#show(); } finally { if (old) { this.#drop(old); old.used = []; } this.#waits = false; this.#last = ''; this.#guard(); }
   }
 
   /** The same, and the receiver no longer follows the page. */
@@ -191,7 +269,8 @@ export class WebReceiver {
     const p = this.#current, yes = this.#answer, uses = p && this.#uses('web-css');
     return {
       pack: p && { ...p.name }, trust: p && p.level.trust, waiting: uses ? consentNeeds(p.level.sorted).map((c) => ({ ...c, files: [...c.files], reasons: [...c.reasons] })) : [],
-      answers: { 'style-sheet': yes?.sheet ?? false, motion: yes?.motion ?? false }, sheets: [...this.#shown],
+      withheld: uses && p.doc.extensions?.web?.length ? this.#withheld(p) ?? (this.#waits ? 'no-marked-element' : null) : null,
+      answers: { 'style-sheet': yes?.sheet ?? false, motion: yes?.motion ?? false }, sheets: [...p?.used ?? []],
       declined: (p?.level.sorted.declined ?? []).map(({ path, rule, message }) => ({ path, rule, message })), undecodable: (p?.undecodable ?? []).map((u) => ({ ...u })),
       contexts: p ? this.#contexts(p) : {}, reducedMotion: this.#still(), unknownFonts: p ? unknownFonts(this.#profile, this.#without) : [],
     };
@@ -243,20 +322,30 @@ export class WebReceiver {
       return !refused.has(path) && (!need?.has('style-sheet') || yes?.sheet === true) && (!need?.has('motion') || (yes?.motion === true && !still));
     });
   }
+  /** What keeps all of a pack's style sheets out, whatever the answers are (R8). */
+  #withheld(p: Pack): Withheld | null {
+    return this.#off.has(p.name.hash) ? 'note' : this.#full ? 'full-screen' : !this.#sheets ? 'no-way-out' : !this.#page.scopes ? 'no-scope' : !this.#page.contains(this.#sheets.roots) ? 'content-roots' : null;
+  }
   /** Of those, the pack's style sheets in its own order, where the app uses any. */
   #allowed(p: Pack, sorted: SortedFiles): string[] {
+    if (this.#withheld(p)) return [];
     const usable = new Set(this.#usable(p, sorted));
     return this.#uses('web-css') ? [...new Set<string>((p.doc.extensions?.web ?? []).map((a: any) => a.path))].filter((path) => usable.has(path)) : [];
   }
 
-  #build(p: Pack, { trust, sorted }: Level, path: string): Extension {
+  /** `null` for a sheet that breaks out of the app's content. */
+  #build(p: Pack, { trust, sorted }: Level, path: string): Extension | null {
     const addresses: string[] = [], no = new Set([...sorted.declined, ...p.undecodable].map((d) => d.path)), media = new Map(assetsOf(p.doc).map(({ asset }) => [asset.path, mediaOf(asset)])), known = new Map<string, string>();
     const addressOf = (file: string) => {
       if (no.has(file) || !p.files.has(file)) return null;
       if (!known.has(file)) { const a = this.#page.address(p.files.get(file)!, media.get(file) ?? 'application/octet-stream'); addresses.push(a); known.set(file, a); }
       return known.get(file)!;
     };
-    try { return { sheet: this.#page.sheet(withAddresses(SHEET.decode(p.files.get(path)!), path, policy.trustLevels[trust].css, addressOf)), addresses }; } catch (e) { this.#dropAddresses(addresses); throw e; }
+    try {
+      const sheet = this.#page.extension(withAddresses(SHEET.decode(p.files.get(path)!), path, policy.trustLevels[trust].css, addressOf), this.#sheets!.roots);
+      if (sheet) return { sheet, addresses };
+      this.#dropAddresses(addresses); return null;
+    } catch (e) { this.#dropAddresses(addresses); throw e; }
   }
 
   /** Something changed that may change the page. A sheet that may not be shown any more goes, whatever else fails. */
@@ -271,31 +360,71 @@ export class WebReceiver {
         if (trust === was.trust) stays = new Set(this.#allowed(p, was.sorted)); else p.level = { trust, sorted: this.#sort(p, trust), built: new Map() }; // what the app is told is true all the same
       } catch { /* then none stays */ }
       this.#dropSheets(was, stays);
-      this.#shown = this.#shown.filter((path) => stays.has(path));
+      p.used = p.used.filter((path) => stays.has(path));
+      this.#guard();
       this.#last = ''; // the page isn't as it was, so the same again is something new
       throw e;
     }
   }
 
-  /** Brings the page in line with what holds now, in one step. When it throws, the page is as it was. */
+  /** Brings the page in line with what holds now, in one step, and looks at the reserved commands in the same. When it throws, the page is as it was. */
   #show(): void {
     const p = this.#current, attributes: Record<string, string | null> = { [ATTRIBUTE]: p && `${p.name.id}@${p.name.version}` };
     for (const name of this.#attributes) attributes[name] = null;
-    if (!p) { this.#page.show([], attributes); this.#shown = []; this.#attributes.clear(); this.#last = ''; this.#left = false; return; }
+    if (!p) { this.#page.show([], attributes); this.#attributes.clear(); this.#last = ''; this.#left = false; return; }
     if (this.#answer) this.#settle(this.#answer);
     const trust = this.#trust(p.name.hash), was = p.level;
     const level: Level = trust === was.trust ? was : { trust, sorted: this.#sort(p, trust), built: new Map() }; // nothing of the other level is kept
-    const allowed = this.#allowed(p, level.sorted), contexts = Object.entries(this.#contexts(p)).map(([m, c]) => [contextAttribute(m), c]);
-    const now = JSON.stringify([p.load, trust, allowed, contexts]);
-    if (now === this.#last) return;
+    let allowed = this.#allowed(p, level.sorted);
+    const contexts = Object.entries(this.#contexts(p)).map(([m, c]) => [contextAttribute(m), c]);
+    // on a screen without a marked element none comes in, and those in use stay
+    const some = allowed.length, marked = !some || this.#page.marked() || this.#shipped(p.name.hash);
+    if (!marked) allowed = allowed.filter((path) => p.used.includes(path));
+    const waits = allowed.length < some, now = JSON.stringify([p.load, trust, allowed, contexts]);
+    if (allowed.length || waits) this.#looks.start(); // a page that can't be followed gets no sheet
+    if (now === this.#last) { this.#waits = waits; this.#guard(); return; }
     const made: Extension[] = [];
     try {
-      for (const path of allowed) if (!level.built.has(path)) { const x = this.#build(p, level, path); made.push(x); level.built.set(path, x); }
+      for (const path of allowed) if (!level.built.has(path)) {
+        const x = this.#build(p, level, path);
+        if (x) { made.push(x); level.built.set(path, x); } else level.sorted.declined.push({ path, rule: 'sanitize-css', message: `${path} doesn't stay inside the app's content` });
+      }
+      allowed = allowed.filter((path) => level.built.has(path));
+      if (allowed.length) this.#control?.show(); // the way out comes before what it is for
       this.#page.show([p.values, ...allowed.map((path) => level.built.get(path)!.sheet)], { ...attributes, ...Object.fromEntries(contexts) });
     } catch (e) { for (const [path, x] of level.built) if (made.includes(x)) { level.built.delete(path); this.#dropAddresses(x.addresses); } throw e; }
-    this.#last = now; this.#left = false; this.#shown = allowed; this.#attributes = new Set(contexts.map(([name]) => name)); p.level = level;
+    this.#last = now; this.#left = false; p.used = allowed; this.#waits = waits; this.#attributes = new Set(contexts.map(([name]) => name)); p.level = level;
     if (level !== was) this.#dropSheets(was);
     this.#dropSheets(level, new Set(allowed));
+    this.#guard();
+    if (allowed.length && this.#look(false)) this.#looks.looked();
+  }
+
+  // ---- reserved commands (R8) ----
+  #shipped(hash: string): boolean { try { return this.#sheets?.shipped?.(hash) === true; } catch { return false; } }
+  /** The control and the looks are there as long as a sheet is. */
+  #guard(): void {
+    const used = !!this.#current?.used.length;
+    if (!used) this.#quietly(() => this.#control?.hide());
+    if (used || (this.#current && this.#waits)) this.#looks.start(); else this.#looks.stop();
+  }
+  /** Looks at the reserved commands. When a sheet broke one, all of the pack's sheets go, in the same step. Gives back whether sheets are in use. */
+  #look(moving: boolean): boolean {
+    const p = this.#current;
+    if (!p?.used.length) return false;
+    let broken: Broken[] | null;
+    try { broken = this.#page.look(p.used.map((path) => p.level.built.get(path)!.sheet), moving); } catch { broken = null; } // who can't look doesn't know, and no sheet stays on that
+    if (broken && !broken.length) return true;
+    this.#note(p.name, broken ? 'command' : 'unknown', broken ?? []);
+    try { this.#show(); } catch { this.#dropSheets(p.level); p.used = []; this.#last = ''; this.#guard(); }
+    return false;
+  }
+  /** Notes that a pack's sheets are off, and tells the app once the receiver is done. */
+  #note(pack: PackName, because: SheetsOff['because'], broken: Broken[] = []): void {
+    if (this.#off.has(pack.hash)) return;
+    this.#off.add(pack.hash);
+    const tell = this.#sheets?.off, note: SheetsOff = { pack: { ...pack }, because, commands: [...new Set(broken.map((b) => b.command))] };
+    if (tell) queueMicrotask(() => tell(note));
   }
 
   // ---- letting go ----

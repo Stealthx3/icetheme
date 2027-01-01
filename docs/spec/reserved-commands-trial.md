@@ -4,7 +4,7 @@ _Receiver thread · 1 January 2027 · Chrome 158 and Firefox 161 on GitHub's Lin
 
 **In short:** the check can be kept, and it is cheap. It found each plain way to hide or block a marked button that we tried, mostly before anything is drawn. It doesn't find disguise, as R8 says. Six sentences of R8 asked for something that harms the page or isn't enough, and some things were missing. R8 says it differently since.
 
-The check in the trial is a prototype. The receiver doesn't have it yet, so no app should use a pack's style sheets before it does.
+**Since then** the check, the note and the control are in [the web receiver](../../receivers/web/README.md), and the trial runs the receiver's own code. What follows is what the prototype showed, with two additions at the end.
 
 ## What it finds
 
@@ -102,3 +102,17 @@ Not said at all: which of two modal dialogs is in front (no page can ask), that 
 ## Not tried
 
 Safari, phones and touch, controllers, screen readers, browser zoom, a real screen, and IceRom itself: its gallery was rebuilt by size and number of rules, not taken. Full screen was tried in browsers without a screen only.
+
+## What changed on the way into the receiver
+
+**Three of the further tests called harmless things a fault.** They count less now:
+
+- **Dark filters:** `brightness(0)` is a common way to make an icon black, or white together with `invert(1)`. It is no longer a fault, so a button that a filter turns into a black box isn't found.
+- **Animations without an end:** a slow pulse is faint for a moment, and the look may come just then. In such an animation only what R8 asks for is looked at. One that keeps the button nearly transparent all the time isn't found.
+- **Buttons drawn with colour only,** such as a menu button of two lines, aren't empty.
+
+**Three things are new:**
+
+- **A ticked box** is found when a person ticks it, since that tells the page. The table above says otherwise because the trial ticked it by script.
+- **The control gives way.** Where it would stand on a marked button, it goes to the next corner. With one in every corner it stays where it is.
+- **The control comes back** before the next draw when the page throws it out, for example with a dialog that is removed while it is open.

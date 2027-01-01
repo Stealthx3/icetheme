@@ -9,13 +9,13 @@ import { httpSource } from '../receivers/web/src/source.ts';
 import { policy, type Trust } from '../src/spec.ts';
 import { compiledBytes } from '../src/compile.ts';
 import { sha256 } from '../src/hash.ts';
-import { addFile, built, FakePage, iceRom, MemorySource, type Built } from './web-page.ts';
+import { addFile, built, FakePage, iceRom, STYLES, MemorySource, type Built } from './web-page.ts';
 
 const PLAIN = 'extensions/web/pack.css', MOVES = 'extensions/web/moves.css', LOGO = 'assets/brand/logo.svg';
 const SPIN = '@keyframes pack-full__turn{to{transform:rotate(360deg)}}.ice-card{animation:pack-full__turn 4s infinite}';
 const full = (change?: (doc: any, files: Map<string, Uint8Array>) => void) => built('spec/samples/full', { moves: SPIN }, change);
 const yes = (b: Built, more: object = {}): Answer => ({ pack: b.doc.hash, 'style-sheet': true, motion: true, ...more });
-function start(trust?: Options['trustOf']) { const page = new FakePage(); return { page, r: new WebReceiver({ page, profile: iceRom(), trustOf: trust }) }; }
+function start(trust?: Options['trustOf']) { const page = new FakePage(); return { page, r: new WebReceiver({ page, profile: iceRom(), trustOf: trust, styleSheets: STYLES }) }; }
 const refused = (r: LoadResult) => { assert.equal(r.outcome, 'refused', JSON.stringify(r)); return (r as Extract<LoadResult, { outcome: 'refused' }>).refusals[0]; };
 const applied = (r: LoadResult) => { assert.equal(r.outcome, 'applied', JSON.stringify(r)); return r as Extract<LoadResult, { outcome: 'applied' }>; };
 const later = () => { let go!: () => void; const wait = new Promise<void>((done) => { go = done; }); return { wait, go }; };
@@ -66,9 +66,9 @@ const BROKEN: [string, 'schema' | 'integrity', () => Built][] = [
 for (const [what, rule, make] of BROKEN) test(`refused, and the page stays as it was: ${what}`, async () => {
   const { page, r } = start(), good = built('spec/samples/minimal');
   applied(await r.load(good.source));
-  const before = page.look(), state = JSON.stringify(r.state());
+  const before = page.all(), state = JSON.stringify(r.state());
   assert.equal(refused(await r.load(make().source)).rule, rule);
-  assert.equal(page.look(), before); assert.equal(JSON.stringify(r.state()), state); assert.equal(page.history.length, 1); holds(page, 0);
+  assert.equal(page.all(), before); assert.equal(JSON.stringify(r.state()), state); assert.equal(page.history.length, 1); holds(page, 0);
 });
 
 test('a path that leaves the pack is refused before anything is asked for', async () => {
@@ -181,10 +181,10 @@ test('the page reads the text that was checked: one byte-order mark is dropped a
 test('wherever a switch fails, the last good pack stays whole, and nothing of the new one is kept', async () => {
   const fontPack = built('packs/glacier'); // has fonts of its own
   let failures = 0;
-  for (const method of ['sheet', 'font', 'address', 'show'] as const) for (let nth = 1; nth < 20; nth++) {
+  for (const method of ['sheet', 'extension', 'font', 'address', 'control', 'follow', 'show'] as const) for (let nth = 1; nth < 20; nth++) {
     const { page, r } = start(), old = full();
     applied(await r.load(old.source, { answer: yes(old) }));
-    const before = page.look(), state = JSON.stringify(r.state());
+    const before = page.all(), state = JSON.stringify(r.state());
     page.failAt = { [method]: nth };
     const next = built('packs/glacier', { a: '.ice-card{color:red}', b: '.ice-brand{color:blue}' });
     const got = await r.load(next.source, { answer: yes(next) });
@@ -192,7 +192,7 @@ test('wherever a switch fails, the last good pack stays whole, and nothing of th
     if (method === 'font') { assert.ok(applied(got).undecodable.length, 'one font less, as R2 says of what cannot be decoded'); continue; }
     failures++;
     assert.equal(refused(got).rule, 'apply');
-    assert.equal(page.look(), before, `${method} ${nth}`); assert.equal(JSON.stringify(r.state()), state);
+    assert.equal(page.all(), before, `${method} ${nth}`); assert.equal(JSON.stringify(r.state()), state);
     r.answer({ pack: old.doc.hash }); assert.deepEqual(r.state().sheets, [], 'the old pack still follows its answers');
     applied(await r.load(fontPack.source)); // and the next try works
   }
@@ -223,10 +223,10 @@ for (const at of ['compiled.json', LOGO]) for (const deaf of [false, true]) test
 
 test('a second switch that is refused does not bring the first one back', async () => {
   const { page, r } = start(), old = built('spec/samples/minimal'), a = full(), wait = later(), bad = full(); bad.files.delete(LOGO);
-  applied(await r.load(old.source)); const before = page.look();
+  applied(await r.load(old.source)); const before = page.all();
   a.source.hold = () => wait.wait;
   const first = r.load(a.source); refused(await r.load(bad.source)); wait.go();
-  assert.equal((await first).outcome, 'superseded'); assert.equal(page.look(), before);
+  assert.equal((await first).outcome, 'superseded'); assert.equal(page.all(), before);
 });
 
 test('a second switch while the first one loads its fonts', async () => {
@@ -271,8 +271,8 @@ test('only a yes for this very pack counts, each for itself', async () => {
 
 test('an answer for another pack changes nothing, and never waits for that pack', async () => {
   const { page, r } = start(), a = full(), b = built('spec/samples/full');
-  applied(await r.load(a.source, { answer: yes(b) })); const before = page.look();
-  r.answer(yes(b)); assert.equal(page.look(), before);
+  applied(await r.load(a.source, { answer: yes(b) })); const before = page.all();
+  r.answer(yes(b)); assert.equal(page.all(), before);
   applied(await r.load(b.source)); assert.deepEqual(r.state().sheets, [], 'a pack loaded without an answer has none');
 });
 
@@ -342,7 +342,7 @@ test('reduced motion, from the system or the app, takes out what moves at once a
 });
 
 test('reduced motion counts where the profile shows it by a class or fixes it, whether or not the pack knows it', async () => {
-  const run = async (motion: object) => { const page = new FakePage(), p = iceRom(); p.contexts.motion = motion; const r = new WebReceiver({ page, profile: p }), b = full(); applied(await r.load(b.source, { answer: yes(b) })); return { page, r }; };
+  const run = async (motion: object) => { const page = new FakePage(), p = iceRom(); p.contexts.motion = motion; const r = new WebReceiver({ page, profile: p, styleSheets: STYLES }), b = full(); applied(await r.load(b.source, { answer: yes(b) })); return { page, r }; };
   const { page, r } = await run({ source: 'app', values: { reduced: { condition: '.calm' } } });
   assert.deepEqual(r.state().sheets, [PLAIN, MOVES]);
   page.conditions = ['.calm']; page.watched!(); assert.deepEqual([r.state().sheets, r.state().reducedMotion], [[PLAIN], true]);
@@ -352,7 +352,7 @@ test('reduced motion counts where the profile shows it by a class or fixes it, w
 test('reduced motion that the app passes as a context takes out moving sheets like its own switch', async () => {
   for (const knows of [true, false]) {
     const page = new FakePage(), p = iceRom(); delete p.contexts.motion;
-    const r = new WebReceiver({ page, profile: p }), b = full((d) => { if (!knows) return; d.modifiers.motion = { contexts: ['full', 'reduced'], default: 'full' }; for (const k of Object.keys(d.variants)) d.variants[k === 'default' ? 'motion=reduced' : `${k},motion=reduced`] = d.variants[k]; });
+    const r = new WebReceiver({ page, profile: p, styleSheets: STYLES }), b = full((d) => { if (!knows) return; d.modifiers.motion = { contexts: ['full', 'reduced'], default: 'full' }; for (const k of Object.keys(d.variants)) d.variants[k === 'default' ? 'motion=reduced' : `${k},motion=reduced`] = d.variants[k]; });
     applied(await r.load(b.source, { answer: yes(b) })); assert.deepEqual(r.state().sheets, [PLAIN, MOVES]);
     r.setContexts({ motion: 'reduced' });
     assert.deepEqual([r.state().sheets, r.state().reducedMotion, page.attributes['data-ice-context-motion']], [[PLAIN], true, knows ? 'reduced' : undefined]);
@@ -411,7 +411,7 @@ test('the root element always names the active contexts, as the page and the app
 
 test('a context that the profile can\'t select is not named: the page would draw another', async () => {
   const page = new FakePage(), p = iceRom(), b = built('packs/glacier'); delete p.contexts.preset; delete p.capabilities['preference-pages'];
-  const r = new WebReceiver({ page, profile: p }); r.setContexts({ preset: 'high-contrast' });
+  const r = new WebReceiver({ page, profile: p, styleSheets: STYLES }); r.setContexts({ preset: 'high-contrast' });
   applied(await r.load(b.source));
   assert.deepEqual([page.attributes['data-ice-context-preset'], r.state().contexts.preset], ['default', 'default']);
   const shown = { source: 'preference' }, q = iceRom(); q.contexts.preset = shown; q.capabilities['preference-pages'] = 1;
@@ -421,7 +421,7 @@ test('a context that the profile can\'t select is not named: the page would draw
 
 test('a pack that two failures left on the page does not pass for the app\'s own fonts', async () => {
   const { page, r } = start(), b = full(), p = iceRom(); p.roles['font.body'] = ['--body'];
-  const own = new WebReceiver({ page, profile: p }); page.values = { '--body': 'AppFont' };
+  const own = new WebReceiver({ page, profile: p, styleSheets: STYLES }); page.values = { '--body': 'AppFont' };
   applied(await own.load(b.source)); page.values = { '--body': 'PackFont' }; // the root element shows the pack's now
   page.failAt = { show: 1, empty: 1 }; assert.throws(() => own.remove());
   applied(await own.load(b.source)); assert.match(page.shown[0].text, /--body: .*AppFont/); assert.doesNotMatch(page.shown[0].text, /PackFont/);
@@ -438,7 +438,7 @@ test('the app hears which of its font lists nobody knows', async () => {
   const p = iceRom(), page = new FakePage(), b = full();
   p.roles['font.body'] = ['--body']; p.roles['type.title'] = [...p.roles['type.title'], '--title', { name: '--title-font', part: 'fontFamily' }]; p.aliases = { ...p.aliases, '--old-font': '--ice-font-body' };
   page.values = { '--title-font': 'Georgia, serif' };
-  const r = new WebReceiver({ page, profile: p });
+  const r = new WebReceiver({ page, profile: p, styleSheets: STYLES });
   assert.deepEqual(r.state().unknownFonts, [], 'not known before a pack is loaded');
   applied(await r.load(b.source)); assert.deepEqual(r.state().unknownFonts.sort(), ['--body', '--old-font', '--title']);
   const { page: own, r: whole } = start(); applied(await whole.load(b.source)); assert.deepEqual(whole.state().unknownFonts, []);

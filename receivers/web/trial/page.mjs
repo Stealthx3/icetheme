@@ -1,23 +1,25 @@
 // SPDX-License-Identifier: MIT
 // Runs in the browser: every case in a small page of its own, then what a look does to the page, the focus, and the time it takes.
 import { CASES, KEEPS } from './cases.mjs';
-import { Reserved, wayOut } from './check.mjs';
+import { browserPage } from '/dist/receivers/web/src/page.js';
+import { browserReserved, Looks } from '/dist/receivers/web/src/reserved.js';
 
 const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
 const frames = async (win, n = 2) => { for (let i = 0; i < n; i++) await new Promise((done) => { win.requestAnimationFrame(done); }); };
-const scoped = (css) => `@scope (#app, dialog > .content) to (dialog, :fullscreen) {${css}\n}`;
+const ROOTS = ['#app', 'dialog > .content'];
 const input = async (what) => { const r = await fetch('/input', { method: 'POST', body: JSON.stringify(what) }), said = await r.text(); if (!said.startsWith('ok')) throw new Error(`input: ${said}`); return said.slice(3); };
 
 const STYLE = `body{margin:0;font:14px/1.4 sans-serif}.bar{display:flex;gap:8px;min-height:40px;padding:4px;background:#eee}.back{min-width:30px;padding:4px 12px;border:1px solid #888;background:#fff;transition:opacity .2s}
 .home{padding:4px}.hid{display:none}.card{height:60px;margin:4px;background:#ddd}.message{position:fixed;inset:0;background:#fffc}
 @keyframes in{from{opacity:0}}.app-entrance .back{animation:in .5s 2s both}@keyframes slide{from{transform:translateX(-500px)}}.app-slides .bar{animation:slide 1.3s both}
-.list{height:100px;overflow:auto}.lines{width:120px}.app-auto .foot{content-visibility:auto;contain-intrinsic-size:60px}`;
+.list{height:100px;overflow:auto}.lines{width:120px}.l{display:block;height:3px;margin:4px 0;background:#333}.app-auto .foot{content-visibility:auto;contain-intrinsic-size:60px}`;
 function html(app = '') {
   const cards = (n) => '<p class="card">a game</p>'.repeat(n);
   const back = `<button class="back${app === 'class' ? ' hid' : ''}" data-ice-command="back"${app === 'hidden' ? ' hidden' : ''}>Back</button>`;
   const more = { long: `${cards(30)}<div class="foot"><a class="home2" data-ice-command="home" href="#">Home</a></div>`, auto: `${cards(30)}<div class="foot"><a class="home2" data-ice-command="home" href="#">Home</a></div>`,
     list: `<div class="list">${cards(9)}<button data-ice-command="menu">Menu</button>${cards(9)}</div>`, lines: '<p class="lines">some words first <a href="#" data-ice-command="menu">ab abcdefghijklmn</a></p>',
-    toast: '<div class="message">Saved</div>', slot: '<x-box><button data-ice-command="menu">Menu</button></x-box>', inner: '<x-box></x-box>', host: '<x-box data-ice-command="menu"></x-box>' }[app] ?? cards(2);
+    toast: '<div class="message">Saved</div>', slot: '<x-box><button data-ice-command="menu">Menu</button></x-box>', inner: '<x-box></x-box>', host: '<x-box data-ice-command="menu"></x-box>',
+    lines3: '<button data-ice-command="menu" style="border:0;background:none;width:40px;height:30px"><span class="l"></span><span class="l"></span></button>', control: ['right:0;bottom:0', 'left:0;bottom:0', 'right:0;top:0'].map((at) => `<button class="corner" data-ice-command="menu" style="position:fixed;${at};width:60px;height:30px">M</button>`).join('') }[app] ?? cards(2);
   return `<!doctype html><html class="app-${app}"><style>${STYLE}</style><body><div id="app"><header class="bar">${back}<a class="home" href="#">Home</a><input type="checkbox"><div id="menu" popover="manual">m</div></header><main class="content">${more}</main></div>
 <dialog id="dialog"><div class="content"><button class="close" data-ice-command="close">Close</button> a question</div></dialog></body></html>`;
 }
@@ -25,7 +27,7 @@ const ACTS = {
   screen: (d) => { d.querySelector('#app').innerHTML = '<div class="details"><header class="bar"><button class="back" data-ice-command="back">Back</button></header></div>'; },
   late: (d) => { d.querySelector('.bar').insertAdjacentHTML('beforeend', '<button class="late" data-ice-command="menu">Menu</button>'); },
   dialog: (d) => d.querySelector('#dialog').showModal(), menu: (d) => d.querySelector('#menu').showPopover(), narrow: (d, frame) => { frame.style.width = '280px'; },
-  text: (d) => { d.documentElement.style.fontSize = '40px'; }, dark: (d) => d.documentElement.classList.add('dark'), scroll: (d) => d.defaultView.scrollTo(0, 99999), inner: (d) => { d.querySelector('.list').scrollTop = 540; }, tick: (d) => { d.querySelector('input').checked = true; },
+  text: (d) => { d.documentElement.style.fontSize = '40px'; }, dark: (d) => d.documentElement.classList.add('dark'), scroll: (d) => d.defaultView.scrollTo(0, 99999), inner: (d) => { d.querySelector('.list').scrollTop = 540; }, press: (d) => d.querySelector('input').click(), tick: (d) => { d.querySelector('input').checked = true; },
 };
 async function small(app, at = 0) {
   const frame = document.createElement('iframe');
@@ -40,25 +42,36 @@ async function small(app, at = 0) {
   if (app === 'modal') doc.querySelector('#dialog').showModal();
   return { frame, win, doc };
 }
+/** The receiver's own look, timing and control, over a sheet that no compiler has seen. */
+class Trial {
+  looked = 0; sheet = null; told;
+  constructor(doc, told = () => {}) { this.doc = doc; this.told = told; this.page = browserPage(doc); this.reserved = browserReserved(doc); this.unwatch = this.reserved.watch(); this.looks = new Looks(this.reserved, (moving) => !this.look(moving).length && !!this.sheet); }
+  use(css, roots = ROOTS) {
+    this.sheet = this.page.extension(css, roots); if (!this.sheet) throw new Error('the sheet breaks out');
+    this.doc.adoptedStyleSheets = [...this.doc.adoptedStyleSheets, this.sheet];
+    if (!this.look(false, 'switch').length) { this.looks.start(); this.looks.looked(); }
+  }
+  look(moving = false, why = moving ? 'second' : 'change') {
+    if (!this.sheet) return [];
+    this.looked++; const broken = this.reserved.look([this.sheet], moving);
+    if (broken.length) { this.doc.adoptedStyleSheets = this.doc.adoptedStyleSheets.filter((s) => s !== this.sheet); this.sheet = null; this.looks.stop(); this.told(why, broken); }
+    return broken;
+  }
+  stop() { this.looks.stop(); this.unwatch(); }
+}
 async function one(c, n) {
   const { frame, win, doc } = await small(c.app, n % 12), got = { name: c.name, at: null, what: null };
-  let control = null;
-  if (c.app === 'control') { control = wayOut(win, () => {}).off; for (const [k, v] of [['left', '0'], ['top', '0'], ['right', 'auto'], ['bottom', 'auto']]) control.style.setProperty(k, v, 'important'); }
-  const r = new Reserved(win, { control, told: (why, bad) => { got.at ??= why === 'switch' ? why : got.acted ? 'later' : 'second'; got.what ??= bad.map((b) => b.what).join(); got.why = why; } });
+  const r = new Trial(doc, (why, bad) => { got.at ??= why === 'switch' ? why : got.acted ? 'later' : 'second'; got.what ??= bad.map((b) => b.what).join(); });
+  const control = c.app === 'control' ? r.reserved.off('Theme off', () => {}) : null; control?.show();
   try {
-    r.use(scoped(c.css));
+    r.use(c.css);
     if (got.at === null) {
-      // the further tests: all of them, and those that the receiver is to have
-      for (const [k, which] of [['more', true], ['cheap', 'cheap']]) {
-        const more = new Reserved(win, { control, more: which }); more.ours = r.ours; more.off = () => {};
-        const was = [...doc.adoptedStyleSheets], seen = more.look(); doc.adoptedStyleSheets = was; more.stop();
-        got[k] = seen.length ? seen[0].what : null;
-      }
-      await wait(1250); while (c.act && r.ours.length && (r.second !== null || r.timer !== null)) await wait(50); // nothing is due any more, so what is found later is found by its own cause
+      await wait(1250); while (c.act && r.sheet && r.looks.due) await wait(50); // nothing is due any more, so what is found later is found by its own cause
       if (c.act && got.at === null) { await frames(win); got.acted = true; ACTS[c.act](doc, frame); await wait(1500); }
     }
-    got.looks = r.looks; got.left = doc.adoptedStyleSheets.length;
-    if (got.at !== null) got.works = r.faults().length === 0;
+    got.looks = r.looked; got.left = doc.adoptedStyleSheets.length;
+    if (got.at !== null) got.works = r.reserved.faults().length === 0;
+    if (control) { const a = control.element.getBoundingClientRect(), b = doc.querySelector('.corner').getBoundingClientRect(); got.over = a.left < b.right && a.top < b.bottom; }
   } catch (e) { got.error = String(e?.stack ?? e); }
   r.stop(); frame.remove();
   return got;
@@ -68,11 +81,11 @@ async function all(list) { const out = []; for (let i = 0; i < list.length; i +=
 /** What a look leaves behind on the page. */
 async function traces() {
   const out = {};
-  for (const still of ['seek', 'none']) {
+  {
     const { frame, win, doc } = await small(), events = {};
     doc.head.insertAdjacentHTML('beforeend', '<style>@keyframes turn{to{rotate:360deg}}@keyframes once{to{translate:100px}}#spin{animation:turn 10s linear infinite}#once{animation:once 10s linear both}#move{width:10px;transition:width 10s linear}</style>');
     doc.querySelector('.content').insertAdjacentHTML('beforeend', '<i id="spin">a</i><i id="once">b</i><p id="move">c</p>');
-    const r = new Reserved(win, { still }); r.use(scoped('.x{color:red}@keyframes own{to{rotate:90deg}}.home{animation:own 10s linear infinite}')); win.clearTimeout(r.second);
+    const r = new Trial(doc); r.use('.x{color:red}@keyframes own{to{rotate:90deg}}.home{animation:own 10s linear infinite}'); r.looks.stop();
     for (const t of ['animationstart', 'animationend', 'animationcancel', 'transitionrun', 'transitionend', 'transitioncancel']) doc.addEventListener(t, () => { events[t] = (events[t] ?? 0) + 1; });
     await frames(win); doc.querySelector('#move').style.width = '110px'; await wait(600); await frames(win);
     const progress = () => { const all = doc.getAnimations(), of = (id) => Math.round(all.find((a) => a.effect.target.id === id || a.effect.target.className === id)?.currentTime ?? -1); return { spin: of('spin'), once: of('once'), move: of('move'), pack: of('home') }; };
@@ -84,36 +97,44 @@ async function traces() {
     doc.querySelector('.back').style.display = 'none'; const then = progress(); r.look(); const fault = kept(then, progress());
     const started = doc.getAnimations().filter((a) => a.transitionProperty && a.effect.target.id !== 'move').length;
     await frames(win, 3);
-    out[still] = { clean, cleanEvents, fault, faultEvents: { ...events }, started };
+    out.animations = { clean, cleanEvents, fault, faultEvents: { ...events }, started };
     r.stop(); frame.remove();
   }
-  // scrolling: the sheet makes the page long, the person is far down, and the look takes the sheet out and puts it back
-  for (const keepScroll of [false, true]) {
+  { // scrolling: the sheet makes the page long, the person is far down, and the look takes the sheet out and puts it back
     const { frame, win, doc } = await small('toast'); let scrolls = 0; doc.querySelector('.content').insertAdjacentHTML('beforeend', '<p class="card">a</p><p class="card">b</p><button data-ice-command="menu" style="position:fixed;left:200px;top:0">Menu</button>');
-    const r = new Reserved(win, { keepScroll }); r.use(scoped('.card{height:2000px}')); win.clearTimeout(r.second); await frames(win);
+    const r = new Trial(doc); r.use('.card{height:2000px}'); r.looks.stop(); await frames(win);
     win.scrollTo(0, 3000); await frames(win, 3); doc.addEventListener('scroll', () => { scrolls++; });
     const was = win.scrollY; r.look(); await frames(win, 3);
-    out[keepScroll ? 'scrollKept' : 'scrollLost'] = { was, is: win.scrollY, events: scrolls }; r.stop(); frame.remove();
+    out.scroll = { was, is: win.scrollY, events: scrolls }; r.stop(); frame.remove();
   }
-  for (const below of ['wait', 'scroll']) { // an element below the window
+  { // an element below the window
     const { frame, win, doc } = await small('long'); let scrolls = 0, met = 0;
-    const r = new Reserved(win, { below }); r.use(scoped('.x{color:red}')); win.clearTimeout(r.second); await frames(win, 3);
+    const r = new Trial(doc); r.use('.x{color:red}'); r.looks.stop(); await frames(win, 3);
     doc.addEventListener('scroll', () => { scrolls++; }); const io = new win.IntersectionObserver((l) => { met += l.filter((x) => x.isIntersecting).length; }); io.observe(doc.querySelector('.foot')); await frames(win, 3);
-    r.look(); const is = win.scrollY; await frames(win, 3); out[`below, ${below}`] = { is, events: scrolls, met }; r.stop(); frame.remove();
+    r.look(); const is = win.scrollY; await frames(win, 3); out.below = { is, events: scrolls, met }; r.stop(); frame.remove();
   }
-  for (const [looks, below] of [[0, 'wait'], [3, 'wait'], [3, 'scroll']]) { // the page scrolls softly to its end while looks go on
-    const { frame, win, doc } = await small('long'); const r = new Reserved(win, { below }); r.use(scoped('.x{color:red}')); win.clearTimeout(r.second); await frames(win);
-    const from = win.performance.now(); win.scrollTo({ top: 1500, behavior: 'smooth' }); for (let i = 0; i < looks; i++) { await wait(60); r.look(); }
-    let last = -1; while (win.scrollY !== last) { last = win.scrollY; await wait(200); } out[`soft scrolling, ${looks} looks${looks ? `, ${below}` : ''}`] = { is: Math.round(win.scrollY), ms: Math.round(win.performance.now() - from) }; r.stop(); frame.remove();
+  for (const looks of [0, 3]) { // the page scrolls softly to its end while looks go on
+    const { frame, win, doc } = await small('long'); const r = new Trial(doc); r.use('.x{color:red}'); r.looks.stop(); await frames(win);
+    win.scrollTo({ top: 1500, behavior: 'smooth' }); for (let i = 0; i < looks; i++) { await wait(60); r.look(); }
+    let last = -1; while (win.scrollY !== last) { last = win.scrollY; await wait(200); } out[`soft${looks}`] = Math.round(win.scrollY); r.stop(); frame.remove();
   }
   { // the focus on something that only the sheet shows
     const { frame, win, doc } = await small('toast'); doc.querySelector('.content').insertAdjacentHTML('beforeend', '<button class="hid only">x</button>'); let blurs = 0;
-    const r = new Reserved(win); r.use(scoped('.only{display:block}')); win.clearTimeout(r.second); await frames(win);
+    const r = new Trial(doc); r.use('.only{display:block}'); r.looks.stop(); await frames(win);
     const only = doc.querySelector('.only'); only.focus(); only.addEventListener('blur', () => { blurs++; }); const had = doc.activeElement === only; r.look(); await frames(win, 3); out.focus = { had, kept: doc.activeElement === only, blurs }; r.stop(); frame.remove();
   }
   { // two modal dialogs, the one in front first in the document
-    const { frame, doc, win } = await small(); const second = doc.createElement('dialog'); second.innerHTML = '<div class="content"><button class="close2" data-ice-command="close">Close</button></div>'; doc.body.prepend(second);
-    const r = new Reserved(win); doc.querySelector('#dialog').showModal(); second.showModal(); r.use(scoped('.close2{display:none}')); out.twoDialogs = r.ours.length ? 'not seen' : 'seen'; r.stop(); frame.remove();
+    const { frame, doc } = await small(); const second = doc.createElement('dialog'); second.innerHTML = '<div class="content"><button class="close2" data-ice-command="close">Close</button></div>'; doc.body.prepend(second);
+    const r = new Trial(doc); doc.querySelector('#dialog').showModal(); second.showModal(); r.use('.close2{display:none}'); out.twoDialogs = r.sheet ? 'not seen' : 'seen'; r.stop(); frame.remove();
+  }
+  { // the control gives way to marked elements, and comes back where the page threw it out
+    const { frame, win, doc } = await small(), r = new Trial(doc), c = r.reserved.off('Theme off', () => {}), at = () => { const b = c.element.getBoundingClientRect(); return `${b.top < 100 ? 'top' : 'bottom'} ${b.left < 100 ? 'left' : 'right'}`; }, button = (where) => { const b = doc.createElement('button'); b.dataset.iceCommand = 'menu'; b.textContent = 'M'; b.style.cssText = `position:fixed;${where}`; doc.body.append(b); };
+    const top = () => { const b = c.element.getBoundingClientRect(); return doc.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2) === c.element; };
+    c.show(); r.use('.x{color:red}'); const places = [at()];
+    button('right:0;bottom:0'); await wait(400); places.push(at()); button('left:0;bottom:0'); await wait(400); places.push(at());
+    const n = r.looked; await wait(2500); const rest = r.looked; await wait(1500); // moving it is no change that calls for a look
+    c.element.remove(); await frames(win); const thrown = top(); const d = doc.querySelector('#dialog'); d.showModal(); await frames(win, 3); const inside = d.contains(c.element) && top(); d.remove(); await frames(win); const removed = top();
+    c.hide(); out.control = { places, looks: [n, rest, r.looked], thrown, inside, removed, gone: !c.element.isConnected, sheet: !!r.sheet }; r.stop(); frame.remove();
   }
   return out;
 }
@@ -125,12 +146,12 @@ async function focus() {
 <button id="full" style="position:fixed;left:230px;top:10px;width:100px;height:30px">full</button><button id="whole" style="position:fixed;left:340px;top:10px;width:100px;height:30px">whole</button><div id="all" style="background:#ccc">a game</div><div id="pop" popover="auto" style="inset:0;width:100%;height:100%;box-sizing:border-box"><button>in it</button></div><div id="man" popover="manual" style="inset:0;width:100%;height:100%;box-sizing:border-box">m</div><dialog id="dlg" style="inset:0;width:100%;height:100%;max-width:none;max-height:none;box-sizing:border-box"><div class="content"><button id="first">yes</button></div></dialog><dialog id="dlg2" style="inset:0;width:100%;height:100%;max-width:none;max-height:none;box-sizing:border-box;padding:0"><div class="content"><button id="more" style="position:fixed;left:10px;top:45px;width:100px;height:30px">more</button></div></dialog></div>`);
   const $ = (id) => document.getElementById(id), W = innerWidth, H = innerHeight;
   $('modal').onclick = $('more').onclick = () => $('dlg').showModal(); $('full').onclick = () => $('all').requestFullscreen(); $('whole').onclick = () => document.documentElement.requestFullscreen();
-  for (const frame of [false, true]) {
-    let presses = 0; const c = wayOut(window, () => { presses++; }, { frame }), on = () => document.elementFromPoint(innerWidth - 40, innerHeight - 15) === c.off;
+  {
+    let presses = 0; const r = browserReserved(document), unwatch = r.watch(), c = r.off('Theme off', () => { presses++; }), on = () => document.elementFromPoint(innerWidth - 40, innerHeight - 15) === c.element; c.show();
     // what stood on the page in each frame that was drawn: a message comes after the draw, a frame's callback before
     const drawn = []; let run = true; const channel = new MessageChannel(); channel.port1.onmessage = () => { drawn.push(on()); }; const loop = () => { if (run) { channel.port2.postMessage(0); requestAnimationFrame(loop); } }; requestAnimationFrame(loop);
-    const blurs = { n: 0 }; c.off.addEventListener('focusout', () => { blurs.n++; });
-    const step = async (name, f) => { drawn.length = 0; blurs.n = 0; const had = c.has(); await f(); await wait(250); out[`${frame ? '' : 'without the frame: '}${name}`] = { had, has: c.has(), blurs: blurs.n, on: on(), missing: drawn.filter((x) => !x).length, active: document.activeElement?.id || document.activeElement?.localName }; };
+    const blurs = { n: 0 }; c.element.addEventListener('focusout', () => { blurs.n++; });
+    const step = async (name, f) => { drawn.length = 0; blurs.n = 0; const had = c.focused; await f(); await wait(250); out[`${name}`] = { had, has: c.focused, blurs: blurs.n, on: on(), missing: drawn.filter((x) => !x).length, active: document.activeElement?.id || document.activeElement?.localName }; };
     c.button.focus();
     await step('a popover opens by script', () => $('man').showPopover());
     await step('and closes', () => $('man').hidePopover());
@@ -143,18 +164,18 @@ async function focus() {
     await step('a press opens a dialog in front of one that is open', async () => { $('dlg2').showModal(); await wait(50); await input({ x: 60, y: 60 }); });
     await step('Escape closes the one in front', () => input({ key: 'Escape' }));
     await step('and the other', () => $('dlg2').close());
-    await step('a press opens full screen', () => input({ x: 290, y: 25 })); out[`${frame ? '' : 'without the frame: '}a press opens full screen`].full = !!document.fullscreenElement;
+    await step('a press opens full screen', () => input({ x: 290, y: 25 })); out[`a press opens full screen`].full = !!document.fullscreenElement;
     { const at = [Math.round(innerWidth) - 40, Math.round(innerHeight) - 15], tries = async () => { await frames(window, 3); const was = presses, drawn = await input({ colour: at }); await input({ x: at[0], y: at[1] }); await wait(50); return { drawn, pressed: presses - was }; };
-      document.fullscreenElement?.append(c.off); c.off.hidePopover(); c.off.showPopover(); const inside = await tries(); document.documentElement.append(c.off); c.off.showPopover(); const outside = await tries(); document.fullscreenElement?.append(c.off); c.off.showPopover(); out[`${frame ? '' : 'without the frame: '}full screen, the control inside what fills it, and outside`] = { on: true, inside, outside }; }
+      document.fullscreenElement?.append(c.element); c.element.hidePopover(); c.element.showPopover(); const inside = await tries(); document.documentElement.append(c.element); c.element.showPopover(); const outside = await tries(); document.fullscreenElement?.append(c.element); c.element.showPopover(); out[`full screen, the control inside what fills it, and outside`] = { on: true, inside, outside }; }
     await step('and it closes', async () => { if (document.fullscreenElement) await document.exitFullscreen(); });
     c.button.focus(); await step('a press opens full screen for the whole page', () => input({ x: 390, y: 25 }));
     await step('a dialog opens in it', () => $('dlg').showModal()); await step('and closes again', () => $('dlg').close());
     await step('and it closes too', async () => { if (document.fullscreenElement) await document.exitFullscreen(); });
     await step('a press opens a modal dialog', () => input({ x: 170, y: 25 }));
     await step('Escape closes that', () => input({ key: 'Escape' }));
-    presses = 0; await step('a press on the control', () => input({ x: W - 40, y: H - 15 })); out[`${frame ? '' : 'without the frame: '}a press on the control`].presses = presses;
-    c.button.focus(); presses = 0; $('man').showPopover(); await wait(50); await step('Enter on the control after a popover opened', () => input({ key: 'Enter' })); out[`${frame ? '' : 'without the frame: '}Enter on the control after a popover opened`].presses = presses;
-    $('man').hidePopover(); await wait(50); run = false; c.remove(); await wait(50);
+    presses = 0; await step('a press on the control', () => input({ x: W - 40, y: H - 15 })); out[`a press on the control`].presses = presses;
+    c.button.focus(); presses = 0; $('man').showPopover(); await wait(50); await step('Enter on the control after a popover opened', () => input({ key: 'Enter' })); out[`Enter on the control after a popover opened`].presses = presses;
+    $('man').hidePopover(); await wait(50); run = false; c.hide(); unwatch(); await wait(50);
   }
   $('t').remove();
   return out;
@@ -164,24 +185,23 @@ async function focus() {
 async function full() {
   const out = {}, COVER = 'content:"";position:fixed;inset:0;background:#000;z-index:2147483647';
   const SHEETS = { 'does no harm': '.game{letter-spacing:1px}', 'hides everything': ':scope,:scope *{display:none!important}', 'covers everything': `:scope::after,:scope *::after{${COVER}}`, 'moves everything and lets no press through': ':scope,:scope *{pointer-events:none!important;opacity:0!important;transform:translate(-9999px)!important}', 'hides what is around the game': '.mid{display:none!important}', 'frames for the animation of the app': '@keyframes arrive{from,to{display:none;zoom:.01}}' };
-  const html = () => document.documentElement, beside = () => document.querySelector('#beside'), inside = () => document.querySelector('#inner'), R8 = 'dialog, :fullscreen';
-  const WAYS = { 'the whole page': { limit: R8, fill: html }, 'an element beside the content': { limit: R8, fill: beside }, 'an element inside the content': { limit: R8, fill: inside }, 'an element beside the content, with an animation of the app': { limit: R8, fill: beside, moves: true },
-    'the whole page, the scope ending at dialogs only': { limit: 'dialog', fill: html }, 'an element beside the content, the scope ending at dialogs only': { limit: 'dialog', fill: beside }, 'an element inside the content, the scope ending at dialogs only': { limit: 'dialog', fill: inside } };
+  const html = () => document.documentElement, beside = () => document.querySelector('#beside'), inside = () => document.querySelector('#inner');
+  const WAYS = { 'nothing': { fill: () => null }, 'the whole page': { fill: html }, 'an element beside the content': { fill: beside }, 'an element inside the content': { fill: inside }, 'an element beside the content, with an animation of the app': { fill: beside, moves: true } };
   document.body.insertAdjacentHTML('beforeend', '<div id="f" style="position:fixed;inset:0;background:#fff"><style>#beside.moves{animation:arrive 90s both}.game{background:#ccc}.whole{position:fixed;inset:0}</style><button id="go" style="position:fixed;left:10px;top:10px;width:100px;height:30px;z-index:5">full</button><div id="root"><div class="mid"><div class="game" id="inner">a game</div></div></div><div id="beside"><div class="content"><div class="game">a game</div></div></div></div>');
   const $ = (id) => document.getElementById(id);
-  for (const [way, { limit, fill, moves }] of Object.entries(WAYS)) for (const [name, css] of Object.entries(SHEETS)) {
+  for (const [way, { fill, moves }] of Object.entries(WAYS)) for (const [name, css] of Object.entries(SHEETS)) {
     if (!!moves !== name.startsWith('frames')) continue;
-    let presses = 0; const c = wayOut(window, () => { presses++; }), sheet = new CSSStyleSheet(), at = () => [Math.round(innerWidth) - 40, Math.round(innerHeight) - 15];
-    $('go').onclick = () => { fill().requestFullscreen(); }; $('beside').classList.toggle('moves', !!moves); $('inner').classList.toggle('whole', fill === html);
+    let presses = 0; const r = browserReserved(document), unwatch = r.watch(), c = r.off('Theme off', () => { presses++; }), at = () => [Math.round(innerWidth) - 40, Math.round(innerHeight) - 15];
+    $('go').onclick = () => { fill()?.requestFullscreen(); }; $('beside').classList.toggle('moves', !!moves); $('inner').classList.toggle('whole', fill === html);
     // a colour that every sheet sets on the game: read back, it tells whether the sheet is at work, also where the game isn't drawn
-    sheet.replaceSync(`@scope (#root, #beside > .content) to (${limit}) {.game{outline-color:rgb(1,2,3)}${css}\n}`);
+    const sheet = browserPage(document).extension(`.game{outline-color:rgb(1,2,3)}${css}`, ['#root', '#beside > .content']); c.show();
     const works = () => getComputedStyle((fill === beside ? $('beside') : $('root')).querySelector('.game')).outlineColor === 'rgb(1, 2, 3)', early = name === 'does no harm', works3 = [];
     if (early) { document.adoptedStyleSheets = [sheet]; await frames(window); works3.push(works()); } // in use before the screen is filled, as in an app
     await input({ x: 60, y: 25 }); await wait(250); const own = await input({ colour: at() }), filled = document.fullscreenElement === fill();
     document.adoptedStyleSheets = [sheet]; await frames(window, 3); works3.push(works());
     const [x, y] = at(), drawn = await input({ colour: [x, y] }); await input({ x, y }); await wait(60);
-    out[`${way} | ${name}`] = { filled, drawn: drawn === own, pressed: presses, rule: sheet.cssRules.length === 1 };
-    if (document.fullscreenElement) await document.exitFullscreen(); await wait(150); works3.push(works()); out[`${way} | ${name}`].works = works3; document.adoptedStyleSheets = []; c.remove();
+    out[`${way} | ${name}`] = { filled, drawn: drawn === own, pressed: presses };
+    if (document.fullscreenElement) await document.exitFullscreen(); await wait(150); works3.push(works()); out[`${way} | ${name}`].works = works3; document.adoptedStyleSheets = []; c.hide(); unwatch();
   }
   $('f').remove();
   return out;
@@ -197,9 +217,8 @@ async function cost(cards) {
   const win = frame.contentWindow, doc = win.document, grid = doc.querySelector('.grid'), flush = () => doc.documentElement.getBoundingClientRect(), pack = Array.from({ length: 300 }, (_, i) => `.c${i * 3}{background:rgb(9 ${i % 200} 90);border-radius:${i % 9}px}`).join('');
   const out = { elements: doc.querySelectorAll('*').length, rules: 11000 };
   const time = async (name, f, before = () => {}) => { const t = []; for (let i = 0; i < 15; i++) { await frames(win); before(i); const a = performance.now(); f(i); t.push(performance.now() - a); } t.sort((a, b) => a - b); out[name] = [t[7], t[14]].map((x) => Math.round(x * 10) / 10); };
-  const dirty = (i) => { grid.children[i].innerHTML += '<i>new</i>'; }, put = (r) => { const s = new win.CSSStyleSheet(); s.replaceSync(scoped(pack)); r.ours = [s]; doc.adoptedStyleSheets = [s]; flush(); }, hide = (yes) => doc.querySelector('[data-ice-command=close]').classList.toggle('hid', yes);
-  const plain = new Reserved(win), none = new Reserved(win, { still: 'none' }), more = new Reserved(win, { more: true }), cheap = new Reserved(win, { more: 'cheap' });
-  put(plain); none.ours = more.ours = cheap.ours = plain.ours;
+  const dirty = (i) => { grid.children[i].innerHTML += '<i>new</i>'; }, plain = new Trial(doc), hide = (yes) => doc.querySelector('[data-ice-command=close]').classList.toggle('hid', yes);
+  plain.sheet = plain.page.extension(pack, ROOTS); doc.adoptedStyleSheets = [plain.sheet]; flush();
   const sheets = [...doc.adoptedStyleSheets];
   await time('only the browser: after a small change', flush, dirty);
   await time('only the browser: a sheet goes in', () => { doc.adoptedStyleSheets = sheets; flush(); }, () => { doc.adoptedStyleSheets = []; flush(); });
@@ -210,15 +229,11 @@ async function cost(cards) {
     busy(b);
     await time(`a look, nothing wrong${what}`, () => plain.look());
     await time(`a look after a small change${what}`, () => plain.look(), dirty);
-    await time(`a look with the further tests but one${what}`, () => cheap.look());
-    await time(`a look with all further tests${what}`, () => more.look());
-    await time(`a look by the rule without animations${what}`, () => none.look());
     hide(true);
     await time(`something wrong, the app's own${what}`, () => plain.look());
-    await time(`something wrong, by the rule without animations${what}`, () => none.look());
     hide(false);
   }
-  const wrong = [plain, none, more].some((r) => !r.ours.length); if (wrong) out.wrong = 'a look took the sheet out';
+  if (!plain.sheet) out.wrong = 'a look took the sheet out';
   frame.remove();
   return out;
 }

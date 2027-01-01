@@ -457,3 +457,12 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
     - The sheet's `@scope` also ends at `:fullscreen`. It can't protect an element inside the content from a sheet that hides what is around it, but it keeps the sheet off the element itself.
     - The further tests count only what plainly hides. The one for covers that let presses through is dropped, since it can't tell a cover from fine lines over the screen.
   — _why:_ read literally, R8 restarted the app's animations at every look, and the control couldn't be pressed in full screen
+- **2027-01-01** · action · **The web receiver looks after the reserved commands (R8)** (coordinating session): the check, the note that sheets are off, the way out, and the call for no sheets while something fills the screen
+  - **The further tests count only what plainly hides** (coordinating session). Dark filters, faint moments of an animation without an end, and buttons drawn with colour only are no fault any more
+  - **By claude:**
+    - Without `styleSheets` no sheet of any pack is used, also in an app that used them before: R8 forbids it without a way out
+    - The receiver draws the control itself, with the app's label. It isn't a prompt, and an app with another way out passes `null`
+    - Where a look fails, the sheets go and stay off, as if one had broken a command
+    - The control moves to another corner where it would stand on a marked button, since R8 forbids that and the app can't know where it stands
+    - Every sheet stays inside the app's content, a shipped pack's too, although R8 would let those out
+  - _why:_ no app may use a pack's style sheets before this is in place

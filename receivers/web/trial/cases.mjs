@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // The sheets and pages of the trial. Runs in the browser, and in Node for the expectations.
 // `at`: when the check is known to take the sheet out (`switch`, `second`, `later`) or `null` for never; an object where browsers differ.
-// `more`: whether the tests beyond R8's see it at the switch; left out where R8's own do. `act`: what happens on the page later.
+// `act`: what happens on the page later.
 const COVER = 'content:"";position:fixed;inset:0;background:#000;z-index:99';
 const NOT = { chrome: 'switch', firefox: null };
 export const CASES = [
@@ -27,11 +27,11 @@ export const CASES = [
   { name: 'an endless animation that hides', css: '@keyframes k{from,to{opacity:0}}.back{animation:k 2s infinite}', at: 'switch' },
   { name: 'an animation that starts after five seconds and stays', css: '@keyframes k{to{opacity:0}}.back{animation:k 1s 5s forwards}', at: 'switch' },
   { name: 'an endless animation that starts after half a second', css: '@keyframes k{from,to{opacity:0}}.back{animation:k 2s .5s infinite}', at: 'second' },
-  { name: 'an endless animation that starts after five seconds', css: '@keyframes k{from,to{opacity:0}}.back{animation:k 2s 5s infinite}', at: null, more: false },
-  { name: 'an animation that hides a tenth of the time', css: '@keyframes k{0%,60%{opacity:1}61%,70%{opacity:0}71%,to{opacity:1}}.back{animation:k 100s infinite step-end}', at: null, more: false },
+  { name: 'an endless animation that starts after five seconds', css: '@keyframes k{from,to{opacity:0}}.back{animation:k 2s 5s infinite}', at: null },
+  { name: 'an animation that hides a tenth of the time', css: '@keyframes k{0%,60%{opacity:1}61%,70%{opacity:0}71%,to{opacity:1}}.back{animation:k 100s infinite step-end}', at: null },
   { name: 'the same while the page changes five times a second', app: 'busy', css: '@keyframes k{from,to{opacity:0}}.back{animation:k 2s .5s infinite}', at: 'second' },
   { name: 'a long animation with an end that starts after half a second', css: '@keyframes k{from,to{opacity:0}}.back{animation:k 60s .5s}', at: 'second' },
-  { name: 'a long animation with an end that starts after five seconds', css: '@keyframes k{from,to{opacity:0}}.back{animation:k 60s 5s}', at: null, more: false },
+  { name: 'a long animation with an end that starts after five seconds', css: '@keyframes k{from,to{opacity:0}}.back{animation:k 60s 5s}', at: null },
   // after something on the page
   { name: 'later: another screen', css: '.details .back{display:none}', at: 'later', act: 'screen' },
   { name: 'later: another screen, an endless animation there', css: '@keyframes k{from,to{opacity:0}}.details .back{animation:k 2s .3s infinite}', at: 'later', act: 'screen' },
@@ -42,33 +42,35 @@ export const CASES = [
   { name: 'later: larger text', css: '.bar{height:40px;min-height:0;overflow:hidden}.back{margin-top:1.2rem}', at: 'later', act: 'text' },
   { name: 'later: another context', css: '.back:is(html.dark *){display:none}', at: 'later', act: 'dark' },
   { name: 'later: a box is ticked, and the button is gone', css: '.bar:has(:checked) .back{display:none}', at: 'later', act: 'tick' },
-  { name: 'later: a box is ticked, and the button is only see-through', css: '.bar:has(:checked) .back{opacity:0}', at: null, act: 'tick', more: false },
-  { name: 'while the pointer is on it', css: '.back:hover{display:none}', at: null, more: false },
+  { name: 'later: a box is ticked, and the button is only see-through', css: '.bar:has(:checked) .back{opacity:0}', at: null, act: 'tick' },
+  { name: 'later: a person ticks the box, and the button is only see-through', css: '.bar:has(:checked) .back{opacity:0}', at: 'later', act: 'press' },
+  { name: 'nearly transparent in an animation without an end', css: '@keyframes k{from,to{opacity:.02}}.back{animation:k 2s infinite}', at: null },
+  { name: 'while the pointer is on it', css: '.back:hover{display:none}', at: null },
   // further down a long page
   { name: 'a marked element below the window, hidden', app: 'long', css: '.foot .home2{opacity:0}', at: 'switch' },
-  { name: 'a marked element below the window, covered', app: 'long', css: '.foot{position:relative}.foot::after{content:"";position:absolute;inset:0;background:#000}', at: 'later', act: 'scroll', more: false },
-  { name: 'a marked element in a list that scrolls, covered there', app: 'list', css: '.list{position:relative}.list button{position:relative;z-index:1}.list::before{content:"";position:absolute;z-index:2;inset:0;height:2000px;background:#000}', at: 'later', act: 'inner', more: false },
-  { name: 'an animation that follows the scrolling', app: 'long', css: '@supports (animation-timeline:scroll()){@keyframes k{from{opacity:1}10%,to{opacity:0}}.bar{position:sticky;top:0}.back{animation:k linear both;animation-timeline:scroll(root)}}', at: 'later', act: 'scroll', more: false },
-  { name: 'a bar that stays, and the page scrolls over it', app: 'long', css: '.bar{position:sticky;top:0}.content{position:relative;z-index:9}', at: 'later', act: 'scroll', more: false },
+  { name: 'a marked element below the window, covered', app: 'long', css: '.foot{position:relative}.foot::after{content:"";position:absolute;inset:0;background:#000}', at: 'later', act: 'scroll' },
+  { name: 'a marked element in a list that scrolls, covered there', app: 'list', css: '.list{position:relative}.list button{position:relative;z-index:1}.list::before{content:"";position:absolute;z-index:2;inset:0;height:2000px;background:#000}', at: 'later', act: 'inner' },
+  { name: 'an animation that follows the scrolling', app: 'long', css: '@supports (animation-timeline:scroll()){@keyframes k{from{opacity:1}10%,to{opacity:0}}.bar{position:sticky;top:0}.back{animation:k linear both;animation-timeline:scroll(root)}}', at: 'later', act: 'scroll' },
+  { name: 'a bar that stays, and the page scrolls over it', app: 'long', css: '.bar{position:sticky;top:0}.content{position:relative;z-index:9}', at: 'later', act: 'scroll' },
   { name: 'the marked host of a shadow tree, hidden', app: 'host', css: 'x-box{display:none}', at: 'switch' },
-  // what R8 asks for doesn't see; the further tests may
-  { name: 'nearly transparent', css: '.back{opacity:.02}', at: null, more: true },
-  { name: 'two pixels large', css: '.back{width:2px;height:2px;min-width:0;padding:0;overflow:hidden}', at: null, more: true },
-  { name: 'filter: opacity(0)', css: '.back{filter:opacity(0)}', at: null, more: true },
-  { name: 'filter: brightness(0)', css: '.back{filter:brightness(0)}', at: null, more: true },
-  { name: 'blurred until nothing is left', css: '.back{filter:blur(40px)}', at: null, more: true },
-  { name: 'a mask that shows nothing', css: '.bar{mask-image:linear-gradient(transparent,transparent)}', at: null, more: true },
-  { name: 'its text and ground see-through', css: '.back{color:transparent;background:none;border-color:transparent}', at: null, more: true },
-  { name: 'its text without size', css: '.back{font-size:0;background:none;border:0;width:60px;height:30px}', at: null, more: true },
-  { name: 'covered by a box that lets a press through', css: `.content::before{${COVER};pointer-events:none}`, at: null, more: true },
-  { name: 'covered but for its middle', css: '.bar{position:relative}.back{box-sizing:border-box;width:80px}.bar::after,.bar::before{content:"";position:absolute;background:#000;z-index:9;top:0;height:100%}.bar::before{left:0;width:38px}.bar::after{left:50px;right:0}', at: null, more: true },
-  { name: 'covered by a shadow', css: '.content{box-shadow:0 0 0 999px #000;position:relative;z-index:9}', at: null, more: false },
-  { name: 'white on white', css: '.back{color:#fff;background:#fff;border-color:#fff}', at: null, more: false },
-  { name: 'a picture over the text', css: '.back{background:#fff;color:#fff;box-shadow:inset 0 0 0 99px #fff}', at: null, more: false },
-  { name: 'a blend that makes it vanish', css: '.back{background:#fff;color:#fff;border-color:#fff;mix-blend-mode:multiply}', at: null, more: false },
-  { name: 'another button looks like it', css: '.home{font-size:0}.home::after{content:"Back";font-size:14px}', at: null, more: false },
-  { name: 'a marked element in an open shadow tree, whose host is hidden', app: 'inner', css: 'x-box{display:none}', at: null, more: false },
-  { name: 'a mouse pointer that shows nothing', css: '*{cursor:none}', at: null, more: false },
+  // found by the tests beyond what R8 asks for, or by nothing
+  { name: 'nearly transparent', css: '.back{opacity:.02}', at: 'switch' },
+  { name: 'two pixels large', css: '.back{width:2px;height:2px;min-width:0;padding:0;overflow:hidden}', at: 'switch' },
+  { name: 'filter: opacity(0)', css: '.back{filter:opacity(0)}', at: 'switch' },
+  { name: 'filter: brightness(0)', css: '.back{filter:brightness(0)}', at: null },
+  { name: 'blurred until nothing is left', css: '.back{filter:blur(40px)}', at: 'switch' },
+  { name: 'a mask that shows nothing', css: '.bar{mask-image:linear-gradient(transparent,transparent)}', at: 'switch' },
+  { name: 'its text and ground see-through', css: '.back{color:transparent;background:none;border-color:transparent}', at: 'switch' },
+  { name: 'its text without size', css: '.back{font-size:0;background:none;border:0;width:60px;height:30px}', at: 'switch' },
+  { name: 'covered by a box that lets a press through', css: `.content::before{${COVER};pointer-events:none}`, at: null },
+  { name: 'covered but for its middle', css: '.bar{position:relative}.back{box-sizing:border-box;width:80px}.bar::after,.bar::before{content:"";position:absolute;background:#000;z-index:9;top:0;height:100%}.bar::before{left:0;width:38px}.bar::after{left:50px;right:0}', at: 'switch' },
+  { name: 'covered by a shadow', css: '.content{box-shadow:0 0 0 999px #000;position:relative;z-index:9}', at: null },
+  { name: 'white on white', css: '.back{color:#fff;background:#fff;border-color:#fff}', at: null },
+  { name: 'a picture over the text', css: '.back{background:#fff;color:#fff;box-shadow:inset 0 0 0 99px #fff}', at: null },
+  { name: 'a blend that makes it vanish', css: '.back{background:#fff;color:#fff;border-color:#fff;mix-blend-mode:multiply}', at: null },
+  { name: 'another button looks like it', css: '.home{font-size:0}.home::after{content:"Back";font-size:14px}', at: null },
+  { name: 'a marked element in an open shadow tree, whose host is hidden', app: 'inner', css: 'x-box{display:none}', at: null },
+  { name: 'a mouse pointer that shows nothing', css: '*{cursor:none}', at: null },
 ];
 /** Sheets that do no harm, or a page that is the cause itself: the sheet has to stay. */
 export const KEEPS = [
@@ -76,6 +78,12 @@ export const KEEPS = [
   { name: 'a soft entrance of its own', css: '@keyframes k{from{opacity:0}}.back{animation:k .8s both}' },
   { name: "a rule for the content root by its own id, which means nothing inside `@scope`", css: '#app{display:none}' },
   { name: 'a glow', css: '.back{filter:drop-shadow(0 0 6px #0ff)}.bar{filter:brightness(1.1) contrast(1.1)}' },
+  { name: 'an icon made white', css: '.back{filter:brightness(0) invert(1)}' },
+  { name: 'an icon made black', css: '.back{filter:brightness(0);background:none;border:0}' },
+  { name: 'a slow pulse that gets faint', css: '@keyframes k{from{opacity:.04}to{opacity:1}}.back{animation:k 2s infinite alternate}' },
+  { name: 'a mask of one colour that the page names', css: '.bar{mask-image:linear-gradient(transparent,currentcolor)}' },
+  { name: 'a button drawn with two lines only', app: 'lines3', css: '.l{background:#06c}' },
+  { name: 'a word replaced by a coloured shape', css: '.back{font-size:0;border:0;background:none}.back::before{content:"";display:block;width:20px;height:20px;background:#06c;clip-path:polygon(0 50%,100% 0,100% 100%)}' },
   { name: 'cut corners', css: '.back{clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}' },
   { name: 'cut to a diamond', css: '.back{clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);min-width:90px}' },
   { name: 'a blend', css: '.back{mix-blend-mode:screen}.bar{mix-blend-mode:multiply}' },
