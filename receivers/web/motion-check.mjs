@@ -47,9 +47,9 @@ async function run() {
   { const e = box(); got.stranger = [receiver.play(e, CARD), live(e), receiver.state().waiting.some((w) => w.for === 'animations')]; }
   receiver.answer(yes);
   {
-    { // it grows and turns about its centre, whatever the page says
-      const e = box(), at = () => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, was = at(); e.style.transformOrigin = '900px 0'; const p = receiver.play(e, ROUND); for (const a of e.getAnimations()) { a.pause(); a.currentTime = 250; }
-      const now = at(), off = Math.hypot(now[0] - was[0], now[1] - was[1]); got.round = [getComputedStyle(e).rotate, off < 0.1 ? 'in its place' : `${off} px away, from ${was} to ${now}`, getComputedStyle(e).transformOrigin !== '900px 0px']; p.cancel(); e.remove();
+    { // it grows and turns about its centre, whatever the page says; small, or standing upright it would give the page a scrollbar, which moves everything
+      const e = box(), at = () => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, was = (Object.assign(e.style, { width: '60px', height: '20px' }), at()), wide = document.documentElement.clientWidth; e.style.transformOrigin = '900px 0'; const p = receiver.play(e, ROUND); for (const a of e.getAnimations()) { a.pause(); a.currentTime = 250; }
+      const now = at(), off = Math.hypot(now[0] - was[0], now[1] - was[1]); got.round = [getComputedStyle(e).rotate, off < 0.1 ? 'in its place' : `${off} px away, from ${was} to ${now}`, getComputedStyle(e).transformOrigin, document.documentElement.clientWidth === wide]; p.cancel(); e.remove();
     }
     const e = box(); e.style.transform = 'scale(2)'; const rise = receiver.play(e, CARD); for (const a of e.getAnimations()) a.pause(); const s = getComputedStyle(e);
     got.rises = [rise.ids.length, live(e), s.opacity, s.translate, s.transform]; for (const a of e.getAnimations()) a.play(); got.risen = [await rise.ended, s.opacity];
@@ -105,7 +105,7 @@ async function check(browser, name) {
     'the page ran to its end': [error, undefined], 'the pack is used': [got?.loaded, 'applied'],
     ...Object.fromEntries(Object.entries(COUNTED).map(([k, [n]]) => [`what the browser draws flashes as often as it was counted: ${k}`, [got?.counts[k], [n, n]]])),
     "a stranger's animation doesn't play without a yes": [got?.stranger, [null, 0, true]],
-    'what turns does so about its centre, wherever the page has put `transform-origin`': [got?.round, ['90deg', 'in its place', true]],
+    'what turns does so about its centre, wherever the page has put `transform-origin`': [got?.round, ['90deg', 'in its place', '30px 10px', true]],
     "with a yes it plays where the app asks, and the app's own transform stays": [got?.rises, [1, 1, '0', '0px 8px', 'matrix(2, 0, 0, 2, 0, 0)']],
     'it ends where the pack says': [got?.risen, ['finished', '1']],
     ...Object.fromEntries(['the way out', 'an answer that is taken back', 'reduced motion', 'another person'].map((k) => [`${k} stops it in the same step, and nothing starts again`, [got?.stops[k], stopped(null)]])),
