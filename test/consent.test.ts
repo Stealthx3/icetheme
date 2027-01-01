@@ -10,7 +10,8 @@ import { directorySource } from '../src/source.ts';
 import { compile, compiledBytes } from '../src/compile.ts';
 import { fitGotWorse, fitReport, untrustedView } from '../src/fit.ts';
 import { sortCss } from '../src/check/css.ts';
-import { mayStart, playedFor, sortAnimations, startedBy } from '../src/animations.ts';
+import { mayStart, playedFor, sortAnimations, startedBy, type Start } from '../src/animations.ts';
+import { animationFlashes, startFlashes } from '../src/flashes.ts';
 import { consentNeeds, declinedFiles, sortFiles, usedFiles } from '../src/sanitize.ts';
 import { packHash, sha256 } from '../src/hash.ts';
 import { ROOT, policy, validate, type State, type Trust } from '../src/spec.ts';
@@ -189,7 +190,7 @@ test("a stranger's picture that moves waits like the animations, and the report 
   fs.writeFileSync(path.join(dir, at), TURNS); doc.hash = packHash(doc);
   const report = (trust: Trust) => { const r = fitReport(doc, receiver('web'), { trust, assetsDir: dir }) as any; assert.deepEqual(validate('fit-report.schema.json', r), []); return [r.consent, r.items.find((i: any) => i.kind === 'slot' && i.id === 'background.app')]; };
   const [waits, item] = report('untrusted'), [none, free] = report('trusted');
-  assert.deepEqual([waits, item.status, item.how, item.rule], [[{ for: 'animations', files: [at], reasons: ['moving-picture'] }], 'adapted', 'without moving', 'consent']);
+  assert.deepEqual([waits, item.status, item.how, item.rule], [[{ for: 'animations', files: [at], reasons: ['moving-picture'] }], 'adapted', 'standing still, or as if it were missing', 'consent']);
   assert.deepEqual([none, free.status], [undefined, 'applied']);
   const used = (trust: Trust, ...now: [any?, boolean?, boolean?]) => usedFiles(sortFiles(doc, read, trust), doc.hash, ...now).includes(at), yes = { pack: doc.hash, animations: true };
   assert.deepEqual([used('untrusted'), used('untrusted', { pack: doc.hash, 'style-sheet': true, motion: true }), used('untrusted', yes), used('trusted')], [false, false, true, true]);
@@ -208,16 +209,31 @@ test('whatever could play is asked about: alternatives on a hook the app lacks, 
   assert.deepEqual([asks(end), asks(end, { 'motion.effect.x': { use: 'depth', intensity: 1, parameters: {}, fallback: A('a'), cost: 'light' } })], [[], [A('a'), A('b')]]);
 });
 
-test('what one hook starts is counted together, and starting again brings no more than three flashes a second', () => {
+test('what one hook starts is counted together', () => {
   const twice = { duration: 400, delay: 0, timingFunction: [0, 0, 1, 1], iterations: 2, cost: 'light', reduced: 'none', trigger: 'focus.enter', keyframes: [{ offset: 0, opacity: 0 }, { offset: 0.5, opacity: 1 }, { offset: 1, opacity: 0 }] };
   const doc = { hash: 'x', animations: { a: twice, b: twice } }, sorted = sortAnimations(doc, 'trusted');
   assert.deepEqual([playedFor(doc, sorted, 'a'), startedBy(doc, sorted, 'focus.enter'), startedBy(doc, sorted, 'card.appear')], ['a', { flashes: 4, plays: [] }, { flashes: 0, plays: [] }], 'alone it may play');
   const far = { hash: 'x', animations: { a: twice, b: { ...twice, delay: 1000 } } }; assert.deepEqual(startedBy(far, sortAnimations(far, 'trusted'), 'focus.enter').plays, ['a', 'b']);
-  // a key that is held starts a fade of 0.3 seconds as often as it may
-  const starts: { at: number; end: number; flashes: number }[] = [];
-  for (let t = 0; t < 5000; t += 30) if ((starts.at(-1)?.end ?? 0) <= t && mayStart(starts, t, 0)) starts.push({ at: t, end: t + 300, flashes: 0 });
-  assert.ok(starts.length > 8); for (const s of starts) assert.ok(starts.filter((x) => x.at >= s.at && x.at < s.at + 1000).length <= 3);
-  assert.deepEqual([mayStart([], 0, 3), mayStart([{ at: 0, flashes: 3 }], 9999, 0), mayStart([{ at: 0, end: 500, flashes: 3 }], 1499, 0), mayStart([{ at: 0, end: 500, flashes: 3 }], 1500, 3)], [true, false, false, true], 'one that still runs counts, and one counts until a second after its end');
+});
+
+test('a key that is held starts an animation again only as often as the jumps in and out of it allow', () => {
+  const a = { duration: 300, timingFunction: [0, 0, 1, 1], iterations: 1 }, opacity = (...v: number[]) => ({ ...a, keyframes: v.map((o, i) => ({ offset: i / (v.length - 1), opacity: o })) });
+  /** What an element that is fully there at rest does: when its light turns after each start, as a person would write it down. */
+  const held = (one: object, turns: number[]) => {
+    const starts: Start[] = [], flashes = startFlashes([one]), seen: number[] = [];
+    for (let t = 0; t < 5000; t += 10) if ((starts.at(-1)?.end ?? 0) <= t && mayStart(starts, t, flashes)) { starts.push({ at: t, end: t + 300, flashes }); seen.push(...turns.map((x) => t + x)); }
+    assert.ok(starts.length > 2); for (const t of seen) assert.ok(seen.filter((x) => x >= t && x < t + 1000).length < 8, `more than three flashes in the second from ${t}`);
+    return starts.length;
+  };
+  // from nothing to full and back: gone at once, there, gone, and there again at the end
+  assert.equal(animationFlashes(opacity(0, 1, 0)), 1); assert.equal(startFlashes([opacity(0, 1, 0)]), 2);
+  held(opacity(0, 1, 0), [0, 150, 300, 300]); held(opacity(0, 1), [0, 300]); held(opacity(1, 0, 1), [150, 300]);
+  const of = (one: object) => startFlashes([{ ...a, ...one }]), scale = (...v: number[]) => ({ keyframes: v.map((o, i) => ({ offset: i / (v.length - 1), scale: o })) }), white = { colorSpace: 'srgb', components: [1, 1, 1] };
+  assert.deepEqual([of(scale(0, 1, 0)), of(scale(0, 1)), of({ keyframes: [0, 1].map((offset) => ({ offset, brightness: 0.3 })) })], [2, 1, 1]);
+  assert.equal(of({ keyframes: [0, 1].map((offset) => ({ offset, backgroundColor: white })) }), 1, "nobody knows the element's own colour");
+  const slide = { ...a, keyframes: [{ offset: 0, translateX: { value: 9, unit: 'px' } }, { offset: 1, translateX: { value: 0, unit: 'px' } }] };
+  assert.equal(held(slide, []), 17, 'what only moves starts as often as it likes'); assert.equal(startFlashes([opacity(0, 1), opacity(0, 1, 0), slide]), 3, 'one hook starts them all');
+  assert.deepEqual([mayStart([], 0, 4), mayStart([{ at: 0, flashes: 2 }], 9999, 2), mayStart([{ at: 0, end: 500, flashes: 3 }], 1499, 1), mayStart([{ at: 0, end: 500, flashes: 3 }], 1500, 3), mayStart([{ at: 0, flashes: 3 }], 9, 0)], [true, false, false, true, true], 'one that still runs counts, and one counts until a second after its end');
 });
 
 test('the checker warns of moving pictures, and refuses what flashes too often together', () => {
@@ -233,4 +249,26 @@ test('the checker warns of moving pictures, and refuses what flashes too often t
   fs.writeFileSync(file, JSON.stringify(tokens));
   const flash = compile(directorySource(dir), { state: 'published', trust: 'trusted', audio: false }).findings.filter((f) => f.rule === 'flash');
   assert.deepEqual(flash.map((f) => [f.path, f.severity]), [['focus.enter', 'error']]); assert.match(flash[0].message, /^the 3 animations for focus\.enter flash 5 times a second, more than 3, when they play together$/);
+});
+
+test('the checker counts the alternatives of one hook together too', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ice-consent-')), file = path.join(dir, 'tokens/motion.tokens.json'); fs.cpSync(path.join(samples, 'full'), dir, { recursive: true });
+  const tokens = JSON.parse(fs.readFileSync(file, 'utf8')), all = tokens.motion.animation, own = (k: string) => all[k].$extensions['org.icesuite.animation'];
+  const time = (ms: number) => ({ duration: { value: ms, unit: 'ms' }, delay: { value: 0, unit: 'ms' }, timingFunction: [0, 0, 1, 1] });
+  // two that only move, each with an alternative that flashes twice
+  for (const n of ['a', 'b']) {
+    all[`slide-${n}`] = structuredClone(all['card-rise']); own(`slide-${n}`).reduced = `{motion.animation.blink-${n}}`; own(`slide-${n}`).keyframes.forEach((k: any) => { delete k.opacity; });
+    all[`blink-${n}`] = { ...structuredClone(all['fade-in']), $value: time(400) }; Object.assign(own(`blink-${n}`), { iterations: 2, keyframes: [0, 0.5, 1].map((offset) => ({ offset, opacity: offset === 0.5 ? 1 : 0 })) });
+    own(`slide-${n}`).trigger = 'focus.enter';
+  }
+  const said = () => { fs.writeFileSync(file, JSON.stringify(tokens)); return compile(directorySource(dir), { state: 'published', trust: 'trusted', audio: false }).findings.filter((f) => f.rule === 'flash').map((f) => [f.path, f.message]); };
+  assert.deepEqual(said(), [['focus.enter', 'the 2 reduced alternatives for focus.enter flash 4 times a second, more than 3, when they play together']]);
+  own('slide-b').reduced = own('slide-a').reduced; assert.deepEqual(said(), [], 'one alternative for both plays once');
+});
+
+test('without the family `animations` nothing of a pack plays, and the report says so (D1, R5)', () => {
+  const { doc } = unpacked(undefined), web = receiver('web'); delete web.capabilities.animations;
+  const r = fitReport(doc, web, { trust: 'untrusted' }) as any, own = r.items.filter((i: any) => i.kind === 'animation');
+  assert.equal(own.length, 3); for (const i of own) assert.match(i.why, /None plays, and no `reduced` alternative either$/);
+  assert.equal(r.consent.some((c: any) => c.for === 'animations'), false);
 });

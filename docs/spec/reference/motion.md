@@ -38,9 +38,10 @@ The checker and every receiver count in the same way: [receiver standard R7](../
 **What the count can't see:**
 
 - movement, turning, blur and saturation, and a small element that grows within the screen
-- several parts of an element, several animations or several elements that flash in turn, though each is calm
-- the jump into the first pass and out of the last
-- what an app shows in the element, such as a moving picture, and how often it starts the animation
+- several parts of an element, or several elements, that flash in turn, though each is calm. That includes an element and one inside it
+- animations of different hooks that meet on one element: the count looks at each hook alone, and only the receiver's limit on starts sees them together
+- the jump into the first pass and out of the last. Only the limit on starting again counts them
+- what an app shows in the element, such as a moving picture
 - a striped or finely patterned ground
 
 So passing means that no fault was found. It is no promise, and nobody may tell a person that a theme is safe for people with photosensitive epilepsy.
@@ -63,7 +64,7 @@ A pack lists motion-library packs in `imports` and references their animations w
 
 ## Receivers
 
-A receiver counts the flashes of every animation when it loads the pack, and never plays one that is too fast. An untrusted pack's animations wait for a yes to `animations`, their `reduced` alternatives too (R7). Animations with the same `trigger` play together, so they are counted together, each after its `delay`: above three a second none of them plays, and rule `flash` says so. A hook that starts again and again doesn't bring more than three a second either.
+A receiver counts the flashes of every animation when it loads the pack, and never plays one that is too fast. An untrusted pack's animations wait for a yes to `animations`, their `reduced` alternatives too (R7). Animations with the same `trigger` play together, so they are counted together, each after its `delay`: above three a second none of them plays, and rule `flash` says so. The checker counts their `reduced` alternatives together in the same way. A hook that starts again and again doesn't bring more than three a second either.
 
 Reduced motion wins over every yes. Under it a receiver plays `reduced` alternatives, once and never further, and no effects: it follows an effect's `fallback` to an animation, whose `reduced` it plays, or to `none`. A receiver that can't draw an effect follows `fallback` to the first one it can, an animation or `none` (receiver standard R5 and R6); in low-power mode it **SHOULD** do the same for `heavy` ones, and play the `reduced` alternative of a `heavy` animation (receiver rule R6). An effect the receiver may not draw, for want of trust for example, gives way to its `fallback` too. Web plays animations through the Web Animations API, QML through Qt Quick animations, Compose through its animation APIs.
 

@@ -21,7 +21,7 @@ The registry lists **25 capability families**. A pack uses families; a receiver 
 | `density` | untrusted | all three | `normal` |
 | `elevation` | untrusted | all three | No shadow; surfaces separate by colour |
 | `motion-basics` | untrusted | all three | Role fallbacks; zero under reduced motion |
-| `animations` | untrusted | all three | The `reduced` alternative, else none |
+| `animations` | untrusted | all three | None plays, and no `reduced` alternative either |
 | `effects` (provisional) | trusted | all three | The effect's `fallback`, else none |
 | `focus-effects` | untrusted | all three | `ring` |
 | `layout-presets` | untrusted | all three | The app's default layout |

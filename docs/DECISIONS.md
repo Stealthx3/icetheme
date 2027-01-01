@@ -536,5 +536,13 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
   - **To change with the owner's answer, in the owner's own text** (`docs/spec/FREEZE-0.2.md`, not touched here): line 31, which leaves a theme's normal animations out of the question, and line 40, which lets animations in before a yes
   - **By claude:**
     - Too many flashes from one hook: none of them plays from that hook, since leaving out one of them would be the receiver's choice of a look nobody made
-    - Every start counts as one flash at least, and until a second after its end, because starting again is a jump back. The suite has no clock, so a receiver tests this itself
+    - A start counts until a second after its end. The suite has no clock, so a receiver tests this itself
     - A moving picture's item in the fit report is `adapted`: it is there, but stands still
+- **2027-01-01** · decision · **After the second reading of the same text** (coordinating session; the owner's veto is open)
+  - **Starting again:** each start counts with the jump into the animation and the jump out of it, from and to an element at rest. Before, a pulse started three times in a second could reach six flashes
+  - **Still means one thing:** the picture as if its animations weren't there
+  - **The registry agrees with D1:** a receiver without animations plays none, and no `reduced` alternative either
+  - **Elements inside each other** aren't counted together. The standard names the gap, and an app counts them together where it knows of both
+  - **For `animations` alone a visible control is enough as the way out.** One that works without looking stays required for `motion`, because there nobody can count
+  - **One dialog may hold all the questions,** each with its own choice, none chosen beforehand
+  - **By claude:** an animation alone is still judged without its jumps, also in the suite's counts. So three pulses in a row, which count as 3, can bring 4 to an element at rest. Listed in `motion.md` as something the count can't see

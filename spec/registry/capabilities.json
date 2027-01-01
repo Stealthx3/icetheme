@@ -10,7 +10,7 @@
     { "id": "density", "version": 1, "minTrust": "untrusted", "covers": "The `density` component option (spacing and layout sizes stay app-side)", "fallback": "`normal`", "expected": ["web", "qml", "compose"] },
     { "id": "elevation", "version": 1, "minTrust": "untrusted", "covers": "Shadow roles", "fallback": "No shadow; surfaces separate by colour", "expected": ["web", "qml", "compose"] },
     { "id": "motion-basics", "version": 1, "minTrust": "untrusted", "covers": "Duration and easing roles, `transition` tokens", "fallback": "Role fallbacks; zero under `motion: reduced`", "expected": ["web", "qml", "compose"] },
-    { "id": "animations", "version": 1, "minTrust": "untrusted", "covers": "Keyframe animations as data (`org.icesuite.animation`)", "fallback": "The animation's `reduced` alternative, else none", "expected": ["web", "qml", "compose"] },
+    { "id": "animations", "version": 1, "minTrust": "untrusted", "covers": "Keyframe animations as data (`org.icesuite.animation`)", "fallback": "None plays, and no `reduced` alternative either", "expected": ["web", "qml", "compose"] },
     { "id": "effects", "version": 1, "provisional": true, "minTrust": "trusted", "covers": "Named engine effects (`org.icesuite.effect`)", "fallback": "The effect's own `fallback`, else none", "expected": ["web", "qml", "compose"] },
     { "id": "focus-effects", "version": 1, "minTrust": "untrusted", "covers": "The `focus.effect` component option", "fallback": "`ring`", "expected": ["web", "qml", "compose"] },
     { "id": "layout-presets", "version": 1, "minTrust": "untrusted", "covers": "Depth-1 layout presets and their parameters", "fallback": "The app's own default layout", "expected": ["web", "qml", "compose"] },

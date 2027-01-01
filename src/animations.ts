@@ -47,13 +47,17 @@ export function startedBy(doc: any, sorted: SortedAnimations, hook: string, now:
   const all = [...new Set(ids)].filter((id): id is string => id !== null && !sorted.refused.some((r) => r.id === id)), flashes = shown(flashesTogether(all.map((id) => doc.animations[id])));
   return { flashes, plays: flashes > MAX ? [] : all.filter((id) => mayPlay(sorted, id, doc.hash, now)) };
 }
-/** One start on an element: when, in ms, when it ended or was stopped (none while it runs), and how often it was counted to flash. */
+/** One start on an element: when, in ms, when it ended or was stopped (none while it runs), and how often it flashes with its jumps in and out (`startFlashes()`). */
 export interface Start { at: number; end?: number; flashes: number }
 /**
  * Whether something may start on an element now without more than three flashes in a second, whatever starts it how often
- * (R7). Each start counts from its beginning until a second after its end, and as one flash at least, since starting
- * again is a jump back.
+ * (R7). Each start counts from its beginning until a second after its end. Where no other one counts, the animation has
+ * been judged by itself already.
+ * @param flashes of the new one, with its jumps in and out (`startFlashes()`)
  */
-export const mayStart = (before: Start[], now: number, flashes: number): boolean => before.filter((s) => s.end === undefined || now - s.end < 1000).reduce((n, s) => n + Math.max(1, s.flashes), Math.max(1, flashes)) <= MAX;
+export function mayStart(before: Start[], now: number, flashes: number): boolean {
+  const others = before.filter((s) => s.end === undefined || now - s.end < 1000).reduce((n, s) => n + s.flashes, 0);
+  return !others || !flashes || others + flashes <= MAX;
+}
 /** The hooks that a pack's animations name. */
 export const hooksOf = (doc: any): string[] => [...new Set(Object.values<any>(doc.animations ?? {}).map((a) => a.trigger).filter(Boolean))].sort() as string[];

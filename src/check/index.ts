@@ -357,10 +357,15 @@ function checkMotion(model: PackModel, add: Add) {
     const iters = an.iterations === 'infinite' ? null : (an.iterations ?? 1);
     if (dur && iters !== null && (dur * iters) / 1000 > policy.motion.maxAnimationSeconds) add('motion-cost', `runs ${((dur * iters) / 1000).toFixed(1)} s, more than ${policy.motion.maxAnimationSeconds} s`, where);
   }
-  // what one hook starts plays together, so it is counted together
-  const byHook = new Map<string, Record<string, any>[]>();
-  for (const d of anims) { const hook = d.ext[ANIMATION].trigger, made = typeof hook === 'string' && Array.isArray(d.ext[ANIMATION].keyframes) && r.get(d.path)?.value ? animationOf(r, d) : null; if (made && animationFlashes(made) <= policy.motion.maxFlashesPerSecond) byHook.set(hook, [...byHook.get(hook) ?? [], made]); }
-  for (const [hook, all] of byHook) if (all.length > 1) { const flashes = flashesTogether(all); if (flashes > policy.motion.maxFlashesPerSecond) add('flash', `the ${all.length} animations for ${hook} flash ${perSecond(flashes)}, when they play together`, hook); }
+  // what one hook starts plays together, so it is counted together, and so are the alternatives that stand in for it
+  const max = policy.motion.maxFlashesPerSecond, calm = new Map(anims.flatMap((d): [string, Record<string, any>][] => { const a = Array.isArray(d.ext[ANIMATION].keyframes) && r.get(d.path)?.value ? animationOf(r, d) : null; return a && animationFlashes(a) <= max ? [[d.path, a]] : []; }));
+  for (const hook of new Set(anims.map((d) => d.ext[ANIMATION].trigger).filter((h) => typeof h === 'string'))) {
+    const own = anims.filter((d) => d.ext[ANIMATION].trigger === hook);
+    for (const [what, ids] of [['animations', own.map((d) => d.path)], ['reduced alternatives', own.map((d) => aliasTarget(d.ext[ANIMATION].reduced))]] as const) {
+      const all = [...new Set(ids)].flatMap((id) => (id && calm.has(id) ? [calm.get(id)!] : [])), flashes = flashesTogether(all);
+      if (all.length > 1 && flashes > max) add('flash', `the ${all.length} ${what} for ${hook} flash ${perSecond(flashes)}, when they play together`, hook);
+    }
+  }
   for (const d of [...model.union.values()].filter((x) => x.ext['org.icesuite.effect'])) {
     const ef = d.ext['org.icesuite.effect'];
     if (ef.cost !== 'light' && ef.cost !== 'heavy') add('motion-cost', `the effect has no \`cost\`: a submitted pack marks each one \`light\` or \`heavy\`, so that low-power mode can pass over the heavy ones`, `${d.file}#${d.path}`);
