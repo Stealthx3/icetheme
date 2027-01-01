@@ -1,8 +1,8 @@
 # IceTheme receiver standard
 
-_Spec 0.2 draft, 31 December 2026. Normative. The nine rules come from the plan (§6.2). Spec 0.1 was approved on 18 December. The 0.2 changes come from the owner's decisions on the Phase 3 gaps (24 December) and are marked **0.2**._
+_Spec 0.2.0-draft, 31 December 2026. Normative. The nine rules come from the plan (§6.2). Spec 0.1 was approved on 18 December. The 0.2 changes come from the owner's decisions on the Phase 3 gaps (24 December) and are marked **0.2**._
 
-A **receiver** is the library an app bundles to load IceTheme packs: **web** (IceRom, IceTome), **qml** (IceFin Player, IceTome Reader, with the web receiver for WebEngine views) or **compose** (IceBreaker). This document says what every receiver must do, whatever its platform, so that one pack behaves the same wherever it can and is safe wherever it can't. The conformance suite ([`docs/spec/reference/conformance.md`](../docs/spec/reference/conformance.md)) tests part of it; §2 says which.
+A **receiver** is the library an app bundles to load IceTheme packs: **web** (IceRom, IceTome), **qml** (IceFin Player, IceTome Reader, with the web receiver for WebEngine views) or **compose** (IceBreaker). This document says what every receiver must do, whatever its platform, so that one pack behaves the same wherever it can and is safe wherever it can't. The conformance suite ([`docs/spec/reference/conformance.md`](../docs/spec/reference/conformance.md)) tests part of it and says which.
 
 ## 1. Terms
 
@@ -25,25 +25,19 @@ The key words **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT** and **MAY** are
 
 A receiver **conforms** to spec 0.2 (or 0.1) when it publishes a declaration (§3), follows rules R1 to R9 (§4), and passes every case of the conformance suite that applies to it. A receiver **MAY** be stricter than the policy; it **MUST NOT** be looser. Being stricter is declared in `stricter` (§3).
 
-**0.2: what the suite covers.** Passing it shows only what it tests; the rules bind a receiver whether a case exists or not. Its core covers:
+**0.2: a pass shows only what the suite tests.** The rules bind a receiver whether a case exists or not. What the suite covers, and what has no cases yet, is listed with [the suite](../docs/spec/reference/conformance.md#what-the-suite-covers) and not here, because it grows.
 
-- canonical JSON (RFC 8785), and with it a pack's hash;
-- R2: which compiled packs are accepted and which are refused;
-- which app profiles are refused;
-- how a variant is found, and that a colour's components are drawn (R4);
-- that a receiver's own overlay lies over the variant (R4);
-- on the web, the lengths written for a pack and a profile (R4);
-- which SVGs and other pictures and, on the web, which style sheets are declined (R7).
+**The suite has its own version**, apart from the spec's (`version` in `spec/conformance/suite.json`). It holds the cases, the [harness protocol](harness-protocol.md) and what counts as a pass. A case that tests a rule already in the spec may be added under the same spec version; a new rule may not. A receiver says in its declaration which version of the suite it passed (`suite`, §3).
 
-It can't test the app's own part in R7, how its style sheets write animations beside extension CSS.
+**0.2: a rule marked 0.2 binds a receiver that declares 0.2 for every pack it loads**, whatever minor the pack is stamped with, unless the rule says otherwise. Most packs need nothing new and are stamped 0.1, so a receiver that held only the others to these rules would leave out most of its checks.
 
-It has no cases yet for what else overlays carry (R4: the lengths converted for QML and Compose, an overlay for another variant than the default), the order of blocks and overrides (R4), fallbacks and font lists (R5), reduced motion (R6), what plays in place of an effect (R4, R5, R6: a missing token, low-power mode, too little trust), the rest of R7 (the headers of a pack's files too), reserved commands (R8) or keeping the last good pack (R9). For reduced motion and effects, the harness protocol has no operation yet. **The suite has its own version**, apart from the spec's. A case that tests a rule already in the spec may be added under the same spec version; a new rule may not. A receiver says which version of the suite it passed (`version` in `spec/conformance/suite.json`).
+**0.2: this text decides over the reference code.** Some rules name a function in the compiler as the reference, to show one way to do it. Where the code does something else, the code is wrong and gets a fix. Where the text can't be meant as it stands, the text is corrected in a patch of this standard, which says what a receiver has to change ([versions and corrections](../docs/spec/README.md#versions-and-corrections)).
 
 **0.2: effects and scripted actions are provisional**, until one app uses them. The registry marks both families (`provisional`), and a fit report **MUST** mark each of their items (`provisional: true`).
 
 - **Frozen like the rest, also for packs that hold them:** what the schema accepts, the caps and references in R2, the trust they need, fallbacks and reduced motion (R4 to R6), and that a receiver may decline them. A receiver never has to draw an effect or run an action.
 - **Provisional:** which effects exist and what parameters they take; what `intensity` does; where and when an effect, or the animation it falls back to, shows; whether an action's steps run together or one after another; and what `play-music` and `hold-music` do over time.
-- The provisional parts **MAY** change in a later 0.x without counting as a break. Such a change raises the family's version in the registry. A receiver that uses them **MUST** therefore declare the family version it follows (`capabilities`, §3), and its fit reports copy it (D3).
+- The provisional parts **MAY** change in a later minor (0.3), never in a patch, without counting as a break and without the old behaviour being kept. Such a change raises the family's version in the registry. A receiver that uses them **MUST** therefore declare the family version it follows (`capabilities`, §3), and its fit reports copy it (D3).
 - **Which version a pack uses** is in its `coverage.families`. For a provisional family that **MUST** be the version the receiver declares. For any other version, higher or lower, the receiver applies the family's fallback (R5), since the same name may mean something else there.
 - Animations are not provisional.
 
@@ -60,6 +54,7 @@ Every receiver build ships a **receiver declaration** that validates against [`s
 | `version` | The receiver library's semantic version. |
 | `spec` | The spec minor versions whose compiled packs it loads, such as `["0.1"]`. |
 | `policy` | The policy version it enforces. |
+| `suite` | **0.2.** The version of the conformance suite of which this build passed every case that applies to it, such as `1.0.0` (§2). Never a draft. Left out, the build claims no pass, and so doesn't conform yet. |
 | `capabilities` | Each capability family it supports, with the family version, such as `{"color": 1, "animations": 1}`. A family left out is unsupported. |
 | `effects` | Engine effect names it provides itself; an app profile may add `app.<app>.` effects. |
 | `systemFonts` | **0.2.** Whether it can load an installed font by family name. Default `true`; the Compose receiver says `false`. |
@@ -370,34 +365,15 @@ The plan's wording "base, receiver overlay, active contexts" is the same order: 
   - It checks the stored report against the fit-report schema before reading it. Without a valid accepted report for that hash, receiver and app, it asks as for a new pack.
   - The accepted report decides only whether to ask. What is applied always comes from the new checks.
   - `fitGotWorse()` in `src/fit.ts` is the reference.
+- **0.2: trust can change while a pack is applied.** When it is withdrawn, the receiver **MUST** at once run R2 step 3 and R7 again with the new level and apply the result, all or nothing as above. It **MUST NOT** keep any result from the higher level: no style sheet, effect, scripted action, shader or QML extension that the new level doesn't allow, and none from a cache. While it asks the user, it draws the pack without what the new checks decline.
 
 ## 5. Platform settings (0.2)
 
-An app profile can take a context from a system setting (`contexts.<modifier>.source: platform`): reduced motion for `motion`, the contrast setting for a `high-contrast` preset. Each receiver **MUST** record in its declaration's `platformSettings` which settings it reads, and **MUST NOT** claim one the platform doesn't document. Where a setting can't be read, the app's own switch or a pack preferences page stands in. IceRom keeps its separate high-contrast pack until the apps have their own switch (owner, 24 December).
+An app profile can take a context from a system setting (`contexts.<modifier>.source: platform`): reduced motion for `motion`, the contrast setting for a `high-contrast` preset. Each receiver **MUST** record in its declaration's `platformSettings` which settings it reads, and **MUST NOT** claim one the platform doesn't document. Where a setting can't be read, the app's own switch or a pack preferences page stands in.
 
-**The normative list is the vocabulary's `platformSettings`** (`spec/vocabulary.json`). For each setting and receiver it records whether the platform can read it (`yes`, `conditional`, `no` or `unchecked`), how, and the source page. Profile validation, fit reports and `npm run validate` (which refuses a receiver declaration that claims a setting the vocabulary doesn't back) all read it. This table renders it, with the cases the vocabulary records as not documented.
+**The normative list is the vocabulary's `platformSettings`** (`spec/vocabulary.json`). For each setting and receiver it records whether the platform can read it (`yes`, `conditional`, `no`, `undocumented` or `unchecked`), how, and the source page. Profile validation, fit reports and `npm run validate` (which refuses a receiver declaration that claims a setting the vocabulary doesn't back) all read it. When a platform changes, or its documentation says more, the list is corrected in a patch of the spec. What each platform documents today is [on the reference page](../docs/spec/reference/receiver-standard.md#what-each-platform-documents).
 
-What each platform documents, checked on 31 December 2026 against the platforms' own documentation:
-
-| Receiver, platform | Contrast setting | Source |
-| --- | --- | --- |
-| Web, current Chromium, Firefox and WebKit | Yes: `@media (prefers-contrast: more)`, and `@media (forced-colors: active)` for forced colours | W3C Media Queries Level 5, [§ prefers-contrast](https://www.w3.org/TR/mediaqueries-5/#prefers-contrast) and [§ forced-colors](https://www.w3.org/TR/mediaqueries-5/#forced-colors); browser support in MDN's compatibility tables for [prefers-contrast](https://developer.mozilla.org/en-US/docs/Web/CSS/@media/prefers-contrast#browser_compatibility) and [forced-colors](https://developer.mozilla.org/en-US/docs/Web/CSS/@media/forced-colors#browser_compatibility) |
-| QML, Qt 6.10 or later | Yes: `QStyleHints::accessibility()->contrastPreference()`, with `contrastPreferenceChanged`. Qt doesn't document which desktop setting it reads on Linux | [QAccessibilityHints](https://doc.qt.io/qt-6/qaccessibilityhints.html); [QStyleHints::accessibility](https://doc.qt.io/qt-6/qstylehints.html#accessibility-prop) |
-| QML, Qt 6.8 (Debian 13) | No Qt API. The desktop portal's key is readable over D-Bus directly | Absent from [the Qt 6.8 class list](https://doc.qt.io/qt-6.8/classes.html); [xdg-desktop-portal Settings](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Settings.html) |
-| Linux desktop, any toolkit | Yes, where the desktop's portal backend implements it: `org.freedesktop.portal.Settings`, `org.freedesktop.appearance` / `contrast` (0 none, 1 higher). Which desktops implement it is not documented | [xdg-desktop-portal Settings](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Settings.html) |
-| WebEngine inside IceFin Player (Qt WebEngine) | Not documented whether the page's `prefers-contrast` follows the system on Linux. The QML side reads the setting and passes it to the page | No mention in [the Qt WebEngine docs](https://doc.qt.io/qt-6/qtwebengine-index.html) |
-| Compose Desktop (JVM) | Not documented there: Oracle's list of AWT desktop properties names none for contrast on Linux | Not among [AWT's documented desktop properties](https://docs.oracle.com/en/java/javase/21/docs/api/java.desktop/java/awt/doc-files/DesktopProperties.html) |
-| Compose on Android | Yes: `UiModeManager.getContrast()` (−1 to 1), with listeners, from API 34 | [UiModeManager#getContrast()](https://developer.android.com/reference/android/app/UiModeManager#getContrast()) |
-| Steam Deck Game Mode (gamescope) | Not documented there: the gamescope repository's documentation names no contrast setting for apps (environment, portal or X property). Absence in one source isn't proof the setting doesn't exist | [The gamescope repository](https://github.com/ValveSoftware/gamescope) |
-| Windows | Yes: `SystemParametersInfo(SPI_GETHIGHCONTRAST)`; WinRT `AccessibilitySettings.HighContrast` | [High contrast parameter](https://learn.microsoft.com/windows/win32/winauto/high-contrast-parameter); [AccessibilitySettings.HighContrast](https://learn.microsoft.com/uwp/api/windows.ui.viewmanagement.accessibilitysettings.highcontrast) |
-
-**Reduced motion** (R6) follows the same list:
-
-- **Web:** `prefers-reduced-motion`, in current browsers ([MQ5](https://www.w3.org/TR/mediaqueries-5/#prefers-reduced-motion), [compatibility](https://developer.mozilla.org/en-US/docs/Web/CSS/@media/prefers-reduced-motion#browser_compatibility)).
-- **QML:** Qt 6.12's `QStyleHints::accessibility()->motionPreference()` ([QAccessibilityHints](https://doc.qt.io/qt-6/qaccessibilityhints.html)). Earlier Qt versions and Compose (not yet checked) rely on the app's own switch, which R6 requires anyway.
-- **Qt WebEngine pages:** undocumented for both settings.
-
-A setting selects only the contexts the list says it stands for (`selects`: contrast selects `high-contrast`, reduced motion selects `reduced`). Each receiver's harness tests the settings it declares (Phase 4).
+A setting selects only the contexts the list says it stands for (`selects`: contrast selects `high-contrast`, reduced motion selects `reduced`). **Reduced motion** (R6) follows the same list. Where a receiver can't read it, the app's own switch stands in, which R6 requires anyway.
 
 ## 6. The load sequence
 

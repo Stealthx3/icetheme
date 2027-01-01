@@ -1,6 +1,6 @@
 # Tokens and roles
 
-_Spec 0.1 draft · reference · status: started_
+_Spec 0.2 draft · reference · status: started_
 
 **Defined by:** [`spec/schema/tokens.schema.json`](../../../spec/schema/tokens.schema.json), [`spec/roles.json`](../../../spec/roles.json) · **Guide:** [Tokens and roles](../guide.md#tokens-and-roles) · **Layer:** 2 of 5
 
@@ -39,7 +39,7 @@ A pack's values are **Design Tokens Community Group format 2025.10** token files
 
 ## App namespaces
 
-Tokens only one app reads go under `app.<app>.*` (`app.icerom.color.favorite`), with `<app>` from the vocabulary's `apps`. **App namespaces may reference shared roles, never the other way round** (rule `refs`). An app's profile lists the app tokens it reads and their fallbacks ([app profiles](app-profiles.md)).
+Tokens only one app reads go under `app.<app>.*` (`app.icerom.color.favorite`), with `<app>` from `spec/apps.json`. **App namespaces may reference shared roles, never the other way round** (rule `refs`). An app's profile lists the app tokens it reads and their fallbacks ([app profiles](app-profiles.md)).
 
 ## `$extensions`
 

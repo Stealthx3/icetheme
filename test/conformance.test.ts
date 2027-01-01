@@ -23,6 +23,9 @@ test('suite.json lists every file of the suite with its SHA-256, and no other', 
   const have = [...files(SUITE).filter((f) => f !== 'suite.json').map((f) => `conformance/${f}`), ...files(path.join(ROOT, 'spec/samples/compiled')).map((f) => `samples/compiled/${f}`)].sort();
   assert.deepEqual(Object.keys(suite.files).sort(), have);
   for (const f of have) assert.equal(sha256(fs.readFileSync(path.join(ROOT, 'spec', f))), `sha256:${suite.files[f]}`, `${f} changed: once the suite's version is no draft, its files never do`);
+  // what decides who passes is held with it
+  assert.deepEqual(Object.keys(suite.rules), ['spec/harness-protocol.md', 'scripts/conformance.mjs', 'scripts/lines.mjs']);
+  for (const [f, hash] of Object.entries(suite.rules)) assert.equal(sha256(fs.readFileSync(path.join(ROOT, f))), `sha256:${hash}`, `${f} changed: run node scripts/make-conformance.mjs`);
 });
 
 test('while its version is a draft, the suite is what scripts/make-conformance.mjs makes from the current compiler', { skip: !suite.version.includes('-') && 'the suite is frozen' }, () => {
@@ -64,6 +67,11 @@ test('once the version is no draft, the generator adds cases and changes none', 
   assert.equal(sha256(fs.readFileSync(path.join(tmp, kept))), `sha256:${now.files[`conformance/${kept}`]}`);
   assert.ok(fs.existsSync(path.join(tmp, 'load/reduced-moves/compiled.json')));
   assert.match(generate(tmp), /suite 1\.1\.0: .*\(0 added\)/, 'a second run finds nothing to add');
+  // a changed runner or protocol, with the same cases, is a patch
+  const other = JSON.parse(fs.readFileSync(at, 'utf8'));
+  other.rules['scripts/lines.mjs'] = '0';
+  fs.writeFileSync(at, JSON.stringify(other));
+  assert.match(generate(tmp), /suite 1\.1\.1: .*\(0 added\)/);
   // a sample that joins raises the version too
   const known = JSON.parse(fs.readFileSync(at, 'utf8')), joined = Object.keys(known.files).filter((f) => f.startsWith('samples/compiled/hash-mismatch/'));
   assert.ok(joined.length > 0);
@@ -111,12 +119,18 @@ test('the reference harness passes the whole core suite', () => {
   const out = JSON.parse(r.stdout);
   assert.equal(r.status, 0, out.results.filter((x: any) => !x.ok).map((x: any) => `${x.id}: ${x.detail}`).join('\n'));
   assert.ok(out.total >= 211);
-  assert.deepEqual([out.skipped, out.notes, out.suite], [[], [], suite.version]);
+  // the reference harness answers for every receiver, so only a withdrawn case is left out
+  assert.ok(out.skipped.every((s: any) => s.reason.startsWith('withdrawn: ')), JSON.stringify(out.skipped));
+  assert.equal(out.skipped.length, Object.keys(suite.withdrawn ?? {}).length);
+  assert.deepEqual([out.notes, out.suite], [[], suite.version]);
   assert.deepEqual([...new Set(out.results.map((x: any) => x.kind))].sort(), ['colors', 'jcs', 'lengths', 'load', 'profile', 'sanitize']);
 });
 
-/** How many load cases must be accepted. */
-const OK = fs.readdirSync(path.join(SUITE, 'load')).filter((d) => d.startsWith('ok-')).length;
+/** Those of these cases that a harness is still asked: all but the ones found wrong and withdrawn. */
+const asked = (names: string[], where = 'conformance/load') => names.filter((n) => !Object.hasOwn(suite.withdrawn ?? {}, `${where}/${n}`));
+const LOAD = asked(fs.readdirSync(path.join(SUITE, 'load')));
+/** How many of them must be accepted. */
+const OK = LOAD.filter((d) => d.startsWith('ok-')).length;
 
 /** The runner's result for the reference harness with its answers changed by `change`, a function body over `o` (the answer) and `q` (the request), run on part of the suite. */
 function altered(change: string, only?: string, more: string[] = []) {
@@ -149,11 +163,13 @@ test('the length cases catch a receiver that gets relative lengths wrong, and ar
 test('the sanitizing cases name each file a receiver gets wrong, in both directions', () => {
   const total = altered('', 'sanitize/').results.length;
   const none = altered('if (o.declined) o.declined = []', 'sanitize/'), all = altered("if (o.declined) o.declined = fs.readdirSync(q.compiled.replace('compiled.json', ''), { recursive: true }).map(String).filter((f) => /a\\d+\\.(svg|css|png|jpg|webp)$/.test(f))", 'sanitize/');
-  const good = ['a1.css', 'a1.css', 'a1.png', 'a1.svg', 'a1.svg', 'a1.svg', 'a1.svg', 'a1.svg', 'a1.svg', 'a10.svg', 'a10.webp', 'a13.svg', 'a15.css', 'a16.css', 'a18.svg', 'a19.svg', 'a19.svg', 'a2.css', 'a2.jpg', 'a21.css', 'a21.svg', 'a26.css', 'a3.svg', 'a3.webp', 'a30.svg', 'a34.svg', 'a36.svg', 'a42.svg', 'a45.svg', 'a48.svg', 'a50.svg', 'a58.svg', 'a8.png', 'a8.svg'], names = (o: any) => failed(o).map((x: string) => x.replace(/.*\//, '')).sort();
+  const good = ['a1.css', 'a1.css', 'a1.png', 'a1.svg', 'a1.svg', 'a1.svg', 'a1.svg', 'a1.svg', 'a1.svg', 'a1.svg', 'a10.svg', 'a10.webp', 'a13.svg', 'a15.css', 'a16.css', 'a18.svg', 'a19.svg', 'a19.svg', 'a2.css', 'a2.jpg', 'a21.css', 'a21.svg', 'a26.css', 'a3.svg', 'a3.webp', 'a30.svg', 'a34.svg', 'a36.svg', 'a42.svg', 'a45.svg', 'a48.svg', 'a50.svg', 'a58.svg', 'a8.png', 'a8.svg'], names = (o: any) => failed(o).map((x: string) => x.replace(/.*\//, '')).sort();
   assert.deepEqual(names(all), good);
-  assert.equal(names(none).length, total - good.length - 9, 'every file to decline, and not the nine "no others"');
+  assert.equal(names(none).length, total - good.length - 10, 'every file to decline, and not the ten "no others"');
   assert.deepEqual(failed(altered("if (o.declined) o.declined.push('preview/layout.svg')", 'sanitize/svg-xml')), ['svg-xml#others']);
   assert.equal(failed(altered("if (o.declined) delete o.declined", 'sanitize/')).length, total);
+  // a receiver that holds only packs stamped 0.2 to the rules marked 0.2
+  assert.deepEqual(failed(altered("if (o.declined && parse(fs.readFileSync(q.compiled, 'utf8')).spec.startsWith('0.1')) o.declined = []", 'sanitize/')), ['a2.svg', 'a3.svg', 'a4.png']);
 });
 
 test('the runner asks each receiver only what applies to it, and says why it skips the rest', () => {
@@ -212,15 +228,15 @@ test('what a lenient reader makes of the malformed documents is a good pack, so 
 
 test('the runner fails a harness that answers beside the question', () => {
   // an answer that carries no refusal, or both
-  assert.deepEqual(failed(altered('if (o.refused) o.refused = false', 'jcs/lone-')), ['lone-high-surrogate', 'lone-low-surrogate', 'lone-surrogate-name']);
+  assert.deepEqual(failed(altered('if (o.refused) o.refused = false', 'jcs/lone-')), asked(['lone-high-surrogate', 'lone-low-surrogate', 'lone-surrogate-name'], 'jcs'));
   assert.deepEqual(failed(altered("if (o.outcome === 'accepted') o.refusals = ['schema']", 'load/ok-minimal')), ['ok-minimal']);
   assert.deepEqual(failed(altered("if (o.outcome === 'accepted') o.outcome = 'applied'", 'load/ok-minimal')), ['ok-minimal']);
   assert.deepEqual(failed(altered("if (o.refusals) o.refusals = ['trust']", 'load/not-json')), ['not-json']);
   // the pack has one fault, so naming every rule to be safe is wrong, except where the case says why another is right
-  const both = altered("if (o.refusals?.length) o.refusals = ['integrity', 'schema']", 'load/'), all = fs.readdirSync(path.join(SUITE, 'load')).filter((d) => !d.startsWith('ok-'));
+  const both = altered("if (o.refusals?.length) o.refusals = ['integrity', 'schema']", 'load/'), all = LOAD.filter((d) => !d.startsWith('ok-'));
   const passes = all.filter((d) => !failed(both).includes(d)), allowed = all.filter((d) => JSON.parse(fs.readFileSync(path.join(SUITE, 'load', d, 'expect.json'), 'utf8')).allows);
   assert.deepEqual(passes, allowed);
-  assert.deepEqual(allowed, ['array-root', 'asset-path-absolute', 'asset-path-dot-segment', 'asset-path-url', 'asset-traversal', 'hash-malformed', 'lone-surrogate', 'missing-hash', 'newline-hash', 'number-too-large', 'spec-unsupported', 'too-deep']);
+  assert.deepEqual(allowed, asked(['array-root', 'asset-path-absolute', 'asset-path-dot-segment', 'asset-path-url', 'asset-traversal', 'hash-malformed', 'lone-surrogate', 'missing-hash', 'newline-hash', 'number-too-large', 'spec-unsupported', 'too-deep']));
   // the harness never sees which case it has, nor what is expected
   const seen = altered("if (q?.compiled) { const d = q.compiled.replace(/compiled\\.json$/, ''); if (/ok|minimal|load/.test(d.split('/').at(-2)) || fs.existsSync(d + 'expect.json')) o = { id: o.id, error: 'told ' + d } }", 'load/ok-');
   assert.equal(seen.status, 0, JSON.stringify(seen.results));
@@ -298,7 +314,7 @@ test('the order differs from run to run, and a seed repeats it', () => {
 
 test("the runner tests nothing with a suite whose files aren't the ones it lists", () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ice-conf-')), at = (...f: string[]) => path.join(tmp, ...f);
-  for (const d of ['spec/conformance', 'spec/samples/compiled']) fs.cpSync(path.join(ROOT, d), at(d), { recursive: true });
+  for (const d of ['spec/conformance', 'spec/samples/compiled', 'spec/harness-protocol.md']) fs.cpSync(path.join(ROOT, d), at(d), { recursive: true });
   fs.mkdirSync(at('scripts'));
   for (const f of ['conformance.mjs', 'lines.mjs']) fs.copyFileSync(path.join(ROOT, 'scripts', f), at('scripts', f));
   const run = (only = 'load/ok-minimal') => spawnSync(process.execPath, [at('scripts/conformance.mjs'), '--harness', `"${process.execPath}" "${path.join(ROOT, 'scripts/harness-reference.mjs')}"`, '--only', only], { encoding: 'utf8' });
@@ -317,13 +333,20 @@ test("the runner tests nothing with a suite whose files aren't the ones it lists
   assert.match(run().stderr, /load\/not-json\/expect\.json isn't the file suite\.json lists/);
   fs.rmSync(file);
   assert.match(run().stderr, /is missing/);
+  // a runner that judges another way shows nothing about a version it wasn't made with
+  fs.copyFileSync(path.join(ROOT, 'spec/conformance/load/not-json/expect.json'), file);
+  fs.writeFileSync(listAt, JSON.stringify({ ...JSON.parse(String(kept)), version: '1.0.0' }));
+  assert.equal(run().status, 0, run().stderr);
+  fs.appendFileSync(at('scripts/conformance.mjs'), '\n');
+  assert.deepEqual([run().status, run().stdout], [2, '']);
+  assert.match(run().stderr, /scripts\/conformance\.mjs isn't the one suite 1\.0\.0 was made with/);
   fs.rmSync(tmp, { recursive: true });
 });
 
 test('a receiver that refuses more than R2 lists fails the packs that must be accepted', () => {
   // braces kept in an action's reference, a missing sound or modifier refused, a fallback that moves refused, a cap one too low
   const strict = altered("if (q?.op === 'load') { const d = parse(fs.readFileSync(q.compiled, 'utf8')), refs = (d.actions ?? []).flatMap((a) => a.steps); const n = (x) => Object.keys(x ?? {}).length; if (refs.some((s) => s['play-animation'] && !d.animations[s['play-animation'].animation] || s['play-sound'] && !d.sounds?.[s['play-sound'].event] || s['play-music'] && !d.slots?.[s['play-music'].slot]) || (d.preferences ?? []).some((p) => p.controls.modifier && !d.modifiers[p.controls.modifier]) || n(d.modifiers) >= 64 || n(d.variants) >= 64 || n(d.animations) >= 1024 || n(d.effects) >= 1024) o = { id: o.id, outcome: 'refused', refusals: ['schema'] } }", 'load/ok-');
-  assert.deepEqual(failed(strict).sort(), ['ok-action-animation', 'ok-action-animation-root', 'ok-action-music-missing', 'ok-action-sound-missing', 'ok-cap-animations', 'ok-cap-effects', 'ok-cap-modifiers', 'ok-cap-variants', 'ok-full', 'ok-preference-without-modifier']);
+  assert.deepEqual(failed(strict).sort(), asked(['ok-action-animation', 'ok-action-animation-root', 'ok-action-music-missing', 'ok-action-sound-missing', 'ok-cap-animations', 'ok-cap-effects', 'ok-cap-modifiers', 'ok-cap-variants', 'ok-full', 'ok-preference-without-modifier']));
 });
 
 test('strict JSON refuses duplicate names (escaped or not), lone surrogates and deep nesting; accepts ordinary JSON', () => {

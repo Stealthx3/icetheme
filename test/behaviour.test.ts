@@ -38,8 +38,18 @@ test('the example is a clean trusted pack, and marked as an example', () => {
   assert.equal(pack.spec, '0.2.0', 'effect parameters that name tokens need 0.2');
   assert.equal(pack.coverage.minTrust, 'trusted');
   assert.deepEqual(read('spec/samples/behaviour/theme.json').tags, ['example']);
-  const untrusted = check(loadModel(source()), { state: 'submitted', trust: 'untrusted', audio: false });
-  assert.deepEqual([...new Set(untrusted.filter((f) => f.severity === 'error').map((f) => f.rule))], ['trust'], 'only its trust stands between it and any user');
+  // a receiver leaves out what a pack isn't trusted for, so the checker says so and doesn't refuse the pack
+  for (const state of ['draft', 'submitted', 'published'] as const) {
+    const built = compile(source(), { state, trust: 'untrusted', audio: false });
+    assert.ok(built.ok, state);
+    const trust = built.findings.filter((f) => f.rule === 'trust');
+    assert.deepEqual(built.findings.filter((f) => f.severity === 'error'), [], state);
+    assert.deepEqual(trust.map((f) => /^capability (\S+) needs a (\S+) pack.*(gives way to its fallback|is left out)/.exec(f.message)?.slice(1)), [['effects', 'trusted', 'gives way to its fallback'], ['scripted-actions', 'trusted', 'is left out']], state);
+    assert.equal((built.compiled as any).hash, pack.hash, 'the same pack, whoever compiles it');
+  }
+  // what an app ships itself uses only what it is allowed
+  const shipped = check(loadModel(source()), { state: 'built-in', trust: 'untrusted', audio: false });
+  assert.deepEqual([...new Set(shipped.filter((f) => f.severity === 'error').map((f) => f.rule))], ['trust']);
 });
 
 test('effects, trusted: each receiver draws what it can and follows the fallbacks for the rest', () => {

@@ -8,7 +8,7 @@
 //   lengths/<case>/   a pack, a profile and the text the web writes into each dimension target (relative lengths, R4)
 //   colors/<case>/    a pack and the colours any receiver draws for some of its tokens (R4)
 //   sanitize/<case>/  a pack with many small SVGs or style sheets, of which a receiver declines some (R7)
-//   suite.json        the suite's version, and the SHA-256 of every file in it
+//   suite.json        the suite's version, and the SHA-256 of every file in it and of what judges the answers
 // The cases are made from the minimal and full samples' compiled packs. While the suite's version is a draft, it
 // follows the compiler. After that its files never change: a run adds the cases and vectors that are new, raises the
 // version (1.0.0 to 1.1.0) and touches no other. New vectors go into a file of their own, jcs-vectors-<version>.json.
@@ -398,9 +398,9 @@ colors('overlay', mutate((d) => {
  * in none (`null` in front), and is a result of its own.
  */
 const MEDIA = { '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
-function sanitize(id, { files, at, place, why, receiver }) {
+function sanitize(id, { files, at, place, why, receiver, stamp = SPEC_VERSION }) {
   const extra = files.map(([, text], i) => [at(i + 1, text), Buffer.from(text, 'utf8')]);
-  const doc = mutate2((d) => place(d, extra.map(([p, buf], i) => ({ path: p, hash: `sha256:${sha(buf)}`, bytes: buf.length, ...(files[i][1].unnamed ? {} : { media: MEDIA[path.extname(p)] }) }))));
+  const doc = (stamp === SPEC_VERSION ? mutate2 : mutate)((d) => place(d, extra.map(([p, buf], i) => ({ path: p, hash: `sha256:${sha(buf)}`, bytes: buf.length, ...(files[i][1].unnamed ? {} : { media: MEDIA[path.extname(p)] }) }))));
   const listed = Object.fromEntries(files.map(([bad, , good], i) => [extra[i][0], { declines: bad !== null, why: bad ?? good }]));
   emit(id, minimal, { doc, extra, dir: path.join(OUT, 'sanitize', id), expect: { ...(receiver ? { receiver } : {}), since: '0.2', files: listed, why } });
 }
@@ -645,6 +645,14 @@ sanitize('pictures', { files: [
   ['An SVG without `media`, which its name makes one', Object.assign(as('svg', svg('<script>x()</script>')), { unnamed: true })],
 ], at: (n, data) => `assets/a${n}.${data.kind}`, place: (d, assets) => { d.slots = Object.fromEntries(assets.map((a, i) => [`app.icerom.a${i + 1}`, a])); }, why: 'A picture starts as its type says and does not move' });
 
+// most packs need nothing new and carry 0.1's stamp; a receiver of 0.2 checks their files all the same
+sanitize('stamped-0.1', { stamp: M.spec, files: [
+  [null, as('svg', svg('<path d="M0 0h1v1z"/>')), 'A drawing'],
+  ['A drawing with a script', as('svg', svg('<script>x()</script>'))],
+  ['A drawing that flashes', as('svg', svg('<rect width="9" height="9"><animate attributeName="opacity" values="1;0;1" dur="0.1s" repeatCount="indefinite"/></rect>'))],
+  ['An animated PNG', png('IHDR', 'acTL', 'IDAT')],
+], at: (n, data) => `assets/a${n}.${data.kind}`, place: (d, assets) => { d.slots = Object.fromEntries(assets.map((a, i) => [`app.icerom.a${i + 1}`, a])); }, why: 'A pack stamped 0.1.0-draft is held to the rules marked 0.2 too (receiver standard, section 2)' });
+
 // ---------- the suite's version and files ----------
 const list = (dir) => fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.relative(dir, path.join(e.parentPath, e.name)).split(path.sep).join('/')).sort();
 const suiteAt = path.join(TARGET, 'suite.json'), committed = path.join(ROOT, 'spec/conformance/suite.json');
@@ -655,10 +663,13 @@ const caseOf = (f) => f.split('/').slice(0, 3).join('/');
 const samples = path.join(ROOT, 'spec/samples/compiled');
 const taken = new Set(Object.keys(fixed).map(caseOf));
 const frozen = Object.keys(fixed).length > 0;
+// what decides whether a receiver passes, by its path in the repository: held under the suite's version too
+const rules = Object.fromEntries(['spec/harness-protocol.md', 'scripts/conformance.mjs', 'scripts/lines.mjs'].map((f) => [f, sha(fs.readFileSync(path.join(ROOT, f)))]));
 if (frozen) { // what joins a frozen suite raises its version, and new vectors get a file of their own
   const known = new Set(Object.keys(fixed).filter((f) => /^conformance\/jcs-[^/]*\.json$/.test(f)).flatMap((f) => JSON.parse(fs.readFileSync(path.join(TARGET, f.slice('conformance/'.length)), 'utf8')).vectors.map((v) => v.id)));
-  const fresh = vectors.filter((v) => !known.has(v.id)), [major, minor] = version.split('.');
+  const fresh = vectors.filter((v) => !known.has(v.id)), [major, minor, patch] = version.split('.');
   if (fresh.length || list(OUT).some((f) => !taken.has(caseOf(`conformance/${f}`))) || list(samples).some((f) => !fixed[`samples/compiled/${f}`])) version = `${major}.${Number(minor) + 1}.0`;
+  else if (JSON.stringify(rules) !== JSON.stringify(previous.rules)) version = `${major}.${minor}.${Number(patch) + 1}`; // the same cases, judged another way
   if (fresh.length) writeVectors(`jcs-vectors-${version}.json`, fresh);
 } else {
   writeVectors('jcs-vectors.json', vectors);
@@ -669,7 +680,7 @@ if (frozen) { // what joins a frozen suite raises its version, and new vectors g
 const made = list(OUT).filter((f) => !taken.has(caseOf(`conformance/${f}`)));
 for (const f of made) { fs.mkdirSync(path.dirname(path.join(TARGET, f)), { recursive: true }); fs.copyFileSync(path.join(OUT, f), path.join(TARGET, f)); }
 const hashes = { ...Object.fromEntries([...made.map((f) => [`conformance/${f}`, path.join(TARGET, f)]), ...list(samples).map((f) => [`samples/compiled/${f}`, path.join(samples, f)])].map(([f, at]) => [f, sha(fs.readFileSync(at))])), ...fixed };
-write(TARGET, 'suite.json', `${JSON.stringify({ format: 'icetheme-conformance-suite', version, spec: '0.2', protocol: 1, note: 'The version is the suite\'s own. `files` holds the SHA-256 of every file, by its path in spec/; once the version is no draft, none of them changes, and cases that are added raise it. A case found wrong is named in `withdrawn` with the reason, and nobody is asked it any more.', ...(previous?.withdrawn ? { withdrawn: previous.withdrawn } : {}), files: Object.fromEntries(Object.entries(hashes).sort(([a], [b]) => (a < b ? -1 : 1))) }, null, 1)}\n`);
+write(TARGET, 'suite.json', `${JSON.stringify({ format: 'icetheme-conformance-suite', version, spec: '0.2', protocol: 1, note: 'The version is the suite\'s own. `files` holds the SHA-256 of every file, by its path in spec/; once the version is no draft, none of them changes, and cases that are added raise it. A case found wrong is named in `withdrawn` with the reason, and nobody is asked it any more. `rules` holds the same for the protocol and the runner, by their path in the repository: a change to them raises the version too.', rules, ...(previous?.withdrawn ? { withdrawn: previous.withdrawn } : {}), files: Object.fromEntries(Object.entries(hashes).sort(([a], [b]) => (a < b ? -1 : 1))) }, null, 1)}\n`);
 fs.rmSync(OUT, { recursive: true, force: true });
 const count = (kind) => new Set(Object.keys(hashes).filter((f) => f.startsWith(`conformance/${kind}/`)).map(caseOf)).size;
 console.log(`conformance suite ${version}: ${vectors.length} JCS vectors, ${count('load')} load, ${count('profile')} profile, ${count('lengths')} length, ${count('colors')} colour and ${count('sanitize')} sanitizing cases -> ${path.relative(ROOT, TARGET) || TARGET}${frozen ? ` (${new Set(made.map((f) => caseOf(`conformance/${f}`))).size} added)` : ''}`);

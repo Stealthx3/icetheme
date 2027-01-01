@@ -212,7 +212,7 @@ Reference: [policy and trust](reference/policy-and-trust.md).
 
 ## Checker rules
 
-**For pack creators.** Every problem comes with a rule id and a fix hint. Drafts get warnings for contrast, loudness, motion marks, trust and the preview; once you submit, those become errors. Two rules are new in 0.2:
+**For pack creators.** Every problem comes with a rule id and a fix hint. Drafts get warnings for contrast, loudness, motion marks and the preview; once you submit, those become errors. What needs more trust than your pack has stays a warning: it says what is left out for people who don't trust the pack, and the rest still loads. Two rules are new in 0.2:
 
 - **`font-files`** always warns. Ship the fonts you name first, or put a generic family such as `system-ui` first: some apps can't load an installed font by name.
 - **`contrast-app`** runs in `icetheme fit` with an app's profile. It checks your colours against the colours that app keeps fixed.
@@ -245,9 +245,9 @@ Reference: [receiver standard](reference/receiver-standard.md).
 
 ## Conformance
 
-**For pack creators.** The sample packs in `spec/samples/` are working examples: `minimal` is the smallest submitted pack, `full` uses most of what a trusted pack may (sounds and fonts are still to come). The `hostile/` ones show what the checker refuses.
+**For pack creators.** The sample packs in `spec/samples/` are working examples: `minimal` is the smallest submitted pack, `full` uses most of what a trusted pack may (sounds and fonts are still to come). The `hostile/` ones show what the checker refuses, or warns about.
 
-**For receiver authors.** Your receiver conforms when it follows the receiver standard and passes every case of the suite that applies to it. The suite covers only part of the standard so far ([§2](../../spec/receiver-standard.md) lists what), so a pass doesn't replace reading it. Start with the core: write a small harness that speaks the protocol (one JSON request per line in, one response per line out: `hello`, `canonicalize`, `load`, `profile`, `colors` and, on the web, `lengths`). Then run `node scripts/conformance.mjs --harness "<your command>" --receiver <web, qml or compose>`. The core covers RFC 8785 number formatting, which is where implementations differ, and most of the reasons for which a compiled pack must be refused. Run `npm run validate` after any change to the spec files.
+**For receiver authors.** Your receiver conforms when it follows the receiver standard and passes every case of the suite that applies to it. The suite covers only part of the standard so far ([here is what](reference/conformance.md#what-the-suite-covers)), so a pass doesn't replace reading it. Start with the core: write a small harness that speaks the protocol (one JSON request per line in, one response per line out: `hello`, `canonicalize`, `load`, `profile`, `colors` and, on the web, `lengths`). Then run `node scripts/conformance.mjs --harness "<your command>" --receiver <web, qml or compose>`. The core covers RFC 8785 number formatting, which is where implementations differ, and most of the reasons for which a compiled pack must be refused. Run `npm run validate` after any change to the spec files.
 
 **For authors of a QML receiver.** Don't read a compiled pack with Qt's own JSON parser alone. It refuses a number too small for a double (`1e-400`), which must become 0, and it doesn't report a name that stands twice in one object, which must refuse the pack. Use a strict reader of your own; the suite's vectors and load cases test both.
 

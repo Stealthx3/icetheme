@@ -40,6 +40,8 @@ export interface Family { id: string; version: number; minTrust: Trust; covers: 
 export const policy = readJson('policy/icetheme-policy.json');
 export const roles: { roles: Role[]; derivations: Record<string, string> } = readJson('spec/roles.json');
 export const vocabulary = readJson('spec/vocabulary.json');
+/** The apps there are. The list isn't frozen, so an app joins it without a new version of the spec. */
+export const apps: string[] = readJson('spec/apps.json').apps;
 export const registry: { families: Family[] } = readJson('spec/registry/capabilities.json');
 export const rules: Rule[] = policy.checker.rules;
 export const ruleById = (id: string): Rule => {

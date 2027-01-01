@@ -1,6 +1,6 @@
 # Policy and trust
 
-_Spec 0.1 draft · reference · status: started_
+_Spec 0.2 draft · reference · status: started_
 
 **Defined by:** [`policy/icetheme-policy.json`](../../../policy/icetheme-policy.json), [`spec/schema/policy.schema.json`](../../../spec/schema/policy.schema.json) · **Guide:** [Policy and trust](../guide.md#policy-and-trust) · plan §5
 
@@ -35,7 +35,7 @@ Each level allows everything the levels before it allow. The policy and the regi
 
 ## Versioning
 
-`policy` carries its own version beside `spec`. A receiver declares the policy version it enforces (receiver standard §3). Loosening a limit is a spec change for the owner; tightening one is a patch. `spec/frozen.json` holds the SHA-256 of each version, and CI refuses a policy that changed under the same one ([versions and corrections](../README.md#versions-and-corrections)).
+`policy` carries its own version beside `spec`. A receiver declares the policy version it enforces (receiver standard §3). A changed limit is a patch of the policy, whether it was too loose or too tight; loosening one also needs the owner's yes. A limit that a schema holds too belongs to the spec. `spec/frozen.json` holds the SHA-256 of each version, and CI refuses a policy that changed under the same one ([versions and corrections](../README.md#versions-and-corrections)).
 
 ## Conformance
 

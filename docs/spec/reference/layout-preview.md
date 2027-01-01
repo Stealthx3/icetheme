@@ -1,6 +1,6 @@
 # Layout preview
 
-_Spec 0.1 draft · reference · status: started_
+_Spec 0.2 draft · reference · status: started_
 
 **Defined by:** `preview` in [`theme.schema.json`](../../../spec/schema/theme.schema.json) and in the [policy](../../../policy/icetheme-policy.json); rule `preview-layout` · **Guide:** [Layout preview](../guide.md#layout-preview) · plan §7 · owner's rule, 16 December 2026
 

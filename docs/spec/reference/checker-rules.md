@@ -25,7 +25,7 @@ Every check the compiler runs has an **id, a severity per pack state and a fix h
 | `motion-modes` | 0.2: every animation and effect is the same in every mode, the receivers' own contexts included, and exists in all of them. A keyframe that names a token counts by its value. Only an effect's parameters that name a token follow the mode | error | error |
 | `reserved` | No reserved command is taken over, hidden or targeted | error | error |
 | `way-back` | Every layout preset and action sequence leaves `back` reachable: no action leaves focus in a region it hides; hidden navigation never pairs with a full-screen hero | error | error |
-| `trust` | The pack uses only what its trust level allows | warning | error |
+| `trust` | The pack uses only what its trust level allows. A receiver leaves the rest out, so the warning says what users get who don't trust the pack | warning | warning; error for built-in |
 | `sanitize-css` | Extension CSS passes the sanitizer for the trust level; in 0.2 it has no animations at any level | error | error |
 | `sanitize-svg` | Every SVG passes the SVG sanitizer: only what the policy lists, no element that can flash more than 3 times a second or whose speed can't be worked out, and at most 10,000 elements once every reference is followed | error | error |
 | `archive` | The archive is within its limits; paths are safe | error | error |
@@ -45,7 +45,7 @@ Receivers find the trust level on load (receiver rule R2) and decline what it do
 
 ## Conformance
 
-Every hostile sample's `expect.json` names the rule ids that must fail; good samples must fail none. `npm test` and `npm run validate` run the compiler's checker (`src/check/`) over every sample.
+Every hostile sample's `expect.json` names the rule ids that must fail (`fails`), or only warn (`warns`); good samples must fail none. `npm test` and `npm run validate` run the compiler's checker (`src/check/`) over every sample.
 
 | Rule | Hostile samples |
 | --- | --- |
@@ -54,7 +54,7 @@ Every hostile sample's `expect.json` names the rule ids that must fail; good sam
 | `contrast` | `low-contrast` |
 | `flash` | `flash` |
 | `reserved` | `css-hide-back`, `action-hides-back` |
-| `trust` | `untrusted-actions`, `qml-in-trusted` |
+| `trust` (a warning) | `untrusted-actions`, `qml-in-trusted` |
 | `sanitize-css` | `css-import`, `css-exfiltrate` |
 | `sanitize-svg` | `svg-script`, `svg-onload` |
 | `archive` | `hidden-file`, `symlink`, `path-traversal`, `remote-asset` |

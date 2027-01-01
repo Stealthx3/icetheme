@@ -41,11 +41,16 @@ const roles = readJson(path.join(ROOT, 'spec/roles.json'));
 const vocab = readJson(path.join(ROOT, 'spec/vocabulary.json'));
 const registry = readJson(path.join(ROOT, 'spec/registry/capabilities.json'));
 const policy = readJson(path.join(ROOT, 'policy/icetheme-policy.json'));
+const { apps } = readJson(path.join(ROOT, 'spec/apps.json'));
 check('roles.schema.json', roles, 'spec/roles.json');
 check('vocabulary.schema.json', vocab, 'spec/vocabulary.json');
 check('registry.schema.json', registry, 'spec/registry/capabilities.json');
 check('policy.schema.json', policy, 'policy/icetheme-policy.json');
 
+{ // the list of apps isn't frozen, so its form is checked here and not by a frozen schema
+  const id = new RegExp(readJson(path.join(schemaDir, 'names.schema.json')).$defs.appId.pattern);
+  if (!Array.isArray(apps) || !apps.length || new Set(apps).size !== apps.length || !apps.every((a) => typeof a === 'string' && id.test(a))) fail('spec/apps.json: `apps` must be a list of app ids, each once'); else ok('spec/apps.json');
+}
 const roleIds = new Set(roles.roles.map((r) => r.id));
 if (roleIds.size !== roles.roles.length) fail('roles: duplicate ids');
 const groups = {}; for (const r of roles.roles) groups[r.group] = (groups[r.group] || 0) + 1;
@@ -137,7 +142,8 @@ for (const dir of packs) {
   const sev = (rule) => policy.checker.rules.find((r) => r.id === rule).severity[expect.state];
   const errors = [...new Set(findings.filter((f) => f.severity === 'error').map((f) => f.rule))].sort();
   const want = [...expect.fails].sort();
-  if (JSON.stringify(errors) === JSON.stringify(want)) { console.log(`  pass ${label}${want.length ? ` (refused: ${want.join(', ')})` : ''}`); if (VERBOSE) findings.forEach((f) => console.log(`         ${f.rule}: ${f.message} [${f.path}]`)); }
+  for (const rule of expect.warns ?? []) if (!findings.some((f) => f.rule === rule && f.severity === 'warning')) fail(`${label}: no warning of ${rule}`);
+  if (JSON.stringify(errors) === JSON.stringify(want)) { console.log(`  pass ${label}${want.length ? ` (refused: ${want.join(', ')})` : expect.warns ? ` (warned: ${expect.warns.join(', ')})` : ''}`); if (VERBOSE) findings.forEach((f) => console.log(`         ${f.rule}: ${f.message} [${f.path}]`)); }
   else { fail(`${label}: errors [${errors.join(', ')}], expected [${want.join(', ')}]`); findings.forEach((f) => console.log(`         ${f.rule} (${sev(f.rule)}): ${f.message} [${f.path}]`)); }
 }
 

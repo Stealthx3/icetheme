@@ -1,6 +1,6 @@
 # Scripted actions
 
-_Spec 0.1 draft · reference · status: started_
+_Spec 0.2 draft · reference · status: started_
 
 **Defined by:** [`spec/schema/actions.schema.json`](../../../spec/schema/actions.schema.json), `actionSteps` and `actionTriggers` in [`vocabulary.json`](../../../spec/vocabulary.json), `actions` in the [policy](../../../policy/icetheme-policy.json) · **Guide:** [Scripted actions](../guide.md#scripted-actions)
 
@@ -48,7 +48,7 @@ The interpreter accepts only these steps, checks each target against the profile
 | --- | --- |
 | `full` (`pack.actions.json`) | A sound and an animation on `screen.open` of `home`; a state set after 60 s idle |
 | `hostile/action-hides-back` | `hide` on the back command's region: rule `reserved` |
-| `hostile/untrusted-actions` | Actions in an untrusted pack: rule `trust` |
+| `hostile/untrusted-actions` | Actions in an untrusted pack: a warning of rule `trust`, since receivers leave them out |
 
 ## Open
 

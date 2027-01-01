@@ -1,0 +1,89 @@
+# IceTheme harness protocol
+
+_Protocol 1. Normative for the conformance suite: this text, the runner ([`scripts/conformance.mjs`](../scripts/conformance.mjs)) and the cases are held together under the suite's version (`version` in [`conformance/suite.json`](conformance/suite.json)), so none of them changes without a new one. What the suite covers and how it is built: [`docs/spec/reference/conformance.md`](../docs/spec/reference/conformance.md)._
+
+**This text decides over the runner.** Where the two disagree, the runner is wrong and gets a fix, with a new version of the suite.
+
+## The protocol
+
+Every receiver ships a **harness**: a command that loads compiled packs the way the receiver does and answers questions about the result. The runner, `node scripts/conformance.mjs --harness "<command>"`, starts it and talks to it over stdin and stdout, **one JSON object per line** each way. Each request has an `id` that the response repeats, and requests are answered in order.
+
+**What a harness author must know:**
+
+- **Only answers go to stdout.** Logs go to stderr; one log line on stdout fails a case.
+- **Flush after every line.** Output to a pipe is usually buffered, and an answer that stays in the buffer looks like a hang.
+- **UTF-8 both ways,** whatever the system's locale says.
+- **Ignore members you don't know,** in every request. Later versions of the runner may add some without a new protocol version.
+- **Finish reading before you answer.** The files of a case are deleted right after.
+- **Answer every request.** When there is no result to give, send `{"id", "error": "<why>"}`: for an `op` you don't know, or `lengths` or `colors` for a pack you would refuse. The case fails with your reason, and the run goes on with the same harness.
+- **Keep nothing from one request to the next.** The order differs from run to run.
+
+**A line ends at a line feed (0x0A) and nowhere else.** JSON may hold U+2028 and U+2029 unescaped, and some line readers end a line there too (Node 24's `readline` does), which cuts a request in half. One vector (`string-controls`) holds both characters, so a harness that reads lines that way fails.
+
+| Request | Response |
+| --- | --- |
+| `{"id", "op": "hello"}` | `{"id", "protocol": 1, "receiver": "web" \| "qml" \| "compose", "spec": ["0.1", "0.2"], "files"?: false}`. `spec` lists the minors the receiver declares, always with `"0.1"`. `files: false` says that it reads packs over HTTP and sees no file system; only `web` may say it. (The reference harness says `"receiver": "reference"`.) |
+| `{"id", "op": "canonicalize", "json": "<JSON text>"}` | `{"id", "canonical": "<RFC 8785 form>"}`, or `{"id", "refused": "<why>"}` for a text that isn't strict JSON. **Any JSON value may come,** and most vectors are bare numbers or strings: the rules for strict JSON (receiver standard R2) hold, but the root needn't be an object. Some JSON readers take only an object or array at the root (Qt's `QJsonDocument`; `QJsonValue::fromJson` takes any, from Qt 6.9) |
+| `{"id", "op": "load", "compiled": "<absolute path to compiled.json>", "trust": "untrusted"}` | `{"id", "outcome": "accepted" \| "refused", "refusals": ["<rule id>", …]}`. It is `accepted`, not `applied`, because nothing is drawn |
+| `{"id", "op": "profile", "profile": "<absolute path to profile.json>"}` | As for `load`: `accepted` when the profile may be used, else `refused`. A receiver whose app checks its profile at build time answers with that check (`icetheme profile-check`) |
+| `{"id", "op": "lengths", "receiver": "web", "compiled": "<path>", "profile": "<path>", "contexts": {"scheme": "light"}, "pin"?: 0}` | `{"id", "lengths": {"--card": "50%", …}}`: the text the receiver writes into each target of a `dimension` token for these contexts, or, with `pin` (an index into the profile's `pins`), inside that pin. Web only, **provisional** |
+| `{"id", "op": "colors", "receiver": "qml", "compiled": "<path>", "contexts": {"scheme": "light"}, "tokens": ["color.background", …]}` | `{"id", "colors": {"color.background": "#0033ff", …}}`: what the receiver draws for each of these tokens in these contexts, as lowercase `#rrggbb` in sRGB. Every receiver, **provisional**. `receiver`, here and in `lengths`, is the one whose values are meant. It is always the harness's own, except for the reference harness, which stands for all three |
+| `{"id", "op": "sanitize", "compiled": "<path>", "trust": "untrusted"}` | `{"id", "declined": ["assets/a2.svg", …]}`: the paths of the pack's SVGs, other pictures and web style sheets that R7 declines, whether or not the app would use them. The harness answers by the policy, not by stricter rules of its own (`stricter` in the declaration): one that declines more fails the good files. Every receiver, **provisional** |
+
+A `load` reads the file's bytes itself, the way the receiver would (assets sit beside `compiled.json`), and runs R2. A case passes when:
+
+- `accepts` cases come back `accepted`, with no refusals;
+- `refuses` cases come back `refused`, and `refusals` holds the expected rule id. Another one fails the case, since each pack has one fault (receiver standard R2 says which check names which rule), unless `allows` names it;
+- every vector's `canonical` matches, and the runner checks its SHA-256; a vector to refuse comes back with `refused` and its reason;
+- `lengths` come back exactly as expected, no target more or less;
+- `sanitize` declines a file where the case says so and no other; each file is a result of its own, and so is "no others";
+- `colors` name the tokens asked for, no more or fewer, each channel within one step (of 255) of the expected value.
+
+**What `lengths` holds.** The targets of the profile's roles and app tokens that take a `dimension` value from the pack or from the profile's fallback. Numbers are written as RFC 8785 writes them, with the unit right after (`0.5em`). It leaves out:
+
+- derived targets, aliases and the `--ice-` names;
+- targets the app keeps (`keepAppValues`);
+- with `pin`, the targets the pin doesn't list.
+
+**How `colors` is written.** As receiver standard R4 says for a receiver that draws in sRGB: convert the components to gamma-encoded sRGB, limit each channel to 0–1, multiply by 255 and round to the nearest whole number. One step of difference is allowed. Every colour in the cases is opaque. The case with colours outside sRGB (`outside-srgb`) is for QML and Compose only, since a browser may use its own mapping; the web receiver isn't asked.
+
+**`lengths`, `colors` and `sanitize` are provisional in protocol 1.** One operation for all applied values, on every receiver, may replace them in protocol 2. The cases stay.
+
+**Each case runs in a folder of its own** whose name says nothing, without its `expect.json`, so a harness can't tell what is expected. The runner makes there what doesn't belong in a repository: `make` in `expect.json` copies a file, once or many times, and pads it with spaces to a size, and `link` replaces an asset with a symbolic link.
+
+**Only the runner skips a case, and it always says why.** It prints each skipped case with its reason and counts them beside the passes. There are four reasons:
+
+- `receiver` in `expect.json`: the case, or one of its checks, is for another receiver, or for those in a list. The reference harness answers for all of them;
+- `since`: the case tests a rule of 0.2, and the harness declares only 0.1;
+- `link`: the harness says `files: false`;
+- `withdrawn` in `suite.json`: the case, or one file or check of it (`<case>#<file>`, `<case>#<number>`), was found wrong, so nobody is asked it.
+
+A harness can't skip: an answer without the result fails.
+
+**The order is another one each time,** so that nothing a harness keeps from one pack to the next goes unseen. The runner prints its seed, and `--seed <n>` repeats that order.
+
+**What fails, and what stops the run:**
+
+- No answer within 30 seconds (`--timeout`), a crash, a line that isn't JSON or the wrong `id` fails that case. The harness is started again for the next one. If it doesn't start again, every case left fails.
+- **The runner needs Linux or macOS.** Some cases have file names that Windows forbids. A case whose files can't be written fails and says so.
+- `hello` has three minutes, since a browser or a JVM may have to start. Without a valid `hello` nothing is tested, and the runner ends with exit code 2. It does the same for an argument it doesn't know or one without a value, so `--harness "$UNSET"` never tests the reference harness by mistake, and for a suite whose files aren't the ones `suite.json` lists: a changed copy shows nothing about the version it names. `--receiver qml` also checks that the harness says it is that receiver.
+- When the cases are done, the runner closes the harness's input, waits ten seconds and stops what is still running. It notes a harness that had to be stopped or ended with an error.
+
+`--only <text>` runs the cases whose id holds that text, for work on one of them. That says nothing about conformance, and the runner notes it.
+
+## `expect.json` of a case
+
+| Member | Meaning |
+| --- | --- |
+| `accepts` | `true`: the pack or profile must be accepted |
+| `refuses` | The rule a refusal must name |
+| `allows` | Another rule a right receiver may name as well, each with the reason. Without it, `refuses` must be the only one |
+| `receiver` | The receiver, or receivers, the case is for; also on one entry of `checks` |
+| `since` | `0.2`: a rule that a receiver which declares only 0.1 needn't know. Written by hand, for vectors too |
+| `make`, `link` | What the runner puts beside the case (see below) |
+| `checks` | For lengths and colours: what to ask and what to expect |
+| `why` | What the case is about |
+
+---
+
+_Licence: this document is CC BY 4.0._

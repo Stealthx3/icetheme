@@ -10,8 +10,8 @@ import { flattenFiles, leavesPack, manifestPaths, resolutionFor } from '../model
 import { aliasesIn, aliasTarget, roleById, type Resolution, type Resolved } from '../tokens.ts';
 import { contrast, composite, luminance, srgbColor, toSrgb, type Color } from '../color.ts';
 import { fromWoff2, readSfnt } from '../fonts.ts';
-import { policy, roles, vocabulary, ruleById, capabilitiesOf, type State, type Trust } from '../spec.ts';
-import { familiesUsed } from '../families.ts';
+import { apps, policy, roles, vocabulary, ruleById, capabilitiesOf, type State, type Trust } from '../spec.ts';
+import { familiesUsed, minTrust } from '../families.ts';
 import { ANIMATION, EFFECT, durationMs, motionDifferences, type Mode } from '../motion.ts';
 import { cssProblems } from './css.ts';
 import { pictureProblem, movesIn, svgProblems, svgSize, pngSize, utf8Text } from './svg.ts';
@@ -234,7 +234,7 @@ function checkVocabulary(model: PackModel, add: Add) {
   for (const { path: p, field } of manifestPaths(m)) if (/^(sounds|slots)\./.test(field) && ['ogg', 'opus', 'mp3', 'wav'].includes(path.posix.extname(p).slice(1).toLowerCase()) && !leavesPack(p) && model.source.has(p) && !isAudio(path.posix.extname(p).slice(1), model.source.read(p))) add('schema', `${p} is not the audio its name says`, `theme.json#${field}`);
   for (const mod of [...model.plan.modifiers, ...(model.plan.receiver ? [model.plan.receiver] : [])]) {
     const v = vocabulary.modifiers[mod.name], app = isApp(mod.name) ? mod.name.split('.')[1] : null;
-    if (app !== null && !vocabulary.apps.includes(app)) add('schema', `modifier ${mod.name}: ${app} is not one of the vocabulary's apps (${vocabulary.apps.join(', ')})`, m.resolver);
+    if (app !== null && !apps.includes(app)) add('schema', `modifier ${mod.name}: ${app} is not one of the apps in spec/apps.json (${apps.join(', ')})`, m.resolver);
     if (!v || v.open) continue;
     for (const c of mod.contexts) if (!v.contexts.includes(c)) add('schema', `modifier ${mod.name} has no context ${c} (allowed: ${v.contexts.join(', ')})`, m.resolver);
   }
@@ -386,7 +386,11 @@ export function flashesPerSecond(kf: any[], dur: number | null, iterations: unkn
 // ---------------------------------------------------------------- trust
 function checkTrust(model: PackModel, trust: Trust, add: Add) {
   const caps = capabilitiesOf(trust);
-  for (const [fam, why] of familiesUsed(model)) if (!caps.has(fam)) add('trust', `${why.slice(0, 3).join(', ')} needs ${fam}, not allowed for ${trust} packs`, 'theme.json');
+  for (const [fam, why] of familiesUsed(model)) {
+    if (caps.has(fam)) continue;
+    const needs = minTrust([fam]), who = needs === 'built-in' ? 'in a pack that doesn\'t ship with an app' : 'for users whose administrator hasn\'t trusted this pack';
+    add('trust', `capability ${fam} needs a ${needs} pack (${why.slice(0, 3).join(', ')}${why.length > 3 ? ', …' : ''}); ${who}, ${fam === 'effects' ? 'each effect gives way to its fallback' : 'it is left out'}`, 'theme.json');
+  }
 }
 
 // ---------------------------------------------------------------- actions: reserved, way-back, refs, limits
@@ -421,8 +425,8 @@ function checkActions(model: PackModel, add: Add) {
 function checkLayout(model: PackModel, add: Add) {
   const m = model.manifest;
   // the schemas take any app's name, so a new app needs no new spec version; the compiler knows the apps there are
-  for (const app of m.targets?.apps ?? []) if (!vocabulary.apps.includes(app)) add('schema', `targets.apps: ${app} is not one of the vocabulary's apps (${vocabulary.apps.join(', ')})`, 'theme.json#targets');
-  for (const app of Object.keys(m.layout?.byApp ?? {})) if (!vocabulary.apps.includes(app)) add('schema', `layout.byApp: ${app} is not one of the vocabulary's apps (${vocabulary.apps.join(', ')})`, `theme.json#layout.byApp.${app}`);
+  for (const app of m.targets?.apps ?? []) if (!apps.includes(app)) add('schema', `targets.apps: ${app} is not one of the apps in spec/apps.json (${apps.join(', ')})`, 'theme.json#targets');
+  for (const app of Object.keys(m.layout?.byApp ?? {})) if (!apps.includes(app)) add('schema', `layout.byApp: ${app} is not one of the apps in spec/apps.json (${apps.join(', ')})`, `theme.json#layout.byApp.${app}`);
   if (m.options?.['navigation.position'] !== 'hidden') return;
   const covers = (l: any) => l?.preset === 'hero' && l?.parameters?.['hero.height'] === 'full';
   if (covers(m.layout)) add('way-back', 'navigation is hidden and the hero covers the whole screen: no visible way back', 'theme.json#layout');

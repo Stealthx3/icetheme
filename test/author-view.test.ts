@@ -75,6 +75,6 @@ test('a modifier for an app that does not exist is refused', () => {
     fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replaceAll('app.icerom.shelf', 'app.nosuch.shelf'));
     const found = check(loadModel(directorySource(dir)), { state: 'draft', trust: 'trusted', audio: false });
     assert.deepEqual(found.map((x) => [x.rule, x.severity]), [['schema', 'error']]);
-    assert.match(found[0].message, /modifier app\.nosuch\.shelf: nosuch is not one of the vocabulary's apps \(icerom, /);
+    assert.match(found[0].message, /modifier app\.nosuch\.shelf: nosuch is not one of the apps in spec\/apps\.json \(icerom, /);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

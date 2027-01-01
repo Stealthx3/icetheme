@@ -118,7 +118,7 @@ test('one pattern for each kind of name, with digits, in every schema', () => {
 
 test('an app the vocabulary lacks: the compiler says so, a receiver doesn\'t refuse it', () => {
   const s = sample((m) => { m.layout = { preset: 'grid', byApp: { icebox2: { preset: 'grid' } } }; });
-  assert.match(s.check().filter((f) => f.severity === 'error').map((f) => f.message).join('\n'), /layout\.byApp: icebox2 is not one of the vocabulary's apps/);
+  assert.match(s.check().filter((f) => f.severity === 'error').map((f) => f.message).join('\n'), /layout\.byApp: icebox2 is not one of the apps in spec\/apps\.json/);
   assert.equal(refused((d) => { d.layout = { preset: 'grid', byApp: { icebox2: { preset: 'grid' } } }; }), '');
 });
 
@@ -290,7 +290,7 @@ test('an app\'s id has the shape of a context\'s name, alone and inside other na
   for (const bad of ['app.-.sound.x', 'app.a-.sound.x']) assert.match(refused((d) => { d.haptics = { [bad]: 'tick' }; }), /^schema/, bad);
   assert.ok(validate('app-profile.schema.json', { ...profile, spec: 'soon' }).length);
   const s = sample((m) => { m.targets.apps = ['icebox2']; });
-  assert.match(s.check().map((f) => f.message).join('\n'), /targets\.apps: icebox2 is not one of the vocabulary's apps/);
+  assert.match(s.check().map((f) => f.message).join('\n'), /targets\.apps: icebox2 is not one of the apps in spec\/apps\.json/);
 });
 
 test('33 objects or arrays may be open at once, and a 34th refuses the document', () => {
