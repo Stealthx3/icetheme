@@ -9,8 +9,9 @@ import { packHash, sha256 } from '../src/hash.ts';
 import { ROOT } from '../src/spec.ts';
 import { MissingFile, type PackSource } from '../receivers/web/src/pack.ts';
 import type { Page } from '../receivers/web/src/page.ts';
+import type { Broken, Change } from '../receivers/web/src/reserved.ts';
 
-type Method = keyof Page;
+type Method = Exclude<keyof Page, 'scopes' | 'later' | 'now'>;
 export class FakePage implements Page {
   /** What stands on the page now, in order; each change of it is one entry of `history`. */
   shown: { text: string }[] = [];
@@ -30,8 +31,45 @@ export class FakePage implements Page {
   /** Runs at each call of a method, before it does anything. */
   on: Partial<Record<Method, () => void>> = {};
   watched: (() => void) | null = null;
+  // what R8 asks of a page
+  scopes = true;
+  /** The elements of the page that carry a command, and the root selectors that take in all of it. */
+  commands = ['back', 'home'];
+  whole: string[] = [];
+  /** A sheet with one of these in its text breaks the command; each `look` is noted with the sheets it saw and whether it was the second. */
+  breaks: { text: string; command: string; moving?: boolean; unsure?: boolean }[] = [];
+  looks: { texts: string[]; moving: boolean; at: number }[] = [];
+  /** Tells the receiver of a change, while it follows the page. */
+  changed: ((what: Change) => void) | null = null;
+  /** The label of the control while it is there, and how it is pressed. */
+  control_: string | null = null;
+  press = () => {};
+  time = 0;
+  timers = new Map<object, { at: number; f: () => void }>();
   #n = 0;
   #call(m: Method) { this.on[m]?.(); if (this.failAt[m] !== undefined && --this.failAt[m]! <= 0) { delete this.failAt[m]; throw new Error(`the page fails at ${m}`); } }
+  marked() { this.#call('marked'); return this.commands.length > 0; }
+  contains(roots: string[]) { if (roots.some((r) => /[{}]/.test(r))) throw new SyntaxError('no selector'); return !roots.some((r) => this.whole.includes(r)); }
+  extension(text: string) { this.#call('extension'); if (text.startsWith('}')) return null; const s = { text }; this.sheets.add(s); return s; }
+  look(sheets: object[], moving: boolean): Broken[] {
+    this.#call('look');
+    const texts = (sheets as { text: string }[]).map((s) => s.text);
+    if (sheets.some((s) => !this.shown.includes(s as { text: string }))) throw new Error('a look at sheets that are not on the page');
+    this.looks.push({ texts, moving, at: this.time });
+    return this.breaks.filter((b) => texts.some((t) => t.includes(b.text)) && this.commands.includes(b.command) && (b.moving ?? moving) === moving).map(({ command, unsure }) => ({ command, what: 'not drawn', ...(unsure ? { unsure } : {}) }));
+  }
+  follow(changed: (what: Change) => void) { this.#call('follow'); this.changed = changed; return () => { this.changed = null; }; }
+  /** Whether the control has a place without a marked element, with these sheets on the page. */
+  room: (texts: string[]) => boolean = () => true;
+  control(label: string, press: () => void) { const fits = () => this.room(this.texts()); this.press = press; return { fits, show: () => { this.on.control?.(); if (this.failAt.control !== undefined && --this.failAt.control <= 0) { delete this.failAt.control; throw new Error('the page fails at control'); } if (!fits()) { this.control_ = null; return false; } this.control_ = label; return true; }, hide: () => { this.control_ = null; } }; }
+  now() { return this.time; }
+  later(ms: number, f: () => void) { const k = {}; this.timers.set(k, { at: this.time + ms, f }); return () => { this.timers.delete(k); }; }
+  /** Lets this much time pass. */
+  pass(ms: number) {
+    const end = this.time + ms;
+    for (;;) { const [next] = [...this.timers].filter(([, t]) => t.at <= end).sort((a, b) => a[1].at - b[1].at); if (!next) break; this.timers.delete(next[0]); this.time = next[1].at; next[1].f(); }
+    this.time = end;
+  }
   sheet(text: string) { this.#call('sheet'); const s = { text }; this.sheets.add(s); return s; }
   empty(s: object) { this.#call('empty'); (s as { text: string }).text = ''; this.sheets.delete(s as { text: string }); }
   async font(name: string) { this.#call('font'); await null; const f = {}; this.fonts.set(f, name); return f; }
@@ -50,7 +88,7 @@ export class FakePage implements Page {
   watch(_: string[], changed: () => void) { this.watched = changed; return () => { this.watched = null; }; }
   texts() { return this.shown.map((s) => s.text); }
   /** All of it, to compare before and after. */
-  look() { return JSON.stringify([this.texts(), this.attributes, [...this.fonts.values()], [...this.addresses.keys()]]); }
+  all() { return JSON.stringify([this.texts(), this.attributes, this.control_, [...this.fonts.values()], [...this.addresses.keys()]]); }
 }
 
 export interface Built { doc: any; files: Map<string, Uint8Array>; source: MemorySource }
@@ -91,3 +129,5 @@ export function addFile(files: Map<string, Uint8Array>, list: any[], file: strin
 }
 export const readJson = (rel: string) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
 export const iceRom = () => readJson('spec/examples/app-profile.icerom.json');
+/** What an app that uses style sheets passes. */
+export const STYLES = { roots: ['#app', 'dialog > .content'], control: 'Theme off', off: () => {} };

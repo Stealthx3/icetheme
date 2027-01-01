@@ -2,14 +2,22 @@
 // What the receiver needs of a page, and how a browser gives it. All that touches the document is here, so the rest can be
 // tested without a browser, with a page that fails where a test wants it to.
 
+import { browserReserved, type ReservedPage } from './reserved.ts';
+
 /** A style sheet that isn't on the page until `show()` puts it there. */
 export type Sheet = object;
 export type Font = object;
 export interface Selected { condition?: string; media?: string | string[] }
 
-export interface Page {
+export interface Page extends ReservedPage {
   /** A style sheet of its own (R7); throws when it can't be made. */
   sheet(text: string): Sheet;
+  /** Whether a pack's style sheets can be kept inside the app's content here (R8). */
+  scopes: boolean;
+  /** Throws for a list that isn't one of selectors. Says whether none of them takes in the whole page now, or the control. */
+  contains(roots: string[]): boolean;
+  /** A style sheet of the pack, kept inside these elements and out of every dialog and of what fills the screen (R8). `null` when its text breaks out of that. */
+  extension(text: string, roots: string[]): Sheet | null;
   /** Empties a sheet, whether or not it is on the page. */
   empty(sheet: Sheet): void;
   /** Loads a font under this name. It is on the page before the sheets that name it, and changes nothing until then. */
@@ -34,7 +42,8 @@ export interface Page {
 interface Query { matches: boolean; addEventListener(type: 'change', f: () => void): void; removeEventListener(type: 'change', f: () => void): void }
 interface Root { matches(selector: string): boolean; getAttribute(name: string): string | null; setAttribute(name: string, value: string): void; removeAttribute(name: string): void }
 interface Window {
-  CSSStyleSheet: new () => { replaceSync(text: string): void };
+  CSSStyleSheet: new () => { replaceSync(text: string): void; cssRules: ArrayLike<object> };
+  CSSScopeRule?: new () => object;
   FontFace: new (name: string, bytes: ArrayBuffer, face: object) => { load(): Promise<unknown> };
   MutationObserver: new (f: () => void) => { observe(target: Root, options: object): void; disconnect(): void };
   Blob: new (parts: Uint8Array<ArrayBuffer>[], options: { type: string }) => object;
@@ -46,11 +55,23 @@ export interface BrowserDocument { defaultView: unknown; documentElement: unknow
 
 const REDUCED = '(prefers-reduced-motion: reduce)';
 
+/** What a pack's sheets never reach by themselves: what is in front of the content, and the control in it. */
+const LIMIT = 'dialog, :fullscreen';
+
 export function browserPage(given: BrowserDocument): Page {
-  const document = given as BrowserDocument & { documentElement: Root; fonts: { add(f: object): void; delete(f: object): void } }, window = given.defaultView as Window, root = document.documentElement;
+  const document = given as BrowserDocument & { documentElement: Root; fonts: { add(f: object): void; delete(f: object): void } }, window = given.defaultView as Window, root = document.documentElement, reserved = browserReserved(given), all = given as unknown as { body: Root | null; querySelector(s: string): unknown; createElement(name: string): Root };
   let ours: Sheet[] = [];
   const put = (name: string, value: string | null) => { if (root.getAttribute(name) !== value) { if (value === null) root.removeAttribute(name); else root.setAttribute(name, value); } };
+  const control_ = all.createElement('div'); control_.setAttribute('popover', 'manual'); // what the control looks like to a selector
+  const { marked, look, follow, control, later, now } = reserved;
   return {
+    marked, look, follow, control, later, now,
+    scopes: typeof window.CSSScopeRule === 'function' && 'popover' in root,
+    contains(roots) { for (const r of roots) { if (!r.trim()) throw new Error('an empty selector'); all.querySelector(r); } return roots.length > 0 && !roots.some((r) => root.matches(r) || all.body?.matches(r) || control_.matches(r)); },
+    extension(text, roots) {
+      const s = new window.CSSStyleSheet(); s.replaceSync(`@scope (${roots.join(', ')}) to (${LIMIT}) {${text}\n}`);
+      return s.cssRules.length === 1 && s.cssRules[0] instanceof window.CSSScopeRule! ? s : null;
+    },
     sheet(text) { const s = new window.CSSStyleSheet(); s.replaceSync(text); return s; },
     empty(sheet) { (sheet as { replaceSync(text: string): void }).replaceSync(''); },
     async font(name, bytes, face) {
@@ -78,10 +99,10 @@ export function browserPage(given: BrowserDocument): Page {
     reducedMotion: () => window.matchMedia(REDUCED).matches,
     value: (name) => window.getComputedStyle(root).getPropertyValue(name),
     watch(media, changed) {
-      const queries = [...new Set([REDUCED, ...media])].map((q) => window.matchMedia(q)), seen = new window.MutationObserver(changed);
+      const queries = [...new Set([REDUCED, ...media])].map((q) => window.matchMedia(q)), seen = new window.MutationObserver(changed), unfollow = reserved.watch();
       for (const q of queries) q.addEventListener('change', changed);
       seen.observe(root, { attributes: true });
-      return () => { for (const q of queries) q.removeEventListener('change', changed); seen.disconnect(); };
+      return () => { for (const q of queries) q.removeEventListener('change', changed); seen.disconnect(); unfollow(); };
     },
   };
 }

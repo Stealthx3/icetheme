@@ -5,6 +5,7 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
 ## [Unreleased]
 
 ### Added
+- **R8's check on reserved commands, tried in Chrome and Firefox** (`receivers/web/trial/`, part of `npm run browser-test`). [What it finds, misses and costs](spec/reserved-commands-trial.md).
 - **The checker's rule `flash` sees far more** (`src/flashes.ts`, [how it counts](spec/reference/motion.md#flashes)). It now counts colours by their relative luminance, saturated red, brightness together with opacity, sizes, and a change made in many small steps, as WCAG 2.3.1 defines them. Before, only single steps of half or more of opacity or brightness counted. No pack in `packs/` is refused by it. What it can't see is listed there too.
 - **R8's check on reserved commands, tried in Chrome and Firefox** (`receivers/web/trial/`, part of `npm run browser-test`). It is a prototype and not in the receiver yet. [What it finds, misses and costs](spec/reserved-commands-trial.md).
 - **R8 says what its trial showed** (receiver standard):
@@ -19,7 +20,11 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
   - It never asks the user. What needs a yes is named, the app passes the answer on, and an answer that is taken back takes the sheet out at once.
   - Of the conformance core, 639 checks pass and 11 are skipped: nine are for other receivers, two need symbolic links. The cases for app profiles are answered by the compiler's check. A check in a real browser runs in CI.
   - It follows the rules below: the last of two contexts counts and reduced motion wins, an app token that a mode lacks takes the default variant's value, and `ownFonts` comes before what the page says. `state().unknownFonts` names the targets whose own font list nobody knows.
-  - What is missing stands in its README: the fit report, animations, effects, pictures in the app's own places, decoding pictures, licence texts, and all of R8 (reserved commands).
+  - What is missing stands in its README: the fit report, animations, effects, pictures in the app's own places, decoding pictures and licence texts.
+  - **Reserved commands (R8):** while a pack's style sheet is in use, the receiver checks the app's marked buttons and shows a "Theme off" control above everything a sheet can reach. A sheet that breaks a button goes before anything is drawn, and stays off until the person asks for it again. `setFullScreen()` leaves the sheets out while something fills the screen.
+  - **For apps:** a pack's style sheets are used only if the app passes `styleSheets`: its content roots, the control's label, and what to call when the sheets go off. **An app that used sheets before loses them until it passes `styleSheets`;** `state().withheld` says `no-way-out`.
+  - **The control stands on no marked button:** it tries the corners and then the middles of the edges. Without a free place no sheet is used, and `state().withheld` says `no-place`. When sheets go for that in the middle of use, the app's `away` is called.
+  - **A marked button that isn't in sight** counts as working only if it can be scrolled the same way without the sheet. A sheet that changes how the page scrolls around such a button goes.
 - **The parts of the compiler that a receiver shares run in a browser** (`src/data.ts`, `contexts.ts`, `targets.ts`, and the checks of CSS, SVG and pictures). One thing changed: wrong padding in the `base64` of a `data:` address inside an SVG is now refused, as browsers do.
 - **Nine gaps in the receiver standard closed,** which the first web receiver showed:
   - **For apps:** the attribute for a context of an app's own modifier now has dots as `_` (`data-ice-context-app_icerom_x`); shared ones are unchanged. An app tells the receiver at once when trust changes, and may give its own font list beside a target in its profile (`ownFonts`).

@@ -480,6 +480,26 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
 - **2027-01-01** · decision · **Menu and guide music keeps its distance to the goodbye** (coordinating session; the owner's veto is open). Work order W1 now has one set of levels: Arcade −26.3, Harbor −25.7, Mosaic −26.3, Orbit −23.4 and Lumen −26.1
   - **By claude:** the distance is the one that is heard, in LUFS, not the one in the recipes. That matters for Lumen only: 0.3 instead of 5.
   - Mosaic's focused home tiles: a thin dark line around the white ring is proposed (coordinating session's idea). The owner decides.
+- **2027-01-01** · action · **The web receiver looks after the reserved commands (R8)** (coordinating session): the check, the note that sheets are off, the way out, and the call for no sheets while something fills the screen
+  - **The further tests count only what plainly hides** (coordinating session). Dark filters, faint moments of an animation without an end, and buttons drawn with colour only are no fault any more
+  - **By claude:**
+    - Without `styleSheets` no sheet of any pack is used, also in an app that used them before: R8 forbids it without a way out
+    - The receiver draws the control itself, with the app's label. It isn't a prompt, and an app with another way out passes `null`
+    - Where a look fails, the sheets go and stay off, as if one had broken a command
+    - The control moves to another place where it would stand on a marked button, since R8 forbids that and the app can't know where it stands
+    - Every sheet stays inside the app's content, a shipped pack's too, although R8 would let those out
+  - _why:_ no app may use a pack's style sheets before this is in place
+- **2027-01-01** · decision · **The web receiver's part of R8 after its review** (coordinating session; the owner's veto is open)
+  - **The control's places:** the corners, then the middles of the edges. With a marked button in each, the pack gets no sheet and the app is told why, so the control never stands on one
+  - **A look that fails** sets the note as well. That is the safe side
+  - **A shipped pack's sheets** stay inside the app's content, and without `styleSheets` no sheet is used
+  - **Scrolled away, or under a part of the app's that stays in place,** is judged as R8 says it now. Where that can't be worked out, the sheet goes: a harmless sheet that goes is a smaller mistake than a Back button that is hidden
+  - **After the second reading: a button that isn't in sight is excused only if it can be scrolled the same way without the sheets.** The coordinating session asked for a simpler rule in place of more special cases. A sheet that changes how the page scrolls around a marked button goes, also where that is harmless. Size and place may differ
+  - **The app hears of it** when sheets go in the middle of use because the control has no place (`away`). That is still no note
+  - **After the last reading:** what is compared is which parts move the button when they are scrolled, not their properties, so glass and grounds for placed elements stay. A person also has to be able to take hold of each of these parts, with the mouse and a finger, where they could without the sheets
+  - **A look that runs out of questions sets no note.** The sheets go and are tried again after ten seconds (the time by claude)
+  - **By claude:** where only the pack's own sheets leave the control no place, they stay out until the pack is loaded anew or the person asks for them. That is no note, since no command broke. A root such as `div`, which takes in the control, counts like one that takes in the page
+  - _why:_ the review found buttons in short lists judged wrongly both ways, an endless animation that switched tests off, and a control that could stand on a marked button
 - **2027-01-01** · decision · **The rule `flash` counts colours, red, brightness, size and small steps** (coordinating session; the owner's veto is open). Until now it saw only single steps of 0.5 or more of opacity and brightness, so a ground that changed between black and white 15 times a second counted as 0
   - It follows WCAG 2.3.1, read from the W3C's pages. Receivers will count the same way, so `src/flashes.ts` is shared. The standard says so in a pull request of its own.
   - An animation that flashes more than 3 times a second is never played, whatever anyone answers. A stranger's animations wait for a person's yes, as the owner asked on 2026-12-31. Both come with the standard.
