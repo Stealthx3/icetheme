@@ -18,7 +18,7 @@ const ROOT = path.join(path.dirname(new URL(import.meta.url).pathname), '../..')
 const POLICY = "default-src 'none'; connect-src 'self'; frame-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self' blob:";
 const PACKS = { good: built('packs/icerom-default'), other: built('packs/icerom-contrast-light'), spoilt: built('packs/icerom-default') };
 PACKS.spoilt.files.delete([...PACKS.spoilt.files.keys()][0]); // the same hash, and a file is gone
-const profile = JSON.parse(fs.readFileSync(path.join(ROOT, 'profiles/icerom.json'), 'utf8')), LIST = '--r-font-family-sans', hash = (p) => PACKS[p].doc.hash;
+const profile = JSON.parse(fs.readFileSync(path.join(ROOT, 'profiles/icerom.json'), 'utf8')), LIST = '--r-font-family-sans', hash = (p) => PACKS[p]?.doc.hash ?? null;
 for (const list of Object.values(profile.roles)) for (const t of list) if (typeof t === 'object') delete t.ownFonts; // so that only the page knows them
 const KEYS = Object.fromEntries(['1', '2'].map((build) => [build, startKey(profile, build)]));
 const file = await startFile(PACKS.good.source, { profile, build: '1' });
