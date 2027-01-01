@@ -132,9 +132,9 @@ async function traces() {
     const top = () => { const b = c.element.getBoundingClientRect(); return doc.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2) === c.element; };
     c.show(); r.use('.x{color:red}'); const places = [at()];
     button('right:0;bottom:0'); await wait(400); places.push(at()); button('left:0;bottom:0'); await wait(400); places.push(at());
-    const n = r.looked; await wait(2500); const rest = r.looked; await wait(1500); // moving it is no change that calls for a look
+    const n = r.looked; await wait(2500); const rest = r.looked; await wait(1500); const end = r.looked; // moving it is no change that calls for a look
     c.element.remove(); await frames(win); const thrown = top(); const d = doc.querySelector('#dialog'); d.showModal(); await frames(win, 3); const inside = d.contains(c.element) && top(); d.remove(); await frames(win); const removed = top();
-    c.hide(); out.control = { places, looks: [n, rest, r.looked], thrown, inside, removed, gone: !c.element.isConnected, sheet: !!r.sheet }; r.stop(); frame.remove();
+    c.hide(); out.control = { places, looks: [n, rest, end], thrown, inside, removed, gone: !c.element.isConnected, sheet: !!r.sheet }; r.stop(); frame.remove();
   }
   return out;
 }

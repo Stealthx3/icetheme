@@ -15,7 +15,7 @@ export interface ReservedPage {
   marked(): boolean;
   /**
    * Looks at the marked elements with these sheets, which are on the page, and where something is wrong also without them.
-   * They are on the page again afterwards, and nothing was drawn in between.
+   * Nothing is drawn in between. Afterwards they are on the page again, unless one of them broke a command: then all are out.
    * @param moving leaves animations where they are (the second look) and doesn't count them at their end
    */
   look(sheets: object[], moving: boolean): Broken[];
@@ -121,11 +121,12 @@ class Look {
     // whose fault? the same look without the sheets, before the browser draws
     const all = [...doc.adoptedStyleSheets], had = new Set(doc.getAnimations()), at = [doc.scrollingElement, ...this.scrolled].filter((e) => e?.isConnected).map((e) => [e, e.scrollLeft, e.scrollTop]);
     const calm = () => { for (const a of doc.getAnimations()) if (!had.has(a) && a.transitionProperty) a.cancel(); }; // those that taking a sheet out starts
+    let broken: Broken[] = [];
     try {
       doc.adoptedStyleSheets = all.filter((s) => !sheets.includes(s)); calm();
-      return bad.filter(({ element, more }) => quiet(() => !this.#fault(element, more))).map(({ command, what }) => ({ command, what }));
+      return broken = bad.filter(({ element, more }) => quiet(() => !this.#fault(element, more))).map(({ command, what }) => ({ command, what }));
     } finally {
-      doc.adoptedStyleSheets = all; calm();
+      if (!broken.length) { doc.adoptedStyleSheets = all; calm(); } // put in once more, a broken button would fade in when they go for good
       for (const [e, x, y] of at) if (e.scrollLeft !== x || e.scrollTop !== y) e.scrollTo({ left: x, top: y, behavior: 'instant' });
     }
   }
