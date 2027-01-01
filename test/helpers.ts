@@ -29,8 +29,8 @@ export function growsLinearly(what: string, size: number, run: (n: number) => un
   while (cost(size, times) < 5) times *= 2; // the fastest of three, since the first runs are slow until the engine has compiled them
   let one = Infinity, many = Infinity;
   // On a busy machine either run can look slow, so the fastest of each counts: a clearly good result ends it at once, one
-  // that is only just good is looked at three times, and one that isn't good eight times. A quadratic scan stays slow.
-  for (let round = 0; round < 8 && !(many < (round < 3 ? by * 1.5 : most) * one + 10); round++) { one = Math.min(one, cost(size, times)); many = Math.min(many, cost(by * size, times)); }
+  // that is only just good is looked at twice more, and one that isn't good eight times. A quadratic scan stays slow.
+  for (let round = 0; round < 8 && !(many < (round < 2 ? by * 1.5 : most) * one + 10); round++) { one = Math.min(one, cost(size, times)); many = Math.min(many, cost(by * size, times)); }
   assert.ok(many < most * one + 10, `${what}: ${one.toFixed(1)} ms for ${size}, but ${many.toFixed(1)} ms for ${by * size}${times > 1 ? `, ${times} times each` : ''}`); // 10 ms, for what else the process does
 }
 

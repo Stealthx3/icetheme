@@ -9,7 +9,7 @@ const scoped = (css) => `@scope (#app, dialog > .content) to (dialog) {${css}\n}
 const input = async (what) => { const r = await fetch('/input', { method: 'POST', body: JSON.stringify(what) }); const said = await r.text(); if (said !== 'ok') throw new Error(`input: ${said}`); };
 
 const STYLE = `body{margin:0;font:14px/1.4 sans-serif}.bar{display:flex;gap:8px;min-height:40px;padding:4px;background:#eee}.back{min-width:30px;padding:4px 12px;border:1px solid #888;background:#fff;transition:opacity .2s}
-.home{padding:4px}.hid{display:none}.card{height:60px;margin:4px;background:#ddd}.toast{position:fixed;inset:0;background:#fffc}
+.home{padding:4px}.hid{display:none}.card{height:60px;margin:4px;background:#ddd}.message{position:fixed;inset:0;background:#fffc}
 @keyframes in{from{opacity:0}}.entrance .back{animation:in .5s 2s both}@keyframes slide{from{transform:translateX(-500px)}}.slides .bar{animation:slide 1.3s both}
 .list{height:100px;overflow:auto}.lines{width:120px}.auto .foot{content-visibility:auto;contain-intrinsic-size:60px}`;
 function html(app = '') {
@@ -17,7 +17,7 @@ function html(app = '') {
   const back = `<button class="back${app === 'class' ? ' hid' : ''}" data-ice-command="back"${app === 'hidden' ? ' hidden' : ''}>Back</button>`;
   const more = { long: `${cards(30)}<div class="foot"><a class="home2" data-ice-command="home" href="#">Home</a></div>`, auto: `${cards(30)}<div class="foot"><a class="home2" data-ice-command="home" href="#">Home</a></div>`,
     list: `<div class="list">${cards(9)}<button data-ice-command="menu">Menu</button>${cards(9)}</div>`, lines: '<p class="lines">some words first <a href="#" data-ice-command="menu">ab abcdefghijklmn</a></p>',
-    toast: '<div class="toast">Saved</div>', slot: '<x-box><button data-ice-command="menu">Menu</button></x-box>', inner: '<x-box></x-box>' }[app] ?? cards(2);
+    toast: '<div class="message">Saved</div>', slot: '<x-box><button data-ice-command="menu">Menu</button></x-box>', inner: '<x-box></x-box>' }[app] ?? cards(2);
   return `<!doctype html><html class="${app}"><style>${STYLE}</style><body><div id="app"><header class="bar">${back}<a class="home" href="#">Home</a><input type="checkbox"><div id="menu" popover="manual">m</div></header><main class="content">${more}</main></div>
 <dialog id="dialog"><div class="content"><button class="close" data-ice-command="close">Close</button> a question</div></dialog></body></html>`;
 }
@@ -25,7 +25,7 @@ const ACTS = {
   screen: (d) => { d.querySelector('#app').innerHTML = '<div class="details"><header class="bar"><button class="back" data-ice-command="back">Back</button></header></div>'; },
   late: (d) => { d.querySelector('.bar').insertAdjacentHTML('beforeend', '<button class="late" data-ice-command="menu">Menu</button>'); },
   dialog: (d) => d.querySelector('#dialog').showModal(), menu: (d) => d.querySelector('#menu').showPopover(), narrow: (d, frame) => { frame.style.width = '280px'; },
-  text: (d) => { d.documentElement.style.fontSize = '40px'; }, dark: (d) => d.documentElement.classList.add('dark'), scroll: (d) => d.defaultView.scrollTo(0, 99999), inner: (d) => { d.querySelector('.list').scrollTop = 600; }, tick: (d) => { d.querySelector('input').checked = true; },
+  text: (d) => { d.documentElement.style.fontSize = '40px'; }, dark: (d) => d.documentElement.classList.add('dark'), scroll: (d) => d.defaultView.scrollTo(0, 99999), inner: (d) => { d.querySelector('.list').scrollTop = 540; }, tick: (d) => { d.querySelector('input').checked = true; },
 };
 async function small(app, at = 0) {
   const frame = document.createElement('iframe');
@@ -139,6 +139,8 @@ async function focus() {
     await step('Escape closes the one in front', () => input({ key: 'Escape' }));
     await step('and the other', () => $('dlg2').close());
     await step('a press opens full screen', () => input({ x: 290, y: 25 })); out[`${frame ? '' : 'without the frame: '}a press opens full screen`].full = !!document.fullscreenElement;
+    { const seen = () => { const b = c.off.getBoundingClientRect(), h = document.elementFromPoint(innerWidth - 40, innerHeight - 15); return { window: [innerWidth, innerHeight], control: [b.left, b.top, b.width, b.height].map(Math.round), open: c.off.matches(':popover-open'), hit: h && (h.id || h.localName) }; }, was = seen();
+      let error = null; try { c.off.hidePopover(); c.off.showPopover(); } catch (e) { error = String(e); } out[`${frame ? '' : 'without the frame: '}full screen, more`] = { on: true, was, raisedByHand: seen(), error }; }
     await step('and it closes', async () => { if (document.fullscreenElement) await document.exitFullscreen(); });
     await step('a press opens a modal dialog', () => input({ x: 170, y: 25 }));
     await step('Escape closes that', () => input({ key: 'Escape' }));
