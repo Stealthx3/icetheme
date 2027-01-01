@@ -11,7 +11,7 @@ import { compile, compiledBytes } from '../src/compile.ts';
 import { fitGotWorse, fitReport, untrustedView } from '../src/fit.ts';
 import { sortCss } from '../src/check/css.ts';
 import { mayStart, playedFor, sortAnimations, startedBy, type Start } from '../src/animations.ts';
-import { animationFlashes, startFlashes } from '../src/flashes.ts';
+import { flashesOf } from '../src/flashes.ts';
 import { consentNeeds, declinedFiles, sortFiles, usedFiles } from '../src/sanitize.ts';
 import { packHash, sha256 } from '../src/hash.ts';
 import { ROOT, policy, validate, type State, type Trust } from '../src/spec.ts';
@@ -68,7 +68,7 @@ test('the fit report says what waits and why, the same whatever anyone answered,
   for (const id of ['web', 'qml']) {
     const report = (trust: Trust, assetsDir?: string) => { const r = fitReport(doc, receiver(id), { trust, assetsDir }) as any; assert.deepEqual(validate('fit-report.schema.json', r), []); return r; };
     const r = report('untrusted', dir), item = (x: any, f: string) => { const { status, rule } = x.items.find((i: any) => i.id === f); return [status, rule]; };
-    const own = Object.keys(doc.animations).map((a) => ({ id: a, flashes: 0 }));
+    const own = Object.keys(doc.animations).map((a) => ({ id: a, flashes: a.endsWith('focus-pulse') ? 0 : 1 }));
     assert.deepEqual(r.consent, [{ for: 'style-sheet', files: [PLAIN, MOVES], reasons: ['untrusted'] }, { for: 'motion', files: [MOVES], reasons: ['animation'] }, { for: 'animations', files: [], reasons: ['pack-animation'], animations: own }]);
     assert.deepEqual(r.consent, consentNeeds(sortFiles(doc, read, 'untrusted'), own));
     assert.deepEqual([item(r, PLAIN), item(r, MOVES), r.outcome], [['declined', 'consent'], ['declined', 'consent'], 'needs-review']);
@@ -179,7 +179,7 @@ test('an animation that flashes too fast is declined at every trust level, with 
     assert.deepEqual([item(first).status, item(first).rule], ['declined', 'flash']);
     assert.match(item(first).why, /^it can flash 10 times a second, more than 3; nobody can allow that$/);
     assert.deepEqual([item(second).status, item(second).rule], trust === 'untrusted' ? ['declined', 'consent'] : ['applied', undefined]);
-    assert.deepEqual(r.consent?.at(-1).animations, trust === 'untrusted' ? Object.keys(doc.animations).filter((a) => a !== first).map((id) => ({ id, flashes: 0 })) : undefined, 'what is refused is never asked about');
+    assert.deepEqual(r.consent?.at(-1).animations, trust === 'untrusted' ? Object.keys(doc.animations).filter((a) => a !== first).map((id) => ({ id, flashes: id.endsWith('focus-pulse') ? 0 : 1 })) : undefined, 'what is refused is never asked about');
   }
 });
 
@@ -212,7 +212,7 @@ test('whatever could play is asked about: alternatives on a hook the app lacks, 
 test('what one hook starts is counted together', () => {
   const twice = { duration: 400, delay: 0, timingFunction: [0, 0, 1, 1], iterations: 2, cost: 'light', reduced: 'none', trigger: 'focus.enter', keyframes: [{ offset: 0, opacity: 0 }, { offset: 0.5, opacity: 1 }, { offset: 1, opacity: 0 }] };
   const doc = { hash: 'x', animations: { a: twice, b: twice } }, sorted = sortAnimations(doc, 'trusted');
-  assert.deepEqual([playedFor(doc, sorted, 'a'), startedBy(doc, sorted, 'focus.enter'), startedBy(doc, sorted, 'card.appear')], ['a', { flashes: 4, plays: [] }, { flashes: 0, plays: [] }], 'alone it may play');
+  assert.deepEqual([playedFor(doc, sorted, 'a'), startedBy(doc, sorted, 'focus.enter'), startedBy(doc, sorted, 'card.appear')], ['a', { flashes: 6, plays: [] }, { flashes: 0, plays: [] }], 'alone it may play');
   const far = { hash: 'x', animations: { a: twice, b: { ...twice, delay: 1000 } } }; assert.deepEqual(startedBy(far, sortAnimations(far, 'trusted'), 'focus.enter').plays, ['a', 'b']);
 });
 
@@ -220,19 +220,19 @@ test('a key that is held starts an animation again only as often as the jumps in
   const a = { duration: 300, timingFunction: [0, 0, 1, 1], iterations: 1 }, opacity = (...v: number[]) => ({ ...a, keyframes: v.map((o, i) => ({ offset: i / (v.length - 1), opacity: o })) });
   /** What an element that is fully there at rest does: when its light turns after each start, as a person would write it down. */
   const held = (one: object, turns: number[]) => {
-    const starts: Start[] = [], flashes = startFlashes([one]), seen: number[] = [];
+    const starts: Start[] = [], flashes = flashesOf([one], true), seen: number[] = [];
     for (let t = 0; t < 5000; t += 10) if ((starts.at(-1)?.end ?? 0) <= t && mayStart(starts, t, flashes)) { starts.push({ at: t, end: t + 300, flashes }); seen.push(...turns.map((x) => t + x)); }
     assert.ok(starts.length > 2); for (const t of seen) assert.ok(seen.filter((x) => x >= t && x < t + 1000).length < 8, `more than three flashes in the second from ${t}`);
     return starts.length;
   };
   // from nothing to full and back: gone at once, there, gone, and there again at the end
-  assert.equal(animationFlashes(opacity(0, 1, 0)), 1); assert.equal(startFlashes([opacity(0, 1, 0)]), 2);
+  assert.equal(flashesOf([opacity(0, 1, 0)], true), 2);
   held(opacity(0, 1, 0), [0, 150, 300, 300]); held(opacity(0, 1), [0, 300]); held(opacity(1, 0, 1), [150, 300]);
-  const of = (one: object) => startFlashes([{ ...a, ...one }]), scale = (...v: number[]) => ({ keyframes: v.map((o, i) => ({ offset: i / (v.length - 1), scale: o })) }), white = { colorSpace: 'srgb', components: [1, 1, 1] };
+  const of = (one: object) => flashesOf([{ ...a, ...one }], true), scale = (...v: number[]) => ({ keyframes: v.map((o, i) => ({ offset: i / (v.length - 1), scale: o })) }), white = { colorSpace: 'srgb', components: [1, 1, 1] };
   assert.deepEqual([of(scale(0, 1, 0)), of(scale(0, 1)), of({ keyframes: [0, 1].map((offset) => ({ offset, brightness: 0.3 })) })], [2, 1, 1]);
   assert.equal(of({ keyframes: [0, 1].map((offset) => ({ offset, backgroundColor: white })) }), 1, "nobody knows the element's own colour");
   const slide = { ...a, keyframes: [{ offset: 0, translateX: { value: 9, unit: 'px' } }, { offset: 1, translateX: { value: 0, unit: 'px' } }] };
-  assert.equal(held(slide, []), 17, 'what only moves starts as often as it likes'); assert.equal(startFlashes([opacity(0, 1), opacity(0, 1, 0), slide]), 3, 'one hook starts them all');
+  assert.equal(held(slide, []), 17, 'what only moves starts as often as it likes'); assert.equal(flashesOf([opacity(0, 1), opacity(0, 1, 0), slide], true), 3, 'one hook starts them all');
   assert.deepEqual([mayStart([], 0, 4), mayStart([{ at: 0, flashes: 2 }], 9999, 2), mayStart([{ at: 0, end: 500, flashes: 3 }], 1499, 1), mayStart([{ at: 0, end: 500, flashes: 3 }], 1500, 3), mayStart([{ at: 0, flashes: 3 }], 9, 0)], [true, false, false, true, true], 'one that still runs counts, and one counts until a second after its end');
 });
 
@@ -262,7 +262,7 @@ test('the checker counts the alternatives of one hook together too', () => {
     own(`slide-${n}`).trigger = 'focus.enter';
   }
   const said = () => { fs.writeFileSync(file, JSON.stringify(tokens)); return compile(directorySource(dir), { state: 'published', trust: 'trusted', audio: false }).findings.filter((f) => f.rule === 'flash').map((f) => [f.path, f.message]); };
-  assert.deepEqual(said(), [['focus.enter', 'the 2 reduced alternatives for focus.enter flash 4 times a second, more than 3, when they play together']]);
+  assert.deepEqual(said(), [['focus.enter', 'the 2 reduced alternatives for focus.enter flash 6 times a second, more than 3, when they play together']]);
   own('slide-b').reduced = own('slide-a').reduced; assert.deepEqual(said(), [], 'one alternative for both plays once');
 });
 

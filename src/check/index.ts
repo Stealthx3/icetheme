@@ -13,7 +13,7 @@ import { fromWoff2, readSfnt } from '../fonts.ts';
 import { apps, policy, roles, vocabulary, ruleById, capabilitiesOf, type State, type Trust } from '../spec.ts';
 import { familiesUsed, minTrust } from '../families.ts';
 import { perSecond } from '../animations.ts';
-import { animationFlashes, flashesTogether } from '../flashes.ts';
+import { flashesOf } from '../flashes.ts';
 import { ANIMATION, EFFECT, animationOf, durationMs, longToken, motionDifferences, type Mode } from '../motion.ts';
 import { sortCss } from './css.ts';
 import { pictureProblem, movesIn, svgProblems, svgSize, pngSize, utf8Text } from './svg.ts';
@@ -335,7 +335,7 @@ function checkMotion(model: PackModel, add: Add) {
     const dur = durationMs(tv?.duration);
     const kf: any[] = Array.isArray(an.keyframes) ? an.keyframes : [];
     // flash (WCAG 2.3.1): what a receiver will count in the compiled pack
-    const flashes = tv && kf.length > 1 ? animationFlashes(animationOf(r, d)) : 0;
+    const flashes = tv && kf.length > 1 ? flashesOf([animationOf(r, d)]) : 0;
     if (flashes > policy.motion.maxFlashesPerSecond) add('flash', `${flashes === Infinity ? 'it takes no time, so all its changes come at once' : `${flashes >= 12 ? '12 or more' : flashes} flashes in one second`}, more than ${policy.motion.maxFlashesPerSecond}`, where);
     // motion-reduced: the alternative exists, is an animation, and is itself calm
     if (an.reduced === undefined) add('motion-reduced', 'no reduced alternative', where);
@@ -358,11 +358,11 @@ function checkMotion(model: PackModel, add: Add) {
     if (dur && iters !== null && (dur * iters) / 1000 > policy.motion.maxAnimationSeconds) add('motion-cost', `runs ${((dur * iters) / 1000).toFixed(1)} s, more than ${policy.motion.maxAnimationSeconds} s`, where);
   }
   // what one hook starts plays together, so it is counted together, and so are the alternatives that stand in for it
-  const max = policy.motion.maxFlashesPerSecond, calm = new Map(anims.flatMap((d): [string, Record<string, any>][] => { const a = Array.isArray(d.ext[ANIMATION].keyframes) && r.get(d.path)?.value ? animationOf(r, d) : null; return a && animationFlashes(a) <= max ? [[d.path, a]] : []; }));
+  const max = policy.motion.maxFlashesPerSecond, calm = new Map(anims.flatMap((d): [string, Record<string, any>][] => { const a = Array.isArray(d.ext[ANIMATION].keyframes) && r.get(d.path)?.value ? animationOf(r, d) : null; return a && flashesOf([a]) <= max ? [[d.path, a]] : []; }));
   for (const hook of new Set(anims.map((d) => d.ext[ANIMATION].trigger).filter((h) => typeof h === 'string'))) {
     const own = anims.filter((d) => d.ext[ANIMATION].trigger === hook);
     for (const [what, ids] of [['animations', own.map((d) => d.path)], ['reduced alternatives', own.map((d) => aliasTarget(d.ext[ANIMATION].reduced))]] as const) {
-      const all = [...new Set(ids)].flatMap((id) => (id && calm.has(id) ? [calm.get(id)!] : [])), flashes = flashesTogether(all);
+      const all = [...new Set(ids)].flatMap((id) => (id && calm.has(id) ? [calm.get(id)!] : [])), flashes = flashesOf(all);
       if (all.length > 1 && flashes > max) add('flash', `the ${all.length} ${what} for ${hook} flash ${perSecond(flashes)}, when they play together`, hook);
     }
   }

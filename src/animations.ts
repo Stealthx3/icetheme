@@ -2,7 +2,7 @@
 // Receiver rules R6 to R8 for a pack's own animations: which a receiver never plays, which wait for a person's yes, and
 // what plays when the app asks for one. The reference for receivers; the conformance suite's `animations` cases ask the same.
 import { policy, type Trust } from './data.ts';
-import { animationFlashes, flashesTogether } from './flashes.ts';
+import { flashesOf } from './flashes.ts';
 import { saysYes, type Consent } from './sanitize.ts';
 
 export interface SortedAnimations {
@@ -22,7 +22,7 @@ export const perSecond = (n: number) => `${n >= 12 ? '12 or more' : n} times a s
 
 /** Counts and sorts the animations of a compiled pack that has passed R2. */
 export function sortAnimations(doc: any, trust: Trust): SortedAnimations {
-  const flashes = new Map(Object.entries<any>(doc.animations ?? {}).map(([id, a]) => [id, shown(animationFlashes(a))]));
+  const flashes = new Map(Object.entries<any>(doc.animations ?? {}).map(([id, a]) => [id, shown(flashesOf([a]))]));
   const ids = [...flashes.keys()], fast = (id: string) => flashes.get(id)! > MAX;
   return {
     flashes, waiting: policy.consent.animations.trust.includes(trust) ? ids.filter((id) => !fast(id)) : [],
@@ -44,16 +44,16 @@ export function playedFor(doc: any, sorted: SortedAnimations, id: string, now: N
 /** The animations that one of the app's hooks starts on an element, and how often they flash together. Too often, and none of them plays. */
 export function startedBy(doc: any, sorted: SortedAnimations, hook: string, now: Now = {}): { plays: string[]; flashes: number } {
   const ids = Object.keys(doc.animations ?? {}).filter((id) => doc.animations[id].trigger === hook).map((id) => inPlace(doc, id, now));
-  const all = [...new Set(ids)].filter((id): id is string => id !== null && !sorted.refused.some((r) => r.id === id)), flashes = shown(flashesTogether(all.map((id) => doc.animations[id])));
+  const all = [...new Set(ids)].filter((id): id is string => id !== null && !sorted.refused.some((r) => r.id === id)), flashes = shown(flashesOf(all.map((id) => doc.animations[id])));
   return { flashes, plays: flashes > MAX ? [] : all.filter((id) => mayPlay(sorted, id, doc.hash, now)) };
 }
-/** One start on an element: when, in ms, when it ended or was stopped (none while it runs), and how often it flashes with its jumps in and out (`startFlashes()`). */
+/** One start on an element: when, in ms, when it ended or was stopped (none while it runs), and how often it flashes, if it may be stopped (`flashesOf(…, true)`). */
 export interface Start { at: number; end?: number; flashes: number }
 /**
  * Whether something may start on an element now without more than three flashes in a second, whatever starts it how often
  * (R7). Each start counts from its beginning until a second after its end. Where no other one counts, the animation has
  * been judged by itself already.
- * @param flashes of the new one, with its jumps in and out (`startFlashes()`)
+ * @param flashes of the new one, if it may be stopped (`flashesOf(…, true)`)
  */
 export function mayStart(before: Start[], now: number, flashes: number): boolean {
   const others = before.filter((s) => s.end === undefined || now - s.end < 1000).reduce((n, s) => n + s.flashes, 0);
