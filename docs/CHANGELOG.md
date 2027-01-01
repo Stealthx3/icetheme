@@ -5,6 +5,13 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
 ## [Unreleased]
 
 ### Added
+- **Reserved commands beside a style sheet** (receiver standard R8):
+  - **R8 promises only what can be kept.** A receiver checks the marked commands at the switch and after every change of the page, and takes out all of a pack's style sheets when one broke a command. What no check can see stands there too.
+  - **New duty for apps:** a way to switch style sheets off on every kind of input they support, which no sheet can reach, also for trusted and built-in packs. People are told about it before the first sheet is used. Once used, it holds until they ask for the style sheets again.
+  - **For the web,** R8 recommends a visible control and says how to build it. `npm run browser-test` tries it against hostile sheets in Chrome, and in Firefox where there is one.
+  - **For authors:** on the web a sheet may be kept inside the app's content with `@scope`, where rules for `html`, `body` and `:root` do nothing. [Extensions](spec/reference/extensions.md) says what to write instead.
+  - **Policy:** `css.strict.reservedHide` claimed more than was checked. It is `css.strict.reserved` now.
+  - **Checker:** a declaration or a `;` outside every rule is refused in extension CSS (rule `sanitize-css`), because it counts once a receiver puts the sheet into `@scope`. The conformance suite has cases for it.
 - **A style sheet that nobody can judge needs a person's yes** (receiver standard R7, the owner's answer to the freeze questions):
   - **Two answers:** `style-sheet` for every sheet of an untrusted pack, and `motion` for every sheet with animations or other motion, at every trust level. Before, the first was used without a question and the second refused.
   - **The app asks, the receiver never does.** A receiver names what waits in the fit report's new `consent`, draws the rest of the pack, and takes the app's answer for that one hash. Reduced motion wins over a yes, and waiting is never "worse" (R9).

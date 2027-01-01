@@ -28,7 +28,7 @@ export function sortCss(src: string, file: string, mode: 'strict' | 'extended', 
   const ask = (reason: MotionReason, message: string, at?: number) => { motion.push({ reason, message, line: line(at) }); };
   if (/<\/style/i.test(s)) add('`</style`, which ends the sheet where one is written into HTML; in a data: SVG write `%3C/style`');
   walkCss(s, {
-    ...cssRules(mode), add,
+    ...cssRules(mode), add, whole: true,
     // only the pack's own files, by a plain relative path that a browser can't read in another way (`#` and a name may follow), or a data: SVG that passes the SVG sanitizer
     address(value, at, inFontFace) {
       const v = value.replace(/^[ \t\n]+|[ \t\n]+$/g, '');

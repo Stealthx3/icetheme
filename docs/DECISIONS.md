@@ -377,3 +377,26 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
   — _why:_ three reviews in a row found new ways round the count of flashes in a style sheet. A question needs no complete count: a new way round it ends there and not at a gap. It changes the ruling of 31 December that extension CSS has no animations in 0.2
 - **2026-12-31** · decision · Arcade, Baseline, Harbor, Mosaic and Orbit in one pull request, one commit each; Lumen after IceFin's R1; Baseline's colours in a script are listed for R1 and get no mechanism of their own (coordinating session)
   - **By claude:** the grounds these themes draw text on fall back to the pack's own colours in IceFin's profile, so any pack stays readable on their screens; coloured tiles keep the theme's own colour, together with the text on them
+- **2027-01-01** · decision · **R8 says what it can hold for style sheets, and the app must have a way to switch them off** (coordinating session; the owner's veto is open). It goes in before the freeze, as a change of its own
+  - The standard had promised that no pack's sheet ever hides or covers a reserved command. No web page can keep that, since it can't read its own pixels, and the question for `style-sheet` (R7) tells people the opposite.
+  - **A check finds the plain cases:** at the switch and after every change of the page. If a sheet broke a command, all of the pack's sheets go, and stay out for that hash until someone asks for them anew.
+  - **The way out is the real protection:** on every kind of input the app supports, at every trust level, and told to each person before the first sheet is used. A key alone isn't enough: a phone has none.
+  - **On the web it should be a visible control** that no sheet can reach. That is a recommendation, and the duty stays on the effect, because other kinds of app do it differently.
+  - **The policy claims only what something checks.** `css.strict.reservedHide` said that no rule may hide a command, which nothing checked. It is `css.strict.reserved` now and names the one thing that is refused. The checker's rule `reserved` says so too.
+  - **After its review** (coordinating session, the owner's veto is open):
+    - The exemptions hold only for a pack that ships inside the app and was tested with it, never for a signature alone. Such a pack's sheet may come in without a marked element and without `@scope`, and the app may leave the telling out, but not the way itself. Otherwise IceRom's high-contrast themes would lose the edges of buttons and fields on the sign-in page, which has no reserved command.
+    - QML components and shaders stand on the side of the style sheets: the way out covers them too.
+    - That the sheets are off is a note of its own, for one hash and person. Only a call that the user asked for lifts it, never an answer. It is never "worse" (R9).
+    - Transitions and animations are off while the receiver looks, and it looks once more after a second. An element that the app plainly put away doesn't count. For others the receiver may skip the second look, since looking twice may flicker or cost too much; the prototype measures it.
+    - A declaration or a `;` outside every rule is declined: it means nothing in a sheet of its own and counts inside `@scope`, so an animation that nobody can allow got past the count.
+    - A page that a sheet makes too slow can't be prevented. The standard says so, and an app should start without the sheets after a start that never got as far as the first check.
+    - The checker sets no rule for the names of fonts: that would end accidents only, since a stranger's sheet can disguise a button anyway. R7 no longer says that a pack can never replace the app's font.
+  - **By claude:**
+    - The sheet goes into `@scope` with the app's content as its root, which is the one exception to R7's "never wrapped in a rule". Without it a sheet hides the whole page, the control included; tried in Chrome and Firefox (`scripts/browser-off-switch.mjs`).
+    - Rules for `html`, `body` and `:root` do nothing there, so authors write `:scope` and `:is(html.light *)`. No pack in this repository has a style sheet. IceRom's two high-contrast themes get one with its version 2.0.6, which isn't released; its first selector is written for both readings.
+    - A modal dialog stands beside the app's content, not inside it, and the scope leaves out the `<dialog>` itself. Otherwise a sheet hides the dialog with what is around it, and the control, which has to be in the dialog then.
+    - A pack whose values alone break a command may be refused, with rule `reserved`.
+    - The control's look stands in its own `style`, all `!important`, instead of in its shadow tree. Its `view-transition-name` has to belong to the page, and a shadow tree's `all: initial !important` would remove one that the page gives it.
+    - The control's label is real text in a generic font. In both browsers a sheet could replace neither `sans-serif` nor `system-ui`, but it could replace a named font, and in Chrome the default one.
+    - The look after a second is made with animations on, or one that hides a command would never be seen.
+  — _why:_ a promise that can't be kept is found out by the first receiver, and after the freeze a new duty on apps would have to wait for 0.3

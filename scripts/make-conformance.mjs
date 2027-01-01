@@ -617,6 +617,12 @@ inCss('css-edges', [
   ['A comment never closed, which would swallow what follows the sheet', 'a{color:red}/*'],
   ['`</style`, even in a string', 'a{content:"</style><b>"}'],
   ['A byte-order mark before `@font-face` with a font of the system', '\ufeff@font-face{font-family:x;src:local(Arial)}'],
+  ['A declaration outside every rule, which means nothing in a sheet of its own but counts inside `@scope`', '@keyframes b{50%{opacity:0}}animation:b .1s infinite;'],
+  ['The same at the end, without its `;`', 'a{color:red}color:red'],
+  ['The same inside `@media`', '@media (min-width:1px){a{color:red}color:red}'],
+  ['A `;` outside every rule, which swallows the next rule in one reading only', 'a{color:red};@keyframes b{50%{opacity:0}}'],
+  ['A custom property with a block, which is a rule to one reading', '--x:{color:red}a{color:red}'],
+  [null, '@layer a,b;@layer a{@media (min-width:1px){a{color:red;&:hover{color:blue};color:green}}}@supports (color:red){}', 'At-rules that end in `;`, and declarations between nested rules'],
 ], 'A style sheet ends where it began, and nothing in it reaches out');
 // what moves in a style sheet needs the `motion` answer, at every trust level; beside the sheets stands a drawing that moves, in a slot, where it may
 const mixed = { receiver: 'web', at: (n, data) => (data.kind ? `assets/a${n}.svg` : `extensions/web/a${n}.css`), place: (d, assets) => { const svgs = assets.filter((a) => a.path.endsWith('.svg')); d.slots = Object.fromEntries(svgs.map((a, i) => [`app.icerom.a${i + 1}`, a])); d.extensions = { web: assets.filter((a) => !svgs.includes(a)) }; } };
