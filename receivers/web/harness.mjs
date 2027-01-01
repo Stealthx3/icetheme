@@ -71,7 +71,7 @@ const ops = {
     /** One start of the app. Gives what stands there before the check and after it. */
     const visit = async (from, { build = '1', person = 'a', pack, chosen = {} } = {}) => {
       const attributes = new Map(modes.map(([m, d]) => [`data-app-${m}`, chosen[m] ?? d.default])), holds = (s) => [...s.matchAll(/\[([\w-]+)="([^"]*)"\]/g)].every(([, n, v]) => attributes.get(n) === v); let shown = [];
-      const document = { adoptedStyleSheets: [], querySelector: () => null, defaultView: { CSSStyleSheet: class { replaceSync(t) { this.text = t; } }, matchMedia: () => ({ matches: false }) },
+      const document = { adoptedStyleSheets: [], querySelector: () => null, defaultView: { performance, clearTimeout, setTimeout: (f, ms) => setTimeout(f, ms).unref(), CSSStyleSheet: class { replaceSync(t) { this.text = t; } }, matchMedia: () => ({ matches: false }) },
         documentElement: { matches: holds, getAttributeNames: () => [...attributes.keys()], setAttribute: (n, v) => attributes.set(n, v), removeAttribute: (n) => attributes.delete(n) } };
       // the last rule whose contexts are all on the root element counts, as in a browser: each is at least as specific as the ones before
       const seen = () => {

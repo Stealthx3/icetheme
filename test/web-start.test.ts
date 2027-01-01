@@ -15,6 +15,7 @@ import { roles } from '../src/data.ts';
 import { targetsOf } from '../src/targets.ts';
 import { fontStack } from '../src/webplan.ts';
 import { MissingFile, type PackSource } from '../receivers/web/src/pack.ts';
+import { httpSource } from '../receivers/web/src/source.ts';
 import { built, FakePage, iceRom, readJson, type Built } from './web-page.ts';
 
 const SELF = { id: 'web', platformSettings: { 'reduced-motion': '(prefers-reduced-motion: reduce)', contrast: '(prefers-contrast: more), (forced-colors: active)' } };
@@ -28,7 +29,7 @@ class Doc {
   media: string[] = [];
   adoptedStyleSheets: { text: string }[] = [{ text: 'the app' }];
   link: { attributes: Record<string, string>; on: boolean } | null = null;
-  defaultView = (() => { const doc = this; return { CSSStyleSheet: class { text = ''; replaceSync(t: string) { this.text = t; } }, matchMedia: (q: string) => ({ matches: doc.media.includes(q) }) }; })();
+  defaultView = (() => { const doc = this; return { CSSStyleSheet: class { text = ''; replaceSync(t: string) { this.text = t; } }, performance, clearTimeout, setTimeout: (f: () => void, ms: number) => { const t = setTimeout(f, ms); t.unref(); return t; }, matchMedia: (q: string) => ({ matches: doc.media.includes(q) }) }; })();
   documentElement = { matches: (s: string) => { if (/[{}]/.test(s)) throw new SyntaxError('no selector'); return this.classes.includes(s); }, getAttributeNames: () => Object.keys(this.attributes), setAttribute: (n: string, v: string) => { this.attributes[n] = v; }, removeAttribute: (n: string) => { delete this.attributes[n]; } };
   querySelector() { const l = this.link; return l?.on ? { getAttribute: (n: string) => l.attributes[n] ?? null, remove: () => { l.on = false; } } : null; }
   text() { return this.adoptedStyleSheets.slice(1).map((s) => s.text).join('\n'); }
@@ -41,7 +42,9 @@ function app({ doc = new Doc(), store = { text: null as string | null }, person 
   const receiver = new WebReceiver({ page, profile, start: { build, person: () => who.person, keep: (t) => { calls.push(t); store.text = t; }, kept: () => store.text, ...more } });
   return { receiver, page, store, calls, who, doc };
 }
-const KEY = startKey(iceRom(), '1');
+const KEY = startKey(iceRom(), '1'), wait = (ms: number) => new Promise((done) => { setTimeout(done, ms); });
+/** The pack whose values are stored; null where nothing of any pack or person is. */
+const packIn = ({ text }: { text: string | null }): string | null => { const r = text === null ? {} : JSON.parse(text); if (!r.pack) assert.deepEqual(Object.keys(r).filter((k) => !['format', 'none'].includes(k)), []); return r.pack ?? null; };
 const begin = (store: { text: string | null }, more: Partial<StartOptions> = {}, doc = new Doc()) => ({ doc, drawn: drawStart(doc, { key: KEY, person: 'a', stored: store.text, ...more }) });
 /** The text that is stored after one visit with this pack. */
 async function visited(b = built('packs/icerom-default'), before: (r: WebReceiver) => void = () => {}) { const a = app(); before(a.receiver); assert.equal((await a.receiver.load(source(b))).outcome, 'applied'); return a; }
@@ -89,8 +92,8 @@ test('a stored start is drawn for the same checker, person and pack, and for no 
     ['another checker', (r) => { r.by = r.by.replace(/\d/, '9'); }], ['an address in a value', (r) => { r.blocks[0].values[0][1] = 'url(https://x.invalid/)'; }], ['a second rule in a value', (r) => { r.blocks[0].values[0][1] = 'red} body{display:none'; }],
     ['a property that is no variable', (r) => { r.blocks[0].values[0][0] = 'background'; }], ['a rule in a name', (r) => { r.blocks[0].values[0][0] = '--a:1}b{--c'; }], ['a rule in a selector', (r) => { r.blocks[0].selectors[0] = 'a{}:root'; }], ['a comment in a selector', (r) => { r.blocks[0].selectors[0] = ':root/*'; }],
     ['a rule in a query', (r) => { r.blocks.at(-1).media = [['(x)){}@import "y";']]; }], ['no list', (r) => { r.blocks = {}; }], ['no blocks', (r) => { r.blocks = []; }], ['another attribute', (r) => { r.plan[0].attribute = 'onclick'; }], ['a list for a text', (r) => { r.said = { scheme: ['dark'] }; }],
-    ['a name that is none', (r) => { r.name = 'x y'; }], ['a font list that is none', (r) => { r.own = [['--r-font', 'url(x)']]; }], ['a name that the profile lacks', (r) => { r.blocks[0].values[0][0] = '--mine'; }], ['a marked button', (r) => { r.blocks[0].selectors[0] = '[data-ice-command]'; }], ['one below the root', (r) => { r.blocks[0].selectors[0] += ' [data-ice-command]'; }], ['a look at what is typed', (r) => { r.blocks[0].selectors[0] += ' input[value^="a"]'; }], ['a look at what is inside', (r) => { r.blocks[0].selectors[0] += ':has(input)'; }],
-    ['a query that no profile has', (r) => { r.blocks.at(-1).media = [['(min-width: 1px)']]; }], ['a condition that the profile lacks', (r) => { r.plan[0].page[0][1] = { condition: '.other' }; }],
+    ['a name that is none', (r) => { r.name = 'x y'; }], ['a name that the profile lacks', (r) => { r.blocks[0].values[0][0] = '--mine'; }], ['a marked button', (r) => { r.blocks[0].selectors[0] = '[data-ice-command]'; }], ['one below the root', (r) => { r.blocks[0].selectors[0] += ' [data-ice-command]'; }], ['a look at what is typed', (r) => { r.blocks[0].selectors[0] += ' input[value^="a"]'; }], ['a look at what is inside', (r) => { r.blocks[0].selectors[0] += ':has(input)'; }],
+    ['a query that no profile has', (r) => { r.blocks.at(-1).media = [['(min-width: 1px)']]; }], ['a query that another profile may have', (r) => { r.blocks.at(-1).media = [['(prefers-reduced-transparency: reduce)']]; }], ['a context that the pack lacks, in a selector', (r) => { r.blocks[0].selectors[0] = r.blocks[0].selectors[0].replace(':root', ':root[data-ice-context-mine="x"]'); }], ['the attribute of another modifier', (r) => { r.plan[0].attribute += 'x'; }], ['a context shown another way than the profile says', (r) => { const on = r.plan.find((p: any) => p.page.length); on.page[0][1] = { media: '(prefers-contrast: more)', condition: Object.values<any>(on.page[0][1]).flat()[0] }; }], ['a way for a modifier that the profile lacks', (r) => { const on = r.plan.find((p: any) => p.page.length); on.modifier = 'mine'; on.attribute = 'data-ice-context-mine'; }], ['a default that is no context', (r) => { r.plan[0].default = 'mine'; }], ['a condition that the profile lacks', (r) => { r.plan[0].page[0][1] = { condition: '.other' }; }],
     ['too many values', (r) => { r.blocks = [{ ...r.blocks[0], values: Array.from({ length: LIMITS.values + 1 }, () => [r.blocks[0].values[0][0], 'red']) }]; }], ['too many selectors', (r) => { const v = r.blocks[0].selectors[0]; r.blocks[0].selectors = Array.from({ length: LIMITS.selectors + 1 }, () => v); }], ['too long', (r) => { r.person = 'a'; r.more = 'x'.repeat(LIMITS.characters); }],
     ['null in the plan', (r) => { r.plan = [null]; }], ['null in the blocks', (r) => { r.blocks = [null]; }], ['another format', (r) => { r.format = 'x'; }],
   ];
@@ -114,25 +117,25 @@ test('the contexts are those of this start, whatever held at the last one', asyn
 
 test('the check takes the place of the early values in one step, and a failed one takes them away', async () => {
   const good = built('packs/icerom-default'), { store } = await visited(good);
-  const start = () => { const { doc } = begin(store), a = app({ doc, store: { ...store } }), steps: string[] = []; a.page.on.show = () => { steps.push(doc.text() ? 'early still there' : 'early gone'); }; return { ...a, steps }; };
+  const start = () => { const { doc } = begin(store), a = app({ doc, store: { ...store } }), steps: string[] = []; let same = false; const taken = doc.adoptedStyleSheets; a.page.on.show = () => { same = true; steps.push(doc.text() ? 'early still there' : 'early gone in the same step'); }; Object.defineProperty(doc, 'adoptedStyleSheets', { get: () => list, set: (v) => { list = v; queueMicrotask(() => { if (!same) steps.push('a frame without either'); }); } }); let list = taken; return { ...a, steps }; };
   const a = start(); assert.equal(a.page.history.length, 0, 'the receiver alone changes nothing');
   const loading = a.receiver.load(source(good)); await null; assert.ok(a.doc.text()); await loading;
-  assert.deepEqual([a.steps, a.doc.text(), a.page.history.length, a.receiver.state().pack?.hash], [['early still there'], '', 1, good.doc.hash]);
+  assert.deepEqual([a.steps, a.doc.text(), a.page.history.length, a.receiver.state().pack?.hash], [['early gone in the same step'], '', 1, good.doc.hash]);
   assert.match(a.page.texts()[0], /ms|[\d.]s/, 'durations come with the check');
-  // refused, unreadable, and another pack than the one that was drawn
+  // refused, unreadable, and another pack than the one that was drawn. Only where nobody gave an answer does it stay stored
   const broken = built('packs/icerom-default'); broken.source.compiled = new TextEncoder().encode(new TextDecoder().decode(broken.source.compiled).replace('"version"', '"vers1on"'));
-  const offline = async () => { throw new Error('offline'); }, missing = async () => { throw new MissingFile('compiled.json'); };
-  for (const [bad, kept] of [[source(broken), false], [{ document: missing, file: missing }, false], [{ document: offline, file: offline }, true], [{ document: source(good).document, file: offline }, true]] as [PackSource, boolean][]) {
+  const offline = async () => { throw new Error('offline'); }, missing = async () => { throw new MissingFile('compiled.json'); }, answers = (status: number) => httpSource('https://app.invalid/x/', async () => (status === 301 ? { ok: false, status: 0, type: 'opaqueredirect', body: null } as Response : new Response('<html>Sign in</html>', { status }))), cut = httpSource('https://app.invalid/x/', async () => new Response(new ReadableStream({ start(c) { c.enqueue(good.source.compiled.slice(0, 9)); }, pull(c) { c.error(new TypeError('cut off')); } })));
+  for (const [bad, kept] of [[source(broken), false], [answers(200), false], [answers(301), false], [answers(401), false], [answers(403), false], [answers(404), false], [answers(410), false], [answers(408), true], [answers(429), true], [answers(500), true], [answers(503), true], [httpSource('https://app.invalid/x/', async () => { throw new TypeError('no network'); }), true], [cut, true], [{ document: missing, file: missing }, false], [{ document: offline, file: offline }, true], [{ document: source(good).document, file: offline }, true]] as [PackSource, boolean][]) {
     const b = start(), r = await b.receiver.load(bad); // without a network nobody knows, so nothing stays on the page, and the next start has it again
-    assert.deepEqual([r.outcome, b.doc.text(), b.page.attributes, b.page.texts(), b.store.text, b.calls], ['refused', '', {}, [], kept ? store.text : null, kept ? [] : [null]]);
+    assert.deepEqual([r.outcome, b.doc.text(), b.page.attributes, b.page.texts(), b.store.text, packIn(b.store)], ['refused', '', {}, [], kept ? store.text : b.store.text, kept ? good.doc.hash : null]);
   }
   const c = start(), next = built('packs/glacier'); assert.equal((await c.receiver.load(source(next))).outcome, 'applied'); assert.deepEqual([c.doc.text(), JSON.parse(c.store.text!).pack], ['', next.doc.hash]);
   // one that was overtaken says nothing about the pack
   const d = start(), first = d.receiver.load(source(broken)), second = d.receiver.load(source(good)); assert.equal((await first).outcome, 'superseded'); assert.ok(d.doc.text()); await second; assert.deepEqual([d.doc.text(), d.steps.length], ['', 1]);
   // the page fails: gone all the same
-  const e = start(); e.page.failAt.show = 1; assert.equal((await e.receiver.load(source(good))).outcome, 'refused'); assert.deepEqual([e.doc.text(), e.page.attributes, e.store.text], ['', {}, store.text]);
-  const f = start(); f.receiver.remove(); assert.deepEqual([f.doc.text(), f.page.attributes, f.store.text], ['', {}, null]);
-  const g = start(); g.receiver.newPerson(); assert.deepEqual([g.doc.text(), g.page.attributes, g.store.text], ['', {}, null]);
+  const e = start(); e.page.failAt.show = 1; assert.equal((await e.receiver.load(source(good))).outcome, 'refused'); assert.deepEqual([e.doc.text(), e.page.attributes, packIn(e.store)], ['', {}, null], 'or it would do so at every start');
+  const f = start(); f.receiver.remove(); assert.deepEqual([f.doc.text(), f.page.attributes, packIn(f.store)], ['', {}, null]);
+  const g = start(); g.receiver.newPerson(); assert.deepEqual([g.doc.text(), g.page.attributes, packIn(g.store)], ['', {}, null]);
   const h = start(); h.receiver.close(); assert.deepEqual([h.doc.text(), h.page.attributes, h.store.text], ['', {}, store.text]);
 });
 
@@ -150,34 +153,35 @@ test('what is kept follows the pack and the person', async () => {
   a.receiver.setReducedMotion(true); assert.deepEqual([a.calls.length, kept()!.reduced], [2, true]); assert.ok(!/motion":true|trust|answer/.test(a.store.text!));
   const bad = built('packs/glacier'); bad.files.clear(); assert.equal((await a.receiver.load(source(bad))).outcome, 'refused'); assert.equal(kept()!.pack, one.doc.hash, 'the last good one stays');
   await a.receiver.load(source(two)); assert.equal(kept()!.pack, two.doc.hash);
-  a.who.person = 'b'; a.receiver.newPerson(); assert.equal(a.store.text, null); a.receiver.setReducedMotion(false); assert.equal(a.store.text, null, "the pack on the page is still the one before's choice");
+  a.who.person = 'b'; a.receiver.newPerson(); assert.equal(packIn(a.store), null); a.receiver.setReducedMotion(false); assert.equal(packIn(a.store), null, "the pack on the page is still the one before's choice");
   await a.receiver.load(source(one)); assert.equal(kept()!.person, 'b');
-  a.receiver.remove(); assert.equal(a.store.text, null);
-  a.who.person = 'x'.repeat(LIMITS.characters); await a.receiver.load(source(one)); assert.equal(a.store.text, null, 'what the next start would refuse is never stored');
-  a.who.person = null; await a.receiver.load(source(one)); assert.equal(a.store.text, null, 'nobody is there');
+  a.receiver.remove(); assert.equal(packIn(a.store), null);
+  a.who.person = 'x'.repeat(LIMITS.characters); await a.receiver.load(source(one)); assert.equal(packIn(a.store), null, 'what the next start would refuse is never stored');
+  a.who.person = null; await a.receiver.load(source(one)); assert.equal(packIn(a.store), null, 'nobody is there');
   // a storage that is full lets go of the old one
   const store = { text: 'old' as string | null }, full = app({ store, more: { keep: (t) => { if (t !== null) throw new Error('full'); store.text = null; } } });
-  assert.equal((await full.receiver.load(source(one))).outcome, 'applied'); assert.equal(store.text, null);
+  assert.equal((await full.receiver.load(source(one))).outcome, 'applied'); assert.equal(packIn(store), null);
   assert.throws(() => new WebReceiver({ page: new FakePage(), profile: iceRom(), start: { build: '' } }), /build/); assert.throws(() => new WebReceiver({ page: new FakePage(), profile: iceRom(), start: { build: '1', keep() {} } }), /person/); assert.throws(() => new WebReceiver({ page: new FakePage(), profile: iceRom(), start: { build: '1', keep() {}, person: () => 'a' } }), /kept/);
 });
 
-test("the app's own font lists are remembered, since the page can't be asked while the early values stand", async () => {
+test("the app's own font lists are drawn early too, and read anew when the early values go", async () => {
   const profile = iceRom(), target = targetsOf(profile).find((t) => t.kind === 'role' && !t.part && roles.roles.find((r) => r.id === t.from)?.type === 'fontFamily')!.name; for (const list of Object.values<any[]>(profile.roles)) list.forEach((t) => { if (typeof t === 'object') delete t.ownFonts; });
   const b = built('packs/icerom-default'), page = new FakePage(); page.values[target] = ' "App Sans", serif'; const first = app({ page, profile }); await first.receiver.load(source(b));
   const { doc, drawn } = begin(first.store, { key: startKey(profile, '1') }); assert.equal(drawn, true); assert.match(doc.text(), new RegExp(`${target}: [^;]*"App Sans", serif;`));
-  const later = new FakePage(); later.values[target] = 'what the early values say'; const second = app({ doc, page: later, profile, store: first.store }); await second.receiver.load(source(b));
-  assert.equal(later.texts()[0], page.texts()[0]);
+  // the page says it again once the early values are off: another language may have another list
+  const second = app({ doc, page: new (class extends FakePage { value(t: string) { return doc.text() ? 'what the early values say' : t === target ? '"New Sans", serif' : ''; } })(), profile, store: first.store }); await second.receiver.load(source(b));
+  assert.equal(second.page.texts()[0], page.texts()[0].replaceAll('"App Sans"', '"New Sans"')); assert.ok(second.store.text!.includes('New Sans') && !second.store.text!.includes('App Sans'));
 });
 
 test('a pack that one person asked for is never kept for the next', async () => {
   const one = built('packs/icerom-default'), a = app(), loading = a.receiver.load(source(one));
-  a.who.person = 'b'; a.receiver.newPerson(); await loading; assert.equal(a.store.text, null, 'the change came while the pack was checked');
-  a.receiver.setReducedMotion(true); assert.equal(a.store.text, null);
+  a.who.person = 'b'; a.receiver.newPerson(); await loading; assert.equal(packIn(a.store), null, 'the change came while the pack was checked');
+  a.receiver.setReducedMotion(true); assert.equal(packIn(a.store), null);
   // an app that says so before its own key changes
-  const d = app(), going = d.receiver.load(source(one)); d.receiver.newPerson(); await going; assert.equal(d.store.text, null);
+  const d = app(), going = d.receiver.load(source(one)); d.receiver.newPerson(); await going; assert.equal(packIn(d.store), null);
   // an app that forgot to say that the person changed
-  const b = await visited(one); b.who.person = 'b'; b.receiver.setReducedMotion(true); assert.equal(b.store.text, null);
-  const c = app(), late = c.receiver.load(source(one)); c.who.person = 'b'; await late; assert.equal(c.store.text, null);
+  const b = await visited(one); b.who.person = 'b'; b.receiver.setReducedMotion(true); assert.equal(packIn(b.store), null);
+  const c = app(), late = c.receiver.load(source(one)); c.who.person = 'b'; await late; assert.equal(packIn(c.store), null);
 });
 
 test('a page never puts back what another page of the app replaced or took away', async () => {
@@ -185,7 +189,7 @@ test('a page never puts back what another page of the app replaced or took away'
   const t = await tabs(); await t.b.receiver.load(source(two)); const theirs = t.store.text; t.a.receiver.setReducedMotion(true); assert.equal(t.store.text, theirs, 'another pack');
   t.b.receiver.setReducedMotion(true); assert.deepEqual([JSON.parse(t.store.text!).pack, JSON.parse(t.store.text!).reduced], [two.doc.hash, true], 'the one that wrote it goes on');
   await t.a.receiver.load(source(one)); assert.equal(JSON.parse(t.store.text!).pack, one.doc.hash, 'a new choice counts in either');
-  for (const gone of [(r: WebReceiver) => r.remove(), (r: WebReceiver) => r.newPerson()]) { const u = await tabs(); gone(u.b.receiver); assert.equal(u.store.text, null); u.a.receiver.setReducedMotion(true); assert.equal(u.store.text, null, 'taken away, or signed out'); }
+  for (const gone of [(r: WebReceiver) => r.remove(), (r: WebReceiver) => r.newPerson()]) { const u = await tabs(); gone(u.b.receiver); assert.equal(packIn(u.store), null); u.a.receiver.setReducedMotion(true); assert.equal(packIn(u.store), null, 'taken away, or signed out'); }
 });
 
 test('a check that ends after another tab chose again stores nothing of the old pack', async () => {
@@ -228,20 +232,66 @@ test("where a list names nothing but the pack's own font, sizes and line heights
   const own = targetsOf(profile).find((t) => t.ownFonts && !t.part && t.kind === 'role' && roles.roles.find((r) => r.id === t.from)?.type === 'fontFamily')!; assert.equal(early.get(own.name), fontStack([], {}, own.ownFonts));
 });
 
-test("early values that nobody checks in time go, and the load that hangs ends", async () => {
-  const good = built('packs/icerom-default'), { store } = await visited(good), never: PackSource = { document: () => new Promise(() => {}), file: () => new Promise(() => {}) };
-  const a = app({ doc: begin(store).doc, store: { ...store }, more: { limit: 30 } }), r = await a.receiver.load(never);
-  assert.ok(r.outcome === 'refused' && r.refusals[0].rule === 'apply' && /in time/.test(r.refusals[0].message)); assert.deepEqual([a.doc.text(), a.page.attributes, a.store.text, a.calls], ['', {}, store.text, []]);
-  assert.equal((await a.receiver.load(source(good))).outcome, 'applied', 'the next one works');
-  const wait = (ms: number) => new Promise((done) => { setTimeout(done, ms); });
-  const b = app({ doc: begin(store).doc, store: { ...store }, more: { limit: 30 } }); await wait(60); assert.deepEqual([b.doc.text(), b.page.attributes], ['', {}], 'an app that never loads');
-  const c = app({ doc: begin(store).doc, store: { ...store }, more: { limit: 30 } }); await c.receiver.load(source(good)); const on = c.page.texts(); await wait(60); assert.deepEqual(c.page.texts(), on, 'a pack that was checked stays');
+test('early values that nobody checks in time go, and the load goes on', async () => {
+  const good = built('packs/icerom-default'), { store } = await visited(good), gate = () => { let go = () => {}; const open = new Promise<void>((done) => { go = done; }); return { go, source: { document: async () => { await open; return good.source.document(); }, file: (p: string) => good.source.file(p) } as PackSource }; };
+  const start = (limit: number, more: Partial<Starting> = {}) => { const told: string[] = [], at = begin(store, { limit }), a = app({ doc: at.doc, store: { ...store }, more: { late: () => { told.push(at.doc.text() ? 'too early' : 'late'); }, ...more } }); return { ...a, told }; };
+  const a = start(30), s = gate(), loading = a.receiver.load(s.source); await wait(60);
+  assert.deepEqual([a.doc.text(), a.doc.adoptedStyleSheets.length, a.page.attributes, a.store.text, a.told], ['', 1, {}, store.text, ['late']]);
+  s.go(); assert.equal((await loading).outcome, 'applied', 'as it is where nothing was drawn early'); assert.deepEqual([a.receiver.state().pack?.hash, packIn(a.store), a.told], [good.doc.hash, good.doc.hash, ['late']]);
+  const b = start(30); await wait(60); assert.deepEqual([b.doc.text(), b.page.attributes, b.told], ['', {}, ['late']], 'an app that never loads');
+  const c = start(30); await c.receiver.load(source(good)); const on = c.page.texts(); await wait(60); assert.deepEqual([c.page.texts(), c.told], [on, []], 'a pack that was checked stays');
+  const d = start(30, { late: () => { throw new Error('no'); } }); await wait(60); assert.equal((await d.receiver.load(source(good))).outcome, 'applied');
+  const e = start(30), never = e.receiver.load({ document: () => new Promise(() => {}), file: () => new Promise(() => {}) }); await wait(60); e.receiver.remove(); assert.equal((await never).outcome, 'superseded', 'an app ends one that hangs itself');
   for (const limit of [0, -1, Number.NaN]) assert.throws(() => app({ more: { limit } }), /limit/);
+});
+
+test('the clock runs from the first draw, whether the receiver comes or not', async () => {
+  const good = built('packs/icerom-default'), { store } = await visited(good), clean = (d: Doc) => [d.text(), d.attributes, d.link?.on ?? false];
+  // it never comes
+  const a = begin(store, { limit: 30 }); assert.ok(a.drawn && a.doc.text()); await wait(60); assert.deepEqual(clean(a.doc), ['', {}, false]);
+  const file = await startFile(source(good), { profile: iceRom(), build: '1' }), linked = () => { const d = new Doc(); d.link = { attributes: file.link, on: true }; return d; }, link = linked(); Object.assign(link.attributes, file.root());
+  assert.equal(drawStart(link, { key: KEY, limit: 30 }), true); await wait(60); assert.deepEqual(clean(link), ['', {}, false], "a server's file goes the same way");
+  // it comes late, and the app still hears of it
+  let told = 0; const late = app({ doc: a.doc, store: { ...store }, more: { late: () => { told++; } } }); await wait(10); assert.deepEqual([told, packIn(late.store)], [1, good.doc.hash]); assert.equal((await late.receiver.load(source(good))).outcome, 'applied');
+  // it takes over what is left, not the whole time again and not its own limit
+  const b = begin(store, { limit: 150 }); await wait(90); const taken = app({ doc: b.doc, store: { ...store }, more: { limit: 5000, late: () => { told++; } } }); assert.ok(b.doc.text()); await wait(90); assert.deepEqual([b.doc.text(), taken.page.attributes, told], ['', {}, 2]);
+  // and only the receiver's own clock counts then: a pack that it has applied isn't touched
+  const c = begin(store, { limit: 40 }), on = app({ doc: c.doc, store: { ...store } }); await on.receiver.load(source(good)); c.doc.attributes['data-ice-pack'] = 'x'; await wait(70); assert.equal(c.doc.attributes['data-ice-pack'], 'x'); assert.ok(on.page.texts().length);
+  // without an early script the receiver's limit holds
+  const d = linked(); app({ doc: d, more: { limit: 30 } }); await wait(60); assert.deepEqual(clean(d), ['', {}, false]);
+  for (const limit of [0, -1, Number.NaN, Infinity]) { const e = begin(store, { limit }); await wait(5); assert.ok(e.drawn && e.doc.text(), 'the early script never throws, and takes its own limit'); app({ doc: e.doc }).receiver.remove(); }
+  // a page that fails is left without a clock
+  const f = new Doc(); let clocks = 0; const was = f.defaultView; f.defaultView = { ...was, setTimeout: (g: () => void, ms: number) => { clocks++; return was.setTimeout(g, ms); }, clearTimeout: ((t: any) => { clocks--; clearTimeout(t); }) as typeof clearTimeout }; const sheets = f.adoptedStyleSheets; Object.defineProperty(f, 'adoptedStyleSheets', { get: () => sheets, set: () => { throw new Error('no'); } }); assert.deepEqual([begin(store, {}, f).drawn, clocks, startOn(f)], [false, 0, null]);
+});
+
+test('a pack that was taken away never comes back, also where nothing was stored before', async () => {
+  const one = built('packs/icerom-default'), two = built('packs/glacier');
+  for (const [what, act] of [['removed', (r: WebReceiver) => r.remove()], ['signed out', (r: WebReceiver) => r.newPerson()]] as [string, (r: WebReceiver) => void][]) for (const first of [true, false]) {
+    const store = { text: null as string | null }, a = app({ store }), b = app({ store }); let go = () => {}; const gate = new Promise<void>((done) => { go = done; });
+    if (!first) { await b.receiver.load(source(two)); b.receiver.remove(); } // the same with a store that holds "nothing" already
+    const loading = a.receiver.load({ document: async () => { await gate; return one.source.document(); }, file: (p) => one.source.file(p) });
+    await b.receiver.load(source(two)); act(b.receiver); go(); assert.equal((await loading).outcome, 'applied'); assert.deepEqual([packIn(store), begin(store).drawn], [null, false], `${what}, ${first}`);
+  }
+  // a storage that takes no such note is emptied
+  const store = { text: 'x' as string | null }, full = app({ store, more: { keep: (t) => { if (t !== null) throw new Error('full'); store.text = null; } } }); full.receiver.remove(); assert.equal(store.text, null);
+});
+
+test("somebody else's values go, whatever becomes of the load", async () => {
+  const one = built('packs/icerom-default'), no: PackSource = { document: async () => { throw new Error('offline'); }, file: async () => { throw new Error('offline'); } };
+  for (const person of ['b', null]) { const { store } = await visited(one), b = app({ store, person }); assert.equal((await b.receiver.load(no)).outcome, 'refused'); assert.equal(packIn(store), null, String(person)); }
+  const old = await visited(one), c = app({ store: old.store, person: 'b', build: '2' }); await c.receiver.load(no); assert.equal(packIn(c.store), null, 'of another version too');
+  const mine = await visited(one), text = mine.store.text; await app({ store: mine.store }).receiver.load(no); assert.equal(mine.store.text, text, 'their own stay');
+  const empty = { text: null as string | null }, d = app({ store: empty }); await d.receiver.load(no); assert.deepEqual([empty.text, d.calls], [null, []]);
+});
+
+test('a tab that wrote its own contexts while it loads another pack still stores that one', async () => {
+  const one = built('packs/icerom-default'), two = built('packs/glacier'), a = await visited(one); let go = () => {}; const gate = new Promise<void>((done) => { go = done; });
+  const loading = a.receiver.load({ document: async () => { await gate; return two.source.document(); }, file: (p) => two.source.file(p) }); a.receiver.setReducedMotion(true); go(); await loading; assert.equal(packIn(a.store), two.doc.hash);
 });
 
 test('a sign-out forgets what any tab stored', async () => {
   const one = built('packs/icerom-default'), a = app(); a.receiver.newPerson(); a.receiver.newPerson();
-  const b = app({ store: a.store }); await b.receiver.load(source(one)); assert.ok(a.store.text); a.receiver.newPerson(); assert.equal(a.store.text, null, 'this one stored nothing');
+  const b = app({ store: a.store }); await b.receiver.load(source(one)); assert.ok(a.store.text); a.receiver.newPerson(); assert.equal(packIn(a.store), null, 'this one stored nothing');
   // a tab that only notices that somebody else is there leaves the new one's values alone
   const c = await visited(one), d = app({ store: c.store, person: 'b' }); await d.receiver.load(source(one)); const theirs = c.store.text; c.who.person = 'b'; c.receiver.setReducedMotion(true); assert.equal(c.store.text, theirs);
 });

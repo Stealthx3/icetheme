@@ -4,7 +4,7 @@
 // receiver's own writer at an earlier check, and what comes out of storage is tested again here, sign by sign.
 
 /** The version of what checks a pack and writes its values: a hash of all that code and data, so it changes with them. `test/web-start.test.ts` says what to write here. */
-export const CHECKER = '0.2.0-draft.d23719fbc7d4';
+export const CHECKER = '0.2.0-draft.f9957e118b4a';
 /** What an app knows of its own early values. `startKey()` makes it when the app is built. */
 export interface StartKey {
   /** What wrote the values: the checker, the app, its profile by a hash, and its build. */
@@ -15,6 +15,8 @@ export interface StartKey {
   places: string[];
   /** How the app's page shows a context, which the writer puts into a place. */
   conditions: string[];
+  /** The modifiers that the profile names, and how the page shows each of their contexts. */
+  modifiers: Record<string, Record<string, How>>;
 }
 /** A selector of the writer without what it puts in for the contexts and for the order of the rules. */
 export const bare = (selector: string, conditions: string[]): string => conditions.reduce((s, c) => s.split(c).join(''), selector.replace(/^(?::root|:not\(#ice-none\)|\[data-ice-context-[\w-]+="[\w.-]*"\])+/, ':root'));
@@ -39,17 +41,16 @@ export function isValue(text: unknown): text is string {
   }
   return depth === 0;
 }
-/** The queries that a profile may have (its schema says the same). */
-const MEDIA = /^\((?:prefers-contrast|prefers-color-scheme|prefers-reduced-motion|prefers-reduced-transparency|forced-colors): ?[a-z-]+\)(?: and \((?:prefers-contrast|prefers-color-scheme|prefers-reduced-motion|prefers-reduced-transparency|forced-colors): ?[a-z-]+\))*$/;
-const isList = (x: unknown): x is unknown[] => Array.isArray(x), isQuery = (x: unknown) => typeof x === 'string' && MEDIA.test(x);
+const isList = (x: unknown): x is unknown[] => Array.isArray(x);
 /** More than any pack here needs, several times over, and little enough to be read before the first draw. */
 export const LIMITS = { characters: 262144, values: 5000, selectors: 2000 };
-/** Whether the writer can have written these rules for the app that has this key. */
-function isBlocks(blocks: unknown, { names, places, conditions }: StartKey): blocks is ValueBlock[] {
+/** Whether the writer can have written these rules for the app that has this key, and for a pack with these contexts. */
+function isBlocks(blocks: unknown, { names, places, conditions, modifiers }: StartKey, plan: ContextPlan[]): blocks is ValueBlock[] {
   if (!isList(blocks) || !blocks.length) return false;
-  const known = new Set(names), where = new Set(places); let values = 0, selectors = 0;
-  return blocks.every((b: any) => isList(b?.selectors) && b.selectors.length > 0 && (selectors += b.selectors.length) <= LIMITS.selectors && b.selectors.every((s: unknown) => typeof s === 'string' && where.has(bare(s, conditions)))
-    && isList(b.media) && b.media.every((g: unknown) => isList(g) && g.length > 0 && g.every(isQuery)) && isList(b.values) && (values += b.values.length) <= LIMITS.values && b.values.every((v: unknown) => isList(v) && v.length === 2 && known.has(v[0] as string) && isValue(v[1])));
+  const known = new Set(names), where = new Set(places), queries = new Set(Object.values(modifiers).flatMap((m) => Object.values(m).flatMap((how) => how.media ?? [])));
+  const contexts = new Set(plan.flatMap((p) => p.contexts.map((c) => `[${p.attribute}="${c}"]`))), own = (s: string) => (s.match(/\[data-ice-context-[^\]]*\]/g) ?? []).every((a) => contexts.has(a)); let values = 0, selectors = 0;
+  return blocks.every((b: any) => isList(b?.selectors) && b.selectors.length > 0 && (selectors += b.selectors.length) <= LIMITS.selectors && b.selectors.every((s: unknown) => typeof s === 'string' && where.has(bare(s, conditions)) && own(s))
+    && isList(b.media) && b.media.every((g: unknown) => isList(g) && g.length > 0 && g.every((q) => queries.has(q as string))) && isList(b.values) && (values += b.values.length) <= LIMITS.values && b.values.every((v: unknown) => isList(v) && v.length === 2 && known.has(v[0] as string) && isValue(v[1])));
 }
 
 // ---- the contexts (R4) ----
@@ -81,8 +82,13 @@ export function contextsFrom(plan: ContextPlan[], said: Record<string, string>, 
   }));
 }
 const isText = (x: unknown): x is string => typeof x === 'string', texts = (x: unknown): x is string[] => isList(x) && x.every(isText);
-const isPlan = (p: any, { conditions }: StartKey): p is ContextPlan => isText(p?.modifier) && /^data-ice-context-[\w-]+$/.test(p.attribute) && isText(p.default) && texts(p.contexts) && (p.fixed === undefined || isText(p.fixed)) && texts(p.app)
-  && isList(p.page) && p.page.every((x: any) => isList(x) && isText(x[0]) && !!x[1] && ((x[1] as How).condition === undefined || conditions.includes((x[1] as How).condition!)) && [(x[1] as How).media ?? []].flat().every(isQuery));
+const WORD = /^[\w.-]{1,200}$/, sameHow = (a: any, b: How) => !!a && typeof a === 'object' && Object.keys(a).every((k) => k === 'condition' || k === 'media') && a.condition === b.condition && JSON.stringify(a.media) === JSON.stringify(b.media);
+/** Whether the writer can have written this for a modifier of a pack. Its name and contexts are the pack's; how the page shows them is the profile's. */
+function isPlan(p: any, { modifiers }: StartKey): p is ContextPlan {
+  if (!isText(p?.modifier) || !WORD.test(p.modifier) || p.attribute !== `data-ice-context-${p.modifier.replace(/\./g, '_')}` || !texts(p.contexts) || !p.contexts.every((c: string) => WORD.test(c))) return false;
+  const has = (c: unknown) => p.contexts.includes(c), ways = Object.hasOwn(modifiers, p.modifier) ? modifiers[p.modifier] : {};
+  return has(p.default) && (p.fixed === undefined || has(p.fixed)) && texts(p.app) && p.app.every(has) && isList(p.page) && p.page.every((x: any) => isList(x) && has(x[0]) && Object.hasOwn(ways, x[0] as string) && sameHow(x[1], ways[x[0] as string]));
+}
 
 // ---- what is stored ----
 /** The values of one pack for one person, as the receiver gives them to the app to store. */
@@ -94,30 +100,38 @@ export interface StartRecord {
   blocks: ValueBlock[]; plan: ContextPlan[];
   /** What the app had said last: the contexts it chose, and its own switch for reduced motion. */
   said: Record<string, string>; reduced: boolean;
-  /** What the app's own font targets hold without a pack, since the page can't be asked once these values are on it. */
-  own: [target: string, value: string][];
+}
+/** What is stored in place of nothing: a note that is another one each time, so that a tab that is still loading sees that another one chose meanwhile. It names no pack and no person, and is never drawn. */
+export const nothing = (): string => JSON.stringify({ format: 'icetheme-start', none: String(Math.random()).slice(2) });
+/** Whether a stored text is somebody else's than this person's, or can't be read at all. */
+export function isOthers(text: string, person: string | null): boolean {
+  try { const r = JSON.parse(text); return r.none === undefined && r.person !== person; } catch { return true; }
 }
 const NAME = /^[a-z0-9.-]{1,200}@[\w.+-]{1,200}$/, HASH = /^sha256:[0-9a-f]{64}$/;
 /** Reads a stored record and tests all of it; null for one that the receiver of this app can't have written. */
 export function readRecord(text: unknown, key: StartKey): StartRecord | null {
   let r: any;
   try { r = isText(text) && text.length <= LIMITS.characters ? JSON.parse(text) : null; } catch { return null; }
-  const pairs = (x: unknown) => isList(x) && x.every((v) => isList(v) && v.length === 2 && isText(v[0]) && key.names.includes(v[0]) && isValue(v[1]));
-  return r?.format === 'icetheme-start' && r.by === key.by && isText(r.person) && HASH.test(r.pack) && isText(r.name) && NAME.test(r.name) && isBlocks(r.blocks, key)
-    && isList(r.plan) && r.plan.every((p: unknown) => isPlan(p, key)) && !!r.said && typeof r.said === 'object' && Object.values(r.said).every(isText) && typeof r.reduced === 'boolean' && pairs(r.own) ? r : null;
+  return r?.format === 'icetheme-start' && r.by === key.by && isText(r.person) && HASH.test(r.pack) && isText(r.name) && NAME.test(r.name)
+    && isList(r.plan) && r.plan.every((p: unknown) => isPlan(p, key)) && isBlocks(r.blocks, key, r.plan as ContextPlan[]) && !!r.said && typeof r.said === 'object' && Object.values(r.said).every(isText) && typeof r.reduced === 'boolean' ? r : null;
 }
 
 // ---- the page ----
 interface Root { matches(selector: string): boolean; getAttributeNames(): string[]; setAttribute(name: string, value: string): void; removeAttribute(name: string): void }
 interface Link { getAttribute(name: string): string | null; remove(): void }
 export interface StartDocument { defaultView: unknown; documentElement: unknown; adoptedStyleSheets: unknown[]; querySelector(selector: string): unknown }
-interface Window { CSSStyleSheet: new () => { replaceSync(text: string): void }; matchMedia(query: string): { matches: boolean } }
-/** Where the early script leaves its sheet for the receiver, which may come from another bundle. */
+interface Window { performance: { now(): number }; setTimeout(f: () => void, ms: number): unknown; clearTimeout(timer: any): void; CSSStyleSheet: new () => { replaceSync(text: string): void }; matchMedia(query: string): { matches: boolean } }
+/** Where the early script leaves its sheet and its clock for the receiver, which may come from another bundle. */
 const LEFT = Symbol.for('icetheme.start');
-interface Left { record: StartRecord; sheet: object }
+interface Left { by: string; pack: string | null; sheet: object | null; /** Stops the clock, and says how many milliseconds were left on it. */ rest: () => number }
+/** How long early values stand unchecked: thirty times the slowest `load()` from storage that was measured (328 ms), and enough for 2 MB at 2 Mbit/s. */
+export const UNCHECKED = 10000;
+/** The longest time that a browser's timer takes. */
+export const LONGEST_WAIT = 2 ** 31 - 1;
 export const PACK = 'data-ice-pack';
 /** What a host writes on the `<link>` to its file of values. */
 export const LINK = { by: 'data-ice-start', pack: 'data-ice-start-pack', name: 'data-ice-start-name', plan: 'data-ice-start-contexts' } as const;
+const marksOn = (document: StartDocument) => (document.documentElement as Root).getAttributeNames().filter((n) => n === PACK || n.startsWith('data-ice-context-'));
 const linkOf = (document: StartDocument) => document.querySelector(`link[${LINK.by}]`) as Link | null;
 
 export interface StartOptions {
@@ -133,14 +147,27 @@ export interface StartOptions {
   contexts?: Record<string, string>;
   /** The app's own switch, as in `setReducedMotion()`. Without it, as it stood last. The system's setting counts beside it. */
   reducedMotion?: boolean;
+  /** How long the values may stand until the pack is checked, in milliseconds. Then they go by themselves, also where the receiver never comes. Ten seconds without it. */
+  limit?: number;
 }
 /**
  * Draws a pack's values before the first draw of the page. Call it in a script in the `<head>` that is no module and has
  * neither `async` nor `defer`, after the app's style sheets and after the root element has its classes. Gives back whether
- * they are there; when not, the page is as it was, and the app lets go of what it stored. Never throws.
+ * they are there; when not, the page is as it was. What is stored stays: only the receiver, which is told who is there,
+ * lets go of it. Never throws.
  */
-export function drawStart(given: object, { key, person, stored, pack, contexts, reducedMotion }: StartOptions): boolean {
-  const document = given as StartDocument, root = document.documentElement as Root, window = document.defaultView as Window, link = linkOf(document);
+export function drawStart(given: object, { key, person, stored, pack, contexts, reducedMotion, limit }: StartOptions): boolean {
+  const document = given as StartDocument, root = document.documentElement as Root, window = document.defaultView as Window, link = linkOf(document), held = document as unknown as Record<symbol, Left | undefined>;
+  /** Leaves what was drawn for the receiver. If that doesn't come in time, it goes, and a note stays that it did. */
+  const leave = (by: string, pack: string | null, sheet: object | null) => {
+    const ms = Math.min(limit! > 0 ? limit! : UNCHECKED, LONGEST_WAIT), from = window.performance.now();
+    const timer = window.setTimeout(() => {
+      held[LEFT] = { by, pack: null, sheet: null, rest: () => 0 };
+      if (sheet) document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== sheet); else linkOf(document)?.remove();
+      for (const name of marksOn(document)) root.removeAttribute(name);
+    }, ms);
+    held[LEFT] = { by, pack, sheet, rest: () => { window.clearTimeout(timer); return Math.max(0, ms - (window.performance.now() - from)); } };
+  };
   const set = (name: string, plan: ContextPlan[], said: Record<string, string>, reduced: boolean) => {
     const shows = ({ condition, media }: How) => (condition !== undefined || media !== undefined) && (condition === undefined || root.matches(condition)) && (media === undefined || [media].flat().some((q) => window.matchMedia(q).matches));
     const now = contextsFrom(plan, said, reduced || said.motion === 'reduced' || window.matchMedia('(prefers-reduced-motion: reduce)').matches, shows);
@@ -150,18 +177,17 @@ export function drawStart(given: object, { key, person, stored, pack, contexts, 
     if (link) {
       const plan: unknown = JSON.parse(link.getAttribute(LINK.plan) ?? '[]'), name = link.getAttribute(LINK.name) ?? '', hash = link.getAttribute(LINK.pack);
       if (link.getAttribute(LINK.by) !== key.by || (pack !== undefined && pack !== hash) || !NAME.test(name) || !isList(plan) || !plan.every((p) => isPlan(p, key))) { link.remove(); return false; }
-      set(name, plan, contexts ?? {}, reducedMotion === true)();
+      const mark = set(name, plan, contexts ?? {}, reducedMotion === true); leave(key.by, hash, null); mark();
       return true;
     }
     const record = readRecord(typeof stored === 'function' ? stored() : stored, key);
     if (!record || record.person !== person || (pack !== undefined && pack !== record.pack)) return false;
     const mark = set(record.name, record.plan, contexts ?? record.said, reducedMotion ?? record.reduced), sheet = new window.CSSStyleSheet();
     sheet.replaceSync(writeBlocks(record.blocks));
-    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
-    (document as unknown as Record<symbol, Left>)[LEFT] = { record, sheet };
-    mark();
+    leave(record.by, record.pack, sheet);
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]; mark();
     return true;
-  } catch { return false; }
+  } catch { held[LEFT]?.rest(); delete held[LEFT]; return false; }
 }
 
 /** Values that stand on the page from its start, for the receiver to take over. */
@@ -169,18 +195,17 @@ export interface Early {
   by: string; pack: string | null;
   /** What was set on the root element with them. */
   attributes: string[];
-  /** What one of the app's own font targets holds without a pack; undefined where the early values leave it alone, so that the page still says it. */
-  own(target: string): string | undefined;
+  /** How many milliseconds are left of the time that they may stand unchecked; null where no early script has started a clock. */
+  left: number | null;
   /** Takes the values off the page. The attributes are the receiver's. */
   drop(): void;
 }
+/** What the early script or the server left, for the receiver. From here on its own clock counts, and the early script's is stopped. */
 export function startOn(given: object): Early | null {
   const document = given as StartDocument & Record<symbol, Left | undefined>, left = document[LEFT], link = linkOf(document);
   if (!left && !link) return null;
   return {
-    own: (target) => (left?.record.blocks.some((b) => b.values.some(([n]) => n === target)) ? left.record.own.find(([n]) => n === target)?.[1] ?? '' : undefined),
-    by: (left ? left.record.by : link!.getAttribute(LINK.by)) ?? '', pack: left ? left.record.pack : link!.getAttribute(LINK.pack),
-    attributes: (document.documentElement as Root).getAttributeNames().filter((n) => n === PACK || n.startsWith('data-ice-context-')),
-    drop() { if (left) { document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== left.sheet); delete document[LEFT]; } link?.remove(); },
+    by: (left ? left.by : link!.getAttribute(LINK.by)) ?? '', pack: left ? left.pack : link!.getAttribute(LINK.pack), left: left ? left.rest() : null, attributes: marksOn(document),
+    drop() { if (left?.sheet) document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== left.sheet); delete document[LEFT]; link?.remove(); },
   };
 }

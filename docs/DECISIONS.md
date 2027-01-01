@@ -623,10 +623,12 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
     - A server can't know a font list that only the page has. It leaves that target alone until the check
     - The suite's operation `start` is provisional, and a receiver that always checks first says `start: false`
   - **After the review** (coordinating session; the owner's veto is open):
-    - Values are forgotten only after a pack was refused or is missing. After a failure of the network they go from the page, the app is told, and the stored text stays for the next start
+    - The stored values stay only when nobody gave an answer about the pack: no network, cut off, 408, 429, 5xx. Everything else forgets them, 401 and 403, a page in place of the pack and a failure of the page included. Forgetting costs one start; keeping would flash an old look at every one. Somebody else's always go
     - `no-store` for the answer that names a server's file, since the browser's own cache and Back could show it to the next person
     - Names and places are tested as values are: only what the writer itself can write for this profile. The early script gets them from `startKey()`, made when the app is built. Limits: 256 KB, 5,000 values, 2,000 selectors
-    - Early values stand unchecked for ten seconds at most. The app can set another time
+    - Early values stand unchecked for ten seconds at most, from the moment they are drawn, and the app can set another time. Then only they go and the app is told; the load goes on. An app that wants a limit for a load calls `remove()`
+    - "Nothing" is stored as a note that is another one each time, so that a tab that is still checking sees that another one chose and took away a pack meanwhile
+    - The app's own font lists are read from the page at the switch, and no longer stored
     - Where a list holds only the pack's own font, the app's own list stands, and a whole `font` takes a generic family, so that size and line height don't wait
     - `startFile()` gives an `integrity` value. The suite asks a receiver that always checks first too
     - For IceRom: a file for the packs in the image, the browser's storage for added ones, no Node in its server and no second checker

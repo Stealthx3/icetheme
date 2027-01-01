@@ -6,7 +6,7 @@ import { isDocumentTarget, targetsOf } from '../../../src/targets.ts';
 import { blockPlan } from '../../../src/webplan.ts';
 import { canonicalJson } from './json.ts';
 import { sha256 } from './sha256.ts';
-import { bare, CHECKER, type StartKey } from './start.ts';
+import { bare, CHECKER, type How, type StartKey } from './start.ts';
 
 /** @param build the app's build, which changes with every release */
 export function startKey(profile: any, build: string): StartKey {
@@ -18,6 +18,7 @@ export function startKey(profile: any, build: string): StartKey {
   return {
     by: `${CHECKER} ${profile.app} ${sha256(new TextEncoder().encode(canonicalJson(profile))).slice(0, 16)} ${build}`,
     names: [...new Set([...roles.roles.map((r) => prefix + r.id.replace(/\./g, '-')), ...targetsOf(profile).map((t) => t.name).filter((n) => !isDocumentTarget(n))])],
+    modifiers: Object.fromEntries(Object.entries<any>(profile.contexts ?? {}).map(([m, c]): [string, Record<string, How>] => [m, c.source === 'fixed' ? {} : structuredClone(c.values ?? {})])),
     places: [...new Set(plan.flatMap((b) => b.selectors).map((s) => bare(s, parts)))], conditions: parts,
   };
 }
