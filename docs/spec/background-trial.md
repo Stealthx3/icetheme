@@ -23,3 +23,33 @@ _Plan of 1 January 2027, written before the first run. What came out is added be
 - **If the `<img>` itself shows a wrong frame,** that is a fault in what the receiver does today, and is mended first.
 
 **What it can't say:** how a real graphics card behaves, and Safari. CI has neither.
+
+## What came out
+
+_Two runs in CI on 1 January 2027, in Chrome 158 (drawing without a graphics card, and with one that is only simulated) and Firefox 161. The numbers are from the second._
+
+**Use an `<img>`.** Only one way was right in every try: an `<img>` with `decoding="sync"` whose picture is loaded and held.
+
+| Way | Chrome, both kinds | Firefox | Firefox, picture ready for 95 seconds |
+| --- | --- | --- | --- |
+| Background, loaded and held | 338 of 338 right | 120 of 160 | 0 of 9 |
+| Background, decoded and held | 338 of 338 | 160 of 160 | 9 of 9 |
+| Background, the next one under it | 338 of 338 | 136 of 160 | 3 of 9 |
+| `<img>`, loaded and held, as the receiver does it today | 338 of 338 | 136 of 160 | 3 of 9 |
+| `<img>`, decoded and held | 338 of 338 | 160 of 160 | 7 of 9 |
+| **`<img decoding="sync">`, loaded and held** | **338 of 338** | **160 of 160** | **9 of 9** |
+
+Chrome's numbers hold the 18 tries with a picture that was ready for long.
+
+- **What was wrong was always the same:** nothing stood there, for up to 187 ms. In no way with a held picture was the old, moving one seen after the change.
+- **It happened only with the large PNG, and only in Firefox.** That browser shows the page before it has decoded such a picture. SVGs were always right, also with 9,000 shapes.
+- **To decode it before isn't enough.** After 95 seconds two of nine tries were wrong in an `<img>`, so the browser seems to let go of what it has decoded. A receiver holds a still picture for as long as the moving one plays, which can be hours. The background was right in all nine, but nothing says that it's treated another way, and it has no `decoding`.
+- **A background that wasn't loaded before** fails nearly always, for as long as the picture takes.
+- **The trial saw its own faults:** all of those with two frames. Of those with one frame, Chrome without a graphics card showed 14 of 16. In the first run it showed 7 of 16, too few to count, so the two-frame ones were added then, with the tries after 95 seconds and `decoding="sync"`.
+
+**So,** by the rule above:
+
+- IceRom uses an `<img>` with `object-fit: cover` in the four places where it has a background, and `show()` takes no other element.
+- The receiver has a fault of its own to mend: it has to set `decoding="sync"` while a picture of the pack stands in an `<img>`, and give the app's own value back afterwards.
+
+**Not tried:** a real graphics card, Safari, other large formats (WebP, JPEG), and longer waits than 95 seconds.
