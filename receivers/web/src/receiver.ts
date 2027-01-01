@@ -5,7 +5,7 @@
 // the page changes, never before, so nothing that came while a pack was loading is missed.
 import { policy, type Trust } from '../../../src/data.ts';
 import { assetsOf, mediaOf } from '../../../src/compiled.ts';
-import type { ReceiverLike } from '../../../src/contexts.ts';
+import { selectableContexts, type ReceiverLike } from '../../../src/contexts.ts';
 import { consentNeeds, sortFiles, type ConsentNeed, type SortedFiles } from '../../../src/sanitize.ts';
 import { withAddresses } from './extension.ts';
 import { checkPack, MissingFile, Refused, type Checked, type PackSource, type Refusal } from './pack.ts';
@@ -125,7 +125,7 @@ export class WebReceiver {
         } catch { undecodable.push({ path: f.files.web.path, message: `the font ${f.family} can't be loaded` }); }
         if (gone()) return { outcome: 'superseded' };
       }
-      if (!this.#current) for (const t of targetsOf(this.#profile)) this.#own.set(t.name, this.#page.value(t.name));
+      if (!this.#current && !this.#left) for (const t of targetsOf(this.#profile)) this.#own.set(t.name, this.#page.value(t.name));
       // from here on nothing waits: what is true now is true when the page changes
       const trust = this.#trust(doc.hash), old = this.#current, oldAnswer = this.#answer;
       const next: Pack = { ...checked, name: pack, load: n, level: { trust, sorted: this.#sort(checked, trust), built: new Map() }, undecodable, values: this.#page.sheet(valueSheet(doc, this.#profile, SELF, { registered, without: this.#without })), fonts };
@@ -199,10 +199,14 @@ export class WebReceiver {
 
   // ---- what holds now ----
   #uses(family: string) { return Object.hasOwn(this.#profile.capabilities, family); }
-  /** Reduced motion counts whoever asks for it: the app's call, the system, or the class or setting that stands for it in the profile. */
-  #still() { const c = this.#profile.contexts?.motion; return this.#reduced || this.#page.reducedMotion() || (c?.source === 'fixed' ? c.value === 'reduced' : !!c?.values?.reduced && this.#page.shows(c.values.reduced)); }
+  /** Reduced motion counts whoever asks for it: either of the app's calls, the system, or the class or setting that stands for it in the profile. */
+  #still() { const c = this.#profile.contexts?.motion; return this.#reduced || this.#said.motion === 'reduced' || this.#page.reducedMotion() || (c?.source === 'fixed' ? c.value === 'reduced' : !!c?.values?.reduced && this.#page.shows(c.values.reduced)); }
   readonly #without = (target: string) => this.#own.get(target) ?? '';
-  #contexts(p: Pack) { return contextsNow(p.doc, this.#profile, this.#said, this.#still(), (how) => this.#page.shows(how)); }
+  /** What the app chose counts only where the sheet has a block for it, so the root element never names a context that isn't drawn. */
+  #contexts(p: Pack) {
+    const can = selectableContexts(p.doc, this.#profile, SELF), said = Object.fromEntries(Object.entries(this.#said).filter(([m, c]) => Object.hasOwn(can, m) && can[m].includes(c)));
+    return contextsNow(p.doc, this.#profile, said, this.#still(), (how) => this.#page.shows(how));
+  }
   /** Whoever can't say clearly that a pack is trusted hasn't said it. */
   #trust(hash: string): Trust { let level: unknown; try { level = this.#trustOf(hash); } catch { /* no level */ } return LEVELS.find((l) => l === level) ?? 'untrusted'; }
 

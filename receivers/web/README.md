@@ -30,7 +30,7 @@ const result = await receiver.load(httpSource('https://app.example/themes/glacie
 | `answer({ pack, 'style-sheet', motion })` | What this person answered for the pack with this hash. Only `true` is a yes. It replaces the whole earlier answer and holds at once, also for a pack that is still loading |
 | `newPerson(answer)` | Forgets every answer. Call it before the next person sees the page |
 | `trustChanged()` | Asks `trustOf` again. Where trust was withdrawn, the sheets and the answer about them go at once. **Call it the moment trust changes:** the receiver looks at trust only when something calls it, so until then the sheets stay |
-| `setContexts({ preset: … })` | The contexts that the app itself chooses, such as a preset from its preferences. Where the profile ties a context to a class or a system setting, the page decides |
+| `setContexts({ preset: … })` | The contexts that the app itself chooses, such as a preset from its preferences. Where the profile ties a context to a class or a system setting, the page decides, and one that the profile can't select is ignored. `motion: 'reduced'` always counts, like `setReducedMotion(true)` |
 | `setReducedMotion(on)` | The app's own switch. The system's setting counts beside it |
 | `state()` | What is in use, what waits and why, what was refused, which answers hold, and for which font targets nobody knows the app's own list (`unknownFonts`) |
 | `remove()`, `close()` | Takes the pack off the page; `close()` also stops following the page. When `remove()` throws, the page failed: the pack's sheets are empty, and another call takes the rest away |
@@ -39,7 +39,7 @@ const result = await receiver.load(httpSource('https://app.example/themes/glacie
 
 - Ask the two questions, store each person's answers and pass them on (R7, "what the app does"; example texts in the [guide](../../docs/spec/guide.md)).
 - Have a content security policy of its own, with `blob:` in `img-src`, and in `font-src` where style sheets bring fonts: what a sheet names is drawn from the checked bytes through such addresses. Without it the picture or font is missing and nothing says so. `browser-check.mjs` has a policy that works.
-- Give its own font list beside a target in its profile (`ownFonts`) where the root element doesn't have it, such as a target set on another element or one that takes a whole `font`. `state().unknownFonts` names those that have none; there, a letter that no font of the pack has may lose its font.
+- Give its own font list beside a target in its profile (`ownFonts`) where the root element doesn't have it, such as a target set on another element or one that takes a whole `font`. `state().unknownFonts` names those that have none (and a few too many: every alias of a font role, and targets where this pack writes nothing); there, a letter that no font of the pack has may lose its font.
 - Serve every file of a pack, also those that were declined, as `application/octet-stream` (R7): the receiver checks them all itself and refuses a pack with one missing.
 - Show a pack's name and every message as plain text.
 - Catch what `answer()`, `trustChanged()` and the other calls may throw when the page itself fails. A sheet that may not be shown any more is emptied even then.

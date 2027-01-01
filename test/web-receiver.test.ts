@@ -349,6 +349,17 @@ test('reduced motion counts where the profile shows it by a class or fixes it, w
   assert.deepEqual((await run({ source: 'fixed', value: 'reduced' })).r.state().sheets, [PLAIN]);
 });
 
+test('reduced motion that the app passes as a context takes out moving sheets like its own switch', async () => {
+  for (const knows of [true, false]) {
+    const page = new FakePage(), p = iceRom(); delete p.contexts.motion;
+    const r = new WebReceiver({ page, profile: p }), b = full((d) => { if (!knows) return; d.modifiers.motion = { contexts: ['full', 'reduced'], default: 'full' }; for (const k of Object.keys(d.variants)) d.variants[k === 'default' ? 'motion=reduced' : `${k},motion=reduced`] = d.variants[k]; });
+    applied(await r.load(b.source, { answer: yes(b) })); assert.deepEqual(r.state().sheets, [PLAIN, MOVES]);
+    r.setContexts({ motion: 'reduced' });
+    assert.deepEqual([r.state().sheets, r.state().reducedMotion, page.attributes['data-ice-context-motion']], [[PLAIN], true, knows ? 'reduced' : undefined]);
+    r.setContexts({}); assert.deepEqual(r.state().sheets, [PLAIN, MOVES]);
+  }
+});
+
 // ---- trust ----
 test('trust is withdrawn and the page fails: the sheet is gone, and the state says what is true', async () => {
   const b = full(), level = { now: 'trusted' as Trust }, { page, r } = start(() => level.now);
@@ -396,6 +407,26 @@ test('the root element always names the active contexts, as the page and the app
   r.setContexts({ scheme: 'light', preset: 'standard', constructor: 'x' }); assert.deepEqual(of(), ['dark', 'high-contrast'], 'the page decides what the profile ties to it');
   page.conditions = ['.r-v2-light']; page.watched!(); assert.deepEqual(of(), ['light', 'high-contrast']);
   const n = page.history.length; page.watched!(); assert.equal(page.history.length, n, 'nothing new, nothing drawn');
+});
+
+test('a context that the profile can\'t select is not named: the page would draw another', async () => {
+  const page = new FakePage(), p = iceRom(), b = built('packs/glacier'); delete p.contexts.preset; delete p.capabilities['preference-pages'];
+  const r = new WebReceiver({ page, profile: p }); r.setContexts({ preset: 'high-contrast' });
+  applied(await r.load(b.source));
+  assert.deepEqual([page.attributes['data-ice-context-preset'], r.state().contexts.preset], ['default', 'default']);
+  const shown = { source: 'preference' }, q = iceRom(); q.contexts.preset = shown; q.capabilities['preference-pages'] = 1;
+  const pages = built('packs/glacier', {}, (d) => { d.preferences = [{ id: 'contrast', label: 'Contrast', controls: { modifier: 'preset' } }]; }), other = new WebReceiver({ page: new FakePage(), profile: q }), got = await other.load(pages.source);
+  if (got.outcome === 'applied') { other.setContexts({ preset: 'high-contrast' }); assert.equal(other.state().contexts.preset, 'high-contrast', 'where the app offers the choice it counts'); } else assert.fail(JSON.stringify(got));
+});
+
+test('a pack that two failures left on the page does not pass for the app\'s own fonts', async () => {
+  const { page, r } = start(), b = full(), p = iceRom(); p.roles['font.body'] = ['--body'];
+  const own = new WebReceiver({ page, profile: p }); page.values = { '--body': 'AppFont' };
+  applied(await own.load(b.source)); page.values = { '--body': 'PackFont' }; // the root element shows the pack's now
+  page.failAt = { show: 1, empty: 1 }; assert.throws(() => own.remove());
+  applied(await own.load(b.source)); assert.match(page.shown[0].text, /--body: .*AppFont/); assert.doesNotMatch(page.shown[0].text, /PackFont/);
+  page.failAt = {}; own.remove(); page.values = { '--body': 'NewFont' };
+  applied(await own.load(b.source)); assert.match(page.shown[0].text, /--body: .*NewFont/, 'taken away whole, the page is asked again'); assert.equal(r.state().pack, null);
 });
 
 test('the attribute of an app\'s own modifier is the one that the blocks ask for', async () => {

@@ -434,6 +434,7 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
     - The fonts nobody knows are a list in `state()`, and nothing is written to the console: a shared part reports, and the app decides who hears it.
     - The app's own list passed while it runs isn't built yet. It stands among what is missing.
     - Reduced motion also counts where the profile ties it to a class or fixes it, whether or not the pack has a `motion` modifier. Before, such a page kept a pack's moving sheets.
+    - After the second reading: `setContexts({ motion: 'reduced' })` counts like the app's own switch, also where a class or a fixed value says otherwise (R6). A context that the profile can't select is ignored, since the sheet has no block for it.
     - When `remove()` fails because the page does, the app calls it again. The receiver doesn't try by itself.
     - Two tests have expected results written by hand, since the compiler's code is on both sides of every other one.
   — _why:_ the first review of a receiver, by someone who hadn't written it, found what the suite can't see
