@@ -222,11 +222,16 @@ export function untrustedView(doc: any): string | null {
   const capabilities = { ...Object.fromEntries(registry.families.map((f) => [f.id, f.version])), ...doc.coverage?.families };
   const effects = [...new Set(Object.values<any>(doc.effects ?? {}).map((x) => x.use))];
   const held = new Map<string, FitItem>();
-  for (const id of ['web', 'qml', 'compose']) for (const i of fitReport(doc, { id, version: '0', spec: SPEC_MINORS, capabilities, effects }, { trust: 'untrusted' }).items as FitItem[]) if (i.rule === 'trust' || i.rule === 'consent') held.set(`${i.kind} ${i.id}`, i);
+  const sheets = new Set<string>(); // what each person is asked about
+  for (const id of ['web', 'qml', 'compose']) {
+    const r = fitReport(doc, { id, version: '0', spec: SPEC_MINORS, capabilities, effects }, { trust: 'untrusted' });
+    for (const i of r.items as FitItem[]) if (i.rule === 'trust') held.set(`${i.kind} ${i.id}`, i);
+    for (const c of (r.consent ?? []) as ConsentNeed[]) for (const f of c.files) sheets.add(f);
+  }
   const n = (kind: string, status?: string) => [...held.values()].filter((i) => i.kind === kind && (!status || i.status === status)).length;
   const s = (count: number, one: string, many = `${one}s`) => (count ? [`${count} ${count > 1 ? many : one}`] : []);
-  const asked = [...held.values()].filter((i) => i.rule === 'consent').length;
-  const off = [...s(n('effect', 'declined'), 'effect'), ...s(n('action'), 'scripted action'), ...s(n('extension') - asked, 'extension file'), ...[...held.values()].filter((i) => i.kind === 'capability').map((i) => i.id)];
+  const asked = sheets.size;
+  const off = [...s(n('effect', 'declined'), 'effect'), ...s(n('action'), 'scripted action'), ...s(n('extension'), 'extension file'), ...[...held.values()].filter((i) => i.kind === 'capability').map((i) => i.id)];
   const said = [...s(n('effect', 'adapted'), 'effect gives way to its fallback', 'effects give way to their fallback'), ...(off.length ? [`off: ${off.join(', ')}`] : []), ...(asked ? [`each person is asked before ${asked > 1 ? `${asked} style sheets are` : 'a style sheet is'} used`] : [])];
   return said.length ? `until an administrator trusts this pack, users get it as untrusted: ${said.join('; ')}` : null;
 }
@@ -438,12 +443,13 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
     // extensions: each receiver reads its own kind
     const extFamily: Record<string, string> = { web: 'web-css', qml: 'qml-extensions', shaders: 'shaders' };
     const reads: Record<string, string[]> = { web: ['web'], qml: ['web', 'qml', 'shaders'], compose: ['compose'] };
-    // R7: a sheet may be refused, or wait for a person's yes. Without the files only the pack's trust is known
+    // R7: a sheet may be refused, or wait for a person's yes. Without the files only the pack's trust is known, and no sheet may look as if it had passed
     const sheetPaths = new Set<string>((doc.extensions?.web ?? []).map((a: any) => a.path)), asks = policy.consent['style-sheet'].trust.includes(opts.trust), { assetsDir } = opts;
     const sorted = !sheetPaths.size || !reads[rid]?.includes('web') || blocked('web-css') ? null : assetsDir ? sortFiles(doc, (f) => fs.readFileSync(path.join(assetsDir, f)), opts.trust, (f) => sheetPaths.has(f))
       : { declined: [], needs: new Map(asks ? [...sheetPaths].map((f) => [f, new Map([['style-sheet' as Need, new Set<Reason>(['untrusted'])]])]) : []) };
     if (sorted) consent = consentNeeds(sorted);
     const sheetItem = (file: string): FitItem | null => {
+      if (sorted && !assetsDir) return { kind: 'extension', id: file, status: 'declined', why: "not checked: the pack's files weren't there", family: 'web-css', rule: 'sanitize-css' };
       const no = sorted?.declined.find((d) => d.path === file), needs = [...sorted?.needs.get(file)?.keys() ?? []];
       if (no) return { kind: 'extension', id: file, status: 'declined', why: no.message, family: 'web-css', rule: no.rule };
       return needs.length ? { kind: 'extension', id: file, status: 'declined', why: `left out for everyone who hasn't said yes to ${needs.map((x) => `\`${x}\``).join(' and ')}`, family: 'web-css', rule: 'consent' } : null;

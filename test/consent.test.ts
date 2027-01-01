@@ -9,6 +9,7 @@ import path from 'node:path';
 import { directorySource } from '../src/source.ts';
 import { compile, compiledBytes } from '../src/compile.ts';
 import { fitGotWorse, fitReport, untrustedView } from '../src/fit.ts';
+import { sortCss } from '../src/check/css.ts';
 import { consentNeeds, declinedFiles, sortFiles, usedFiles } from '../src/sanitize.ts';
 import { ROOT, policy, validate, type State, type Trust } from '../src/spec.ts';
 import { samples } from './helpers.ts';
@@ -69,7 +70,11 @@ test('the fit report says what waits and why, the same whatever anyone answered,
     assert.deepEqual([item(r, PLAIN), item(r, MOVES), r.outcome], [['declined', 'consent'], ['declined', 'consent'], 'needs-review']);
     const trusted = report('trusted', dir);
     assert.deepEqual([trusted.consent, item(trusted, PLAIN), item(trusted, MOVES)], [[{ for: 'motion', files: [MOVES], reasons: ['animation'] }], ['applied', undefined], ['declined', 'consent']]);
-    // without the files, only the pack's trust is known
+    // without the files, only the pack's trust is known, and nothing looks as if it had passed
+    for (const trust of ['untrusted', 'trusted', 'built-in'] as const) {
+      const blind = report(trust), found = blind.items.find((i: any) => i.id === PLAIN);
+      assert.deepEqual([found.status, found.rule, found.why, blind.outcome], ['declined', 'sanitize-css', "not checked: the pack's files weren't there", 'needs-review']);
+    }
     assert.deepEqual([report('untrusted').consent, report('trusted').consent], [[{ for: 'style-sheet', files: [PLAIN, MOVES], reasons: ['untrusted'] }], undefined]);
   }
   // Compose reads no style sheet, so there is nothing to ask about
@@ -104,4 +109,35 @@ test('the checker tells the author what each sheet needs, and a pack that ships 
   assert.deepEqual([says(SPIN, 'built-in', 'built-in')[0][0], built(SPIN, 'built-in', 'built-in').ok], ['error', false]);
   const strobe = built('@keyframes a{50%{opacity:0}}.b{animation:a .1s infinite}');
   assert.deepEqual([strobe.ok, strobe.findings.some((f) => f.rule === 'sanitize-css' && /flashes 10 times a second/.test(f.message))], [false, true]);
+});
+
+const sorted = (css: string) => sortCss(css, PLAIN, 'strict', () => true, [], () => false);
+const asksFor = (css: string) => { const r = sorted(css); assert.deepEqual(r.problems, [], css.slice(0, 80)); return [...new Set(r.motion.map((m) => m.reason))]; };
+
+test('a transition longer than a second could flash again and again, so it waits; one of up to a second needs nothing', () => {
+  const fine = ['.a{transition:opacity 1s ease .2s}', '.a{transition:opacity 1000ms steps(4)}', '.a{transition:color var(--ice-motion-fast) var(--e)}', '.a{transition:none}', ':root{--t:.3s}', ':root{--pad:calc(1rem + 2px)}', ':root{--c:rgb(var(--r) 0 0 / 50%)}', '.a{padding:calc(var(--pad) * 2)}'];
+  const waits = ['.a{transition:opacity 1001ms}', '.a{TRANSITION-DURATION:9S}', '.a{-webkit-transition:opacity 2s}', '.a{transition:opacity var(--x,9s)}', '.a{transition:opacity calc(1s / 9)}', '.a{transition:opacity 1\\73}', ':root{--t:9s}', ':root{--t:calc(1s * 9)}', ':root{--t:-webkit-calc(1s * 9)}', ':root{--t:calc((var(--a)) * 9)}', ':root{--t:attr(data-x s)}'];
+  for (const css of fine) assert.deepEqual(asksFor(css), [], css);
+  for (const css of waits) assert.deepEqual(asksFor(css), ['fast-change'], css);
+  assert.match(sorted(waits[0]).motion[0].message, /^transition holds a time over 1s/);
+  assert.match(sorted(waits[4]).motion[0].message, /write the time out/);
+});
+
+test('only colours that WCAG counts are plainly too fast', () => {
+  const blink = (a: string, b: string) => `@keyframes a{0%{color:${a}}to{color:${b}}}.a{animation:a .1s infinite}`;
+  for (const [a, b] of [['#fff', '#f2f2f2'], ['#fff', '#e8e8e8'], ['#f00', '#008000'], ['#c00', '#00f']]) assert.deepEqual(asksFor(blink(a, b)), ['animation'], `${a} ${b}`);
+  for (const [a, b] of [['#fff', '#e5e5e5'], ['#fff', '#000'], ['#808080', '#000']]) assert.match(sorted(blink(a, b)).problems[0]?.message ?? '', /flashes 10 times a second/, `${a} ${b}`);
+});
+
+test('no sheet keeps the count of flashes busy', () => {
+  const PROPS = policy.css.motion.plainlyTooFast.properties.filter((p: string) => !['visibility', 'filter', 'opacity'].includes(p));
+  const many = `@keyframes a{${Array.from({ length: 199 }, (_, i) => `${i / 1.98}%{${PROPS.map((p: string) => `${p}:${i % 2 ? '#fff' : '#ffe'}`).join(';')}}`).join('')}}`;
+  const sheets = {
+    'one name, many keyframes': '@keyframes a{to{opacity:.95}}'.repeat(4000) + '.a{animation:a 1ms infinite}'.repeat(2000),
+    'empty keyframes of one name': '@keyframes a{}'.repeat(18000) + '.a{animation:a 1ms infinite}',
+    'large keyframes, many animations': many + Array.from({ length: 2000 }, (_, i) => `.a{animation:a ${i % 40 + 1}ms infinite}`).join(''),
+    'a long colour, many animations': `@keyframes a{50%{color:#fff}}.a{color:rgb(${'0 '.repeat(40000)});animation:${'a 1s,'.repeat(1999)}a 1s}`,
+  };
+  // each takes well under a second; what this guards against took from 3 to 46
+  for (const [what, css] of Object.entries(sheets)) { const from = Date.now(); assert.deepEqual(asksFor(css), ['animation'], what); assert.ok(Date.now() - from < 3000, `${what}: ${Date.now() - from} ms`); }
 });

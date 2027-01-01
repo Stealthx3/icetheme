@@ -14,7 +14,7 @@ type Ask = (reason: MotionReason, message: string, at?: number) => void;
 
 /** Tells `ask` about everything in a sheet that moves, or could change fast. @param s from `cssText()`; its brackets are in order */
 export function motionIn(s: string, ask: Ask): void {
-  const { atRules, properties, easings, animationEnds: ends, maxTurn } = policy.css.motion, tokens = cssTokens(s);
+  const { atRules, properties, easings, animationEnds: ends, maxTurn, maxTransition } = policy.css.motion, tokens = cssTokens(s);
   for (const t of tokens) {
     if (t.type === 'at' && atRules.includes(`@${t.value.toLowerCase()}`)) ask('animation', `@${t.value.slice(0, 80)}`, t.at);
     if (t.type === 'function' && easings.includes(t.value.toLowerCase())) ask('fast-change', `${t.value.slice(0, 80)}(), which may swing as often as it likes`, t.at);
@@ -27,7 +27,37 @@ export function motionIn(s: string, ask: Ask): void {
     if (/^animation(?:-|$)/.test(name) ? !/^animation(?:-name)?$/.test(name) || !ends.includes(one) : name === 'all' && !ends.includes(one)) ask('animation', /^animation-(?:duration|iteration-count|delay)$/.test(name) ? `${said}; to end an animation for reduced motion, write \`animation: none\`` : said, at);
     if (properties.includes(name)) ask('fast-change', `${said}, which can go round in circles`, at);
     if (writtenTurn(name, value) > maxTurn) ask('fast-change', `${said} turns more than once, which a transition could play in a moment`, at);
+    const long = longTime(name, value);
+    if (long) ask('fast-change', `${said} ${long === 'long' ? `holds a time over ${maxTransition / 1000}s` : 'holds maths that may give any time; write the time out'}, and a transition that long could flash again and again`, at);
   }
+}
+
+/**
+ * Whether a declaration holds a time longer than a transition may take without an answer, or one that can't be read: in
+ * `transition…`, and in a custom property, from which any transition may take its time.
+ */
+function longTime(name: string, value: Token[]): 'long' | 'unread' | null {
+  const custom = /^(?:--.*|initial-value)$/.test(name), { maxTransition, maths } = policy.css.motion;
+  if (!custom && !/^transition(?:-|$)/.test(name)) return null;
+  const open: boolean[] = []; // for each open bracket, whether it is or stands inside maths
+  for (const t of value) {
+    const inside = open.at(-1) ?? false;
+    if (t.type === 'function') {
+      const f = t.value.toLowerCase().replace(/^-(?:webkit|moz)-/, '');
+      // a transition takes no other function; a variable may hold anything, and what this sheet sets in one is read there
+      if (!custom && !['var', 'cubic-bezier', 'steps', 'linear'].includes(f)) return 'unread';
+      if (custom && (f === 'attr' || (inside && (f === 'var' || f === 'inherit')))) return 'unread';
+      open.push(inside || maths.includes(f));
+    } else if (is(t, '(') || is(t, '[')) open.push(inside);
+    else if (is(t, ')') || is(t, ']')) open.pop();
+    else if (t.type === 'number') {
+      if (t.value.includes('\\')) return 'unread'; // an escape hides the unit
+      const ms = msOf(t);
+      if (ms !== null && inside) return 'unread';
+      if (ms !== null && ms > maxTransition) return 'long';
+    }
+  }
+  return null;
 }
 
 /** Whether a sheet with animations holds something else as well, which waits for the same answer. */
@@ -38,7 +68,7 @@ export function mixesMotion(s: string): boolean {
 // ---------------------------------------------------------------- plainly too fast
 
 interface Declared { name: string; value: Token[]; important: boolean }
-interface Block { kind: 'rule' | 'at' | 'keyframes' | 'frame'; /** For keyframes, their name; null when it can't be read, or where they mean nothing. */ name: string | null; offsets: number[] | null; declared: Declared[]; frames: Block[] }
+interface Block { kind: 'rule' | 'at' | 'keyframes' | 'frame'; /** For keyframes, their name; null when it can't be read, or where they mean nothing. */ name: string | null; offsets: number[] | null; declared: Declared[]; frames: Block[]; /** It is a style rule or stands in one. */ styled: boolean }
 /** One animation as its rule plainly writes it. */
 interface Played { name: string; duration: number; cycles: number; direction: string }
 /** A point of an animation: when, and how bright or how much there. */
@@ -62,10 +92,11 @@ function blocksOf(s: string): Block[] {
     if (t.type === 'space' || t.type === 'comment-mark') continue;
     if (is(t, '{') && !depth) {
       const around = open.at(-1), [head] = piece, frames = head?.type === 'at' && /^(?:-webkit-)?keyframes$/i.test(head.value);
-      const block: Block = { kind: around?.kind === 'keyframes' ? 'frame' : frames ? 'keyframes' : head?.type === 'at' ? 'at' : 'rule', name: null, offsets: null, declared: [], frames: [] };
+      const kind = around?.kind === 'keyframes' ? 'frame' : frames ? 'keyframes' : head?.type === 'at' ? 'at' : 'rule';
+      const block: Block = { kind, name: null, offsets: null, declared: [], frames: [], styled: kind === 'rule' || !!around?.styled };
       if (block.kind === 'frame') { block.offsets = offsetsOf(piece); around!.frames.push(block); }
       // keyframes inside a style rule mean nothing to a browser
-      if (block.kind === 'keyframes' && piece.length === 2 && /^(?:ident|string)$/.test(piece[1].type) && !open.some((b) => b.kind === 'rule')) block.name = piece[1].value;
+      if (block.kind === 'keyframes' && piece.length === 2 && /^(?:ident|string)$/.test(piece[1].type) && !around?.styled) block.name = piece[1].value;
       out.push(block); open.push(block); piece = [];
     } else if (is(t, '}') && !depth) { end(); open.pop(); } else if (is(t, ';') && !depth) end(); else {
       if (t.type === 'function' || is(t, '(') || is(t, '[')) depth++; else if (is(t, ')') || is(t, ']')) depth = Math.max(0, depth - 1);
@@ -177,37 +208,42 @@ function litBy(frames: Block[]): Lit[] {
   return [...all].filter(([, stops]) => [...stops.values()].every((v) => v !== null)).map(([name, stops]) => ({ name, stops: ([...stops] as [number, number[]][]).sort((x, y) => x[0] - y[0]) }));
 }
 
+/** The values of one pass, and below what its darker ones must be to count (WCAG 2.3.1, for the luminance of a colour). */
+interface Pass { points: Point[]; dark: number }
+
 /** The values that one pass takes, one row for each number of each property. @param base what the animated element has by itself */
-function passes(lit: Lit[], base: (name: string) => number[] | null): Point[][] {
+function passes(lit: Lit[], base: (name: string) => number[] | null): Pass[] {
   return lit.flatMap(({ name, stops }) => {
     const from = stops[0][0] > 0, to = stops.at(-1)![0] < 1, own = from || to ? base(name) : null;
     if ((from || to) && !own) return [];
     const row: [number, number[]][] = [...(from ? [[0, own!] as [number, number[]]] : []), ...stops, ...(to ? [[1, own!] as [number, number[]]] : [])];
-    return row[0][1].map((_, i): Point[] => row.map(([o, v]) => [o, v[i]]));
+    return row[0][1].map((_, i): Pass => ({ points: row.map(([o, v]) => [o, v[i]]), dark: !/^(?:opacity|visibility|filter)$/.test(name) && i === 1 ? policy.css.motion.plainlyTooFast.maxDarker : Infinity }));
   });
 }
 
-/** When a row of values has risen or fallen by at least `step` before it turns: the time at which each such stretch ends. */
-function swings(points: Point[], step: number): number[] {
-  const out: number[] = [];
+/** When a row of values has risen or fallen by at least `step` before it turns: the time at which each such stretch ends, where its darker end is below `dark`. */
+function swings(points: Point[], step: number, dark: number): number[] {
+  const out: number[] = [], ends = (at: number) => { if (low[1] < dark) out.push(at); };
   let low = points[0], high = points[0], way = 0; // the lowest and highest since the last turn, and where it is going
   for (const p of points) {
     if (way >= 0 && p[1] > high[1]) high = p;
     if (way <= 0 && p[1] < low[1]) low = p;
-    if (way > 0 && high[1] - p[1] >= step - 1e-9) { out.push(high[0]); low = p; way = -1; } else if (way < 0 && p[1] - low[1] >= step - 1e-9) { out.push(low[0]); high = p; way = 1; } else if (!way && high[1] - low[1] >= step - 1e-9) way = p === high ? 1 : -1;
+    if (way > 0 && high[1] - p[1] >= step - 1e-9) { ends(high[0]); low = p; way = -1; } else if (way < 0 && p[1] - low[1] >= step - 1e-9) { ends(low[0]); high = p; way = 1; } else if (!way && high[1] - low[1] >= step - 1e-9) way = p === high ? 1 : -1;
   }
-  if (way) out.push((way > 0 ? high : low)[0]);
+  if (way) ends((way > 0 ? high : low)[0]);
   return out;
 }
 
 /** How often one animation flashes in its worst second, by one property alone. */
-function flashes(pass: Point[], { duration, cycles, direction }: Played): number {
+function flashes({ points, dark }: Pass, { duration, cycles, direction }: Played): number {
+  const { minStep } = policy.css.motion.plainlyTooFast, low = points.reduce((m, p) => Math.min(m, p[1]), Infinity), high = points.reduce((m, p) => Math.max(m, p[1]), 0);
+  if (high - low < minStep - 1e-9 || low >= dark) return 0; // no pass has a swing that counts; else each has one, and few passes are enough
   const row: Point[] = [], n = Math.min(Math.floor(cycles), Math.ceil(1000 / duration) + 2, 24); // a second, or enough passes to be too many
   for (let k = 0; k < n; k++) {
     const back = direction === 'reverse' || (direction === 'alternate' && k % 2 === 1) || (direction === 'alternate-reverse' && k % 2 === 0);
-    for (const [o, v] of back ? [...pass].reverse() : pass) row.push([(k + (back ? 1 - o : o)) * duration, v]);
+    for (const [o, v] of back ? [...points].reverse() : points) row.push([(k + (back ? 1 - o : o)) * duration, v]);
   }
-  return row.length ? Math.floor(inOneSecond(swings(row, policy.css.motion.plainlyTooFast.minStep).map((t) => [t, t])) / 2) : 0; // there and back is one
+  return row.length ? Math.floor(inOneSecond(swings(row, minStep, dark).map((t) => [t, t])) / 2) : 0; // there and back is one
 }
 
 /**
@@ -216,20 +252,21 @@ function flashes(pass: Point[], { duration, cycles, direction }: Played): number
  */
 export function plainlyTooFast(s: string): { name: string; flashes: number } | null {
   const max = policy.motion.maxFlashesPerSecond, { maxKeyframes, maxAnimations } = policy.css.motion.plainlyTooFast, blocks = blocksOf(s);
-  const named = new Map<string, Lit[][] | null>(); // null where one of them can't be read
+  const named = new Map<string, Lit[] | null>(); // null where they can't be read, or the name stands twice and nobody knows which counts
   for (const b of blocks) if (b.kind === 'keyframes' && b.name !== null) {
-    const before = named.get(b.name), plain = b.frames.every((f) => f.offsets) && b.frames.reduce((n, f) => n + f.offsets!.length, 0) <= maxKeyframes;
-    named.set(b.name, before === null || !plain ? null : [...(before ?? []), litBy(b.frames)]);
+    const plain = !named.has(b.name) && b.frames.every((f) => f.offsets) && b.frames.reduce((n, f) => n + f.offsets!.length, 0) <= maxKeyframes;
+    named.set(b.name, plain ? litBy(b.frames) : null);
   }
   let counted = 0;
   if (named.size) for (const rule of blocks) if (rule.kind === 'rule' || rule.kind === 'at') {
     const does = played(rule), written = new Map(does.length ? [false, true].flatMap((i) => rule.declared.filter((d) => d.important === i).map((d) => [d.name, d.value] as const)) : []); // of two, the last
-    const own = (name: string) => { const value = written.get(name); return value ? brightness(name, value) : UNSET[name] ?? null; };
+    const known = new Map<string, number[] | null>(); // each value is read once, however many animations ask
+    const own = (name: string) => { if (!known.has(name)) { const value = written.get(name); known.set(name, value ? brightness(name, value) : UNSET[name] ?? null); } return known.get(name)!; };
     for (const one of does) {
-      const all = named.get(one.name);
-      if (!all || !(one.duration > 0)) continue;
+      const lit = named.get(one.name);
+      if (!lit || !(one.duration > 0)) continue;
       if (++counted > maxAnimations) return null;
-      const most = Math.min(...all.map((lit) => Math.max(0, ...passes(lit, own).map((pass) => flashes(pass, one))))); // of several keyframes with one name, the calmest counts
+      const most = Math.max(0, ...passes(lit, own).map((pass) => flashes(pass, one)));
       if (most > max) return { name: one.name, flashes: most };
     }
   }

@@ -93,16 +93,19 @@
       "note": "Trusted and built-in packs may register custom properties and ship larger CSS; the url, font and reserved-command rules still apply"
     },
     "motion": {
-      "note": "What makes a sheet need the `motion` answer, at every trust level: an at-rule, property or easing listed here; `animation`, every `animation-...` and `all`, unless `animation`, `animation-name` or `all` has one of `animationEnds`; a value whose written angles add up to more than `maxTurn` degrees (in a custom property without a function that turns, one that is larger); an address of an SVG that moves. Transitions need nothing",
+      "note": "What makes a sheet need the `motion` answer, at every trust level: an at-rule, property or easing listed here; `animation`, every `animation-...` and `all`, unless `animation`, `animation-name` or `all` has one of `animationEnds`; a value whose written angles add up to more than `maxTurn` degrees (in a custom property without a function that turns, one that is larger); a time over `maxTransition` milliseconds in `transition...` or a custom property, and one there that can't be read (in a transition any function but `var()` and an easing; in a custom property `attr()`, and one of `maths` with a time or `var()` in it); an address of an SVG that moves. Other transitions need nothing",
       "atRules": ["@keyframes", "@-webkit-keyframes"],
       "properties": ["offset", "offset-distance"],
       "easings": ["linear"],
       "animationEnds": ["none", "initial", "unset", "revert"],
       "maxTurn": 360,
+      "maxTransition": 1000,
+      "maths": ["calc", "min", "max", "clamp", "round", "mod", "rem", "abs", "hypot", "random"],
       "plainlyTooFast": {
-        "note": "Refused, whatever anyone answers: an animation that one rule and the `@keyframes` of the same sheet plainly write, and that alone flashes more than `motion.maxFlashesPerSecond` times in a second by one of these properties. A step smaller than `minStep` of opacity or relative luminance doesn't count, nor does the easing. Keyframes with more stops than `maxKeyframes`, and a sheet's animations after `maxAnimations`, aren't counted; they need the `motion` answer as every animation does",
+        "note": "Refused, whatever anyone answers: an animation that one rule and the `@keyframes` of the same sheet plainly write, and that alone flashes more than `motion.maxFlashesPerSecond` times in a second by one of these properties. A step smaller than `minStep` of opacity or relative luminance doesn't count, nor does one of a colour's luminance whose darker end isn't below `maxDarker`, nor the easing. Keyframes whose name stands twice aren't counted. Keyframes with more stops than `maxKeyframes`, and a sheet's animations after `maxAnimations`, aren't counted; they need the `motion` answer as every animation does",
         "properties": ["opacity", "visibility", "filter", "color", "background", "background-color", "border-color", "border-top-color", "border-right-color", "border-bottom-color", "border-left-color", "outline-color", "text-decoration-color", "fill", "stroke"],
         "minStep": 0.1,
+        "maxDarker": 0.8,
         "maxKeyframes": 200,
         "maxAnimations": 2000
       }
