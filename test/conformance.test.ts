@@ -208,8 +208,8 @@ test('the animation cases name each animation a receiver gets wrong', () => {
   assert.equal(failed(altered("if (o.flashes) o.refused.push('motion.animation.more')", 'conformance/animations/trust')).length, 5, 'one that the case does not name');
   const total = altered('', 'conformance/animations/').results.length;
   for (const gone of ['flashes', 'refused', 'consent', 'plays']) assert.equal(failed(altered(`if (o.flashes) delete o.${gone}`, 'conformance/animations/')).length, total, gone);
-  const none = altered('if (o.receiver) o.animations = false', 'conformance/animations/');
-  assert.deepEqual([none.results.length, [...new Set(none.skipped.map((s: any) => s.reason))]], [0, ['this harness says its receiver plays no animations of a pack']]);
+  const none = altered('if (o.receiver) o.animations = false', 'animations'); // some load cases have the word in their names
+  assert.deepEqual([none.results.filter((x: any) => x.kind === 'animations').length, [...new Set(none.skipped.map((s: any) => s.reason))]], [0, ['this harness says its receiver plays no animations of a pack']]);
   assert.match(altered("if (o.receiver) o.animations = 'some'", 'load/ok-minimal').stderr, /`animations` must be true or false/);
 });
 

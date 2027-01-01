@@ -515,6 +515,7 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
   - **R8 for QML and Compose:** a patch may make the wording more exact, as long as it doesn't ask for less
   - **By claude:**
     - Judged is the animation that would really play. Under full motion no alternative stands in for one that is too fast or waits, and under reduced motion the alternative needs the yes too
+    - A yes to the calmer question, which an app may ask where only animations wait, never lets in a style sheet with motion. IceFin Player has two receivers, and only one of them uses sheets
     - The way out also stops a pack's animations, and an app needs a way to turn them off before it passes on a yes
     - A running animation stops at once when a yes is taken back, trust is withdrawn or reduced motion comes on
     - An app tells the administrator that trusting a pack lets its animations play
