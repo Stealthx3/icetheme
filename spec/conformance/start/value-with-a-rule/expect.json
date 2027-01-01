@@ -1,0 +1,1 @@
+{"since":"0.2","start":{"change":"tampered","text":"#00ff00} * {display: none","before":null,"after":{"color.background":"#ff0000"}},"why":"Somebody put a second rule behind a stored value"}

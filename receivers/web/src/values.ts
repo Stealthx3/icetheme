@@ -66,10 +66,10 @@ export function cssValue(token: Token, target: Pick<Target, 'name' | 'part' | 'f
   /** The pack's list and then the app's own (R5), from the profile or from the page. The page has a whole `font` where a target takes a typography token, so that is no list. */
   const family = (list: unknown, whole = false) => {
     const pack = ([list].flat() as string[]).filter((f) => !fonts.early?.has(f.toLowerCase()));
-    if (!pack.length && fonts.early) return null; // the app's own stays until the font is there
     if (target.ownFonts) return fontStack(pack, fonts.registered, target.ownFonts);
     const last = whole ? '' : fonts.without(target.name)?.trim();
     if (last === undefined) return null;
+    if (!pack.length) return last || (whole ? 'sans-serif' : null); // a whole `font` needs a family, and its size and line height don't wait for the pack's
     return fontStack(pack, fonts.registered) + (last ? `, ${last}` : '');
   };
   const weight = (w: number | string) => number(typeof w === 'number' ? w : WEIGHTS[w]);

@@ -9,16 +9,18 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { startFile } from '../../dist/receivers/web/src/host.js';
+import { startKey } from '../../dist/receivers/web/src/key.js';
 import { built } from '../../dist/test/web-page.js';
 import { withTimeLimit } from '../../scripts/time-limit.mjs';
 import { browsers, launch } from './trial/browsers.mjs';
 
 const ROOT = path.join(path.dirname(new URL(import.meta.url).pathname), '../..'), DIST = path.join(ROOT, 'dist');
-const POLICY = "default-src 'none'; connect-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self' blob:";
+const POLICY = "default-src 'none'; connect-src 'self'; frame-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self' blob:";
 const PACKS = { good: built('packs/icerom-default'), other: built('packs/icerom-contrast-light'), spoilt: built('packs/icerom-default') };
 PACKS.spoilt.files.delete([...PACKS.spoilt.files.keys()][0]); // the same hash, and a file is gone
 const profile = JSON.parse(fs.readFileSync(path.join(ROOT, 'profiles/icerom.json'), 'utf8')), LIST = '--r-font-family-sans', hash = (p) => PACKS[p].doc.hash;
 for (const list of Object.values(profile.roles)) for (const t of list) if (typeof t === 'object') delete t.ownFonts; // so that only the page knows them
+const KEYS = Object.fromEntries(['1', '2'].map((build) => [build, startKey(profile, build)]));
 const file = await startFile(PACKS.good.source, { profile, build: '1' });
 
 const from = { build: '1', person: 'a', pack: 'good', scheme: 'dark', does: 'load' };
@@ -28,7 +30,10 @@ const VISITS = {
   spoilt: { ...from, early: 'stored', pack: 'spoilt' }, 'after that': { ...from, early: 'stored', does: 'nothing' },
   'stored again': { ...from }, 'another pack': { ...from, early: 'stored', pack: 'other', known: true }, 'stored once more': { ...from },
   'another version': { ...from, early: 'stored', build: '2' }, 'another person': { ...from, early: 'stored', build: '2', person: 'b', does: 'remove' }, 'after them': { ...from, early: 'stored', build: '2', does: 'nothing' },
-  server: { ...from, early: 'file' }, 'server, no early script': { ...from, early: 'file', root: true }, 'server, spoilt': { ...from, early: 'file', pack: 'spoilt' }, 'server, another version': { ...from, early: 'file', build: '2' },
+  server: { ...from, early: 'file' }, 'server, no early script': { ...from, early: 'file', root: true }, 'server, spoilt': { ...from, early: 'file', pack: 'spoilt' }, 'server, another version': { ...from, early: 'file', build: '2' }, 'server, another text': { ...from, early: 'file', text: 'other' },
+  'for a cut': { ...from }, 'server down': { ...from, early: 'stored', pack: 'down' }, 'no answer': { ...from, early: 'stored', pack: 'never', limit: 400 }, 'there again': { ...from, early: 'stored' },
+  'two tabs, changed': { ...from, early: 'stored', does: 'tabs', other: 'other' }, 'after the change': { ...from, early: 'stored', does: 'nothing' },
+  'for two tabs': { ...from }, 'two tabs, taken away': { ...from, early: 'stored', does: 'tabs' }, 'after that too': { ...from, early: 'stored', does: 'nothing' }, 'storage blocked': { ...from, does: 'blocked' },
 };
 const names = Object.keys(VISITS), escape = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
@@ -48,7 +53,7 @@ function watch() {
 /** The app's own early script, with what `start.ts` holds before it. */
 function begin() {
   const { visit, hash: pack } = JSON.parse(document.querySelector('meta[name=visit]').content);
-  window.seen.early = drawStart(document, { build: visit.build, person: visit.person, ...(visit.early === 'stored' ? { stored: () => localStorage.getItem('start') } : {}), ...(visit.known ? { pack } : {}) }); // eslint-disable-line no-undef
+  window.seen.early = drawStart(document, { key: KEYS[visit.build], person: visit.person, ...(visit.early === 'stored' ? { stored: () => localStorage.getItem('start') } : {}), ...(visit.known ? { pack } : {}) }); // eslint-disable-line no-undef
 }
 /** Runs as a module, and waits a while before it checks, so that many frames are drawn until then. */
 async function run() {
@@ -56,19 +61,34 @@ async function run() {
   const frames = async (n) => { for (let i = 0; i < n; i++) await new Promise((done) => { requestAnimationFrame(done); }); }, attributes = () => root.getAttributeNames().filter((n) => n.startsWith('data-ice-')).sort().map((n) => `${n}=${root.getAttribute(n)}`).join(' ');
   const { WebReceiver, browserPage, httpSource } = await import('/dist/receivers/web/src/index.js'), profile = await (await fetch('/profile.json')).json();
   await frames(12); got.before = attributes();
-  const receiver = new WebReceiver({ page: browserPage(document), profile, start: { build: visit.build, person: () => visit.person, kept: () => localStorage.getItem('start'), keep: (text) => { if (text === null) localStorage.removeItem('start'); else localStorage.setItem('start', text); } } });
+  const receiver = new WebReceiver({ page: browserPage(document), profile, start: { build: visit.build, ...(visit.limit ? { limit: visit.limit } : {}), person: () => visit.person, kept: () => localStorage.getItem('start'), keep: (text) => { if (text === null) localStorage.removeItem('start'); else localStorage.setItem('start', text); } } });
   if (visit.does === 'load') got.outcome = (await receiver.load(httpSource(new URL(`/pack/${visit.pack}/`, location.href).href))).outcome; else if (visit.does === 'remove') receiver.remove();
+  const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
+  if (visit.does === 'tabs') { // a second page of the app chooses again while this one still checks; no frames here, since one of the two may be hidden
+    let go; const gate = new Promise((done) => { go = done; }), from = httpSource(new URL('/pack/good/', location.href).href), loading = receiver.load({ document: async (...a) => { await gate; return from.document(...a); }, file: from.file });
+    const second = window.open('/tab'); for (let i = 0; i < 200 && !second?.app; i++) await wait(50);
+    if (!second?.app) throw new Error('the second page never came');
+    got.second = visit.other ? (await second.app.load(second.source(visit.other))).outcome : second.app.remove() ?? 'removed';
+    go(); got.outcome = (await loading).outcome; receiver.setReducedMotion(true); receiver.setReducedMotion(false); got.kept = localStorage.getItem('start')?.length ?? 0; second.close(); return got;
+  }
+  if (visit.does === 'blocked') { // a page that may not use its storage
+    const f = document.createElement('iframe'), said = new Promise((done) => { addEventListener('message', (m) => done(m.data)); }); f.sandbox = 'allow-scripts'; f.src = '/blocked'; document.body.append(f); return { said: await Promise.race([said, wait(10000).then(() => 'never answered')]) };
+  }
   await frames(6);
   return { ...got, after: attributes(), frames: seen.frames, places: seen.places.length, list: getComputedStyle(root).getPropertyValue('--r-font-family-sans').trim(), slow: getComputedStyle(root).getPropertyValue('--r-motion-slow').trim(), kept: localStorage.getItem('start') !== null, link: !!document.querySelector('link[data-ice-start]') };
 }
 const early = `${fs.readFileSync(path.join(DIST, 'receivers/web/src/start.js'), 'utf8').replace(/^export (?=const|function)/gm, '').replace(/^export \{\};?$/gm, '')}`;
 const fixed = {
   '/app.css': ['text/css', `:root{--r-color-bg:rgb(1 2 3);${LIST}:"App Sans", sans-serif;--r-motion-slow:77ms}body{margin:0;background:var(--r-color-bg);font:16px/1.5 var(${LIST})}h1{font-size:var(--r-font-size-3xl,40px)}.card{display:inline-block;width:200px;margin:8px;padding:8px;border-radius:var(--r-radius-card,1px)}`],
-  '/watch.js': ['text/javascript', `(${watch})();`], '/early.js': ['text/javascript', `(() => {\n${early}\n(${begin})();\n})();`], '/profile.json': ['application/json', JSON.stringify(profile)],
+  '/watch.js': ['text/javascript', `(${watch})();`], '/early.js': ['text/javascript', `(() => {\nconst KEYS = ${JSON.stringify(KEYS)};\n${early}\n(${begin})();\n})();`], '/profile.json': ['application/json', JSON.stringify(profile)],
+  '/blocked': ['text/html', `<!doctype html><html class="r-v2 r-v2-dark"><head><meta name="visit" content="${escape(JSON.stringify({ visit: { ...from, early: 'stored' } }))}"><link rel="stylesheet" href="/app.css"><script src="/watch.js"></script><script src="/early.js"></script><script src="/tell.js"></script></head><body>a</body></html>`],
+  '/tell.js': ['text/javascript', `let storage = 'open'; try { localStorage.length; } catch (e) { storage = e.name; } parent.postMessage([storage, window.seen.early, document.documentElement.getAttributeNames()], '*');`],
+  '/tab': ['text/html', '<!doctype html><html class="r-v2 r-v2-dark"><head><title>b</title><link rel="stylesheet" href="/app.css"><script type="module" src="/tab.js"></script></head><body>b</body></html>'],
+  '/tab.js': ['text/javascript', `import { WebReceiver, browserPage, httpSource } from '/dist/receivers/web/src/index.js'; const profile = await (await fetch('/profile.json')).json(); window.source = (p) => httpSource(new URL('/pack/' + p + '/', location.href).href); window.app = new WebReceiver({ page: browserPage(document), profile, start: { build: '1', person: () => 'a', kept: () => localStorage.getItem('start'), keep: (text) => { if (text === null) localStorage.removeItem('start'); else localStorage.setItem('start', text); } } });`],
   '/run.js': ['text/javascript', `(${run})().then((got) => ({ got }), (e) => ({ error: String(e?.stack ?? e) })).then((body) => fetch('/result', { method: 'POST', body: JSON.stringify(body) })).then((r) => r.json()).then(({ next }) => { if (next) location.replace(next); });`],
 };
 function html(visit) {
-  const link = visit.early === 'file' ? `<link rel="stylesheet" href="/start/${file.name}"${Object.entries(file.link).map(([n, v]) => ` ${n}="${escape(v)}"`).join('')}>` : '', on = visit.root ? Object.entries(file.root()).map(([n, v]) => ` ${n}="${escape(v)}"`).join('') : '';
+  const link = visit.early === 'file' ? `<link rel="stylesheet" href="/start/${file.name}${visit.text ? '?other' : ''}"${Object.entries(file.link).map(([n, v]) => ` ${n}="${escape(v)}"`).join('')}>` : '', on = visit.root ? Object.entries(file.root()).map(([n, v]) => ` ${n}="${escape(v)}"`).join('') : '';
   return `<!doctype html><html class="r-v2 r-v2-${visit.scheme}"${on}><head><meta charset="utf-8"><title>a</title><meta name="visit" content="${escape(JSON.stringify({ visit, hash: hash(visit.pack) }))}"><link rel="stylesheet" href="/app.css">${link}<script src="/watch.js"></script>${visit.early && !visit.root ? '<script src="/early.js"></script>' : ''}<script type="module" src="/run.js"></script></head><body><h1>A page</h1>${Array.from({ length: 30 }, (_, i) => `<div class="card"><b>Title ${i}</b><p>Some text of this card</p></div>`).join('')}</body></html>`;
 }
 
@@ -80,7 +100,9 @@ async function check(browser, name) {
     if (url === '/result') { let b = ''; req.on('data', (d) => { b += d; }).on('end', () => { const r = JSON.parse(b); got[names[at]] = r.got; at++; const more = !r.error && at < names.length; send('application/json', JSON.stringify({ next: more ? `/visit/${at}` : null })); if (!more) answer(r.error && `${names[at - 1]}: ${r.error}`); }); return; }
     const visit = /^\/visit\/(\d+)$/.exec(url)?.[1]; if (visit !== undefined && names[visit]) { send('text/html', html(VISITS[names[visit]])); return; }
     if (fixed[url]) { send(...fixed[url]); return; }
-    if (url === `/start/${file.name}`) { send('text/css', file.css); return; }
+    if (url === `/start/${file.name}`) { send('text/css', req.url.endsWith('?other') ? file.css.replaceAll('--r-color-bg: rgb(', '--r-color-bg: rgb(9 ') : file.css); return; }
+    if (url.startsWith('/pack/never/')) return;
+    if (url.startsWith('/pack/down/')) { res.writeHead(503).end(); return; }
     const [, pack, rel] = /^\/pack\/(\w+)\/(.+)$/.exec(url) ?? [], bytes = PACKS[pack] && (rel === 'compiled.json' ? PACKS[pack].source.compiled : PACKS[pack].files.get(rel)), code = /^\/dist\/([\w/.-]+\.(js|json))$/.exec(url);
     if (bytes) send('application/octet-stream', bytes);
     else if (code && !code[1].includes('..') && fs.existsSync(path.join(DIST, code[1]))) send(code[2] === 'js' ? 'text/javascript' : 'application/json', fs.readFileSync(path.join(DIST, code[1])));
@@ -110,6 +132,12 @@ async function check(browser, name) {
     "from the app's server the pack is there from the first frame on, and the link goes after the check": [[has('server'), v('server').before, v('server').link], [[true, 'applied', [dark]], pack, false]],
     'the same without an early script, when the server writes the attributes': [[has('server, no early script'), v('server, no early script').after], [[null, 'applied', [dark]], pack]],
     "a server's values go in one step when the check fails": [[has('server, spoilt'), v('server, spoilt').after, v('server, spoilt').link], [[true, 'refused', [dark, OWN]], '', false]],
+    "a server's file with another text is refused by the browser": [has('server, another text'), [true, 'applied', [OWN, dark]]],
+    'without the server the early values go, and the next start has them again': [[has('server down'), v('server down').after, v('server down').kept], [[true, 'refused', [dark, OWN]], '', true]],
+    'so they do when no answer comes in time': [[has('no answer'), v('no answer').after, v('no answer').kept, has('there again')], [[true, 'refused', [dark, OWN]], '', true, [true, 'applied', [dark]]]],
+    'two pages: the other one changes the pack during the check, and nothing of the old one is drawn next': [[v('two tabs, changed'), v('after the change').early, v('after the change').frames], [{ early: true, before: pack, second: 'applied', outcome: 'applied', kept: 0 }, false, [OWN]]],
+    'two pages: the other one takes the pack away during the check, and nothing of it is drawn next': [[v('two tabs, taken away'), v('after that too').early, v('after that too').frames], [{ early: true, before: pack, second: 'removed', outcome: 'applied', kept: 0 }, false, [OWN]]],
+    'a page that may not use its storage starts without': [v('storage blocked').said, ['SecurityError', false, ['class']]],
     "a server's values of another version are never drawn": [[has('server, another version'), v('server, another version').link], [[false, 'applied', [OWN, dark]], false]],
   };
   const failed = Object.entries(checks).filter(([, [is, want]]) => JSON.stringify(is) !== JSON.stringify(want));

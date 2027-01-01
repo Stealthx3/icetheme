@@ -92,27 +92,28 @@ The check of a stored pack takes longer than a page should stay empty ([measured
 
 ```js
 new WebReceiver({ …, start: {
-  build: APP_VERSION,                       // changes with every release, and so with the profile and the receiver
-  person: () => personKey,                  // an opaque key; null while nobody is signed in
+  build: APP_VERSION,                       // changes with every release
+  person: () => personKey(),                // an opaque key, read anew each time; null while nobody is signed in
   keep: (text) => (text === null ? localStorage.removeItem('theme-start') : localStorage.setItem('theme-start', text)),
   kept: () => localStorage.getItem('theme-start')
 } });
 ```
 
-- **From the browser's storage.** `keep` gets a text to store after each pack that is used, and `null` when it has to go. A small script in the `<head>` draws it at the next start. It must be one that holds up the page (no module, no `async`, no `defer`) and stand after the app's style sheets and after `<html>` has its classes. `start.ts` imports nothing, so a build turns it into about 9 KB:
+- **From the browser's storage.** `keep` gets a text to store after each pack that is used, and `null` when it has to go. A small script in the `<head>` draws it at the next start. It must be one that holds up the page (no module, no `async`, no `defer`) and stand after the app's style sheets and after `<html>` has its classes. `start.ts` imports nothing, so a build turns it into about 10 KB. `KEY` is what `startKey(profile, APP_VERSION)` gives when the app is built, as JSON (about 4 KB for IceRom): what may have written the values, and the variables and places that the receiver can write for this profile. Nothing else is drawn:
 
   ```js
   import { drawStart } from '…/receivers/web/src/start.js';
-  drawStart(document, { build: APP_VERSION, person: personKey, stored: () => localStorage.getItem('theme-start') });
+  drawStart(document, { key: KEY, person: personKey(), stored: () => localStorage.getItem('theme-start') });
   ```
 
   Pass `pack` (its hash, or `null` for none) where the app knows at that moment which one is chosen, and `contexts` where it chooses some itself. A page that doesn't know yet who uses it doesn't call it.
-- **From the app's server.** `startFile(source, { profile, build })` checks a pack in Node and gives the file's `name`, its `css`, and the attributes for the `link`. The file may lie in any cache for good. The page that names it depends on the person: send it with `Cache-Control: private` or `no-store`. The same early script without `stored` sets the contexts. Without that script the server writes what `root(contexts)` gives on `<html>`. `keep`, `kept` and `person` aren't needed then. Make the files anew with every release, when the app is built or a pack is added.
-- **Then call `load()` as always,** or `remove()` when there is no pack for this person. Until one of them has ended, the early values stay. They are replaced in one step, or taken away when the pack is refused.
-- **What comes later:** durations, pictures, fonts, style sheets and animations. Text in a font that the pack brings may change its lines once. Where neither the profile nor the page's storage knows the app's own font list, as with a server and a profile without `ownFonts`, that target waits for the check too.
+- **From the app's server.** `startFile(source, { profile, build })` checks a pack in Node and gives the file's `name`, its `css`, and the attributes for the `link`, `integrity` among them. The file may lie in any cache for good. The page that names it depends on the person: send it with `Cache-Control: no-store`. `private` isn't enough, since Back could show it to the next person. The same early script without `stored` sets the contexts. Without that script the server writes what `root(contexts)` gives on `<html>`. `keep`, `kept` and `person` aren't needed then. Make the files anew with every release, when the app is built or a pack is added.
+- **Then call `load()` as always,** or `remove()` when there is no pack for this person. Until one of them has ended, the early values stay. They are replaced in one step, or taken away when the pack is refused or can't be checked. A refused pack is forgotten too. After a failure of the network or the server the stored text stays, and the next start has the values again.
+- **They stand unchecked for ten seconds at most.** Then they go, and a `load()` that is on its way ends as `refused` with the rule `apply`. `start.limit` sets another time, in milliseconds. Ten seconds is thirty times the slowest `load()` from storage that was measured, and enough for 2 MB over a slow line; an app that loads large packs from far away sets more.
+- **What comes later:** durations, pictures, fonts, style sheets and animations. Text in a font that the pack brings may break its lines elsewhere once; its size and line height are right from the start. Where neither the profile nor the page's storage knows the app's own font list, as with a server and a profile without `ownFonts`, that target waits for the check too.
 - **Call `newPerson()` at a sign-out,** as before. It takes the early values away and forgets what was stored. Someone who signs in on a page that was closed meanwhile is told apart by `person`.
-- **Several tabs:** the pack that was loaded last, in whichever tab, is the one the next start draws. A tab that still shows an older one never puts it back. The receiver doesn't follow other tabs: an app that wants them to change together listens for the browser's `storage` event on its own choice of pack and calls `load()` or `remove()`. When the app passes `pack` to `drawStart()`, a start never draws a pack that is no longer chosen.
-- **A storage that is full or blocked** means a start without early values, and nothing else. What is there can have been changed by any script of the same site, so `drawStart()` lets through only what the receiver itself could have written.
+- **Several tabs:** the pack that was loaded last, in whichever tab, is the one the next start draws. A tab that still shows an older one never puts it back. When another tab chose again while this one was checking, nothing is stored, and the next start checks first. So let `person` read what all tabs share, such as a cookie, and no variable of the page. The receiver doesn't follow other tabs: an app that wants them to change together listens for the browser's `storage` event on its own choice of pack and calls `load()` or `remove()`. When the app passes `pack` to `drawStart()`, a start never draws a pack that is no longer chosen.
+- **A storage that is full or blocked** means a start without early values, and nothing else. What is there can have been changed by any script of the same site, so `drawStart()` lets through only what the receiver itself could have written, and no more than 256 KB, 5,000 values and 2,000 selectors. The largest of our packs needs 43 KB, 747 values and 87 selectors for IceRom.
 - **The pack itself isn't kept.** The app stores it and passes it to `load()`.
 
 **What the app must do:**
@@ -168,8 +169,8 @@ The conformance suite is made with the compiler, so where the receiver runs the 
 | Command | What |
 | --- | --- |
 | `npm test` | The tests above, without a browser |
-| `npm run conformance -- --harness "node receivers/web/harness.mjs" --receiver web` | The conformance core: 1757 checks pass and 11 are skipped, nine because they are for other receivers and two because they need symbolic links, which a page can't see. The `profile` cases are answered by the compiler's check, which an app runs when it is built, so they say nothing about the receiver |
-| `npm run browser-test` | `browser-check.mjs`: the same receiver in a real browser, under a strict page policy; `motion-check.mjs`: in Chrome and Firefox, that an animation is drawn as it was counted, stops at once, and makes no strobe under a held key; `picture-check.mjs`: in both, by what is on the screen, that a picture which may not move stands still, and what a page policy without `blob:` does; `start-check.mjs`: in both, that the pack's values are there from the first frame, in either way, and go in one step when the check fails; and `trial/`: its look at marked buttons and its control, against sheets that hide them, with [what that finds and misses](../../docs/spec/reserved-commands-trial.md). Runs in CI |
+| `npm run conformance -- --harness "node receivers/web/harness.mjs" --receiver web` | The conformance core: 1761 checks pass and 11 are skipped, nine because they are for other receivers and two because they need symbolic links, which a page can't see. The `profile` cases are answered by the compiler's check, which an app runs when it is built, so they say nothing about the receiver |
+| `npm run browser-test` | `browser-check.mjs`: the same receiver in a real browser, under a strict page policy; `motion-check.mjs`: in Chrome and Firefox, that an animation is drawn as it was counted, stops at once, and makes no strobe under a held key; `picture-check.mjs`: in both, by what is on the screen, that a picture which may not move stands still, and what a page policy without `blob:` does; `start-check.mjs`: in both, that the pack's values are there from the first frame, in either way, go in one step when the check fails, the server is down or no answer comes, and that of two open pages neither puts back what the other took away; and `trial/`: its look at marked buttons and its control, against sheets that hide them, with [what that finds and misses](../../docs/spec/reserved-commands-trial.md). Runs in CI |
 
 ---
 

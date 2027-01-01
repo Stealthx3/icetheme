@@ -57,6 +57,12 @@ Reference: [manifest](reference/manifest.md).
 
 `color.text` and `color.accent` have sub-roles (`color.text.muted`, `color.accent.hover`, …), so their own value goes in `$root`. Every other role is filled from these three (muted text is your text at 72% alpha, the focus colour copies the accent, and so on; see `spec/roles.json`). Set a role yourself when its fallback isn't what you want. Check contrast early: a draft only warns, but a submitted pack must reach 4.5:1 for text and 3:1 for the focus ring.
 
+**If you ship a font,** an app may draw your colours and sizes before it has checked your pack, and your font only after that. So at each start its text can break its lines elsewhere once, and what stands below moves with it. To soften that:
+
+- name a common font of nearly the same width right after your own (`["Your Font", "Arial", "sans-serif"]`): it stands in until yours is there;
+- always give size and line height with your `typography` tokens: they hold from the first draw;
+- keep the font files small, by leaving out the letters nobody needs.
+
 Values for one app only go under `app.<app>.` and may reference shared roles; shared roles may never reference them.
 
 **For receiver authors.** By the time a pack reaches you, every role has a value in every variant. Map roles to your platform through the app profile, not in receiver code.

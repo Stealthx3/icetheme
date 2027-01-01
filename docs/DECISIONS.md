@@ -615,11 +615,19 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
   - **By claude,** to make the conditions exact; the coordinating session reads them:
     - Sizes, distances, radii, weights and line heights are drawn early, so nothing moves when the check is through. What waits: durations and transitions, and the name of a font that the pack brings
     - **The condition that fonts may not move the layout can't be held for a pack that brings its own:** its text changes its lines once, when the font comes. The standard says so. IceRom's packs bring none
-    - The values name the version of the checker and the app's build, since another profile writes other values too
+    - The values name the app, a hash of its profile, its build, and the version of the checker. That version is a hash of the code and data that check a pack and write its values, and a test fails when it isn't the right one
     - They are kept for the person who asked for the pack, as it was when `load()` began. A change of person while it loads keeps nothing
     - When the new values can't be stored, the old ones go all the same
-    - With several tabs open, the pack that was loaded last counts. A tab that only changes its contexts looks first whether what is stored is still its own, and else leaves it. So the receiver needs `kept` beside `keep`
+    - With several tabs open, the pack that was loaded last counts. A tab that only changes its contexts looks first whether what is stored is still its own, and else leaves it. So the receiver needs `kept` beside `keep`. When another tab chose again while one was checking, nothing is stored, since nobody knows which choice is the newer one
     - The receiver never touches the browser's storage itself: it hands the app a text, or `null`
     - A server can't know a font list that only the page has. It leaves that target alone until the check
     - The suite's operation `start` is provisional, and a receiver that always checks first says `start: false`
+  - **After the review** (coordinating session; the owner's veto is open):
+    - Values are forgotten only after a pack was refused or is missing. After a failure of the network they go from the page, the app is told, and the stored text stays for the next start
+    - `no-store` for the answer that names a server's file, since the browser's own cache and Back could show it to the next person
+    - Names and places are tested as values are: only what the writer itself can write for this profile. The early script gets them from `startKey()`, made when the app is built. Limits: 256 KB, 5,000 values, 2,000 selectors
+    - Early values stand unchecked for ten seconds at most. The app can set another time
+    - Where a list holds only the pack's own font, the app's own list stands, and a whole `font` takes a generic family, so that size and line height don't wait
+    - `startFile()` gives an `integrity` value. The suite asks a receiver that always checks first too
+    - For IceRom: a file for the packs in the image, the browser's storage for added ones, no Node in its server and no second checker
   - Not in it: keeping the pack itself across restarts, with the answers and the note. That comes next but one

@@ -1,0 +1,1 @@
+{"since":"0.2","start":{"change":"refused","next":true,"before":null,"after":{"color.background":"#ff0000"}},"why":"What failed the check at the start before is forgotten, so nothing is drawn first, also where the stored copy is whole again"}

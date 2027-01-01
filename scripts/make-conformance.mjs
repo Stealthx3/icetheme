@@ -994,16 +994,21 @@ animations('too-many', { list: calm(MOST + 1), hooks: { 'screen.enter': ['The fi
 
 // ---------- the start, before the check and after it (R9) ----------
 const painted = (value) => { const d = mutate((x) => { x.variants.default['color.background'] = color(value); }); d.hash = packHash(d); return d; };
-const USED = painted(srgb(1, 0, 0)), CHOSEN = painted(srgb(0, 0, 1)), SPOILT = { ...CHOSEN, hash: USED.hash }, seen = (hex) => ({ 'color.background': hex });
-for (const [id, change, next, before, after, why] of [
+const USED = painted(srgb(1, 0, 0)), CHOSEN = painted(srgb(0, 0, 1)), SPOILT = { ...CHOSEN, hash: USED.hash }, IN_MODES = mutate((x) => { x.modifiers = { scheme: { contexts: ['dark', 'light'], default: 'dark' } }; const { default: d } = x.variants; x.variants = { default: { ...d, 'color.background': color(srgb(1, 0, 0)) }, 'scheme=light': { ...d, 'color.background': color(srgb(0, 1, 0)) } }; x.overlays = {}; }), seen = (hex) => ({ 'color.background': hex });
+IN_MODES.hash = packHash(IN_MODES);
+for (const [id, change, next, before, after, why, more = {}, doc = USED] of [
   ['same', 'none', null, '#ff0000', '#ff0000', 'Nothing changed, so the values may be drawn before the check, and stay'],
   ['stored-copy-spoilt', 'spoilt', SPOILT, '#ff0000', null, 'The stored copy names the hash it had, and fails the check: everything that was drawn goes'],
+  ['after-a-refusal', 'refused', SPOILT, null, '#ff0000', 'What failed the check at the start before is forgotten, so nothing is drawn first, also where the stored copy is whole again'],
+  ['value-with-an-address', 'tampered', null, null, '#ff0000', 'Somebody put an address in the place of a stored value, which no receiver writes', { text: 'url(https://example.invalid/a.png)' }],
+  ['value-with-a-rule', 'tampered', null, null, '#ff0000', 'Somebody put a second rule behind a stored value', { text: '#00ff00} * {display: none' }],
+  ['another-context', 'contexts', null, '#00ff00', '#00ff00', 'The app was dark at the last start and is light now: what is drawn first is light too', { contexts: { scheme: 'light' } }, IN_MODES],
   ['another-pack', 'pack', CHOSEN, null, '#0000ff', 'The app knows at the start that another pack is chosen, so nothing of the old one is drawn'],
   ['another-version', 'version', null, null, '#ff0000', 'Another version of the checker or the profile wrote the values, so the pack is checked first'],
   ['another-person', 'person', null, null, null, 'The values belong to the person who used the pack'],
   ['taken-away', 'removed', null, null, null, 'The person took the pack away, so nothing of it comes back'],
-]) emit(id, minimal, { doc: USED, dir: path.join(OUT, 'start', id), extra: next ? [['next/compiled.json', `${JSON.stringify(next, null, 1)}\n`], ...[...minimal.files].map(([rel, buf]) => [`next/${rel}`, buf])] : [],
-  expect: { since: '0.2', start: { change, ...(next ? { next: true } : {}), before: before && seen(before), after: after && seen(after) }, why } });
+]) emit(id, minimal, { doc, dir: path.join(OUT, 'start', id), extra: next ? [['next/compiled.json', `${JSON.stringify(next, null, 1)}\n`], ...[...minimal.files].map(([rel, buf]) => [`next/${rel}`, buf])] : [],
+  expect: { since: '0.2', start: { change, ...(next ? { next: true } : {}), ...more, before: before && seen(before), after: after && seen(after) }, why } });
 
 const list = (dir) => fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.relative(dir, path.join(e.parentPath, e.name)).split(path.sep).join('/')).sort();
 const suiteAt = path.join(TARGET, 'suite.json'), committed = path.join(ROOT, 'spec/conformance/suite.json');

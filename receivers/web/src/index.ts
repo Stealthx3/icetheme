@@ -4,6 +4,7 @@ export { WebReceiver, type Answer, type Declined, type Undecodable, type LoadRes
 export type { Asked } from './animations.ts';
 export { browserPage, type BrowserDocument, type Page } from './page.ts';
 export { httpSource } from './source.ts';
-export { CHECKER, drawStart, type StartDocument, type StartOptions } from './start.ts';
+export { startKey } from './key.ts';
+export { CHECKER, drawStart, type StartDocument, type StartKey, type StartOptions } from './start.ts';
 export { startFile, type StartFile } from './host.ts';
 export { MissingFile, SPEC, type PackSource, type Refusal } from './pack.ts';

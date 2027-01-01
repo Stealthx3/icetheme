@@ -3,10 +3,21 @@
 // in a small script that holds up the first draw; the receiver comes later and takes over. What it draws was written by the
 // receiver's own writer at an earlier check, and what comes out of storage is tested again here, sign by sign.
 
-/** The version of what checks a pack and writes its values. It goes up with every change that could give other values. */
-export const CHECKER = '0.2.0-draft.1';
-/** What wrote some values: this checker, and the app's build, which has the profile in it. */
-export const writtenBy = (build: string) => `${CHECKER} ${build}`;
+/** The version of what checks a pack and writes its values: a hash of all that code and data, so it changes with them. `test/web-start.test.ts` says what to write here. */
+export const CHECKER = '0.2.0-draft.d23719fbc7d4';
+/** What an app knows of its own early values. `startKey()` makes it when the app is built. */
+export interface StartKey {
+  /** What wrote the values: the checker, the app, its profile by a hash, and its build. */
+  by: string;
+  /** Every variable that the writer can write for this profile. */
+  names: string[];
+  /** Every place that it can write them in, without the contexts. */
+  places: string[];
+  /** How the app's page shows a context, which the writer puts into a place. */
+  conditions: string[];
+}
+/** A selector of the writer without what it puts in for the contexts and for the order of the rules. */
+export const bare = (selector: string, conditions: string[]): string => conditions.reduce((s, c) => s.split(c).join(''), selector.replace(/^(?::root|:not\(#ice-none\)|\[data-ice-context-[\w-]+="[\w.-]*"\])+/, ':root'));
 
 // ---- the writer ----
 /** One rule of the style sheet: where it holds, and what each target takes there. */
@@ -28,11 +39,18 @@ export function isValue(text: unknown): text is string {
   }
   return depth === 0;
 }
-/** A selector or a media query of a profile: nothing in it can end it, or begin a rule or a comment. An escaped sign is always part of a name. */
-const isPlace = (text: unknown): text is string => typeof text === 'string' && /^(?:[\w\s.#:()[\]=~|^$*>+&,<-]|[\u0080-\uffff]|\/(?!\*)|\\[^\n\r\f]|"(?:[^"\\\n\r\f]|\\[^\n\r\f])*"|'(?:[^'\\\n\r\f]|\\[^\n\r\f])*')+$/.test(text);
-const TARGET = /^--[\w-]+$/;
-const isList = (x: unknown): x is unknown[] => Array.isArray(x);
-const isBlock = (b: any): b is ValueBlock => isList(b?.selectors) && b.selectors.length > 0 && b.selectors.every(isPlace) && isList(b.media) && b.media.every((g: unknown) => isList(g) && g.length > 0 && g.every(isPlace)) && isList(b.values) && b.values.every((v: unknown) => isList(v) && v.length === 2 && typeof v[0] === 'string' && TARGET.test(v[0]) && isValue(v[1]));
+/** The queries that a profile may have (its schema says the same). */
+const MEDIA = /^\((?:prefers-contrast|prefers-color-scheme|prefers-reduced-motion|prefers-reduced-transparency|forced-colors): ?[a-z-]+\)(?: and \((?:prefers-contrast|prefers-color-scheme|prefers-reduced-motion|prefers-reduced-transparency|forced-colors): ?[a-z-]+\))*$/;
+const isList = (x: unknown): x is unknown[] => Array.isArray(x), isQuery = (x: unknown) => typeof x === 'string' && MEDIA.test(x);
+/** More than any pack here needs, several times over, and little enough to be read before the first draw. */
+export const LIMITS = { characters: 262144, values: 5000, selectors: 2000 };
+/** Whether the writer can have written these rules for the app that has this key. */
+function isBlocks(blocks: unknown, { names, places, conditions }: StartKey): blocks is ValueBlock[] {
+  if (!isList(blocks) || !blocks.length) return false;
+  const known = new Set(names), where = new Set(places); let values = 0, selectors = 0;
+  return blocks.every((b: any) => isList(b?.selectors) && b.selectors.length > 0 && (selectors += b.selectors.length) <= LIMITS.selectors && b.selectors.every((s: unknown) => typeof s === 'string' && where.has(bare(s, conditions)))
+    && isList(b.media) && b.media.every((g: unknown) => isList(g) && g.length > 0 && g.every(isQuery)) && isList(b.values) && (values += b.values.length) <= LIMITS.values && b.values.every((v: unknown) => isList(v) && v.length === 2 && known.has(v[0] as string) && isValue(v[1])));
+}
 
 // ---- the contexts (R4) ----
 export interface How { condition?: string; media?: string | string[] }
@@ -63,8 +81,8 @@ export function contextsFrom(plan: ContextPlan[], said: Record<string, string>, 
   }));
 }
 const isText = (x: unknown): x is string => typeof x === 'string', texts = (x: unknown): x is string[] => isList(x) && x.every(isText);
-const isPlan = (p: any): p is ContextPlan => isText(p?.modifier) && /^data-ice-context-[\w-]+$/.test(p.attribute) && isText(p.default) && texts(p.contexts) && (p.fixed === undefined || isText(p.fixed)) && texts(p.app)
-  && isList(p.page) && p.page.every((x: any) => isList(x) && isText(x[0]) && !!x[1] && ((x[1] as How).condition === undefined || isPlace((x[1] as How).condition)) && [(x[1] as How).media ?? []].flat().every(isPlace));
+const isPlan = (p: any, { conditions }: StartKey): p is ContextPlan => isText(p?.modifier) && /^data-ice-context-[\w-]+$/.test(p.attribute) && isText(p.default) && texts(p.contexts) && (p.fixed === undefined || isText(p.fixed)) && texts(p.app)
+  && isList(p.page) && p.page.every((x: any) => isList(x) && isText(x[0]) && !!x[1] && ((x[1] as How).condition === undefined || conditions.includes((x[1] as How).condition!)) && [(x[1] as How).media ?? []].flat().every(isQuery));
 
 // ---- what is stored ----
 /** The values of one pack for one person, as the receiver gives them to the app to store. */
@@ -79,14 +97,14 @@ export interface StartRecord {
   /** What the app's own font targets hold without a pack, since the page can't be asked once these values are on it. */
   own: [target: string, value: string][];
 }
-const NAME = /^[a-z0-9.-]+@[\w.+-]+$/, HASH = /^sha256:[0-9a-f]{64}$/;
-/** Reads a stored record and tests all of it; null for one that the receiver can't have written. */
-export function readRecord(text: unknown): StartRecord | null {
+const NAME = /^[a-z0-9.-]{1,200}@[\w.+-]{1,200}$/, HASH = /^sha256:[0-9a-f]{64}$/;
+/** Reads a stored record and tests all of it; null for one that the receiver of this app can't have written. */
+export function readRecord(text: unknown, key: StartKey): StartRecord | null {
   let r: any;
-  try { r = isText(text) ? JSON.parse(text) : null; } catch { return null; }
-  const pairs = (x: unknown) => isList(x) && x.every((v) => isList(v) && v.length === 2 && isText(v[0]) && TARGET.test(v[0]) && isValue(v[1]));
-  return r?.format === 'icetheme-start' && isText(r.by) && isText(r.person) && HASH.test(r.pack) && isText(r.name) && NAME.test(r.name) && isList(r.blocks) && r.blocks.length > 0 && r.blocks.every(isBlock)
-    && isList(r.plan) && r.plan.every(isPlan) && !!r.said && typeof r.said === 'object' && Object.values(r.said).every(isText) && typeof r.reduced === 'boolean' && pairs(r.own) ? r : null;
+  try { r = isText(text) && text.length <= LIMITS.characters ? JSON.parse(text) : null; } catch { return null; }
+  const pairs = (x: unknown) => isList(x) && x.every((v) => isList(v) && v.length === 2 && isText(v[0]) && key.names.includes(v[0]) && isValue(v[1]));
+  return r?.format === 'icetheme-start' && r.by === key.by && isText(r.person) && HASH.test(r.pack) && isText(r.name) && NAME.test(r.name) && isBlocks(r.blocks, key)
+    && isList(r.plan) && r.plan.every((p: unknown) => isPlan(p, key)) && !!r.said && typeof r.said === 'object' && Object.values(r.said).every(isText) && typeof r.reduced === 'boolean' && pairs(r.own) ? r : null;
 }
 
 // ---- the page ----
@@ -103,8 +121,8 @@ export const LINK = { by: 'data-ice-start', pack: 'data-ice-start-pack', name: '
 const linkOf = (document: StartDocument) => document.querySelector(`link[${LINK.by}]`) as Link | null;
 
 export interface StartOptions {
-  /** The app's build, the same that the receiver gets: it changes with every release, and so with the profile and the receiver. */
-  build: string;
+  /** What `startKey(profile, build)` gave when the app was built, with the profile and the build that the receiver gets. */
+  key: StartKey;
   /** Who uses the app, as the app stores it beside the values. An opaque key and no name. */
   person?: string;
   /** What `start.keep` stored last, or how to read it: a browser that blocks its storage throws there, and then the page starts without. Left out where the app's server gives the values by a `<link>`. */
@@ -121,7 +139,7 @@ export interface StartOptions {
  * neither `async` nor `defer`, after the app's style sheets and after the root element has its classes. Gives back whether
  * they are there; when not, the page is as it was, and the app lets go of what it stored. Never throws.
  */
-export function drawStart(given: object, { build, person, stored, pack, contexts, reducedMotion }: StartOptions): boolean {
+export function drawStart(given: object, { key, person, stored, pack, contexts, reducedMotion }: StartOptions): boolean {
   const document = given as StartDocument, root = document.documentElement as Root, window = document.defaultView as Window, link = linkOf(document);
   const set = (name: string, plan: ContextPlan[], said: Record<string, string>, reduced: boolean) => {
     const shows = ({ condition, media }: How) => (condition !== undefined || media !== undefined) && (condition === undefined || root.matches(condition)) && (media === undefined || [media].flat().some((q) => window.matchMedia(q).matches));
@@ -131,12 +149,12 @@ export function drawStart(given: object, { build, person, stored, pack, contexts
   try {
     if (link) {
       const plan: unknown = JSON.parse(link.getAttribute(LINK.plan) ?? '[]'), name = link.getAttribute(LINK.name) ?? '', hash = link.getAttribute(LINK.pack);
-      if (link.getAttribute(LINK.by) !== writtenBy(build) || (pack !== undefined && pack !== hash) || !NAME.test(name) || !isList(plan) || !plan.every(isPlan)) { link.remove(); return false; }
+      if (link.getAttribute(LINK.by) !== key.by || (pack !== undefined && pack !== hash) || !NAME.test(name) || !isList(plan) || !plan.every((p) => isPlan(p, key))) { link.remove(); return false; }
       set(name, plan, contexts ?? {}, reducedMotion === true)();
       return true;
     }
-    const record = readRecord(typeof stored === 'function' ? stored() : stored);
-    if (!record || record.by !== writtenBy(build) || record.person !== person || (pack !== undefined && pack !== record.pack)) return false;
+    const record = readRecord(typeof stored === 'function' ? stored() : stored, key);
+    if (!record || record.person !== person || (pack !== undefined && pack !== record.pack)) return false;
     const mark = set(record.name, record.plan, contexts ?? record.said, reducedMotion ?? record.reduced), sheet = new window.CSSStyleSheet();
     sheet.replaceSync(writeBlocks(record.blocks));
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];

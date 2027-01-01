@@ -183,10 +183,10 @@ for (const f of files.filter((x) => x.endsWith('/expect.json'))) {
   if (reason || still || kind === 'load') consider(kind, id, reason ?? still, inCopy(async ({ compiled }) => verdict(await ask({ op: 'load', compiled, trust: 'untrusted' }), expect)));
   else if (kind === 'profile') consider(kind, id, null, inCopy(async ({ profile }) => verdict(await ask({ op: 'profile', profile }), expect)));
   else if (kind === 'start') {
-    const { change, next: other, before, after } = expect.start, tokens = Object.keys(before ?? after ?? { 'color.background': '' });
+    const { change, next: other, text, contexts, after } = expect.start, before = hello.start === false ? null : expect.start.before, tokens = Object.keys(expect.start.before ?? after ?? { 'color.background': '' });
     const as = (got, want) => (want === null ? got === null : isMap(got) && same.colors(got, want)), say = (x) => (x === null ? "the app's own look" : isMap(x) ? flat(x) : JSON.stringify(x));
-    consider(kind, id, hello.start === false ? 'this harness says its receiver draws nothing before the check' : null, inCopy(async ({ compiled }) => {
-      const r = await ask({ op: 'start', compiled, change, ...(other ? { next: path.join(path.dirname(compiled), 'next/compiled.json') } : {}), tokens });
+    consider(kind, id, null, inCopy(async ({ compiled }) => {
+      const r = await ask({ op: 'start', compiled, change, ...(other ? { next: path.join(path.dirname(compiled), 'next/compiled.json') } : {}), ...(text === undefined ? {} : { text }), ...(contexts ? { contexts } : {}), tokens });
       return r.error === undefined && as(r.before, before) && as(r.after, after) ? null : `expected ${say(before)} before the check and ${say(after)} after it (${expect.why}); got ${r.error ?? `${say(r.before)} and ${say(r.after)}`}`;
     }));
   } else if (kind === 'sanitize') { // each file is a result of its own for each request, so one gap doesn't hide another

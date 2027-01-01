@@ -21,7 +21,8 @@ import { schemaProblem } from './schema.ts';
 import { targetsOf } from '../../../src/targets.ts';
 import { contextAttribute } from '../../../src/webplan.ts';
 import { contextPlan, contextsNow, sizeProblem, startBlocks, unknownFonts, valueSheet } from './values.ts';
-import { isValue, PACK, writtenBy, type Early, type StartRecord } from './start.ts';
+import { startKey } from './key.ts';
+import { isValue, PACK, readRecord, type Early, type StartKey, type StartRecord } from './start.ts';
 
 /** A person's answers for one pack. Only `true` is a yes, and what is left out is a no. */
 export interface Answer { pack: string; 'style-sheet'?: boolean; motion?: boolean; animations?: boolean }
@@ -119,7 +120,7 @@ export interface Options {
   start?: Starting;
 }
 export interface Starting {
-  /** The app's build. It changes with every release, and the early script or the app's server names the same. */
+  /** The app's build. It changes with every release, and `startKey()` and the app's server name the same. */
   build: string;
   /** Who uses the app now, as an opaque key and no name; null while nobody does, and then nothing is kept. Left out where the app's server gives the values. */
   person?: () => string | null;
@@ -127,9 +128,13 @@ export interface Starting {
   keep?: (text: string | null) => void;
   /** Reads what is stored now. Another tab may have stored another pack or let go of this one, and a page that only changes its contexts leaves that alone. Needed with `keep`. */
   kept?: () => string | null;
+  /** How long early values may stand until a pack is checked, in milliseconds. Then they go, and a `load()` that is on its way ends. */
+  limit?: number;
 }
 
 const LEVELS: Trust[] = ['untrusted', 'trusted', 'built-in'];
+/** How long early values stand unchecked: thirty times the slowest `load()` from storage that was measured (328 ms), and enough for 2 MB at 2 Mbit/s. */
+const UNCHECKED = 10000;
 /** How long sheets stay out after a look that couldn't check every marked element, in milliseconds. */
 const AGAIN = 10000;
 /** Keeps a byte-order mark, so that exactly one is dropped and the page reads the text that was checked (R7). */
@@ -223,9 +228,12 @@ export class WebReceiver {
   readonly #starting: Starting | null;
   /** What was drawn before the receiver was there, until a pack is checked. */
   #start: Early | null = null;
-  /** What the last stored text was made of; null for none, and undefined while nobody knows. */
-  #stored: string | null | undefined = undefined;
-  /** That text itself. */
+  readonly #key: StartKey | null = null;
+  #timer: ReturnType<typeof setTimeout> | undefined;
+  #late: ((r: LoadResult) => void) | null = null; // ends the load that is on its way
+  /** What the last stored text was made of. */
+  #stored: string | null = null;
+  /** That text itself; null for none of this tab's. */
   #text: string | null = null;
   /** Whose choice the pack in use is, as the app names them; null for nobody, or for the one before. */
   #person: string | null = null;
@@ -244,12 +252,13 @@ export class WebReceiver {
     this.#sheets = styleSheets ? { ...styleSheets, roots: [...styleSheets.roots] } : null;
     this.#looks = new Looks(page, (moving) => { if (!moving) this.#quietly(() => this.#again()); return this.#look(moving); });
     const media = Object.values<any>(this.#profile.contexts ?? {}).flatMap((c) => Object.values<any>(c.values ?? {}).flatMap((h) => h.media ?? []));
-    if (start && (typeof start.build !== 'string' || !start.build || (start.keep && (typeof start.person !== 'function' || typeof start.kept !== 'function')))) throw new Error('`start` needs the `build`, and with `keep` also `person` and `kept`');
-    this.#starting = start ? { ...start } : null;
+    if (start && (typeof start.build !== 'string' || !start.build || (start.keep && (typeof start.person !== 'function' || typeof start.kept !== 'function')) || (start.limit !== undefined && !(start.limit > 0)))) throw new Error('`start` needs the `build`, with `keep` also `person` and `kept`, and a `limit` above 0 where it has one');
+    this.#starting = start ? { ...start } : null; if (start) this.#key = startKey(this.#profile, start.build);
     this.#start = page.start();
     if (this.#start) {
       this.#left = true; this.#attributes = new Set(this.#start.attributes.filter((n) => n !== PACK));
-      if (!start || this.#start.by !== writtenBy(start.build)) this.#unstart(); // another version wrote them
+      if (this.#start.by !== this.#key?.by) this.#unstart(); // another version, app or profile wrote them
+      else this.#timer = setTimeout(() => this.#expire(), Math.min(start!.limit ?? UNCHECKED, 2 ** 31 - 1));
     }
     this.#stop = page.watch(media, () => this.#again());
   }
@@ -259,12 +268,17 @@ export class WebReceiver {
    * one that is still on its way gives up.
    * @param answer what this person has answered for this pack before. Without one everything that needs a yes stays out, whatever was answered earlier
    */
-  async load(source: PackSource, { answer }: { answer?: Answer | null } = {}): Promise<LoadResult> {
+  load(source: PackSource, { answer }: { answer?: Answer | null } = {}): Promise<LoadResult> {
+    const run = this.#run(source, answer);
+    return this.#start ? Promise.race([run, new Promise<LoadResult>((done) => { this.#late = done; })]) : run;
+  }
+  async #run(source: PackSource, answer?: Answer | null): Promise<LoadResult> {
     this.#load?.stop.abort();
     const mine = this.#load = { stop: new AbortController(), answers: new Map<string, Held>() }, gone = () => this.#load !== mine;
     this.#hold(mine.answers, answer);
-    const people = this.#people; let whose: string | null = null;
+    const people = this.#people; let whose: string | null = null, was: string | null = null;
     this.#quietly(() => { whose = this.#starting?.person?.() ?? null; }); // who asks for it, not who is there when it's through
+    this.#quietly(() => { was = this.#starting?.kept?.() ?? null; });
     let fonts: Font[] = [], gallery: Gallery | null = null;
     try {
       const checked = await checkPack(source, mine.stop.signal);
@@ -294,13 +308,14 @@ export class WebReceiver {
       try { this.#show(); } catch (e) { this.#current = old; this.#answer = oldAnswer; this.#dropSheets(next.level); this.#guard(); throw e; }
       this.#load = null; this.#owed = null; fonts = []; this.#halt();
       if (old) this.#drop(old);
-      this.#person = people === this.#people ? whose : null; this.#keep(true);
+      this.#person = people === this.#people ? whose : null; this.#keep('chosen', was);
       const { declined, undecodable: left, waiting } = this.state();
       return { outcome: 'applied', pack: { ...pack }, declined, undecodable: left, waiting };
     } catch (e) {
       if (gone()) return { outcome: 'superseded' };
       this.#load = null;
-      if (!this.#current) { this.#unstart(); this.#keep(); } // nothing that was drawn early passed the check
+      // what can't be checked doesn't stay; only a pack that failed the check is forgotten, since without a network it may be fine
+      if (!this.#current) { this.#unstart(); if (e instanceof Refused || e instanceof MissingFile) this.#keep('gone'); }
       const refusal: Refusal = e instanceof Refused ? { rule: e.rule, message: e.message } : e instanceof MissingFile ? { rule: 'integrity', message: 'there is no compiled pack at this place' } : { rule: 'apply', message: `this app couldn't use the theme; nothing is wrong with the theme itself (${String((e as Error)?.message ?? e).slice(0, 200)})` };
       return { outcome: 'refused', refusals: [refusal] };
     } finally { for (const f of fonts) this.#quietly(() => this.#page.dropFont(f)); if (gallery && this.#current?.gallery !== gallery) this.#close(gallery); }
@@ -320,7 +335,7 @@ export class WebReceiver {
    * @param off the packs whose style sheets are off for them, by their hashes
    */
   newPerson(answer?: Answer | null, off: string[] = []): void {
-    this.#load?.answers.clear(); this.#owed = null; this.#halt(true); this.#people++; this.#person = null; this.#unstart(); this.#keep();
+    this.#load?.answers.clear(); this.#owed = null; this.#halt(true); this.#people++; this.#person = null; this.#unstart(); this.#keep('gone');
     this.#crowded = 0; this.#sure(); if (this.#current) this.#current.drawn = false; this.#off.clear(); for (const hash of [off].flat()) this.#off.add(hash);
     this.#answer = null;
     if (answer) this.answer(answer);
@@ -558,33 +573,47 @@ export class WebReceiver {
   #unstart(): void {
     const start = this.#start;
     if (!start) return;
-    this.#start = null;
+    this.#start = null; clearTimeout(this.#timer);
     if (!this.#current) this.#quietly(() => this.#show());
     this.#quietly(() => start.drop());
   }
-  /** Gives the app what the next start may draw: this person's pack as it is now, or nothing. What can't be stored takes the old one with it. Only a pack that was just loaded (`chosen`) takes the place of what another tab did. */
-  #keep(chosen = false): void {
+  /** Nothing was checked in time: the early values go, and the app hears it. What is stored stays, since nothing is known to be wrong with it. */
+  #expire(): void {
+    const late = this.#load && this.#late;
+    this.#load?.stop.abort(); this.#load = null; this.#unstart();
+    late?.({ outcome: 'refused', refusals: [{ rule: 'apply', message: "the theme couldn't be checked in time; nothing is wrong with the theme itself" }] });
+  }
+  /**
+   * Gives the app what the next start may draw: this person's pack as it is now, or nothing. What can't be stored takes the
+   * old one with it. A pack that is `gone` counts for every tab. One that was `chosen` does too, unless another tab stored
+   * something else since its `load()` began (`was`): nobody knows which choice is the newer one, so nothing stays. One whose
+   * contexts `changed` is written again only where the stored text is still this tab's own.
+   */
+  #keep(why: 'chosen' | 'changed' | 'gone', was: string | null = null): void {
     const s = this.#starting, p = this.#current;
     if (!s?.keep) return;
-    let person: string | null = null, key: string | null = null, text: string | null = null;
+    let key: string | null = null, text: string | null = null;
     try {
-      person = s.person!();
+      if (why === 'changed' && (this.#text === null || s.kept!() !== this.#text)) return;
+      const person = why !== 'gone' && p ? s.person!() : null;
       if (p && typeof person === 'string' && person === this.#person) {
         const plan = contextPlan(p.doc, this.#profile, selectableContexts(p.doc, this.#profile, SELF)), said = Object.fromEntries(plan.flatMap(({ modifier: m, app }) => (app.includes(this.#said[m]) ? [[m, this.#said[m]]] : []))), reduced = this.#reduced || this.#said.motion === 'reduced';
-        key = JSON.stringify([p.load, person, said, reduced]);
-        if (key === this.#stored || (!chosen && (this.#text === null || s.kept!() !== this.#text))) return;
+        key = JSON.stringify([p.load, said, reduced]);
+        if (why === 'changed' && key === this.#stored) return;
         const own = new Map<string, string>(), blocks = startBlocks(p.doc, this.#profile, SELF, (t) => { const v = this.#without(t); if (isValue(v)) own.set(t, v); return v; });
-        text = JSON.stringify({ format: 'icetheme-start', by: writtenBy(s.build), person, pack: p.name.hash, name: `${p.name.id}@${p.name.version}`, blocks, plan, said, reduced, own: [...own] } satisfies StartRecord);
+        text = JSON.stringify({ format: 'icetheme-start', by: this.#key!.by, person, pack: p.name.hash, name: `${p.name.id}@${p.name.version}`, blocks, plan, said, reduced, own: [...own] } satisfies StartRecord);
+        if (!readRecord(text, this.#key!)) text = null; // the next start would refuse it, such as one that is too long
+        if (why === 'chosen') { const now = s.kept!(); if (now !== was && now !== text) text = null; }
       }
-    } catch { key = text = null; }
-    if (key === null && this.#stored === null) return;
-    try { s.keep(text); this.#stored = key; this.#text = text; } catch { this.#stored = undefined; this.#text = null; if (text !== null) this.#quietly(() => s.keep!(null)); }
+    } catch { text = null; }
+    this.#text = null; this.#stored = key;
+    try { s.keep(text); this.#text = text; } catch { if (text !== null) this.#quietly(() => s.keep!(null)); }
   }
 
   /** Takes the pack off the page, and gives up one that is on its way. When it throws, the page failed: the pack's sheets are empty, and another call takes the rest away. */
   remove(): void {
     this.#load?.stop.abort(); this.#load = null;
-    try { this.#take(); } finally { this.#unstart(); this.#keep(); }
+    try { this.#take(); } finally { this.#unstart(); this.#keep('gone'); }
   }
   #take(): void {
     const old = this.#current;
@@ -689,7 +718,7 @@ export class WebReceiver {
     const p = this.#current;
     if (!p) return;
     this.#halt(); // before the page is asked for anything, which may fail
-    try { this.#show(); this.#keep(); } catch (e) {
+    try { this.#show(); this.#keep('changed'); } catch (e) {
       let stays = new Set<string>();
       const was = p.level;
       try {
@@ -741,7 +770,7 @@ export class WebReceiver {
   }
 
   /** The page has what comes after the early values, so they go in the same step. */
-  #started(): void { const s = this.#start; if (s) { this.#start = null; this.#quietly(() => s.drop()); } }
+  #started(): void { const s = this.#start; if (s) { this.#start = null; clearTimeout(this.#timer); this.#quietly(() => s.drop()); } }
 
   // ---- reserved commands (R8) ----
   #shipped(hash: string): boolean { try { return this.#sheets?.shipped?.(hash) === true; } catch { return false; } }

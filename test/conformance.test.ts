@@ -168,14 +168,19 @@ test('the length cases catch a receiver that gets relative lengths wrong, and ar
 test('the start cases catch a receiver that draws what it may not before the check, or keeps what failed it', () => {
   const wrong = (change: string) => failed(altered(`if (q?.op === 'start') { const c = { 'color.background': '#ff0000' }; ${change} }`, '/start/'));
   assert.deepEqual(wrong(''), []);
-  assert.deepEqual(wrong('o.before = c'), ['another-pack', 'another-person', 'another-version', 'taken-away']);
+  assert.deepEqual(wrong('o.before = c'), ['after-a-refusal', 'another-context', 'another-pack', 'another-person', 'another-version', 'taken-away', 'value-with-a-rule', 'value-with-an-address']);
   assert.deepEqual(wrong("if (q.change === 'spoilt') o.after = c"), ['stored-copy-spoilt']);
   assert.deepEqual(wrong("if (q.change === 'removed') o.after = c"), ['taken-away']);
   assert.deepEqual(wrong("if (q.change === 'pack') o.after = c"), ['another-pack']);
-  assert.deepEqual(wrong("if (o.before) o.before = { 'color.background': '#0000ff' }"), ['same', 'stored-copy-spoilt']);
-  assert.deepEqual(wrong('o.before = null'), ['same', 'stored-copy-spoilt'], 'one that checks first says so in `hello`');
-  // with no other case there is nothing left to run, and the runner says so
-  const shy = altered('if (o.receiver) o.start = false', '/start/'); assert.deepEqual([shy.status, /no case ran: 6 skipped/.test(shy.stderr)], [2, true]);
+  assert.deepEqual(wrong("if (q.change === 'refused' || q.change === 'tampered') o.before = c"), ['after-a-refusal', 'value-with-a-rule', 'value-with-an-address']);
+  assert.deepEqual(wrong("if (q.change === 'contexts') o.before = c"), ['another-context']);
+  assert.deepEqual(wrong("if (o.before) o.before = { 'color.background': '#0000ff' }"), ['another-context', 'same', 'stored-copy-spoilt']);
+  assert.deepEqual(wrong('o.before = null'), ['another-context', 'same', 'stored-copy-spoilt'], 'one that checks first says so in `hello`');
+  // one that always checks first is asked everything that holds after the check, and may draw nothing before it
+  const first = (change: string) => altered(`if (o.receiver) o.start = false; if (q?.op === 'start') { const c = { 'color.background': '#ff0000' }; o.before = null; ${change} }`, '/start/');
+  const shy = first(''); assert.deepEqual([shy.status, shy.skipped.length, failed(shy)], [0, 0, []]);
+  assert.deepEqual(failed(first("if (['spoilt', 'person', 'removed'].includes(q.change)) o.after = c")), ['another-person', 'stored-copy-spoilt', 'taken-away']);
+  assert.deepEqual(failed(first("if (q.change === 'none') o.before = c")), ['same']);
   assert.match(altered("if (o.receiver) o.start = 'no'", 'load/ok-minimal').stderr, /`start` must be true or false/);
 });
 
