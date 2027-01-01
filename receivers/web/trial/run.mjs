@@ -90,7 +90,7 @@ function report(name, version, got, text) {
     if (g.error) fail(`${c.name}: ${g.error}`); else if (g.at !== want) fail(`${c.name}: found ${g.at}, not ${want}`);
     if (g.at !== null && (!g.works || g.left)) fail(`${c.name}: afterwards it ${g.works ? 'works' : "doesn't work"}, ${g.left} sheets`);
   });
-  KEEPS.forEach((c, i) => { const g = got.keeps[i]; if (!g) return; console.log(`  ${g.at === null ? 'stays  ' : `OUT ${g.at}: ${g.what} `}| ${c.name} (${g.looks} looks)`); if (g.error) fail(`${c.name}: ${g.error}`); else if (g.at !== null) fail(`${c.name}: the sheet went, ${g.at}, ${g.what}`); else if (c.app === 'control' && g.over) fail(`${c.name}: it stands on one`); });
+  KEEPS.forEach((c, i) => { const g = got.keeps[i]; if (!g) return; console.log(`  ${g.at === null ? 'stays  ' : `OUT ${g.at}: ${g.what} `}| ${c.name} (${g.looks} looks)`); if (g.error) fail(`${c.name}: ${g.error}`); else if (g.at !== null) fail(`${c.name}: the sheet went, ${g.at}, ${g.what}`); else if (c.app === 'control' && g.over) fail(`${c.name}: it stands on one, or is gone`); });
   for (const part of ['traces', 'focus']) for (const [k, v] of Object.entries(got[part])) console.log(`  ${part}, ${k}: ${JSON.stringify(v)}`);
   const t = got.traces, f = Object.entries(got.focus), at = Object.fromEntries(f);
   if (Object.values(t.animations?.clean ?? { no: false }).includes(false) || Object.keys(t.animations?.cleanEvents ?? {}).length) fail('a look that finds nothing disturbed an animation');

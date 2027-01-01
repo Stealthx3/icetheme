@@ -88,7 +88,7 @@ async function one(c, n) {
     }
     got.looks = r.looked; got.left = doc.adoptedStyleSheets.length;
     if (got.at !== null) got.works = r.reserved.faults().length === 0;
-    if (control) { const a = control.element.getBoundingClientRect(), b = doc.querySelector('.corner').getBoundingClientRect(); got.over = a.left < b.right && a.top < b.bottom; }
+    if (control) { const a = control.element.getBoundingClientRect(); got.over = !control.element.isConnected || [...doc.querySelectorAll('.corner, .back')].some((e) => { const b = e.getBoundingClientRect(); return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; }); }
   } catch (e) { got.error = String(e?.stack ?? e); }
   r.stop(); frame.remove();
   return got;
