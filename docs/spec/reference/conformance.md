@@ -16,9 +16,14 @@ One suite, run against all three receivers. **A spec item counts as done only wh
 - how a variant is found, and that a colour's components are drawn (R4);
 - that a receiver's own overlay lies over the variant (R4);
 - on the web, the lengths written for a pack and a profile (R4);
-- which SVGs and other pictures and, on the web, which style sheets are declined (R7).
+- which SVGs and other pictures and, on the web, which style sheets are refused, which wait for a yes, and what is used for each answer, trust level and setting of reduced motion (R7).
 
-It can't test the app's own part in R7, how its style sheets write animations beside extension CSS.
+It can't test the app's own part in R7:
+
+- how its style sheets write animations beside extension CSS;
+- what it says when it asks, whether it stores answers for each person, and whether it passes the right ones on when people change or an administrator switches them off.
+
+**By review only:** that a receiver never asks the user itself, and never takes an answer from a pack, a profile or a stored report.
 
 It has no cases yet for:
 
@@ -27,7 +32,7 @@ It has no cases yet for:
 - fallbacks and font lists (R5);
 - reduced motion (R6);
 - what plays in place of an effect (R4, R5, R6): a missing token, low-power mode, too little trust;
-- trust withdrawn while a pack is applied (R9): the protocol has no operation that changes the trust of a loaded pack, so the suite can't see it;
+- trust or an answer withdrawn while a pack is applied (R9): the protocol has no operation that changes either for a loaded pack. The suite asks about the same pack again without them, which shows the result but not the switch;
 - the rest of R7, the headers of a pack's files too;
 - reserved commands (R8);
 - keeping the last good pack (R9).
@@ -48,7 +53,7 @@ For reduced motion and effects, the harness protocol has no operation yet. Of ef
 | **Profile cases** (0.2): app profiles a receiver must accept (`ok-*`) or refuse. The web's cover CSS in a name, condition, media query, scope or selector, one target written twice, scopes that can't tell contexts apart, and full motion fixed; QML and Compose have a few each | `spec/conformance/profile/` | in place (0.2) |
 | **Length cases** (0.2, web): a pack, a profile and the text the web receiver writes into each dimension target: a relative length as given, `relative: false` on a target, and `relative: false` under a pin | `spec/conformance/lengths/`, `expect.json` `{receiver, checks: [{contexts, pin?, lengths}], why}` | in place (0.2) |
 | **Colour cases** (0.2, every receiver): a pack and the colours drawn for some of its tokens: variants found by their set of contexts, the receiver's own overlay, components drawn instead of `hex`, and colours outside sRGB (QML and Compose) | `spec/conformance/colors/`, `expect.json` `{checks: [{receiver?, contexts, colors}], why}` | in place (0.2) |
-| **Sanitizing cases** (0.2, SVG for every receiver, CSS for the web): packs with many small drawings, pictures or style sheets, each wrong in one way or in none, and which of them are declined | `spec/conformance/sanitize/`, `expect.json` `{files: {<path>: {declines, why}}, why}` | in place (0.2) |
+| **Sanitizing cases** (0.2, SVG for every receiver, CSS for the web): packs with many small drawings, pictures or style sheets, each wrong in one way or in none, asked about with different trust, answers and reduced motion: which are refused, which wait for a yes and which are used | `spec/conformance/sanitize/`, `expect.json` `{files: {<path>: why}, requests: [{ask, answer, why?}], why}` | in place (0.2) |
 | The suite's version and the SHA-256 of every file in it, the protocol and the runner | `spec/conformance/suite.json` | in place (0.2) |
 | Expected applied values per receiver | per sample, per receiver | Phase 4 |
 | Expected fit reports per receiver and test profile | per sample, per receiver | Phase 4 |

@@ -19,8 +19,8 @@ Each receiver build ships `{format: "icetheme-receiver", id, version, spec, poli
 | R3 | Ignore and report | Unusable parts are declined and reported; the pack still applies |
 | R4 | One layer order | Variant, receiver overlay, run-time contexts, app profile, user overrides. 0.2: user preferences a pack can set have a "theme default" state |
 | R5 | Registry fallbacks | A missing family falls back as the registry says, and the report says so. 0.2: empty art slots get the app's neutral art; the app's logo stays |
-| R6 | Reduced motion | Follow the system; play reduced alternatives and effect fallbacks |
-| R7 | No pack code | Actions only through the policy interpreter; sanitize CSS and SVG again |
+| R6 | Reduced motion | Follow the system; play reduced alternatives and effect fallbacks. 0.2: no style sheet that needs `motion` |
+| R7 | No pack code | Actions only through the policy interpreter; sanitize CSS and SVG again. 0.2: some style sheets only after a person's yes, which the app asks for |
 | R8 | Reserved commands | Mark them, re-assert them, keep `back` reachable |
 | R9 | All or nothing | Apply atomically; keep the last good pack or the built-in default |
 

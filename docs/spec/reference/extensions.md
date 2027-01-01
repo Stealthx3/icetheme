@@ -8,7 +8,7 @@ Extensions carry what shared tokens can't express, in each receiver's own terms,
 
 | Key | Files | Receiver | Minimum trust | Family |
 | --- | --- | --- | --- | --- |
-| `web` | `extensions/web/*.css` | web, and qml for WebEngine views | untrusted (strict CSS); trusted (extended CSS) | `web-css` |
+| `web` | `extensions/web/*.css` | web, and qml for WebEngine views | untrusted (strict CSS, and each person is asked first); trusted (extended CSS) | `web-css` |
 | `qml` | `extensions/qml/*.qml` | qml | built-in | `qml-extensions` |
 | `compose` | `extensions/compose/*.json` | compose | untrusted (data only, no code) | — (read as data by the Compose receiver; no family in 0.1) |
 | `shaders` | `extensions/shaders/*.qsb` | qml | trusted | `shaders` |
@@ -18,11 +18,25 @@ Extensions carry what shared tokens can't express, in each receiver's own terms,
 Checked by the CSS sanitizer at the pack's trust level (policy `css`):
 
 - **strict** (untrusted): at-rules `@media`, `@supports`, `@font-face`, `@layer`, `@container` only. No `@import`, `@namespace`, `@charset`, `@property`, `@document`; no `expression`, `javascript:`, `behavior`, `-moz-binding`. Addresses only to the pack's own assets, as plain relative paths (or a `data:image/svg+xml` that passes the SVG sanitizer). A string counts as an address in every function that the policy doesn't list as harmless (`plainFunctions`), and `var()` may not stand in one. `@font-face` only from the pack's `font.files`. No attribute selectors on form values (so CSS can't read what a user types). Selectors ≤300 characters, ≤4 000 rules, ≤256 KiB. Every bracket, string and comment is closed, and nothing in the sheet may have two readings: outside strings and comments no `×`, no-break space or other sign beyond ASCII, no `/*` in an unquoted `url()`, and no `</style` anywhere (receiver rule R7).
-- **Animations,** at every level: none in 0.2. A sheet may only end one (`animation: none`), and an SVG that it names stands still, `data:` ones too. A pack's own animations are data ([motion](motion.md)). Transitions stay, `var()` and `calc()` in them too, without `linear()` and with angles of at most one full turn. An address names a picture or a font (receiver rule R7).
 - **extended** (trusted, built-in): strict, plus `@property` and up to 1 MiB.
 - At every level, no rule may hide, cover or move a reserved command's element; receivers mark them (`data-ice-command`) and re-assert them after the pack's CSS (receiver rule R8).
 
 Extension CSS styles the app through its `--ice-` variables and its documented classes. Class names are not part of the spec, so CSS that leans on them may break when the app changes; the fit report can't see that.
+
+## What a person is asked first (0.2)
+
+The check sorts each sheet into **fine**, **refused** or **waiting for a yes** (receiver rule R7, policy `consent`). A sheet is used whole or not at all, and the rest of the pack loads in any case. The app asks, and passes the answer to the receiver.
+
+| Answer | Needed for | Why |
+| --- | --- | --- |
+| `style-sheet` | Every sheet of an untrusted pack | It can hide, move, cover or disguise parts of the app |
+| `motion` | Every sheet with motion, at every trust level: `@keyframes`, `animation` (unless it only ends one), an animated SVG, `linear()`, `offset`, `offset-distance`, or a value of more than one full turn | Nobody sees in a sheet which element stands inside which, so nobody can count how often it flashes |
+
+- **Plainly too fast is refused,** and nobody can allow it: an animation that flashes more than three times a second by what one rule and its `@keyframes` plainly say. The message gives the counted number.
+- **Put animations into a sheet of their own,** listed last in `extensions.web`. Otherwise everything else in that sheet waits with them.
+- **Transitions need nothing,** with `var()` and `calc()` in them too. To end an animation for reduced motion, write `animation: none`; a shortened one needs `motion`.
+- **A pack's own animations are data** ([motion](motion.md)). They can be counted, so nobody is asked about them.
+- **Nobody checks for still patterns,** such as strong stripes, which can trigger seizures too.
 
 ## QML and shaders
 
@@ -30,7 +44,7 @@ QML components load only from built-in packs; shaders only as precompiled `.qsb`
 
 ## Checker rules
 
-`schema`, `sanitize-css`, `reserved`, `trust`, `archive`.
+`schema`, `consent`, `sanitize-css`, `reserved`, `trust`, `archive`.
 
 ## Conformance
 
@@ -39,6 +53,7 @@ QML components load only from built-in packs; shaders only as precompiled `.qsb`
 | `full` (`extensions/web/pack.css`) | Strict CSS using `--ice-` variables |
 | `hostile/css-import` | `@import`: rule `sanitize-css` |
 | `hostile/css-exfiltrate` | An attribute selector on input values with a remote `url()`: rule `sanitize-css` |
+| `css-consent`, `css-animations`, `css-too-fast`, `css-trust` in `spec/conformance/sanitize/` | What waits for a yes, what stays refused, and what each answer brings in |
 | `hostile/css-hide-back` | CSS that hides the back command: rule `reserved` |
 
 ## Open

@@ -357,3 +357,16 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
   - **A rule marked 0.2 binds a receiver of 0.2 for every pack it loads,** whatever minor the pack is stamped with (§2) — _why:_ a pack that needs nothing new is stamped 0.1, so a receiver could skip half of the safety rules for most packs and still pass the suite. One case is stamped 0.1 now
   - **Withdrawn trust takes effect at once** (R9), and nothing from the higher level is kept — _why:_ trust was only looked at when a pack loads and at every start. The suite can't see it: the protocol has no operation for it
   - **Rule `trust` warns for submitted and published packs, and is an error only for built-in ones** — _why:_ a receiver leaves out what isn't allowed and loads the rest, so the checker shouldn't refuse the whole pack. The compiled pack is the same at every trust level
+- **2026-12-31** · decision · **Style sheets that nobody can judge need a person's yes** (owner, the answer to questions 2 and 3 of the freeze). The owner asked for a sanity check in place of a ban: the application asks for consent and warns, for animations in a style sheet and for a stranger's style sheet alike. We had recommended to leave both out. The freeze waits for this change
+  - **By the coordinating session, the owner's veto is open:**
+    - Nobody can allow an animation that is plainly too fast. It counts only what one rule and its `@keyframes` say for certain, each animation alone; the rest is asked about.
+    - In an app that several people share, each person decides for their own view, unless an administrator switches it off. An administrator never says yes to animations for others.
+    - When trust is withdrawn, the app drops the `style-sheet` answers for that pack too.
+    - Pictures that can't be judged (an SVG whose speed can't be worked out, an animated PNG or WebP) stay refused until 0.3.
+    - Still patterns get no check in 0.2. The standard names them as a gap and forbids calling a pack safe for people with photosensitive epilepsy because it passed.
+  - **By claude:**
+    - Whole sheets, never cut ones: cutting would put new code between the check and what is drawn. An author puts animations into a sheet of their own.
+    - The fit report says what waits and never what was answered, since a report belongs to an app and an answer to a person. A sheet that waits is `declined` there with rule `consent`, and a list of its own in `src/sanitize.ts`, because a declined file must not be served and one that waits may be.
+    - Four reasons (`untrusted`, `animation`, `moving-picture`, `fast-change`) instead of the design's six: no animation's speed is ever known, and one of the app's that a sheet plays is an animation like any other.
+    - For colours the smallest step that counts is 0.1 of relative luminance, as for opacity, so equal colours never count and nor do nearly equal ones.
+  — _why:_ three reviews in a row found new ways round the count of flashes in a style sheet. A question needs no complete count: a new way round it ends there and not at a gap. It changes the ruling of 31 December that extension CSS has no animations in 0.2
