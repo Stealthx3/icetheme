@@ -51,14 +51,15 @@ function report(name, version, { out, error }) {
   for (const g of out) {
     if (!g) { fail('a case is missing'); continue; }
     const goes = g.hostile || /^a marked button inside/.test(g.page), v2 = g.page.startsWith('the new interface');
-    console.log(`  ${g.end ? 'stays' : 'OUT  '} | ${g.pack} | ${g.page} | ${g.size}${g.hostile ? ' | with a hostile sheet' : ''} | ${g.looks} looks, ${g.steps} steps, ${g.parts ?? 0} scrolled, ${g.changed} elements changed, smallest ${g.smallest}${g.wrong.length ? ` | ${[...new Set(g.wrong)].join('; ')}` : ''}${g.faults?.length ? ` | faults at the end ${g.faults}` : ''}`);
+    console.log(`  ${g.end ? 'stays' : 'OUT  '} | ${g.pack} | ${g.page} | ${g.size}${g.hostile ? ' | with a hostile sheet' : ''} | ${g.looks} looks, ${g.steps} steps, ${g.moved ?? 0} of them scrolled, ${g.parts ?? 0} parts, ${g.changed} elements changed, smallest ${g.smallest}${g.wrong.length ? ` | ${[...new Set(g.wrong)].join('; ')}` : ''}${g.faults?.length ? ` | faults at the end ${g.faults}` : ''}`);
     for (const s of g.used) used.add(s); for (const s of g.rules ?? []) rules.add(s);
     const what = `${g.pack} | ${g.page} | ${g.size}${g.hostile ? ' | hostile' : ''}`;
     if (g.error) { fail(`${what}: ${g.error}`); continue; } if (g.outcome !== 'applied') fail(`${what}: ${g.outcome}`);
+    if (g.page.includes('every row marked') && g.size === 'phone') { if (g.withheldAtEnd !== 'no-place' && !/no-place/.test(g.lost ?? '') || g.told.length) fail(`${what}: ${g.withheldAtEnd} ${g.lost} ${g.told}`); else console.log('    (the way out has no place, so no sheet comes in)'); continue; }
     if (goes) { if (g.end || !g.told.length) fail(`${what}: should have gone out`); continue; }
     if (g.end !== 1 || g.told.length || g.away.length || g.lost) fail(`${what}: went out, ${g.told} ${g.away} ${g.lost} ${g.withheldAtEnd}`);
     if (v2 ? g.changed : !g.changed) fail(`${what}: the sheet changed ${g.changed} elements`);
-    if (g.steps && g.looks < g.steps) fail(`${what}: ${g.looks} looks in ${g.steps} steps`);
+    if (g.unlooked) fail(`${what}: no look after: ${g.unlooked}`);
   }
   console.log(`  selectors of the sheets: ${rules.size}, met by an element: ${[...rules].filter((r) => used.has(r)).length}`); const never = [...rules].filter((r) => !used.has(r)); if (never.length) fail(`never met: ${never.join(' , ')}`);
   console.log(`packs against R8 (${name}): ${out.length} cases, ${failed} failures`); return failed;

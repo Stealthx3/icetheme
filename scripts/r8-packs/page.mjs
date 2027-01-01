@@ -33,20 +33,23 @@ const notes = (theme) => `<div class="md-editor md-editor-previewOnly" data-them
 const gallery = `${bar}<main class="v-main"><div class="grid">${cards(60)}</div></main><footer class="v-bottom">${cmd('quit', 'Quit')}${cmd('accessibility', 'Aa', 'v-btn v-btn--icon')}</footer>`;
 const dialogBody = (tag) => `<div class="v-card"><div class="v-toolbar bg-toplayer">${cmd('back', 'x', 'v-btn v-btn--size-small')}</div><div class="v-card-text scroll"><div class="sticky bg-toplayer">${cmd('menu', 'Stays', 'v-btn bg-toplayer')}</div><div class="grid">${cards(12)}</div>${rows(9)}${notes('dark')}</div><div class="v-toolbar bg-toplayer">${cmd('quit', tag, 'v-btn bg-toplayer text-red')}</div></div>`;
 const form = (n, tall) => `<div class="auth"><div id="container"><div class="v-card translucent form">${fields(n)}<button class="v-btn bg-toplayer" disabled></button>${cmd('home', 'Sign in', 'v-btn v-btn--block bg-toplayer')}${cmd('accessibility', 'Large text', 'v-btn v-btn--block', 'disabled aria-disabled="true" hidden')}<p><a class="text-blue" href="#b">Forgot</a></p>${cmd('back', 'Back', 'v-btn v-btn--block')}${tall ? `<div class="v-card-text scroll" style="height:160px">${fields(6)}${many(6, (i) => cmd('menu', `Step ${i}`, 'v-btn bg-toplayer'))}</div>` : ''}</div></div><div id="language-selector">${cmd('accessibility', 'Language', 'v-btn v-btn--size-small')}</div><span id="version" class="text-shadow">${cmd('menu', '2.0', 'v-btn v-btn--size-small')}</span></div>`;
-const drawer = `${bar}<main class="v-main"><div class="grid">${cards(12)}</div></main><nav class="v-navigation-drawer"><div class="v-navigation-drawer__content"><div class="v-list"><div class="v-list-img"><i></i></div>${cmd('accessibility', 'The name', 'v-list-item text-shadow')}</div><div class="v-list">${rows(24)}</div></div><div>${cmd('quit', 'Log out', 'v-btn v-btn--block bg-toplayer text-red')}</div></nav>`;
+const plainRows = many(24, (i) => (i % 9 === 1 ? cmd('accessibility', `Row ${i}`, 'v-list-item') : `<button class="v-list-item"><span class="text-shadow">Row ${i}</span></button>`));
+const drawerOf = (list) => `${bar}<main class="v-main"><div class="grid">${cards(12)}</div></main><nav class="v-navigation-drawer"><div class="v-navigation-drawer__content"><div class="v-list"><div class="v-list-img"><i></i></div>${cmd('accessibility', 'The name', 'v-list-item text-shadow')}</div><div class="v-list">${list}</div></div><div>${cmd('quit', 'Log out', 'v-btn v-btn--block bg-toplayer text-red')}</div></nav>`;
+const drawer = drawerOf(plainRows);
 const details = `${bar}<main class="v-main"><div class="v-card"><div class="v-img background-image"></div><div class="position-absolute bottom-0 right-0">${cmd('back', '&lt;', 'v-btn v-btn--size-small')}${cmd('home', '&gt;', 'v-btn v-btn--size-small')}</div></div>${notes('light')}<div class="v-card-text scroll" style="height:260px"><div class="sticky"></div>${rows(20)}</div><div class="grid">${cards(8)}</div></main>`;
 export const PAGES = {
   'a gallery under a fixed bar': { html: gallery },
   'the details of a game': { html: details },
   'the settings drawer with its list': { html: drawer },
+  'the same with every row marked': { html: drawerOf(rows(24)), full: true },
   'the sign-in page': { html: form(2) },
   'a long setup form with a list in it': { html: form(9, true) },
   'an overlay dialog with a list': { html: gallery, over: `<div class="v-overlay"><div class="v-overlay__scrim"></div><div class="v-overlay__content">${dialogBody('Close')}</div></div>` },
   'a modal <dialog> with a list': { html: gallery, dialog: dialogBody('Close') },
   'the new interface, which the sheet leaves alone': { html: gallery, v2: true },
   // where the sheet does hide something: it has to go out here
-  'a marked button inside the picture of the name': { html: drawer.replace('<i></i>', `<i></i>${cmd('home', 'In the picture')}`), goes: true },
-  'a marked button inside the blurred cover': { html: details.replace('background-image"></div>', `background-image">${cmd('home', 'In the cover')}</div>`), goes: true },
+  'a marked button inside the picture of the name': { html: drawer.replace('<i></i>', cmd('home', 'In the picture', 'v-btn', 'style="position:absolute;right:0;top:0"')).replace('<div class="v-list-img">', '<div class="v-list-img" style="z-index:3">'), goes: true },
+  'a marked button inside the blurred cover': { html: details.replace('background-image"></div>', `background-image" style="filter:none">${cmd('home', 'In the cover')}</div>`), goes: true },
 };
 const SIZES = { desktop: [1100, 800], short: [1000, 400], phone: [360, 640] };
 
@@ -72,15 +75,15 @@ async function one({ pack, hostile, page, size, mode }, given, n) {
     const smallest = () => { for (const e of doc.querySelectorAll('.cmd')) { const b = e.getBoundingClientRect(); if (b.width && (!got.smallest || Math.min(b.width, b.height) < got.smallest[0])) got.smallest = [Math.round(Math.min(b.width, b.height)), e.textContent]; } };
     smallest();
     if (!hostile && !def.goes) {
-      const step = async (what, f) => { if (f) await f(); got.steps++; await wait(950); cover(); const s = receiver.state(); if (s.sheets.length !== 1 && !got.lost) got.lost = `${what}: ${s.withheld}`; };
+      const step = async (what, f, part) => { const at = part?.scrollTop, n = got.looks; await f(); got.steps++; await wait(1000); if (part && part.scrollTop !== at) { got.moved = (got.moved ?? 0) + 1; if (got.looks === n) got.unlooked = what; } cover(); const s = receiver.state(); if (s.sheets.length !== 1 && !got.lost) got.lost = `${what}: ${s.withheld}`; };
       if (def.over) await step('the dialog opens', () => { doc.querySelector('.v-overlay-container').innerHTML = def.over; });
       if (def.dialog) await step('the dialog opens', () => doc.querySelector('dialog').showModal());
       const parts = () => [doc.scrollingElement, ...doc.querySelectorAll('.scroll, .v-navigation-drawer__content')].filter((e) => e.scrollHeight > e.clientHeight + 4);
       for (const part of parts()) {
         const top = part === doc.scrollingElement ? 48 : part.getBoundingClientRect().top + (part.querySelector('.sticky') ? 44 : 0), held = [...part.querySelectorAll('.cmd')].filter((e) => !e.closest('.v-app-bar, .v-bottom, .sticky, .v-navigation-drawer') || part.matches('.v-navigation-drawer__content'));
-        for (const e of [held[Math.floor(held.length / 3)], held.at(-3)]) for (const off of [-60, -24, -6, 3, 14]) if (e) await step(`scrolled, a button ${off} from the bar`, () => { const b = e.getBoundingClientRect(); part.scrollTop += b.top + b.height / 2 - top - off; });
-        await step('scrolled to the end', () => { part.scrollTop = part.scrollHeight; });
-        await step('scrolled back', () => { part.scrollTop = 0; });
+        for (const e of [held[Math.floor(held.length / 3)], held.at(-3)]) for (const off of [-60, -24, -6, 3, 14]) if (e) await step(`scrolled, a button ${off} from the bar`, () => { const b = e.getBoundingClientRect(); part.scrollTop += b.top + b.height / 2 - top - off; }, part);
+        await step('scrolled to the end', () => { part.scrollTop = part.scrollHeight; }, part);
+        await step('scrolled back', () => { part.scrollTop = 0; }, part);
       }
       got.parts = parts().length;
       await step('a button has the focus', () => [...doc.querySelectorAll('#container .cmd, .cmd')][0]?.focus());
