@@ -12,7 +12,7 @@ const store = async () => { const r = indexedDB.open('packs', 1); r.onupgradenee
 const stored = async (name) => { const db = await store(), all = await asked(db.transaction('packs').objectStore('packs').get(name)); db.close(); return all; };
 /** When something of the page was drawn first, by the browser's own clock, counted from the start of the visit. */
 const drawn = () => new Promise((done) => { const see = () => { const e = performance.getEntriesByName('first-contentful-paint')[0]; if (e) done(e.startTime); else requestAnimationFrame(see); }; see(); });
-const code = async () => { const from = performance.now(), m = await import('/dist/receivers/web/src/index.js'); t.code = performance.now() - from; return m; };
+const code = async (file = '/dist/receivers/web/src/index.js') => { const from = performance.now(), m = await import(file); t.code = performance.now() - from; return m; };
 const profile = async () => (await fetch('/profile.json')).json();
 const values = (doc, profile, { valueSheet }) => valueSheet(doc, profile, { id: 'web', platformSettings: { 'reduced-motion': '(prefers-reduced-motion: reduce)', contrast: '(prefers-contrast: more), (forced-colors: active)' } }, { registered: {}, without: () => '' });
 
@@ -33,11 +33,13 @@ const MODES = {
   /** The variables alone, from what was written down when the pack was checked last. `start-early.js` has put them in before the page had a body. */
   async early() { t.early = window.early; t.drawn = await drawn(); t.shown = getComputedStyle(root).getPropertyValue('--r-color-bg') !== ''; },
   /** The receiver as it is, with the page hidden until the pack is there. */
-  async whole() {
-    const { WebReceiver, browserPage, MissingFile } = await code(), app = await profile(), receiver = new WebReceiver({ page: browserPage(document), profile: app });
+  async whole(file) {
+    const { WebReceiver, browserPage, MissingFile } = await code(file), app = await profile(), receiver = new WebReceiver({ page: browserPage(document), profile: app });
     await part('load', async () => { const s = await stored(pack), r = await receiver.load({ document: async () => s.document, async file(p) { if (!s.files[p]) throw new MissingFile(p); return s.files[p]; } }); if (r.outcome !== 'applied') throw new Error(JSON.stringify(r)); });
     t.since = performance.now(); root.classList.remove('waits'); t.drawn = await drawn();
   },
+  /** The same, with the receiver's code in one file, as an app's build would have it. */
+  async one() { await MODES.whole('/one.js'); },
   /** Each part by itself. */
   async parts() {
     await code();

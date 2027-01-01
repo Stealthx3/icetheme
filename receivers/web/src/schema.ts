@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Holds a document against the spec's own JSON Schemas (R2: a receiver refuses whatever the schema refuses). It knows the
-// keywords these schemas use and no others; one it doesn't know throws, so a new one can't go unread. Nothing is
-// compiled to code, so it works under a policy without `unsafe-eval`. It stops at the first fault.
+// keywords these schemas use and no others; one it doesn't know throws, so a new one can't go unread. Each part of a schema
+// is read once, when it is first needed, into a plan that the walk then follows: a pack has thousands of values, and it is
+// checked anew at every start of a page. A plan is data and no code, so this works under a policy without `unsafe-eval`.
+// It stops at the first fault.
 import { canonicalJson } from './json.ts';
 import actions from '../../../spec/schema/actions.schema.json' with { type: 'json' };
 import appProfile from '../../../spec/schema/app-profile.schema.json' with { type: 'json' };
@@ -22,80 +24,115 @@ const TYPES: Record<string, (v: unknown) => boolean> = {
 };
 const same = (a: unknown, b: unknown) => a === b || (typeof a === 'object' && typeof b === 'object' && canonicalJson(a) === canonicalJson(b));
 
-const patterns = new Map<string, RegExp>();
-const matches = (pattern: string, text: string) => { let r = patterns.get(pattern); if (!r) patterns.set(pattern, r = new RegExp(pattern, 'u')); return r.test(text); };
 /** A string's length in characters, as JSON Schema counts it. */
 const length = (s: string) => { let n = 0; for (const _ of s) n++; return n; };
 
-interface Place { schema: Schema; base: string }
-const places = new Map<string, Place>();
-function follow(ref: string, base: string): Place {
+/** One part of a schema, read. */
+interface Plan {
+  /** Sizes and plain values, in the schema's order, each with what it says when it fails. */
+  plain: [check: string, x: any, why: string][];
+  ref: Later | null; unique: boolean; first: Later[]; items: Later | null;
+  /** Whether it says anything about the members of an object. */
+  members: boolean; names: Later | null; own: Map<string, Later> | null; some: [RegExp, Later][]; others: Later | null;
+  all: Later[]; any: Later[] | null; one: Later[] | null; not: Later | null; if: Later | null; /** A member and its one value, without which `if` can't hold: most are decided by that. */ needs: [string, unknown] | null; then: Later | null; else: Later | null;
+}
+/** A part that is read when a value first gets there. `plan` is a schema of `true` or `false` as it stands. */
+interface Later { schema: Schema; base: string; plan: Plan | boolean | null }
+/** What is wrong, and under which members, from the outermost one on. */
+type Fault = string | { under: string; fault: Fault };
+
+const places = new Map<string, Later>();
+function follow(ref: string, base: string): Later {
   const url = new URL(ref, base), key = url.href, known = places.get(key);
   if (known) return known;
   const at = url.hash.slice(1), file = key.slice(0, key.length - url.hash.length);
   let schema = documents.get(file);
   for (const part of at.split('/').slice(1)) schema = schema?.[decodeURIComponent(part).replace(/~1/g, '/').replace(/~0/g, '~')];
   if (schema === undefined) throw new Error(`schema ${ref} not found`);
-  const place = { schema, base: file };
+  const place: Later = { schema, base: file, plan: null };
   places.set(key, place);
   return place;
 }
 
-/** What is wrong with a value, with its place; null when nothing is. */
-function fault(schema: Schema, v: unknown, base: string, at: string): string | null {
-  if (schema === true) return null;
-  const no = (why: string) => `${at || 'the document'} ${why}`;
-  if (schema === false) return no('may not be there');
-  const inner = (s: Schema, x: unknown, where: string) => fault(s, x, base, where), good = (s: Schema) => inner(s, v, at) === null;
-  const number = typeof v === 'number', string = typeof v === 'string', list = Array.isArray(v), object = isObject(v), names = object ? Object.keys(v) : [];
+function needed(s: Schema | undefined): Plan['needs'] {
+  if (typeof s !== 'object') return null;
+  for (const [n, m] of Object.entries<any>(s.properties ?? {})) if (typeof m?.const === 'string') return [n, m.const];
+  return null;
+}
+
+function read(schema: Schema, base: string): Plan | boolean {
+  if (typeof schema === 'boolean') return schema;
+  const later = (s: Schema | undefined): Later | null => (s === undefined ? null : { schema: s, base, plan: null }), list = (l: Schema[] | undefined) => (l ?? []).map((s) => later(s)!);
+  const plain: Plan['plain'] = [];
+  for (const [k, x] of Object.entries(schema)) switch (k) {
+    case 'type': plain.push([k, [x].flat().map((t: string) => TYPES[t]), `must be ${[x].flat().join(' or ')}`]); break;
+    case 'required': plain.push([k, x.map((n: string) => [n, `lacks ${n}`]), '']); break;
+    case 'pattern': plain.push([k, new RegExp(x, 'u'), 'breaks pattern']); break;
+    case 'const': case 'enum': case 'minimum': case 'maximum': case 'exclusiveMinimum': case 'minLength': case 'maxLength': case 'minItems': case 'maxItems': case 'minProperties': case 'maxProperties':
+      plain.push([k, x, `breaks ${k}${typeof x === 'object' ? '' : ` ${x}`}`]); break;
+    case '$ref': case 'allOf': case 'anyOf': case 'oneOf': case 'not': case 'if': case 'then': case 'else': break;
+    case 'properties': case 'patternProperties': case 'additionalProperties': case 'propertyNames': case 'items': case 'prefixItems': case 'uniqueItems': break;
+    default: if (!SILENT.has(k)) throw new Error(`schema keyword ${k} is not known here`);
+  }
+  const own = schema.properties ? new Map(Object.entries<Schema>(schema.properties).map(([n, s]) => [n, later(s)!])) : null, some = Object.entries<Schema>(schema.patternProperties ?? {}).map(([p, s]): [RegExp, Later] => [new RegExp(p, 'u'), later(s)!]), names = later(schema.propertyNames), others = later(schema.additionalProperties);
+  return {
+    plain, ref: schema.$ref ? follow(schema.$ref, base) : null, unique: !!schema.uniqueItems, first: list(schema.prefixItems), items: later(schema.items),
+    members: !!(own || some.length || names || others), names, own, some, others,
+    all: list(schema.allOf), any: schema.anyOf ? list(schema.anyOf) : null, one: schema.oneOf ? list(schema.oneOf) : null, not: later(schema.not), if: later(schema.if), needs: needed(schema.if), then: later(schema.then), else: later(schema.else),
+  };
+}
+
+/** What is wrong with a value; null when nothing is. */
+function fault(part: Later, v: unknown): Fault | null {
+  const plan = part.plan ??= read(part.schema, part.base);
+  if (plan === true) return null;
+  if (plan === false) return 'may not be there';
+  const list = Array.isArray(v), object = !list && v !== null && typeof v === 'object';
   // sizes and plain values first, so nothing large is walked that is refused for its size
-  for (const [k, x] of Object.entries(schema)) {
+  for (const [k, x, why] of plan.plain) {
     let bad = false;
     switch (k) {
-      case 'type': if (![x].flat().some((t: string) => TYPES[t](v))) return no(`must be ${[x].flat().join(' or ')}`); break;
+      case 'type': bad = !x.some((is: (v: unknown) => boolean) => is(v)); break;
       case 'const': bad = !same(v, x); break;
       case 'enum': bad = !x.some((e: unknown) => same(v, e)); break;
-      case 'minimum': bad = number && v < x; break;
-      case 'maximum': bad = number && v > x; break;
-      case 'exclusiveMinimum': bad = number && v <= x; break;
-      case 'minLength': bad = string && length(v) < x; break;
-      case 'maxLength': bad = string && v.length > x && length(v) > x; break;
-      case 'pattern': bad = string && !matches(x, v); break;
+      case 'required': if (object) for (const [n, lacks] of x) if (!Object.hasOwn(v, n)) return lacks; break;
+      case 'pattern': bad = typeof v === 'string' && !x.test(v); break;
+      case 'minimum': bad = typeof v === 'number' && v < x; break;
+      case 'maximum': bad = typeof v === 'number' && v > x; break;
+      case 'exclusiveMinimum': bad = typeof v === 'number' && v <= x; break;
+      case 'minLength': bad = typeof v === 'string' && length(v) < x; break;
+      case 'maxLength': bad = typeof v === 'string' && v.length > x && length(v) > x; break;
       case 'minItems': bad = list && v.length < x; break;
       case 'maxItems': bad = list && v.length > x; break;
-      case 'minProperties': bad = object && names.length < x; break;
-      case 'maxProperties': bad = object && names.length > x; break;
-      case 'required': { const missing = object && x.find((n: string) => !Object.hasOwn(v, n)); if (missing) return no(`lacks ${missing}`); break; }
-      case '$ref': case 'allOf': case 'anyOf': case 'oneOf': case 'not': case 'if': case 'then': case 'else': break;
-      case 'properties': case 'patternProperties': case 'additionalProperties': case 'propertyNames': case 'items': case 'prefixItems': case 'uniqueItems': break;
-      default: if (!SILENT.has(k)) throw new Error(`schema keyword ${k} is not known here`);
+      case 'minProperties': bad = object && Object.keys(v).length < x; break;
+      case 'maxProperties': bad = object && Object.keys(v).length > x; break;
     }
-    if (bad) return no(`breaks ${k}${typeof x === 'object' || k === 'pattern' ? '' : ` ${x}`}`);
+    if (bad) return why;
   }
-  if (schema.$ref) { const to = follow(schema.$ref, base), f = fault(to.schema, v, to.base, at); if (f) return f; }
+  if (plan.ref) { const f = fault(plan.ref, v); if (f !== null) return f; }
   if (list) {
-    if (schema.uniqueItems && new Set(v.map(canonicalJson)).size < v.length) return no('names one entry twice');
-    const first: Schema[] = schema.prefixItems ?? [];
-    for (const [i, x] of v.entries()) { const s = first[i] ?? schema.items; if (s !== undefined) { const f = inner(s, x, `${at}/${i}`); if (f) return f; } }
+    if (plan.unique && new Set(v.map(canonicalJson)).size < v.length) return 'names one entry twice';
+    if (plan.items || plan.first.length) for (let i = 0; i < v.length; i++) { const s = plan.first[i] ?? plan.items; if (s) { const f = fault(s, v[i]); if (f !== null) return { under: `${i}`, fault: f }; } }
   }
-  if (object) {
-    const some = Object.entries<Schema>(schema.patternProperties ?? {});
-    for (const n of names) {
-      const where = `${at}/${n.slice(0, 80)}`, own = schema.properties && Object.hasOwn(schema.properties, n), fit = some.filter(([p]) => matches(p, n));
-      if (schema.propertyNames !== undefined && inner(schema.propertyNames, n, where)) return `${where} is no name that may stand here`;
-      for (const s of [...(own ? [schema.properties[n]] : []), ...fit.map(([, x]) => x), ...(!own && !fit.length && schema.additionalProperties !== undefined ? [schema.additionalProperties] : [])]) { const f = inner(s, v[n], where); if (f) return f; }
-    }
+  if (object && plan.members) for (const n of Object.keys(v)) {
+    if (plan.names && fault(plan.names, n) !== null) return { under: n, fault: 'is no name that may stand here' };
+    const x = (v as Record<string, unknown>)[n], own = plan.own?.get(n);
+    let known = false;
+    if (own) { known = true; const f = fault(own, x); if (f !== null) return { under: n, fault: f }; }
+    for (const [fits, s] of plan.some) if (fits.test(n)) { known = true; const f = fault(s, x); if (f !== null) return { under: n, fault: f }; }
+    if (!known && plan.others) { const f = fault(plan.others, x); if (f !== null) return { under: n, fault: f }; }
   }
-  for (const s of schema.allOf ?? []) { const f = inner(s, v, at); if (f) return f; }
-  if (schema.anyOf && !schema.anyOf.some(good)) return no('is none of the forms it may have');
-  if (schema.oneOf && schema.oneOf.filter(good).length !== 1) return no('is not exactly one of the forms it may have');
-  if (schema.not !== undefined && good(schema.not)) return no('is what it may not be');
-  if (schema.if !== undefined) { const then = good(schema.if) ? schema.then : schema.else; if (then !== undefined) return inner(then, v, at); }
+  for (const s of plan.all) { const f = fault(s, v); if (f !== null) return f; }
+  if (plan.any && !plan.any.some((s) => fault(s, v) === null)) return 'is none of the forms it may have';
+  if (plan.one && plan.one.filter((s) => fault(s, v) === null).length !== 1) return 'is not exactly one of the forms it may have';
+  if (plan.not && fault(plan.not, v) === null) return 'is what it may not be';
+  if (plan.if) { const no = plan.needs && object && Object.hasOwn(v, plan.needs[0]) && (v as Record<string, unknown>)[plan.needs[0]] !== plan.needs[1], then = !no && fault(plan.if, v) === null ? plan.then : plan.else; if (then) return fault(then, v); }
   return null;
 }
 
 /** What is wrong with a document by the schema of this name (`compiled-pack`, `app-profile`), or null. */
 export function schemaProblem(name: 'compiled-pack' | 'app-profile', value: unknown): string | null {
-  const { schema, base } = follow(`${name}.schema.json`, compiledPack.$id);
-  return fault(schema, value, base, '');
+  let f = fault(follow(`${name}.schema.json`, compiledPack.$id), value), at = '';
+  for (; f !== null && typeof f !== 'string'; f = f.fault) at += `/${f.under.slice(0, 80)}`;
+  return f === null ? null : `${at || 'the document'} ${f}`;
 }

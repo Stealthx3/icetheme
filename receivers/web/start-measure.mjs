@@ -11,6 +11,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { built } from '../../dist/test/web-page.js';
+import { oneFile } from './one-file.mjs';
 import { browsers, launch } from './trial/browsers.mjs';
 
 const ROUNDS = Number(process.argv[2] ?? 5), RUN = 3, STOP = 12;
@@ -20,9 +21,10 @@ const PACKS = {
   'icerom-default': built('packs/icerom-default'), 'icerom-cabinet': built('packs/icerom-cabinet'), 'icerom-contrast-light': built('packs/icerom-contrast-light'), glacier: built('packs/glacier'),
   'made-64-animations': built('packs/icerom-default', {}, (doc) => { doc.animations = Object.fromEntries(Array.from({ length: 64 }, (_, i) => [`motion.animation.a${i}`, plain])); }),
 };
+const one = oneFile();
 const profile = fs.readFileSync(path.join(ROOT, 'profiles/icerom.json'));
 const early = 'var b=performance.now(),s=new CSSStyleSheet();s.replaceSync(localStorage.getItem(new URLSearchParams(location.search).get("pack"))||"");document.adoptedStyleSheets=[s];document.documentElement.setAttribute("data-ice-pack","x");window.early=performance.now()-b;';
-const html = (mode) => `<!doctype html><html class="r-v2 r-v2-dark${mode === 'whole' ? ' waits' : ''}"><head><meta charset="utf-8"><title>a</title><link rel="stylesheet" href="/app.css">${mode === 'early' ? '<script src="/early.js"></script>' : ''}<script type="module" src="/page.js"></script></head><body>${Array.from({ length: 60 }, (_, i) => `<div class="card"><b>Title ${i}</b><p>Some text of this card</p></div>`).join('')}</body></html>`;
+const html = (mode) => `<!doctype html><html class="r-v2 r-v2-dark${mode === 'whole' || mode === 'one' ? ' waits' : ''}"><head><meta charset="utf-8"><title>a</title><link rel="stylesheet" href="/app.css">${mode === 'early' ? '<script src="/early.js"></script>' : ''}<script type="module" src="/page.js"></script></head><body>${Array.from({ length: 60 }, (_, i) => `<div class="card"><b>Title ${i}</b><p>Some text of this card</p></div>`).join('')}</body></html>`;
 const CSS = '.waits body{visibility:hidden}body{margin:0;background:var(--r-color-bg,#222);color:var(--r-color-text,#eee)}.card{display:inline-block;width:200px;margin:8px;padding:8px;background:var(--r-color-surface,#333);border-radius:8px}';
 const middle = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)], most = (list) => Math.max(...list);
 
@@ -30,7 +32,7 @@ async function measure(browser, name) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ice-start-')), own = path.join(dir, 'profile'); fs.mkdirSync(own);
   // every way once in each round, so that a busy moment of the machine falls on all of them
   const visits = [{ mode: 'seed', pack: Object.keys(PACKS).join() }];
-  for (const slow of [false, true]) for (let r = 0; r < ROUNDS; r++) { visits.push({ mode: 'plain', pack: '', slow }); for (const pack of Object.keys(PACKS)) for (const mode of ['parts', 'whole', 'early']) visits.push({ mode, pack, slow }); }
+  for (const slow of [false, true]) for (let r = 0; r < ROUNDS; r++) { visits.push({ mode: 'plain', pack: '', slow }); for (const pack of Object.keys(PACKS)) for (const mode of ['parts', 'whole', 'one', 'early']) visits.push({ mode, pack, slow }); }
   const address = (i) => { const { mode, pack } = visits[i]; return `/?mode=${mode}&pack=${pack}&id=${i}`; }, got = [];
   let child, slow = false, stopped = false, done; const finished = new Promise((ok) => { done = ok; });
   const signal = (s) => { try { process.kill(-child.pid, s); } catch { /* gone */ } };
@@ -39,7 +41,7 @@ async function measure(browser, name) {
     const url = new URL(req.url, 'http://x'), p = url.pathname, send = (type, body, cache = 'max-age=3600') => res.writeHead(200, { 'Content-Type': type, 'Cache-Control': cache }).end(body);
     if (p === '/result') { let b = ''; req.on('data', (d) => { b += d; }).on('end', () => { const r = JSON.parse(b), i = Number(r.id); got[i] = r; const next = visits[i + 1]; slow = !!next?.slow; if (slow && !beating) { beating = true; beat(); } send('application/json', JSON.stringify({ next: next ? address(i + 1) : null }), 'no-store'); if (!next || r.error) done(r.error); }); return; }
     if (p === '/') { send('text/html', html(url.searchParams.get('mode')), 'no-store'); return; }
-    const one = { '/page.js': ['text/javascript', fs.readFileSync(path.join(HERE, 'start-page.mjs'))], '/early.js': ['text/javascript', early], '/app.css': ['text/css', CSS], '/profile.json': ['application/json', profile] }[p]; if (one) { send(...one); return; }
+    const plainFile = { '/one.js': ['text/javascript', one.text], '/page.js': ['text/javascript', fs.readFileSync(path.join(HERE, 'start-page.mjs'))], '/early.js': ['text/javascript', early], '/app.css': ['text/css', CSS], '/profile.json': ['application/json', profile] }[p]; if (plainFile) { send(...plainFile); return; }
     const [, pack, file] = /^\/packs\/([\w-]+)\/(.*)$/.exec(p) ?? [];
     if (pack && PACKS[pack]) { const b = PACKS[pack], body = file === '' ? JSON.stringify([...b.files.keys()]) : file === 'compiled.json' ? b.source.compiled : b.files.get(file); if (body) { send('application/octet-stream', body); return; } }
     const code = /^\/dist\/([\w/.-]+\.(js|json))$/.exec(p)?.[1];
@@ -48,7 +50,7 @@ async function measure(browser, name) {
   await new Promise((ok) => { server.listen(0, '127.0.0.1', ok); });
   const page = `http://127.0.0.1:${server.address().port}${address(0)}`;
   child = launch(browser, name, own, page);
-  const error = await Promise.race([finished, new Promise((ok) => { setTimeout(ok, 420000, 'the time is up'); })]);
+  const error = await Promise.race([finished, new Promise((ok) => { setTimeout(ok, 600000, 'the time is up'); })]);
   slow = false; signal('SIGCONT'); await child.close(); server.closeAllConnections(); server.close();
   try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* a temporary folder */ }
   console.log(`\n== the start of a page, ${child.version}${error ? `: ${error}, after ${got.length} of ${visits.length} visits` : ''}`);
@@ -60,12 +62,12 @@ async function measure(browser, name) {
     const b = PACKS[pack], sizes = [...b.files.values()].reduce((n, x) => n + x.length, 0), first = of('parts', pack, false)[0] ?? {};
     console.log(`  -- ${pack}: document ${b.source.compiled.length} bytes, ${b.files.size} files with ${sizes}, ${first.pictures} pictures, ${first.css} characters of variables`);
     for (const k of Object.keys(first).filter((x) => !['work', 'files', 'pictures', 'css'].includes(x))) line(k, [false, true].map((s) => of('parts', pack, s).map((x) => x[k])));
-    for (const [what, mode, k] of [['whole load() from storage', 'whole', 'load'], ['first draw after load()', 'whole', 'drawn'], ['variables from storage', 'early', 'early'], ['first draw with those variables', 'early', 'drawn']]) line(what, [false, true].map((s) => of(mode, pack, s).map((x) => x[k])));
+    for (const [what, mode, k] of [['whole load() from storage', 'whole', 'load'], ['first draw after load()', 'whole', 'drawn'], ['the code as one file', 'one', 'code'], ['load() with that', 'one', 'load'], ['first draw after that', 'one', 'drawn'], ['variables from storage', 'early', 'early'], ['first draw with those variables', 'early', 'drawn']]) line(what, [false, true].map((s) => of(mode, pack, s).map((x) => x[k])));
   }
   return error ? 1 : 0;
 }
 
 const { chrome, firefox } = browsers();
 if (!chrome || !firefox) { console.error(`start-measure: no ${chrome ? 'Firefox' : 'Chrome'} found`); process.exit(2); }
-console.log(`${os.cpus()[0].model}, ${os.cpus().length} processors`);
+console.log(`${os.cpus()[0].model}, ${os.cpus().length} processors; the receiver as one file: ${one.count} modules, ${one.text.length} characters`);
 process.exit(await measure(chrome, 'chrome') + await measure(firefox, 'firefox') ? 1 : 0);
