@@ -12,7 +12,7 @@ const load = (f: string): Promise<any> => import(pathToFileURL(path.join(ROOT, '
 const readJson = (p: string) => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
 const { readPng, writePng, diffPixels, sheet } = await load('png.mjs');
 const { judge, valueDiffs } = await load('compare.mjs');
-const { pickTheme, loudSheet, aheadSheet, patchNames } = await load('looks.mjs');
+const { pickTheme, loudSheet, patchNames } = await load('looks.mjs');
 const { sizesOf } = await load('capture.mjs');
 const plan = readJson('scripts/screens/plan.json');
 
@@ -105,16 +105,6 @@ test('IceRom\'s own look gets a loud control for what its default pack sets, and
     assert.match(css, new RegExp(`\\n:root \\.v-theme--${mode} \\{--v-theme-\\w+:255,0,255`));
   }
   for (const { app, theme, run: r } of runs) assert.equal(r.control === 'loud', app === 'icerom' && theme === 'default');
-});
-
-test('the high-contrast packs are compared with IceRom as it will be once it has their fix', () => {
-  const ahead = runs.filter((r) => readJson(r.run.fixture).ahead).map((r) => r.theme);
-  assert.deepEqual(ahead, ['contrast-dark', 'contrast-light']);
-  for (const theme of ahead) for (const mode of ['dark', 'light']) {
-    const f = readJson(pickTheme(plan, 'icerom', theme).fixture), set = new Map([...aheadSheet(f.ahead, mode).matchAll(/(--[\w-]+):([^;}]+) !important/g)].map((m) => [m[1], m[2]]));
-    assert.equal(set.size, Object.keys(f.ahead.vuetify).length + 1);
-    for (const [name, value] of set) { const t = f.targets.find((x: any) => x.target.name === name); assert.ok(t, name); assert.deepEqual(valueDiffs({ html: { [name]: value } }, { html: { [name]: t.target.format ? value : String(t.values[mode]) } }, f.targets), []); if (t.target.format) assert.equal(value, [1, 3, 5].map((i) => parseInt(t.values[mode].slice(i, i + 2), 16)).join(','), name); }
-  }
 });
 
 test('each theme\'s panels and signs are in IceFin\'s source (when icefin-player is beside this repository)', (t) => {

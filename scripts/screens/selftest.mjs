@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Runs the whole comparison on two small stand-in apps, one per driver, in a real browser with made-up packs: one that
 // matches, one a single shade off, one that applies nothing, and a screen that never holds still; then what single themes
-// need: a loud control, corrections ahead of the app, a patched copy, and a panel opened by an action. Proves the tools
+// need: a loud control, a patched copy, and a panel opened by an action. Proves the tools
 // before a lab visit; needs no guest, no app and no receiver.
 // Usage: npm run screens-test, in CI or a lab guest, not on a workstation   (needs Chrome or Chromium: $CHROME, or on the PATH)
 import fs from 'node:fs';
@@ -57,7 +57,6 @@ const base = { modes: ['dark'], sizes: { small: [500, 400] }, roots: ['html'] };
 const icerom = { ...base, pack: 'icerom-signal', theme: 'signal', profile: 'profiles/icerom.json', fixture: 'test/fixtures/icerom-signal-e1ca4a757.json', screens: [{ id: 'login', path: '/login', signedOut: true }, { id: 'game', path: '/rom/{rom}', steps: [{ key: 'Tab' }] }] };
 const icefin = { ...base, modes: ['light', 'dark'], pack: 'icefin-plaza', theme: 'plaza', profile: 'profiles/icefin.json', fixture: 'test/fixtures/icefin-plaza-d7d0fb44.json', screens: [{ id: 'movie', path: '#/details?id={item:Movie}' }] };
 const stock = { ...icerom, pack: 'icerom-default', theme: 'default', own: 'none', control: 'loud', fixture: 'test/fixtures/icerom-stock-e1ca4a757.json' }, stockValues = '--r-color-bg:#07070f;--r-color-fg:#fff;--r-color-brand-primary:#8b74e8';
-const contrast = { ...icerom, pack: 'icerom-contrast-dark', theme: 'contrast-dark', fixture: 'test/fixtures/icerom-contrast-dark-e1ca4a757.json' };
 const sort = [{ act: 'menu', wait: '.panel .row' }, { click: '.panel .row', text: 'Sort and filter', wait: '.panel .sec' }], finAll = `${fin('--icefin-color-accent:#34bdf2')};--icefin-shape-cardRadius:4px`;
 
 const cases = [
@@ -68,7 +67,6 @@ const cases = [
   ['IceRom, the same screen with reduced motion', 'icerom', { ...icerom, screens: [{ id: 'restless', path: '/restless', signedOut: true, reduced: true }] }, pack('calm', 'icerom-signal', romm('#0d1117')), 'same', 0],
   ['IceRom, its own look, a pack that matches', 'icerom', stock, pack('stock', 'icerom-default', stockValues, `${stockValues};--v-theme-on-background:90,90,90`), 'same', 0],
   ['IceRom, its own look, a pack that draws nothing', 'icerom', stock, pack('stock-none', 'icerom-default', ''), 'different', 0],
-  ['IceRom, a pack with corrections ahead of the app', 'icerom', contrast, pack('ahead', 'icerom-contrast-dark', romm('#0d1117'), '--v-theme-on-background:255,255,255'), 'same', 0],
   ['IceFin, a pack that matches', 'icefin', icefin, pack('fin', 'icefin-plaza', finAll), 'same', 0],
   ['IceFin, a pack that misses a colour', 'icefin', icefin, pack('miss', 'icefin-plaza', `${fin('')};--icefin-shape-cardRadius:4px`), 'different', 1],
   ['IceFin, a panel behind two steps', 'icefin', { ...icefin, modes: ['light'], screens: [{ id: 'sort', path: '#/movies', steps: sort, wait: 'h1' }] }, pack('panel', 'icefin-plaza', finAll), 'same', 0],

@@ -10,7 +10,7 @@ A pack leaves draft when three things are done: the checker accepts it as submit
 | --- | --- | --- | --- |
 | Glacier | passes, also as published | **Theme thread:** nothing before the freeze | `test/packs.test.ts` checks it as `published`. No app theme to compare it with |
 | IceRom: Signal | passes | **Theme thread:** the screen comparison | the comparison (below) |
-| IceRom: High Contrast Dark, High Contrast Light | pass | **Owner:** the fix release (A). Then **IceRom:** merge it, and the sign-in text (D). Then **theme thread:** convert again | both packs convert from IceRom's commit with `AHEAD` removed and every value equal; the comparison, on both screen sets |
+| IceRom: High Contrast Dark, High Contrast Light | pass; converted from IceRom 2.0.6 | **IceRom:** a way to switch style sheets off (A), and the sign-in text (D). Then **theme thread:** the screen comparison | the comparison, on both screen sets |
 | IceRom: default, Aurora, Phosphor, Cabinet, Ember, Neon, Carbon | 4 errors each: the light status colours | **IceRom:** stock status colours (B). Then **theme thread:** convert all seven again | 0 errors as submitted; the comparison |
 | IceRom: Handheld | the same 4 errors, lower values | **IceRom:** Handheld's own light colours (C). Then **theme thread:** convert again | 0 errors as submitted, muted text at 4.5:1 and the focus ring at 3:1 on every ground; the comparison |
 | IceFin: Plaza | 5 contrast and 16 loudness errors | **IceFin:** colours (E) and music (F). Then **theme thread:** convert again | 0 errors as submitted, audio included; the comparison |
@@ -26,7 +26,7 @@ IceRom's packs also give a `font-files` warning for "Twemoji Country Flags", whi
 
 ## IceRom
 
-**A. Classic screens, both high-contrast themes** (exchange row 20). Body text disappears in one mode of each. The fix is written and waits for the owner. The packs already carry its values, so afterwards they are converted again from IceRom's commit, and `AHEAD` in `src/convert/cli.ts` goes.
+**A. Classic screens, both high-contrast themes** (exchange rows 20 and 24). IceRom 2.0.6 has the fix, and both packs are converted from it. Part of it is a style sheet, which IceRom may only use through IceTheme once it has a way to switch sheets off (receiver rule R8). Then `web-css` goes into `profiles/icerom.json`.
 
 **B. Stock status colours in light mode** (row 4). One change fixes seven packs. Lowest contrast on any ground across the seven, and the lightest shade of the same hue found that passes on all of them, with a little to spare:
 
