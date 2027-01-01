@@ -1,0 +1,136 @@
+{
+  "app": {
+    "icefin": {
+      "color": {
+        "glow": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.0196,
+              0.1647,
+              0.2235
+            ],
+            "hex": "#052a39"
+          }
+        },
+        "glow-edge": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.0039,
+              0.0392,
+              0.0549
+            ],
+            "hex": "#010a0e"
+          }
+        },
+        "glow-mid": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.0157,
+              0.1098,
+              0.1529
+            ],
+            "hex": "#041c27"
+          }
+        },
+        "rail": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.0196,
+              0.0314,
+              0.0314
+            ],
+            "hex": "#050808"
+          }
+        },
+        "rail-edge": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0,
+              0,
+              0
+            ],
+            "hex": "#000000"
+          }
+        }
+      },
+      "osd": {
+        "panel-background": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.0275,
+              0.0431,
+              0.0471
+            ],
+            "alpha": 0.86,
+            "hex": "#070b0c"
+          }
+        }
+      }
+    }
+  },
+  "color": {
+    "background": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0,
+          0,
+          0
+        ],
+        "hex": "#000000"
+      }
+    },
+    "scrim": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0,
+          0.0118,
+          0.0196
+        ],
+        "alpha": 0.65,
+        "hex": "#000305"
+      }
+    },
+    "surface": {
+      "$root": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.0275,
+            0.0431,
+            0.0471
+          ],
+          "hex": "#070b0c"
+        }
+      },
+      "raised": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.0667,
+            0.098,
+            0.1059
+          ],
+          "hex": "#11191b"
+        }
+      }
+    }
+  }
+}

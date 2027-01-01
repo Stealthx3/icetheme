@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <title>Mosaic: layout preview</title>
+  <desc>The grid layout with top navigation, 10 placeholder cards and the focus treatment (ring) on the first card, in the pack&apos;s default colours.</desc>
+  <rect width="640" height="360" fill="#dcdcde"/>
+  <rect width="640" height="56" fill="#ffffff"/>
+  <g fill="#505052"><rect x="24" y="16" width="24" height="24" rx="6"/><rect x="72" y="16" width="24" height="24" rx="6"/><rect x="120" y="16" width="24" height="24" rx="6"/><rect x="168" y="16" width="24" height="24" rx="6"/></g>
+  <path d="M596 28 l10 -8 v16 z" fill="#505052"/>
+  <g fill="#f6f7f7"><rect x="24" y="80" width="107.2" height="107.2" rx="0"/><rect x="145.2" y="80" width="107.2" height="107.2" rx="0"/><rect x="266.4" y="80" width="107.2" height="107.2" rx="0"/><rect x="387.6" y="80" width="107.2" height="107.2" rx="0"/><rect x="508.8" y="80" width="107.2" height="107.2" rx="0"/><rect x="24" y="201.2" width="107.2" height="107.2" rx="0"/><rect x="145.2" y="201.2" width="107.2" height="107.2" rx="0"/><rect x="266.4" y="201.2" width="107.2" height="107.2" rx="0"/><rect x="387.6" y="201.2" width="107.2" height="107.2" rx="0"/><rect x="508.8" y="201.2" width="107.2" height="107.2" rx="0"/></g>
+  <rect x="20" y="76" width="115.2" height="115.2" rx="4" fill="none" stroke="#007a00" stroke-width="2"/>
+</svg>

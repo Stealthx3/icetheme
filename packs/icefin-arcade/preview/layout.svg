@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <title>Arcade: layout preview</title>
+  <desc>The shelf layout with a hero with top navigation, 22 placeholder cards and the focus treatment (ring) on the first card, in the pack&apos;s default colours.</desc>
+  <rect width="640" height="360" fill="#0c1117"/>
+  <rect width="640" height="56" fill="#171d25"/>
+  <g fill="#dcdedf" fill-opacity="0.6"><rect x="24" y="16" width="24" height="24" rx="6"/><rect x="72" y="16" width="24" height="24" rx="6"/><rect x="120" y="16" width="24" height="24" rx="6"/><rect x="168" y="16" width="24" height="24" rx="6"/></g>
+  <path d="M596 28 l10 -8 v16 z" fill="#dcdedf" fill-opacity="0.6"/>
+  <rect x="24" y="80" width="592" height="102.4" rx="5.6" fill="#23262e"/>
+  <rect x="44" y="130.4" width="160" height="10" rx="5" fill="#dcdedf"/>
+  <rect x="44" y="150.4" width="96" height="16" rx="8" fill="#1a9fff"/>
+  <rect x="24" y="198.4" width="120" height="6" rx="3" fill="#dcdedf" fill-opacity="0.5"/>
+  <rect x="24" y="275.2" width="120" height="6" rx="3" fill="#dcdedf" fill-opacity="0.5"/>
+  <g fill="#23262e"><rect x="24" y="210.4" width="36.6" height="48.8" rx="5.6"/><rect x="74.6" y="210.4" width="36.6" height="48.8" rx="5.6"/><rect x="125.2" y="210.4" width="36.6" height="48.8" rx="5.6"/><rect x="175.8" y="210.4" width="36.6" height="48.8" rx="5.6"/><rect x="226.4" y="210.4" width="36.6" height="48.8" rx="5.6"/><rect x="277" y="210.4" width="36.6" height="48.8" rx="5.6"/><rect x="327.6" y="210.4" width="36.6" height="48.8" rx="5.6"/><rect x="378.2" y="210.4" width="36.6" height="48.8" rx="5.6"/><rect x="428.8" y="210.4" width="36.6" height="48.8" rx="5.6"/><rect x="479.4" y="210.4" width="36.6" height="48.8" rx="5.6"/><rect x="530" y="210.4" width="36.6" height="48.8" rx="5.6"/><rect x="24" y="287.2" width="36.6" height="48.8" rx="5.6"/><rect x="74.6" y="287.2" width="36.6" height="48.8" rx="5.6"/><rect x="125.2" y="287.2" width="36.6" height="48.8" rx="5.6"/><rect x="175.8" y="287.2" width="36.6" height="48.8" rx="5.6"/><rect x="226.4" y="287.2" width="36.6" height="48.8" rx="5.6"/><rect x="277" y="287.2" width="36.6" height="48.8" rx="5.6"/><rect x="327.6" y="287.2" width="36.6" height="48.8" rx="5.6"/><rect x="378.2" y="287.2" width="36.6" height="48.8" rx="5.6"/><rect x="428.8" y="287.2" width="36.6" height="48.8" rx="5.6"/><rect x="479.4" y="287.2" width="36.6" height="48.8" rx="5.6"/><rect x="530" y="287.2" width="36.6" height="48.8" rx="5.6"/></g>
+  <rect x="20" y="206.4" width="44.6" height="56.8" rx="9.6" fill="none" stroke="#1a9fff" stroke-width="2"/>
+</svg>

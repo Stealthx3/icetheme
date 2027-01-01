@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <title>Harbor: layout preview</title>
+  <desc>The grid layout with side navigation, 12 placeholder cards and the focus treatment (ring) on the first card, in the pack&apos;s default colours.</desc>
+  <rect width="640" height="360" fill="#010607"/>
+  <rect width="72" height="360" fill="#0e1517"/>
+  <g fill="#f0f0f0" fill-opacity="0.62"><rect x="24" y="40" width="24" height="24" rx="6"/><rect x="24" y="88" width="24" height="24" rx="6"/><rect x="24" y="136" width="24" height="24" rx="6"/><rect x="24" y="184" width="24" height="24" rx="6"/></g>
+  <path d="M96 32 l10 -8 v16 z" fill="#f0f0f0" fill-opacity="0.62"/>
+  <g fill="#1b2629"><rect x="96" y="52" width="75" height="100" rx="0"/><rect x="185" y="52" width="75" height="100" rx="0"/><rect x="274" y="52" width="75" height="100" rx="0"/><rect x="363" y="52" width="75" height="100" rx="0"/><rect x="452" y="52" width="75" height="100" rx="0"/><rect x="541" y="52" width="75" height="100" rx="0"/><rect x="96" y="166" width="75" height="100" rx="0"/><rect x="185" y="166" width="75" height="100" rx="0"/><rect x="274" y="166" width="75" height="100" rx="0"/><rect x="363" y="166" width="75" height="100" rx="0"/><rect x="452" y="166" width="75" height="100" rx="0"/><rect x="541" y="166" width="75" height="100" rx="0"/></g>
+  <rect x="92" y="48" width="83" height="108" rx="4" fill="none" stroke="#0f85a5" stroke-width="2"/>
+</svg>
