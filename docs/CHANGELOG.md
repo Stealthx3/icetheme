@@ -6,6 +6,10 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
 
 ### Added
 - **R8's check on reserved commands, tried in Chrome and Firefox** (`receivers/web/trial/`, part of `npm run browser-test`). It is a prototype and not in the receiver yet. [What it finds, misses and costs](spec/reserved-commands-trial.md).
+- **R8 says what its trial showed** (receiver standard):
+  - **For receivers:** a look never disturbs the app's animations and never scrolls the page. A second look follows every change, and scrolling is a reason to look.
+  - **For apps:** fill the screen with the whole page, or with an element beside the content. Mark the host of a button in a shadow tree.
+  - **For the way out on the web:** how it stays on top of what the browser opens by itself, where it stands in full screen, and when it gets the focus back. The sheet's `@scope` now ends at `:fullscreen` too.
 - **A shadow in one mode and none in the other:** a target that takes one part of a shadow is unset (`initial`) where the shadow is empty, so it no longer keeps the other mode's value (receiver standard R4).
 - **The web receiver's core** (`receivers/web/`), not for use in an app yet:
   - It loads a compiled pack, checks all of it, writes the app's CSS variables and the pack's style sheets, and switches whole or not at all. It needs no package and runs without HTTPS.

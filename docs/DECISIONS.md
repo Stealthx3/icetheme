@@ -444,6 +444,16 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
   - **By claude:**
     - The trial is a prototype beside the receiver, so the rule can still change before the receiver has to follow it.
     - It uses no package: presses and keys go through each browser's own remote control.
-    - New wording for R8 is proposed to the coordinating session. The standard's R8 is unchanged until they answer.
+    - New wording for R8 went to the coordinating session first (next entry).
     - The tests of linear growth compare the fastest of up to eight runs, since they failed on a busy GitHub machine.
   — _why:_ R8 puts duties on every app, and after the freeze a duty that can't be kept could only change with 0.3
+- **2027-01-01** · decision · **R8 in the words that its trial asked for** (coordinating session; the owner's veto is open)
+  - **The look:** it counts where an animation ends, and never disturbs one of the app's. A second look follows every look that a change caused, and further changes never put it off. The receiver never scrolls the page.
+  - **The control:** it is raised once more in the next animation frame, and gets the focus back from a modal dialog if it had it when that opened.
+  - **Full screen:** the app fills the screen with the whole page where it can. Otherwise the element stands beside the content, as a dialog does, and the control moves into it.
+  - **For apps:** a button in a shadow tree is marked on the tree's host.
+  - **By claude:**
+    - Scrolling is a reason to look. It costs one look about every 0.7 seconds, and it finds an animation that follows the scrolling as well as a page that scrolls over a fixed bar.
+    - The sheet's `@scope` also ends at `:fullscreen`. It can't protect an element inside the content from a sheet that hides what is around it, but it keeps the sheet off the element itself.
+    - The further tests count only what plainly hides. The one for covers that let presses through is dropped, since it can't tell a cover from fine lines over the screen.
+  — _why:_ read literally, R8 restarted the app's animations at every look, and the control couldn't be pressed in full screen

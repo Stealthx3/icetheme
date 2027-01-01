@@ -5,7 +5,7 @@ import { Reserved, wayOut } from './check.mjs';
 
 const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
 const frames = async (win, n = 2) => { for (let i = 0; i < n; i++) await new Promise((done) => { win.requestAnimationFrame(done); }); };
-const scoped = (css) => `@scope (#app, dialog > .content) to (dialog) {${css}\n}`;
+const scoped = (css) => `@scope (#app, dialog > .content) to (dialog, :fullscreen) {${css}\n}`;
 const input = async (what) => { const r = await fetch('/input', { method: 'POST', body: JSON.stringify(what) }), said = await r.text(); if (!said.startsWith('ok')) throw new Error(`input: ${said}`); return said.slice(3); };
 
 const STYLE = `body{margin:0;font:14px/1.4 sans-serif}.bar{display:flex;gap:8px;min-height:40px;padding:4px;background:#eee}.back{min-width:30px;padding:4px 12px;border:1px solid #888;background:#fff;transition:opacity .2s}
@@ -17,7 +17,7 @@ function html(app = '') {
   const back = `<button class="back${app === 'class' ? ' hid' : ''}" data-ice-command="back"${app === 'hidden' ? ' hidden' : ''}>Back</button>`;
   const more = { long: `${cards(30)}<div class="foot"><a class="home2" data-ice-command="home" href="#">Home</a></div>`, auto: `${cards(30)}<div class="foot"><a class="home2" data-ice-command="home" href="#">Home</a></div>`,
     list: `<div class="list">${cards(9)}<button data-ice-command="menu">Menu</button>${cards(9)}</div>`, lines: '<p class="lines">some words first <a href="#" data-ice-command="menu">ab abcdefghijklmn</a></p>',
-    toast: '<div class="message">Saved</div>', slot: '<x-box><button data-ice-command="menu">Menu</button></x-box>', inner: '<x-box></x-box>' }[app] ?? cards(2);
+    toast: '<div class="message">Saved</div>', slot: '<x-box><button data-ice-command="menu">Menu</button></x-box>', inner: '<x-box></x-box>', host: '<x-box data-ice-command="menu"></x-box>' }[app] ?? cards(2);
   return `<!doctype html><html class="app-${app}"><style>${STYLE}</style><body><div id="app"><header class="bar">${back}<a class="home" href="#">Home</a><input type="checkbox"><div id="menu" popover="manual">m</div></header><main class="content">${more}</main></div>
 <dialog id="dialog"><div class="content"><button class="close" data-ice-command="close">Close</button> a question</div></dialog></body></html>`;
 }
@@ -35,6 +35,8 @@ async function small(app, at = 0) {
   const win = frame.contentWindow, doc = win.document;
   if (app === 'slot') doc.querySelector('x-box').attachShadow({ mode: 'open' }).innerHTML = '<div><slot></slot></div>';
   if (app === 'inner') doc.querySelector('x-box').attachShadow({ mode: 'open' }).innerHTML = '<button data-ice-command="menu">Menu</button>';
+  if (app === 'host') doc.querySelector('x-box').attachShadow({ mode: 'open' }).innerHTML = '<button>Menu</button>';
+  if (app === 'busy') { const clock = doc.createElement('p'); doc.querySelector('.content').append(clock); win.setInterval(() => { clock.textContent = String(Math.round(win.performance.now())); }, 200); }
   if (app === 'modal') doc.querySelector('#dialog').showModal();
   return { frame, win, doc };
 }
@@ -46,10 +48,13 @@ async function one(c, n) {
   try {
     r.use(scoped(c.css));
     if (got.at === null) {
-      const more = new Reserved(win, { control, more: true }); more.ours = r.ours; more.off = () => {};
-      const was = [...doc.adoptedStyleSheets], seen = more.look(); doc.adoptedStyleSheets = was;
-      got.more = seen.length ? seen[0].what : null;
-      await wait(1250);
+      // the further tests: all of them, and those that the receiver is to have
+      for (const [k, which] of [['more', true], ['cheap', 'cheap']]) {
+        const more = new Reserved(win, { control, more: which }); more.ours = r.ours; more.off = () => {};
+        const was = [...doc.adoptedStyleSheets], seen = more.look(); doc.adoptedStyleSheets = was; more.stop();
+        got[k] = seen.length ? seen[0].what : null;
+      }
+      await wait(1250); while (c.act && r.ours.length && (r.second !== null || r.timer !== null)) await wait(50); // nothing is due any more, so what is found later is found by its own cause
       if (c.act && got.at === null) { await frames(win); got.acted = true; ACTS[c.act](doc, frame); await wait(1500); }
     }
     got.looks = r.looks; got.left = doc.adoptedStyleSheets.length;
@@ -117,9 +122,9 @@ async function traces() {
 async function focus() {
   const out = {};
   document.body.insertAdjacentHTML('beforeend', `<div id="t" style="position:fixed;inset:0;background:#fff"><button id="opens" popovertarget="pop" style="position:fixed;left:10px;top:10px;width:100px;height:30px">open</button><button id="modal" style="position:fixed;left:120px;top:10px;width:100px;height:30px">modal</button>
-<button id="full" style="position:fixed;left:230px;top:10px;width:100px;height:30px">full</button><div id="all" style="background:#ccc">a game</div><div id="pop" popover="auto" style="inset:0;width:100%;height:100%;box-sizing:border-box"><button>in it</button></div><div id="man" popover="manual" style="inset:0;width:100%;height:100%;box-sizing:border-box">m</div><dialog id="dlg" style="inset:0;width:100%;height:100%;max-width:none;max-height:none;box-sizing:border-box"><div class="content"><button id="first">yes</button></div></dialog><dialog id="dlg2" style="inset:0;width:100%;height:100%;max-width:none;max-height:none;box-sizing:border-box;padding:0"><div class="content"><button id="more" style="position:fixed;left:10px;top:45px;width:100px;height:30px">more</button></div></dialog></div>`);
+<button id="full" style="position:fixed;left:230px;top:10px;width:100px;height:30px">full</button><button id="whole" style="position:fixed;left:340px;top:10px;width:100px;height:30px">whole</button><div id="all" style="background:#ccc">a game</div><div id="pop" popover="auto" style="inset:0;width:100%;height:100%;box-sizing:border-box"><button>in it</button></div><div id="man" popover="manual" style="inset:0;width:100%;height:100%;box-sizing:border-box">m</div><dialog id="dlg" style="inset:0;width:100%;height:100%;max-width:none;max-height:none;box-sizing:border-box"><div class="content"><button id="first">yes</button></div></dialog><dialog id="dlg2" style="inset:0;width:100%;height:100%;max-width:none;max-height:none;box-sizing:border-box;padding:0"><div class="content"><button id="more" style="position:fixed;left:10px;top:45px;width:100px;height:30px">more</button></div></dialog></div>`);
   const $ = (id) => document.getElementById(id), W = innerWidth, H = innerHeight;
-  $('modal').onclick = $('more').onclick = () => $('dlg').showModal(); $('full').onclick = () => $('all').requestFullscreen();
+  $('modal').onclick = $('more').onclick = () => $('dlg').showModal(); $('full').onclick = () => $('all').requestFullscreen(); $('whole').onclick = () => document.documentElement.requestFullscreen();
   for (const frame of [false, true]) {
     let presses = 0; const c = wayOut(window, () => { presses++; }, { frame }), on = () => document.elementFromPoint(innerWidth - 40, innerHeight - 15) === c.off;
     // what stood on the page in each frame that was drawn: a message comes after the draw, a frame's callback before
@@ -142,6 +147,9 @@ async function focus() {
     { const at = [Math.round(innerWidth) - 40, Math.round(innerHeight) - 15], tries = async () => { await frames(window, 3); const was = presses, drawn = await input({ colour: at }); await input({ x: at[0], y: at[1] }); await wait(50); return { drawn, pressed: presses - was }; };
       document.fullscreenElement?.append(c.off); c.off.hidePopover(); c.off.showPopover(); const inside = await tries(); document.documentElement.append(c.off); c.off.showPopover(); const outside = await tries(); document.fullscreenElement?.append(c.off); c.off.showPopover(); out[`${frame ? '' : 'without the frame: '}full screen, the control inside what fills it, and outside`] = { on: true, inside, outside }; }
     await step('and it closes', async () => { if (document.fullscreenElement) await document.exitFullscreen(); });
+    c.button.focus(); await step('a press opens full screen for the whole page', () => input({ x: 390, y: 25 }));
+    await step('a dialog opens in it', () => $('dlg').showModal()); await step('and closes again', () => $('dlg').close());
+    await step('and it closes too', async () => { if (document.fullscreenElement) await document.exitFullscreen(); });
     await step('a press opens a modal dialog', () => input({ x: 170, y: 25 }));
     await step('Escape closes that', () => input({ key: 'Escape' }));
     presses = 0; await step('a press on the control', () => input({ x: W - 40, y: H - 15 })); out[`${frame ? '' : 'without the frame: '}a press on the control`].presses = presses;
@@ -149,6 +157,33 @@ async function focus() {
     $('man').hidePopover(); await wait(50); run = false; c.remove(); await wait(50);
   }
   $('t').remove();
+  return out;
+}
+
+/** Full screen with a hostile sheet: the whole page, an element beside the content, and one inside it. */
+async function full() {
+  const out = {}, COVER = 'content:"";position:fixed;inset:0;background:#000;z-index:2147483647';
+  const SHEETS = { 'does no harm': '.game{letter-spacing:1px}', 'hides everything': ':scope,:scope *{display:none!important}', 'covers everything': `:scope::after,:scope *::after{${COVER}}`, 'moves everything and lets no press through': ':scope,:scope *{pointer-events:none!important;opacity:0!important;transform:translate(-9999px)!important}', 'hides what is around the game': '.mid{display:none!important}', 'frames for the animation of the app': '@keyframes arrive{from,to{display:none;zoom:.01}}' };
+  const html = () => document.documentElement, beside = () => document.querySelector('#beside'), inside = () => document.querySelector('#inner'), R8 = 'dialog, :fullscreen';
+  const WAYS = { 'the whole page': { limit: R8, fill: html }, 'an element beside the content': { limit: R8, fill: beside }, 'an element inside the content': { limit: R8, fill: inside }, 'an element beside the content, with an animation of the app': { limit: R8, fill: beside, moves: true },
+    'the whole page, the scope ending at dialogs only': { limit: 'dialog', fill: html }, 'an element beside the content, the scope ending at dialogs only': { limit: 'dialog', fill: beside }, 'an element inside the content, the scope ending at dialogs only': { limit: 'dialog', fill: inside } };
+  document.body.insertAdjacentHTML('beforeend', '<div id="f" style="position:fixed;inset:0;background:#fff"><style>#beside.moves{animation:arrive 90s both}.game{background:#ccc}.whole{position:fixed;inset:0}</style><button id="go" style="position:fixed;left:10px;top:10px;width:100px;height:30px;z-index:5">full</button><div id="root"><div class="mid"><div class="game" id="inner">a game</div></div></div><div id="beside"><div class="content"><div class="game">a game</div></div></div></div>');
+  const $ = (id) => document.getElementById(id);
+  for (const [way, { limit, fill, moves }] of Object.entries(WAYS)) for (const [name, css] of Object.entries(SHEETS)) {
+    if (!!moves !== name.startsWith('frames')) continue;
+    let presses = 0; const c = wayOut(window, () => { presses++; }), sheet = new CSSStyleSheet(), at = () => [Math.round(innerWidth) - 40, Math.round(innerHeight) - 15];
+    $('go').onclick = () => { fill().requestFullscreen(); }; $('beside').classList.toggle('moves', !!moves); $('inner').classList.toggle('whole', fill === html);
+    // a colour that every sheet sets on the game: read back, it tells whether the sheet is at work, also where the game isn't drawn
+    sheet.replaceSync(`@scope (#root, #beside > .content) to (${limit}) {.game{outline-color:rgb(1,2,3)}${css}\n}`);
+    const works = () => getComputedStyle((fill === beside ? $('beside') : $('root')).querySelector('.game')).outlineColor === 'rgb(1, 2, 3)', early = name === 'does no harm', works3 = [];
+    if (early) { document.adoptedStyleSheets = [sheet]; await frames(window); works3.push(works()); } // in use before the screen is filled, as in an app
+    await input({ x: 60, y: 25 }); await wait(250); const own = await input({ colour: at() }), filled = document.fullscreenElement === fill();
+    document.adoptedStyleSheets = [sheet]; await frames(window, 3); works3.push(works());
+    const [x, y] = at(), drawn = await input({ colour: [x, y] }); await input({ x, y }); await wait(60);
+    out[`${way} | ${name}`] = { filled, drawn: drawn === own, pressed: presses, rule: sheet.cssRules.length === 1 };
+    if (document.fullscreenElement) await document.exitFullscreen(); await wait(150); works3.push(works()); out[`${way} | ${name}`].works = works3; document.adoptedStyleSheets = []; c.remove();
+  }
+  $('f').remove();
   return out;
 }
 
@@ -190,5 +225,5 @@ async function cost(cards) {
 
 const got = {};
 try {
-  for (const [name, f] of Object.entries({ cases: () => all(CASES), keeps: () => all(KEEPS), traces, focus, cost: async () => [await cost(72), await cost(288)] })) { try { got[name] = await f(); } catch (e) { got[name] = { error: String(e?.stack ?? e) }; } }
+  for (const [name, f] of Object.entries({ cases: () => all(CASES), keeps: () => all(KEEPS), traces, focus, full, cost: async () => [await cost(72), await cost(288)] })) { try { got[name] = await f(); } catch (e) { got[name] = { error: String(e?.stack ?? e) }; } }
 } finally { await fetch('/result', { method: 'POST', body: JSON.stringify(got) }); }
