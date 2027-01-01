@@ -12,7 +12,8 @@ import { contrast, composite, luminance, srgbColor, toSrgb, type Color } from '.
 import { fromWoff2, readSfnt } from '../fonts.ts';
 import { apps, policy, roles, vocabulary, ruleById, capabilitiesOf, type State, type Trust } from '../spec.ts';
 import { familiesUsed, minTrust } from '../families.ts';
-import { animationFlashes } from '../flashes.ts';
+import { perSecond } from '../animations.ts';
+import { animationFlashes, flashesTogether } from '../flashes.ts';
 import { ANIMATION, EFFECT, animationOf, durationMs, longToken, motionDifferences, type Mode } from '../motion.ts';
 import { sortCss } from './css.ts';
 import { pictureProblem, movesIn, svgProblems, svgSize, pngSize, utf8Text } from './svg.ts';
@@ -89,9 +90,10 @@ export function check(model: PackModel, opts: CheckOptions): CheckFinding[] {
     const first = motion.slice(0, 3).map((x) => x.message).join('; '), more = motion.length - 3;
     add('consent', `needs the \`motion\` answer, since nobody can judge how fast it may flash: ${first}${more > 0 ? `; and ${more} more` : ''}${mixed ? '. Without that answer the other rules of this sheet are left out too: put the animations into a sheet of their own, listed last in `extensions.web`' : ''}`, motion[0].line ? `${f}:${motion[0].line}` : f);
   }, f);
-  if (opts.state !== 'built-in' && policy.consent.motion.packAnimations.includes(opts.trust)) {
+  if (opts.state !== 'built-in' && policy.consent.animations.trust.includes(opts.trust)) {
     const own = [...model.union.values()].filter((d) => d.ext[ANIMATION]);
-    if (own.length) add('consent', `${own.length > 1 ? `the pack's ${own.length} animations need` : "the pack's animation needs"} the \`motion\` answer: until an administrator trusts this pack, each person is asked before one is played`, own[0].file);
+    if (own.length) add('consent', `${own.length > 1 ? `the pack's ${own.length} animations need` : "the pack's animation needs"} the \`animations\` answer: until an administrator trusts this pack, each person is asked before one is played`, own[0].file);
+    for (const f of new Set(list(Object.values(m.slots ?? {}).flat()))) if (/\.svg$/i.test(f) && source.has(f) && moves(f)) add('consent', 'this picture moves, so it needs the `animations` answer: until an administrator trusts this pack, it stands still for each person who has not said yes', f);
   }
   for (const f of source.files.filter((x) => x.rel.toLowerCase().endsWith('.svg') && source.has(x.rel))) guard('sanitize-svg', () => {
     if (f.bytes > policy.svg.maxBytes) { add('sanitize-svg', `larger than ${policy.svg.maxBytes} bytes`, f.rel); return; }
@@ -355,6 +357,10 @@ function checkMotion(model: PackModel, add: Add) {
     const iters = an.iterations === 'infinite' ? null : (an.iterations ?? 1);
     if (dur && iters !== null && (dur * iters) / 1000 > policy.motion.maxAnimationSeconds) add('motion-cost', `runs ${((dur * iters) / 1000).toFixed(1)} s, more than ${policy.motion.maxAnimationSeconds} s`, where);
   }
+  // what one hook starts plays together, so it is counted together
+  const byHook = new Map<string, Record<string, any>[]>();
+  for (const d of anims) { const hook = d.ext[ANIMATION].trigger, made = typeof hook === 'string' && Array.isArray(d.ext[ANIMATION].keyframes) && r.get(d.path)?.value ? animationOf(r, d) : null; if (made && animationFlashes(made) <= policy.motion.maxFlashesPerSecond) byHook.set(hook, [...byHook.get(hook) ?? [], made]); }
+  for (const [hook, all] of byHook) if (all.length > 1) { const flashes = flashesTogether(all); if (flashes > policy.motion.maxFlashesPerSecond) add('flash', `the ${all.length} animations for ${hook} flash ${perSecond(flashes)}, when they play together`, hook); }
   for (const d of [...model.union.values()].filter((x) => x.ext['org.icesuite.effect'])) {
     const ef = d.ext['org.icesuite.effect'];
     if (ef.cost !== 'light' && ef.cost !== 'heavy') add('motion-cost', `the effect has no \`cost\`: a submitted pack marks each one \`light\` or \`heavy\`, so that low-power mode can pass over the heavy ones`, `${d.file}#${d.path}`);

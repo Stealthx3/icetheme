@@ -22,15 +22,15 @@ Every receiver ships a **harness**: a command that loads compiled packs the way 
 
 | Request | Response |
 | --- | --- |
-| `{"id", "op": "hello"}` | `{"id", "protocol": 1, "receiver": "web" \| "qml" \| "compose", "spec": ["0.1", "0.2"], "files"?: false, "animations"?: false}`. `spec` lists the minors the receiver declares, always with `"0.1"`. `files: false` says that it reads packs over HTTP and sees no file system; only `web` may say it. `animations: false` says that the receiver's declaration leaves the family `animations` out of its `capabilities`, so it plays none. (The reference harness says `"receiver": "reference"`.) |
+| `{"id", "op": "hello"}` | `{"id", "protocol": 1, "receiver": "web" \| "qml" \| "compose", "spec": ["0.1", "0.2"], "files"?: false, "animations"?: false}`. `spec` lists the minors the receiver declares, always with `"0.1"`. `files: false` says that it reads packs over HTTP and sees no file system; only `web` may say it. `animations: false` says that the receiver's declaration leaves the family `animations` out of its `capabilities`, so it plays none. Such a receiver conforms (standard D1). (The reference harness says `"receiver": "reference"`.) |
 | `{"id", "op": "canonicalize", "json": "<JSON text>"}` | `{"id", "canonical": "<RFC 8785 form>"}`, or `{"id", "refused": "<why>"}` for a text that isn't strict JSON. **Any JSON value may come,** and most vectors are bare numbers or strings: the rules for strict JSON (receiver standard R2) hold, but the root needn't be an object. Some JSON readers take only an object or array at the root (Qt's `QJsonDocument`; `QJsonValue::fromJson` takes any, from Qt 6.9) |
 | `{"id", "op": "load", "compiled": "<absolute path to compiled.json>", "trust": "untrusted"}` | `{"id", "outcome": "accepted" \| "refused", "refusals": ["<rule id>", …]}`. It is `accepted`, not `applied`, because nothing is drawn |
 | `{"id", "op": "profile", "profile": "<absolute path to profile.json>"}` | As for `load`: `accepted` when the profile may be used, else `refused`. A receiver whose app checks its profile at build time answers with that check (`icetheme profile-check`) |
 | `{"id", "op": "lengths", "receiver": "web", "compiled": "<path>", "profile": "<path>", "contexts": {"scheme": "light"}, "pin"?: 0}` | `{"id", "lengths": {"--card": "50%", …}}`: the text the receiver writes into each target of a `dimension` token for these contexts, or, with `pin` (an index into the profile's `pins`), inside that pin. Web only, **provisional** |
 | `{"id", "op": "colors", "receiver": "qml", "compiled": "<path>", "contexts": {"scheme": "light"}, "tokens": ["color.background", …]}` | `{"id", "colors": {"color.background": "#0033ff", …}}`: what the receiver draws for each of these tokens in these contexts, as lowercase `#rrggbb` in sRGB. Every receiver, **provisional**. `receiver`, here and in `lengths`, is the one whose values are meant. It is always the harness's own, except for the reference harness, which stands for all three |
-| `{"id", "op": "sanitize", "compiled": "<path>", "trust": "untrusted" \| "trusted" \| "built-in", "consent"?: {"pack": "sha256:…", "style-sheet"?: true, "motion"?: true}, "reducedMotion"?: true}` | `{"id", "refused": ["assets/a2.svg", …], "consent": {"extensions/web/a3.css": ["style-sheet", "motion"], …}, "used": ["assets/a1.svg", …]}`: what R7 makes of the pack's SVGs, other pictures and web style sheets, whether or not the app would use them (see below). The harness answers by the policy, not by stricter rules of its own (`stricter` in the declaration): one that refuses more fails the good files. Every receiver, **provisional** |
+| `{"id", "op": "sanitize", "compiled": "<path>", "trust": "untrusted" \| "trusted" \| "built-in", "consent"?: {"pack": "sha256:…", "style-sheet"?: true, "motion"?: true, "animations"?: true}, "reducedMotion"?: true, "note"?: true}` | `{"id", "refused": ["assets/a2.svg", …], "consent": {"extensions/web/a3.css": ["style-sheet", "motion"], …}, "used": ["assets/a1.svg", …]}`: what R7 makes of the pack's SVGs, other pictures and web style sheets, whether or not the app would use them (see below). The harness answers by the policy, not by stricter rules of its own (`stricter` in the declaration): one that refuses more fails the good files. Every receiver, **provisional** |
 
-| `{"id", "op": "animations", "compiled": "<path>", "trust": …, "consent"?: …, "reducedMotion"?: true}` | `{"id", "flashes": {"motion.animation.pulse": 2, …}, "refused": [<id>, …], "consent": [<id>, …], "plays": {"motion.animation.pulse": "motion.animation.fade", …}}`: what R6 and R7 make of the pack's own animations (see below). The request's members are those of `sanitize`. Every receiver that plays them |
+| `{"id", "op": "animations", "compiled": "<path>", "trust": …, "consent"?: …, "reducedMotion"?: true, "note"?: true}` | `{"id", "flashes": {"motion.animation.pulse": 2, …}, "refused": [<id>, …], "consent": [<id>, …], "plays": {"motion.animation.pulse": "motion.animation.fade", …}, "hooks": {"focus.enter": {"flashes": 2, "plays": [<id>, …]}, …}}`: what R6 and R7 make of the pack's own animations (see below). The request's members are those of `sanitize`. Every receiver that plays them |
 
 A `load` reads the file's bytes itself, the way the receiver would (assets sit beside `compiled.json`), and runs R2. A case passes when:
 
@@ -39,7 +39,7 @@ A `load` reads the file's bytes itself, the way the receiver would (assets sit b
 - every vector's `canonical` matches, and the runner checks its SHA-256; a vector to refuse comes back with `refused` and its reason;
 - `lengths` come back exactly as expected, no target more or less;
 - `sanitize` sorts each file as the case says, for each request in the case's list. Each file is a result of its own for each request, and so is "no others": no file that the case doesn't name is refused or waiting;
-- `animations` says the same of each animation as the case, for each request in its list. Each animation is a result of its own for each request, and so is "no others";
+- `animations` says the same of each animation as the case, for each request in its list. Each animation and each hook is a result of its own for each request, and so is "no others";
 - `colors` name the tokens asked for, no more or fewer, each channel within one step (of 255) of the expected value.
 
 **What `lengths` holds.** The targets of the profile's roles and app tokens that take a `dimension` value from the pack or from the profile's fallback. Numbers are written as RFC 8785 writes them, with the unit right after (`0.5em`). It leaves out:
@@ -50,16 +50,17 @@ A `load` reads the file's bytes itself, the way the receiver would (assets sit b
 
 **What `sanitize` asks.** Whether the receiver sorts the files as R7 says, and then uses only what the answers allow.
 
-- In the request, `trust` always stands. `consent` is what the app would pass in: a missing one is a no, and so is a missing member, one that isn't `true`, and an answer for another `pack` hash. A missing `reducedMotion` means it is off.
-- In the response, `refused` lists the files that nobody can allow. `consent` lists what each other file needs, the same whatever was answered. `used` lists the files that may be drawn now.
-- So every checked file stands in `refused` or in `used`, or is left out of both because a yes that `consent` names for it is missing. Under reduced motion a file that needs `motion` isn't used, whatever was answered.
+- In the request, `trust` always stands. `consent` is what the app would pass in: a missing one is a no, and so is a missing member, one that isn't `true`, and an answer for another `pack` hash. A missing `reducedMotion` means it is off. `note` means that R8's note stands for this pack and person; a missing one that it doesn't, also where the request before had it.
+- In the response, `refused` lists the files that nobody can allow. `consent` lists what each other file needs, the same whatever was answered. `used` lists the files that may be drawn now as they are. A picture that moves and isn't in `used` is shown still or not at all; the suite doesn't ask which.
+- So every checked file stands in `refused` or in `used`, or is left out of both for one of three reasons: a yes that `consent` names for it is missing; reduced motion, which keeps out what needs `motion` and every picture that moves; or the note, which keeps out every style sheet and every picture that moves. The last two win over every answer and every trust level.
 - The runner puts a case's requests one after the other, in the order of its list, so that an answer that is taken back is asked about too.
 
 **What `animations` asks.** Every animation of the pack is in `flashes`, and the answer says what happens when the app asks for it by its id, outside of low-power mode.
 
 - `flashes` holds how often it flashes in its worst second, counted as receiver standard R7 says. From 12 on any number does, so an animation that takes no time may say 12.
-- `refused` lists the animations that nobody can allow. `consent` lists those that wait for a yes to `motion`, the same whatever was answered. An animation is never in both.
-- `plays` gives for an animation the one that plays: itself, or under reduced motion its alternative. One for which nothing plays is left out.
+- `refused` lists the animations that nobody can allow. `consent` lists those that wait for a yes to `animations`, the same whatever was answered. An animation is never in both.
+- `plays` gives for an animation the one that plays: itself, or under reduced motion its alternative. One for which nothing plays is left out. While the note stands, `plays` is empty.
+- `hooks` has an entry for every hook that an animation of the pack names in `trigger`, as if the app had all of them. `flashes` is how often the animations that it starts flash together in their worst second, under reduced motion their alternatives, without those that are too fast by themselves. It is the same whatever was answered. `plays` lists, in any order and each once, what plays when the app starts the hook; it is empty when that is too much.
 - The runner puts the requests of a case one after the other, as for `sanitize`.
 
 **How `colors` is written.** As receiver standard R4 says for a receiver that draws in sRGB: convert the components to gamma-encoded sRGB, limit each channel to 0–1, multiply by 255 and round to the nearest whole number. One step of difference is allowed. Every colour in the cases is opaque. The case with colours outside sRGB (`outside-srgb`) is for QML and Compose only, since a browser may use its own mapping; the web receiver isn't asked. No profile comes with the request, so an app token that the variant lacks takes the value of the pack's `default` variant (R4).
@@ -100,7 +101,7 @@ A harness can't skip: an answer without the result fails.
 | `since` | `0.2`: a rule that a receiver which declares only 0.1 needn't know. Written by hand, for vectors too |
 | `make`, `link` | What the runner puts beside the case (see below) |
 | `files`, `requests` | For `sanitize`: what each file is about, and a list of what to `ask` (the request's members) with the `answer` to expect |
-| `animations`, `requests` | For `animations`: what each animation is about, and the same list |
+| `animations`, `hooks`, `requests` | For `animations`: what each animation and each hook is about, and the same list |
 | `checks` | For lengths and colours: what to ask and what to expect |
 | `why` | What the case is about |
 

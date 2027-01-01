@@ -228,7 +228,7 @@ test('an effect the receiver may not draw gives way to its fallback, and the rep
   const untrusted = report('untrusted', all);
   assert.deepEqual(validate('fit-report.schema.json', untrusted), []);
   assert.deepEqual(items(untrusted), [['a', 'declined', undefined, 'consent'], ['b', 'declined', undefined, 'consent'], ['c', 'declined', undefined, 'trust'], ['d', 'declined', undefined, 'trust']], 'the fallback waits for a yes (R7)');
-  assert.match(untrusted.items.find((i: any) => i.id === 'a').why, /its fallback rise is left out for everyone who hasn't said yes to `motion`$/);
+  assert.match(untrusted.items.find((i: any) => i.id === 'a').why, /its fallback rise is left out for everyone who hasn't said yes to `animations`$/);
   assert.deepEqual(fitGotWorse(report('trusted', without('effects')), untrusted)?.filter((x: string) => /effect [ab]:/.test(x)), [], 'waiting is never worse');
   assert.deepEqual(items(report('trusted', without('effects'))), [['a', 'adapted', 'fallback rise', undefined], ['b', 'adapted', 'fallback rise', undefined], ['c', 'declined', undefined, undefined], ['d', 'declined', undefined, undefined]]);
   assert.deepEqual(items(report('trusted', all)).map((i: any) => i[1]), ['applied', 'applied', 'applied', 'declined']);

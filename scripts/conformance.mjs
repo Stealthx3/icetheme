@@ -184,8 +184,8 @@ for (const f of files.filter((x) => x.endsWith('/expect.json'))) {
     const putAll = inCopy(async ({ compiled }) => { const all = []; for (const one of expect.requests) all.push(await ask({ op: 'sanitize', compiled, ...one.ask })); return all; });
     const isList = (x) => Array.isArray(x) && x.every((y) => typeof y === 'string');
     const asList = (x) => (isList(x) ? [...new Set(x)].sort() : x);
-    expect.requests.forEach(({ ask: { trust, consent, reducedMotion }, answer: want, why: about }, n) => {
-      const yes = Object.keys(consent ?? {}).filter((x) => consent[x] === true), told = [trust, ...(yes.length ? [`yes to ${yes.join(' and ')}`] : []), ...(reducedMotion ? ['reduced motion'] : []), ...(about ? [about] : [])].join(', ');
+    expect.requests.forEach(({ ask: { trust, consent, reducedMotion, note }, answer: want, why: about }, n) => {
+      const yes = Object.keys(consent ?? {}).filter((x) => consent[x] === true), told = [trust, ...(yes.length ? [`yes to ${yes.join(' and ')}`] : []), ...(reducedMotion ? ['reduced motion'] : []), ...(note ? ['the note stands'] : []), ...(about ? [about] : [])].join(', ');
       const each = (part, judge) => consider(kind, `${id}#${expect.requests.length > 1 ? `${n + 1}/` : ''}${part}`, partly(part), async () => {
         const all = await (answers ??= putAll());
         if (typeof all === 'string') return all; // the files weren't written
@@ -204,17 +204,19 @@ for (const f of files.filter((x) => x.endsWith('/expect.json'))) {
     let answers;
     const putAll = inCopy(async ({ compiled }) => { const all = []; for (const one of expect.requests) all.push(await ask({ op: 'animations', compiled, ...one.ask })); return all; });
     const isList = (x) => Array.isArray(x) && x.every((y) => typeof y === 'string'), of = (r, a) => ({ flashes: Object.hasOwn(r.flashes, a) ? r.flashes[a] : null, refused: r.refused.includes(a), waits: r.consent.includes(a), plays: Object.hasOwn(r.plays, a) ? r.plays[a] : null });
-    const say = ({ flashes, refused, waits, plays }) => `${typeof flashes === 'number' ? `${flashes >= 12 ? '12 or more' : flashes} flashes` : 'not counted'}, ${refused ? 'refused, ' : ''}${waits ? 'needing motion, ' : ''}${plays === null ? 'nothing plays' : `${plays} plays`}`;
-    expect.requests.forEach(({ ask: { trust, consent, reducedMotion }, answer: want, why: about }, n) => {
-      const told = [trust, ...(consent?.motion === true ? ['yes to motion'] : []), ...(reducedMotion ? ['reduced motion'] : []), ...(about ? [about] : [])].join(', ');
+    const say = ({ flashes, refused, waits, plays }) => `${typeof flashes === 'number' ? `${flashes >= 12 ? '12 or more' : flashes} flashes` : 'not counted'}, ${refused ? 'refused, ' : ''}${waits ? 'needing animations, ' : ''}${plays === null ? 'nothing plays' : `${plays} plays`}`;
+    expect.requests.forEach(({ ask: { trust, consent, reducedMotion, note }, answer: want, why: about }, n) => {
+      const told = [trust, ...(consent?.animations === true ? ['yes to animations'] : []), ...(reducedMotion ? ['reduced motion'] : []), ...(note ? ['the note stands'] : []), ...(about ? [about] : [])].join(', ');
       const each = (part, judge) => consider(kind, `${id}#${n + 1}/${part}`, partly(part), async () => {
         const all = await (answers ??= putAll());
         if (typeof all === 'string') return all;
         const r = all[n];
-        return judge(r.error === undefined && isMap(r.flashes) && isList(r.refused) && isList(r.consent) && isMap(r.plays) ? r : null, r.error ?? show(r));
+        return judge(r.error === undefined && isMap(r.flashes) && isList(r.refused) && isList(r.consent) && isMap(r.plays) && isMap(r.hooks) && Object.values(r.hooks).every((h) => isMap(h) && typeof h.flashes === 'number' && isList(h.plays)) ? r : null, r.error ?? show(r));
       });
       for (const [a, why] of Object.entries(expect.animations)) each(a, (r, said) => { const right = say(of(want, a)), got = r ? say(of(r, a)) : said; return got === right ? null : `expected ${right} (${why}; ${told}); got ${got}`; });
-      each('others', (r, said) => { const others = r ? [...new Set([...Object.keys(r.flashes), ...r.refused, ...r.consent, ...Object.keys(r.plays)])].filter((a) => !Object.hasOwn(expect.animations, a)) : null; return others?.length === 0 ? null : `expected no other animation; got ${others?.join(', ') ?? said}`; });
+      const start = (r, h) => (Object.hasOwn(r.hooks, h) ? `${r.hooks[h].flashes >= 12 ? '12 or more' : r.hooks[h].flashes} flashes, ${[...new Set(r.hooks[h].plays)].sort().join(' and ') || 'nothing'} plays` : 'no answer for it');
+      for (const [h, why] of Object.entries(expect.hooks)) each(`on ${h}`, (r, said) => { const right = start(want, h), got = r ? start(r, h) : said; return got === right ? null : `expected for ${h}: ${right} (${why}; ${told}); got ${got}`; });
+      each('others', (r, said) => { const others = r ? [...new Set([...Object.keys(r.flashes), ...r.refused, ...r.consent, ...Object.keys(r.plays)])].filter((a) => !Object.hasOwn(expect.animations, a)).concat(Object.keys(r.hooks).filter((h) => !Object.hasOwn(expect.hooks, h))) : null; return others?.length === 0 ? null : `expected no other animation or hook; got ${others?.join(', ') ?? said}`; });
     });
   } else for (const [i, c] of expect.checks.entries()) {
     const want = c[kind];

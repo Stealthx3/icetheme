@@ -14,7 +14,7 @@ import { lengthValues } from '../dist/src/webplan.js';
 import { appTokenAt } from '../dist/src/compiled.js';
 import { srgbColor, toSrgb } from '../dist/src/color.js';
 import { sortFiles, usedFiles } from '../dist/src/sanitize.js';
-import { playedFor, sortAnimations } from '../dist/src/animations.js';
+import { hooksOf, playedFor, sortAnimations, startedBy } from '../dist/src/animations.js';
 import { lines } from './lines.mjs';
 
 const reply = (o) => process.stdout.write(`${JSON.stringify(o)}\n`);
@@ -49,14 +49,14 @@ for await (const line of lines(process.stdin)) {
       if (problems.length) reply({ id, error: problems.map((p) => p.message).slice(0, 3).join('; ') });
       else {
         const files = sortFiles(doc, (f) => fs.readFileSync(path.join(dir, f)), req.trust);
-        reply({ id, refused: files.declined.map((f) => f.path), consent: Object.fromEntries([...files.needs].map(([f, needs]) => [f, [...needs.keys()]])), used: usedFiles(files, doc.hash, req.consent, req.reducedMotion === true), detail: files.declined.map((f) => f.message) });
+        reply({ id, refused: files.declined.map((f) => f.path), consent: Object.fromEntries([...files.needs].map(([f, needs]) => [f, [...needs.keys()]])), used: usedFiles(files, doc.hash, req.consent, req.reducedMotion === true, req.note === true), detail: files.declined.map((f) => f.message) });
       }
     } else if (op === 'animations') {
       const { doc, problems } = verifyCompiledBytes(fs.readFileSync(req.compiled), path.dirname(req.compiled));
       if (problems.length) reply({ id, error: problems.map((p) => p.message).slice(0, 3).join('; ') });
       else {
-        const sorted = sortAnimations(doc, req.trust), plays = [...sorted.flashes.keys()].map((a) => [a, playedFor(doc, sorted, a, req.consent, req.reducedMotion === true)]);
-        reply({ id, flashes: Object.fromEntries(sorted.flashes), refused: sorted.refused.map((r) => r.id), consent: sorted.waiting, plays: Object.fromEntries(plays.filter(([, p]) => p)) });
+        const sorted = sortAnimations(doc, req.trust), now = { consent: req.consent, reduced: req.reducedMotion === true, note: req.note === true }, plays = [...sorted.flashes.keys()].map((a) => [a, playedFor(doc, sorted, a, now)]);
+        reply({ id, flashes: Object.fromEntries(sorted.flashes), refused: sorted.refused.map((r) => r.id), consent: sorted.waiting, plays: Object.fromEntries(plays.filter(([, p]) => p)), hooks: Object.fromEntries(hooksOf(doc).map((h) => [h, startedBy(doc, sorted, h, now)])) });
       }
     } else reply({ id, error: `unknown op ${op}` });
   } catch (e) { reply({ id, error: String(e?.message ?? e) }); }

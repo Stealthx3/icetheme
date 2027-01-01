@@ -6,14 +6,17 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
 
 ### Added
 - **A stranger's animations wait for a yes, and no receiver plays one that flashes too fast** (receiver standard R6 to R9, not built into a receiver yet):
-  - **For receivers:** count the flashes of a pack's own animations at load, as R7 now says step by step. More than three in a second are never played, whatever the trust or the answer. In an untrusted pack the others need the `motion` answer, and no answer is a no. Reduced motion wins over every answer.
-  - **For apps:** ask before an untrusted pack's animations play. Where no style sheet waits as well, the question may be calmer, by what was counted; the [guide](spec/guide.md#extensions) has an example. Never tell a person that a theme is safe for people with photosensitive epilepsy.
-  - **The way out stops a pack's animations too,** and none plays while the sheets are switched off.
-  - **For authors:** the checker warns when an untrusted pack has animations (`consent`), and the line on what untrusted users get names them.
-  - **Formats:** the fit report's `consent` has `animations` with the count of each, its `files` may be empty, and there is a reason `pack-animation`. The policy has `consent.motion.packAnimations`.
-  - **Conformance suite:** animation cases, a request `animations`, and `animations: false` for a harness whose receiver plays none.
+  - **For receivers:** count the flashes of a pack's own animations at load, as R7 now says step by step. More than three in a second are never played, whatever the trust or the answer. In an untrusted pack the others need an answer of their own, `animations`, and no answer is a no. `motion` is for style sheets only. Reduced motion wins over every answer.
+  - **Pictures that move count too:** an animated SVG in a slot waits for the same yes. Without it, under reduced motion and after the way out it stands still, or the slot falls back.
+  - **Counted together:** what one hook starts, each animation after its delay. A held key can't turn a fade into a strobe: a start that could bring more than three flashes a second is left out.
+  - **Trust withdrawn takes every answer with it,** `motion` included. The web receiver does this, and its `answer()` takes `animations`.
+  - **For apps:** ask before an untrusted pack's animations play. The question may be calmer than the one for `motion`, by what was counted; the [guide](spec/guide.md#extensions) has an example. Never tell a person that a theme is safe for people with photosensitive epilepsy.
+  - **The way out stops a pack's animations too.** While its note stands nothing of the pack moves, and the command that lifts it names what comes back.
+  - **For authors:** the checker warns when an untrusted pack has animations or pictures that move (`consent`), and refuses animations of one hook that are too fast together (`flash`). The line on what untrusted users get names them.
+  - **Formats:** the fit report's `consent` has `animations` with the count of each, its `files` may be empty, and there is a reason `pack-animation`. The policy has `consent.animations`.
+  - **Conformance suite:** animation cases, a request `animations` with the hooks, `note` for R8's note, and `animations: false` for a harness whose receiver plays none. Such a receiver conforms (D1).
   - R8's check and way out were tried on the web only, so a patch may word them more exactly for QML and Compose, without asking for less.
-- **The trial of reserved commands ends after five minutes** and says what was still open (`scripts/time-limit.mjs`). In Firefox, one missing frame directly at a change to or from full screen is printed and no longer fails, as long as the way out is back in the next one and the keyboard reaches it all the time. This is a rule of the trial only: in an app it's a fault.
+- **The trial of reserved commands ends after five minutes** and says what was still open (`scripts/time-limit.mjs`). In Firefox, one missing frame in a whole run, directly at a change to or from full screen, is printed and no longer fails, as long as the way out is back in the next one and the keyboard reaches it all the time. This is a rule of the trial only: in an app it's a fault.
 - **R8's check on reserved commands, tried in Chrome and Firefox** (`receivers/web/trial/`, part of `npm run browser-test`). [What it finds, misses and costs](spec/reserved-commands-trial.md).
 - **The checker's rule `flash` sees far more** (`src/flashes.ts`, [how it counts](spec/reference/motion.md#flashes)). It now counts colours by their relative luminance, saturated red, brightness together with opacity, sizes, and a change made in many small steps, as WCAG 2.3.1 defines them. Before, only single steps of half or more of opacity or brightness counted. No pack in `packs/` is refused by it. What it can't see is listed there too.
 - **R8 says what its trial showed** (receiver standard):
@@ -26,7 +29,7 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
 - **The web receiver's core** (`receivers/web/`), not for use in an app yet:
   - It loads a compiled pack, checks all of it, writes the app's CSS variables and the pack's style sheets, and switches whole or not at all. It needs no package and runs without HTTPS.
   - It never asks the user. What needs a yes is named, the app passes the answer on, and an answer that is taken back takes the sheet out at once.
-  - Of the conformance core, 639 checks pass and 11 are skipped: nine are for other receivers, two need symbolic links. The cases for app profiles are answered by the compiler's check. A check in a real browser runs in CI.
+  - Of the conformance core, 726 checks pass and 16 are skipped: most are for other receivers, two need symbolic links, and five are about animations. The cases for app profiles are answered by the compiler's check. A check in a real browser runs in CI.
   - It follows the rules below: the last of two contexts counts and reduced motion wins, an app token that a mode lacks takes the default variant's value, and `ownFonts` comes before what the page says. `state().unknownFonts` names the targets whose own font list nobody knows.
   - What is missing stands in its README: the fit report, animations, effects, pictures in the app's own places, decoding pictures and licence texts.
   - **Reserved commands (R8):** while a pack's style sheet is in use, the receiver checks the app's marked buttons and shows a "Theme off" control above everything a sheet can reach. A sheet that breaks a button goes before anything is drawn, and stays off until the person asks for it again. `setFullScreen()` leaves the sheets out while something fills the screen.

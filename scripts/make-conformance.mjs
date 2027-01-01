@@ -425,32 +425,34 @@ colors('overlay', mutate((d) => {
  * One pack with many small files, numbered in the order given, so that a name says nothing. Each is wrong in one way, or
  * in none (`null` in front), and is a result of its own. A fourth part names what a file needs a yes for beside the
  * `style-sheet` that every sheet of an untrusted pack needs, and `{ untrusted: why }` in front refuses it only there.
+ * An SVG with one of the four things that make it move needs `animations` in an untrusted pack, and stands still under
+ * reduced motion and the note.
  * The pack is asked about once for each of `requests`, in this order.
  */
 const asked = (trust, ...needs) => ({ trust, ...(needs.length ? { yes: needs } : {}) });
 const MEDIA = { '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
-function sanitize(id, { files, at, place, why, receiver, stamp = SPEC_VERSION, requests = [asked('untrusted')] }) {
+function sanitize(id, { files, at, place, why, receiver, stamp = SPEC_VERSION, requests = [asked('untrusted', 'animations')] }) {
   const extra = files.map(([, text], i) => [at(i + 1, text), Buffer.from(text, 'utf8')]);
   const doc = (stamp === SPEC_VERSION ? mutate2 : mutate)((d) => place(d, extra.map(([p, buf], i) => ({ path: p, hash: `sha256:${sha(buf)}`, bytes: buf.length, ...(files[i][1].unnamed ? {} : { media: MEDIA[path.extname(p)] }) }))));
   const listed = Object.fromEntries(files.map(([bad, , good], i) => [extra[i][0], bad?.untrusted ?? bad ?? good]));
   // what each request must bring, from what is written beside each file and not from any receiver
-  const expected = (d) => requests.map(({ trust, yes, no = [], raw, hash, reducedMotion, why: about }) => {
+  const expected = (d) => requests.map(({ trust, yes, no = [], raw, hash, reducedMotion, note, why: about }) => {
     const consent = raw ? { pack: hash ?? d.hash, ...raw } : yes ? { pack: hash ?? d.hash, ...Object.fromEntries(NEEDS.filter((n) => [...yes, ...no].includes(n)).map((n) => [n, yes.includes(n)])) } : null;
     const out = { refused: [], consent: {}, used: [] };
-    files.forEach(([bad, , , more = []], i) => {
-      const f = extra[i][0], needs = NEEDS.filter((n) => more.includes(n) || (n === 'style-sheet' && trust === 'untrusted' && f.endsWith('.css')));
+    files.forEach(([bad, data, , more = []], i) => {
+      const f = extra[i][0], sheet = f.endsWith('.css'), moves = f.endsWith('.svg') && /<(?:\w+:)?(?:animate|animateTransform|set)\b|@(?:-webkit-)?keyframes/.test(data), needs = NEEDS.filter((n) => more.includes(n) || (n === 'animations' && trust === 'untrusted' && moves) || (n === 'style-sheet' && trust === 'untrusted' && f.endsWith('.css')));
       if (bad?.untrusted ? trust === 'untrusted' : bad !== null) { out.refused.push(f); return; }
       if (needs.length) out.consent[f] = needs;
-      if (needs.every((n) => consent?.pack === d.hash && consent[n] === true && !(n === 'motion' && reducedMotion))) out.used.push(f);
+      if (needs.every((n) => consent?.pack === d.hash && consent[n] === true && !(n === 'motion' && reducedMotion)) && !(moves && (reducedMotion || note)) && !(sheet && note)) out.used.push(f);
     });
-    return { ...(about ? { why: about } : {}), ask: { trust, ...(consent ? { consent } : {}), ...(reducedMotion ? { reducedMotion } : {}) }, answer: out };
+    return { ...(about ? { why: about } : {}), ask: { trust, ...(consent ? { consent } : {}), ...(reducedMotion ? { reducedMotion } : {}), ...(note ? { note } : {}) }, answer: out };
   });
   emit(id, minimal, { doc, extra, dir: path.join(OUT, 'sanitize', id), expect: (d) => ({ ...(receiver ? { receiver } : {}), since: '0.2', files: listed, requests: expected(d), why }) });
 }
-const NEEDS = ['style-sheet', 'motion'];
+const NEEDS = ['style-sheet', 'motion', 'animations'];
 const ELSEWHERE = 'https://example.com/x', SVG_NS = 'xmlns="http://www.w3.org/2000/svg"', XLINK = 'xmlns:xlink="http://www.w3.org/1999/xlink"', XHTML = 'xmlns:h="http://www.w3.org/1999/xhtml"';
 const svg = (body, more = '') => `<svg ${SVG_NS} viewBox="0 0 9 9"${more ? ` ${more}` : ''}>${body}</svg>\n`;
-const drawings = (id, files, why) => sanitize(id, { files, why, at: (n) => `assets/a${n}.svg`, place: (d, assets) => { d.slots = Object.fromEntries(assets.map((a, i) => [`app.icerom.a${i + 1}`, a])); } });
+const drawings = (id, files, why, requests) => sanitize(id, { files, why, requests, at: (n) => `assets/a${n}.svg`, place: (d, assets) => { d.slots = Object.fromEntries(assets.map((a, i) => [`app.icerom.a${i + 1}`, a])); } });
 drawings('svg-addresses', [
   [null, svg('<defs><linearGradient id="a"><stop offset="0"/></linearGradient></defs><rect fill="url(#a)" style="stroke:url( \'#a\' )"/><use href="#a"/><use xlink:href="#a"/>', XLINK), 'Every address is `#id`'],
   ['An address in `href`', svg(`<use href="${ELSEWHERE}#a"/>`)],
@@ -738,6 +740,29 @@ sanitize('css-trust', { ...mixed, files: [
   [null, '.a{color:var(--ice-color-accent)}', 'A harmless style sheet'],
   [{ untrusted: '`@property`, which only trusted packs may use' }, "@property --a{syntax:'<color>';inherits:true;initial-value:red}.a{color:var(--a)}"],
 ], requests: [{ ...asked('untrusted', 'style-sheet'), why: 'A yes, before anyone trusted the pack' }, { ...asked('trusted'), why: 'Trusted, without an answer' }, { ...asked('untrusted'), why: 'Trust taken back: the old yes is gone too' }], why: 'Trust stands in for the yes to a style sheet, and ends with it' });
+// pictures that move by themselves are the pack's own animations too: in a slot they wait and stand still like the others
+const turning = '<rect width="4" height="4"><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="4s" repeatCount="indefinite"/></rect>';
+const living = [
+  [null, svg('<path d="M0 0h1v1z"/>'), 'A still drawing'],
+  [null, svg(turning), 'A drawing that turns'],
+  [null, svg('<rect width="4" height="4"><animate attributeName="opacity" values="1;0.5;1" dur="4s" repeatCount="indefinite"/></rect>'), 'A slow pulse'],
+  [null, svg('<rect width="4" height="4"><set attributeName="x" to="3" begin="1s"/></rect>'), 'One jump to the side'],
+  [null, svg('<style>@keyframes a{50%{opacity:.5}}rect{animation:a 4s infinite}</style><rect width="4" height="4"/>'), 'A slow pulse by CSS'],
+  ['A drawing that flashes', svg('<rect width="9" height="9"><animate attributeName="opacity" values="1;0;1" dur="0.1s" repeatCount="indefinite"/></rect>')],
+];
+drawings('moving-pictures', living, "A stranger's picture that moves waits for a yes to `animations`; under reduced motion and while the note stands, anyone's stands still", [
+  { ...asked('untrusted'), why: 'No answer is a no' }, asked('untrusted', 'animations'), { ...asked('untrusted', 'motion'), why: 'A yes to something else' },
+  { ...asked('untrusted', 'animations'), reducedMotion: true, why: 'Reduced motion wins over a yes' }, { ...asked('untrusted', 'animations'), note: true, why: 'The note wins over a yes' },
+  asked('trusted'), { ...asked('trusted'), reducedMotion: true, why: 'Trust does not win over reduced motion' }, { ...asked('built-in'), note: true, why: 'Nor over the note' }, { ...asked('untrusted'), why: 'The yes is taken back' },
+]);
+sanitize('note', { ...mixed, files: [
+  [null, Object.assign(Buffer.from(svg(turning)), { kind: 'svg' }), 'A drawing that turns, in a slot'],
+  [null, '.a{color:var(--ice-color-accent)}', 'A harmless style sheet'],
+  stirs('A sheet that moves', '@keyframes pack-minimal__a{50%{opacity:.5}}.a{animation:pack-minimal__a 4s infinite}'),
+], requests: [
+  { ...asked('untrusted', ...NEEDS), why: 'Every yes' }, { ...asked('untrusted', ...NEEDS), note: true, why: 'Every yes, and the note' }, { ...asked('untrusted', ...NEEDS), why: 'The note is lifted: the answers still hold' },
+  { ...asked('untrusted', 'animations'), why: 'Animations without the sheets' }, { ...asked('untrusted', 'style-sheet', 'motion'), why: 'The sheets without the pictures that move' }, { ...asked('trusted', 'motion'), note: true, why: 'Trusted, and the note' },
+], why: 'While the note of R8 stands no style sheet is used and nothing of the pack moves, whatever was answered' });
 // a time that the sheet only names, and the pack's own tokens hold
 const overSecond = { transition: { type: 'transition', value: { duration: { value: 200, unit: 'ms' }, delay: { value: 1.001, unit: 's' }, timingFunction: [0, 0, 1, 1] } }, duration: { type: 'duration', value: { value: 30, unit: 's' } } };
 const byToken = [
@@ -790,21 +815,23 @@ sanitize('stamped-0.1-css', { ...mixed, stamp: M.spec, files: [
  * so that what goes there and back in one pass flashes five times a second.
  */
 const MOVES = (id) => `motion.animation.${id}`;
-function animations(id, { list: all, requests, why }) {
+/** @param hooks by name: what it is about, how often its animations flash together, and the numbers of those that play with every yes, under full and under reduced motion */
+function animations(id, { list: all, hooks = {}, requests, why }) {
   const doc = mutate2((d) => { d.animations = Object.fromEntries(all.map(([, , a], i) => [MOVES(`a${i + 1}`), { duration: 200, delay: 0, timingFunction: [0, 0, 1, 1], iterations: 'infinite', cost: 'light', ...a, reduced: a.reduced ? MOVES(a.reduced) : 'none' }])); });
   const names = all.map((_, i) => MOVES(`a${i + 1}`)), flashes = Object.fromEntries(all.map(([n], i) => [names[i], n])), refused = names.filter((n) => flashes[n] > 3);
   emit(id, minimal, { doc, dir: path.join(OUT, 'animations', id), expect: (d) => ({
-    since: '0.2', animations: Object.fromEntries(all.map(([, about], i) => [names[i], about])),
-    requests: requests.map(({ trust, yes, raw, hash, reducedMotion, why: about }) => {
-      const consent = raw ?? yes ? { pack: hash ?? d.hash, ...(raw ?? Object.fromEntries(yes.map((n) => [n, true]))) } : null, waits = trust === 'untrusted', may = !waits || (consent?.pack === d.hash && consent.motion === true);
+    since: '0.2', animations: Object.fromEntries(all.map(([, about], i) => [names[i], about])), hooks: Object.fromEntries(Object.entries(hooks).map(([h, [about]]) => [h, about])),
+    requests: requests.map(({ trust, yes, raw, hash, reducedMotion, note, why: about }) => {
+      const consent = raw ?? yes ? { pack: hash ?? d.hash, ...(raw ?? Object.fromEntries(yes.map((n) => [n, true]))) } : null, waits = trust === 'untrusted', may = !note && (!waits || (consent?.pack === d.hash && consent.animations === true));
       const plays = names.flatMap((n) => { const x = reducedMotion ? d.animations[n].reduced : n; return x === 'none' || refused.includes(x) || !may ? [] : [[n, x]]; });
-      return { ...(about ? { why: about } : {}), ask: { trust, ...(consent ? { consent } : {}), ...(reducedMotion ? { reducedMotion } : {}) }, answer: { flashes, refused, consent: waits ? names.filter((n) => !refused.includes(n)) : [], plays: Object.fromEntries(plays) } };
+      return { ...(about ? { why: about } : {}), ask: { trust, ...(consent ? { consent } : {}), ...(reducedMotion ? { reducedMotion } : {}), ...(note ? { note } : {}) }, answer: { flashes, refused, consent: waits ? names.filter((n) => !refused.includes(n)) : [], plays: Object.fromEntries(plays), hooks: Object.fromEntries(Object.entries(hooks).map(([h, [, ...modes]]) => { const [n, ...of] = modes[reducedMotion ? 1 : 0]; return [h, { flashes: n, plays: may && n <= 3 ? of.map((i) => names[i - 1]) : [] }]; })) } };
     }), why }) });
 }
 const grey = (v, alpha) => ({ ...srgb(v, v, v), ...(alpha === undefined ? {} : { alpha }) });
 /** Keyframes with these values of one member, evenly over the time. */
 const frames = (name, ...values) => ({ keyframes: values.map((v, i) => ({ offset: i / (values.length - 1), [name]: v })) });
 const WILD = [0.3, 4, 0.7, -3]; // goes far beyond 1, far below 0 and then to 1
+const SLOW_THEN_QUICK = { duration: 4000, iterations: 1, keyframes: [{ offset: 0, opacity: 0 }, ...Array.from({ length: 8 }, (_, i) => ({ offset: (25 + i) / 50, opacity: 1 - (i % 2) })), { offset: 1, opacity: 0 }] };
 animations('flashes', { list: [
   [5, 'Opacity, from nothing to full and back', frames('opacity', 0, 1, 0)],
   [5, 'Less than half of the opacity', frames('opacity', 1, 0.6, 1)],
@@ -842,8 +869,16 @@ animations('flashes', { list: [
   [2, 'Opacity and a colour that turn at the same moments count once', { duration: 400, keyframes: [0, 0.5, 1].map((offset) => ({ offset, opacity: offset === 0.5 ? 0.5 : 1, backgroundColor: grey(offset === 0.5 ? 1 : 0) })) }],
   [12, 'Twelve or more', { ...frames('opacity', 0, 1, 0), duration: 10 }],
   [12, 'No time at all', { ...frames('opacity', 0, 1, 0), duration: 0 }],
+  [0, 'A size whose area changes by 0.24, just under a quarter', frames('scale', 1, 0.8718, 1)],
+  [5, 'A size whose area changes by 0.26, just over a quarter', frames('scale', 1, 0.8602, 1)],
+  [5, 'A delay before it changes nothing', { ...frames('opacity', 0, 1, 0), delay: 900 }],
+  [5, 'Backwards, one way only: the jump back at each repeat is still there', { ...frames('opacity', 1, 0), direction: 'reverse' }],
+  [2, 'There and back, beginning at the end', { ...frames('opacity', 1, 0), direction: 'alternate-reverse' }],
+  [4, 'A slow rise and seven quick changes: eight of them end within a second', SLOW_THEN_QUICK],
+  [3, 'The same backwards: the slow one ends last, long after the seven', { ...SLOW_THEN_QUICK, direction: 'reverse' }],
+  [10, 'Two stops at one offset are a jump, and both of them count', { keyframes: [{ offset: 0, opacity: 0 }, { offset: 0.5, opacity: 1 }, { offset: 0.5, opacity: 0 }, { offset: 1, opacity: 1 }] }],
   [0, 'Movement and turning are not counted', { keyframes: [{ offset: 0, translateX: px(0), rotate: 0 }, { offset: 0.5, translateX: px(900), rotate: 180 }, { offset: 1, translateX: px(0), rotate: 0 }] }],
-], requests: [{ trust: 'trusted' }, { trust: 'built-in' }, { trust: 'untrusted', yes: ['motion'], why: 'A yes lifts no refusal' }], why: 'How often each animation flashes in its worst second; more than three times is never played, whatever the trust or the answer' });
+], requests: [{ trust: 'trusted' }, { trust: 'built-in' }, { trust: 'untrusted', yes: ['animations'], why: 'A yes lifts no refusal' }], why: 'How often each animation flashes in its worst second; more than three times is never played, whatever the trust or the answer' });
 
 const FADE = { ...frames('opacity', 0, 1), duration: 300, iterations: 1 }, SLIDE = { ...frames('translateY', px(20), px(0)), duration: 300, iterations: 1 }, STROBE = frames('opacity', 0, 1, 0);
 const answered = [
@@ -852,17 +887,42 @@ const answered = [
 ];
 animations('answers', { list: answered, requests: [
   { trust: 'untrusted', why: 'No answer is a no' },
-  { trust: 'untrusted', yes: ['motion'] },
-  { trust: 'untrusted', yes: ['style-sheet'], why: 'A yes to something else' },
-  { trust: 'untrusted', raw: { motion: 'yes' }, why: 'Only `true` is a yes' },
-  { trust: 'untrusted', yes: ['motion'], hash: `sha256:${'0'.repeat(64)}`, why: 'A yes for another pack' },
-  { trust: 'untrusted', yes: ['motion'], reducedMotion: true, why: 'Reduced motion wins over a yes: only alternatives play' },
+  { trust: 'untrusted', yes: ['animations'] },
+  { trust: 'untrusted', yes: ['style-sheet', 'motion'], why: 'A yes to everything else' },
+  { trust: 'untrusted', raw: { animations: 'yes' }, why: 'Only `true` is a yes' },
+  { trust: 'untrusted', yes: ['animations'], hash: `sha256:${'0'.repeat(64)}`, why: 'A yes for another pack' },
+  { trust: 'untrusted', yes: ['animations'], reducedMotion: true, why: 'Reduced motion wins over a yes: only alternatives play' },
   { trust: 'untrusted', reducedMotion: true, why: 'An alternative needs the yes too' },
   { trust: 'untrusted', why: 'The yes is taken back' },
-], why: "A stranger's animations wait for a yes to `motion`, their alternatives too" });
+], why: "A stranger's animations wait for a yes to `animations`, their alternatives too" });
 animations('trust', { list: answered, requests: [
-  { trust: 'untrusted', yes: ['motion'], why: 'A yes, before anyone trusted the pack' }, { trust: 'trusted', why: 'Trusted, without an answer' }, { trust: 'trusted', reducedMotion: true }, { trust: 'built-in' }, { trust: 'untrusted', why: 'Trust taken back: the old yes is gone too' },
+  { trust: 'untrusted', yes: ['animations'], why: 'A yes, before anyone trusted the pack' }, { trust: 'trusted', why: 'Trusted, without an answer' }, { trust: 'trusted', reducedMotion: true }, { trust: 'built-in' }, { trust: 'untrusted', why: 'Trust taken back: the old yes is gone too' },
 ], why: 'Trust stands in for the answer about animations, and never lets one flash' });
+animations('note', { list: answered, requests: [
+  { trust: 'untrusted', yes: ['animations'] }, { trust: 'untrusted', yes: ['animations'], note: true, why: 'The note wins over a yes' }, { trust: 'untrusted', yes: ['animations'], note: true, reducedMotion: true, why: 'Not even an alternative plays' },
+  { trust: 'trusted', note: true, why: 'Nor does trust help' }, { trust: 'untrusted', yes: ['animations'], why: 'The note is lifted: the yes still holds' },
+], why: 'While the note of R8 stands none of the pack\'s animations plays' });
+// one that flashes twice: four changes, 200 ms apart
+const TWICE = { ...frames('opacity', 0, 1, 0), duration: 400, iterations: 2 }, on = (trigger, a) => ({ ...a, trigger });
+animations('together', { list: [
+  [2, 'Flashes twice, on a hook with the next', on('card.press', TWICE)], [2, 'The same, at the same time', on('card.press', TWICE)],
+  [2, 'Flashes twice', on('card.appear', TWICE)], [2, 'The same, a second later', on('card.appear', { ...TWICE, delay: 1000 })],
+  [2, 'Flashes twice', on('screen.enter', TWICE)], [2, 'The same, 0.7 seconds later', on('screen.enter', { ...TWICE, delay: 700 })],
+  [5, 'Too fast by itself', on('focus.enter', STROBE)], [0, 'A fade beside it', on('focus.enter', FADE)],
+  [0, 'Moves; its alternative flashes twice', on('state.hover', { ...SLIDE, reduced: 'a11' })], [0, 'The same with another alternative', on('state.hover', { ...SLIDE, reduced: 'a12' })], [2, 'An alternative', TWICE], [2, 'Another one', { ...TWICE, duration: 390 }],
+  [0, 'Moves; its alternative is the fade', on('list.enter', { ...SLIDE, reduced: 'a8' })], [0, 'Another with the same alternative', on('list.enter', { ...SLIDE, reduced: 'a8' })],
+  [2, 'Twice a second without an end', on('state.busy', { ...frames('opacity', 0, 1, 0), duration: 500 })], [2, 'Flashes twice, five seconds later', on('state.busy', { ...TWICE, delay: 5000 })],
+], hooks: {
+  'card.press': ['Two that flash twice, at the same time', [4], [0]],
+  'card.appear': ['Two that flash twice, one after the other: no second holds more than two flashes', [2, 3, 4], [0]],
+  'screen.enter': ['The second begins before the first is a second old: six changes lie in one second', [3, 5, 6], [0]],
+  'focus.enter': ['One that is too fast by itself is left out, and the other plays', [0, 8], [0]],
+  'state.hover': ['Under reduced motion the alternatives are counted together', [0, 9, 10], [4]],
+  'list.enter': ['One alternative for both plays once', [0, 13, 14], [0, 8]],
+  'state.busy': ['What goes on without an end meets the other, however late that one comes', [4], [0]],
+}, requests: [
+  { trust: 'trusted' }, { trust: 'trusted', reducedMotion: true }, { trust: 'trusted', note: true }, { trust: 'untrusted', why: 'No answer is a no' }, { trust: 'untrusted', yes: ['animations'], why: 'A yes lifts no refusal' },
+], why: 'What one hook starts plays together, so it is counted together, each after its own delay. Too often, and none of it plays' });
 
 const list = (dir) => fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.relative(dir, path.join(e.parentPath, e.name)).split(path.sep).join('/')).sort();
 const suiteAt = path.join(TARGET, 'suite.json'), committed = path.join(ROOT, 'spec/conformance/suite.json');

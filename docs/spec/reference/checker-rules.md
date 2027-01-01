@@ -26,7 +26,7 @@ Every check the compiler runs has an **id, a severity per pack state and a fix h
 | `reserved` | No scripted action targets a reserved command, and no selector in extension CSS names one | error | error |
 | `way-back` | Every layout preset and action sequence leaves `back` reachable: no action leaves focus in a region it hides; hidden navigation never pairs with a full-screen hero | error | error |
 | `trust` | The pack uses only what its trust level allows. A receiver leaves the rest out, so the warning says what users get who don't trust the pack | warning | warning; error for built-in |
-| `consent` | 0.2: which style sheets a receiver uses only after a person's yes, for what (`style-sheet`, `motion`) and why, that an untrusted pack's own animations wait too, and whether other rules wait with a sheet's animations | warning | warning; error for built-in, where only `motion` counts |
+| `consent` | 0.2: which style sheets a receiver uses only after a person's yes, for what (`style-sheet`, `motion`) and why, that an untrusted pack's own animations and its pictures that move wait too (`animations`), and whether other rules wait with a sheet's animations | warning | warning; error for built-in, where only `motion` counts |
 | `sanitize-css` | Extension CSS passes the sanitizer for the trust level, and no animation in it plainly flashes more than 3 times a second | error | error |
 | `sanitize-svg` | Every SVG passes the SVG sanitizer: only what the policy lists, no element that can flash more than 3 times a second or whose speed can't be worked out, and at most 10,000 elements once every reference is followed | error | error |
 | `archive` | The archive is within its limits; paths are safe | error | error |

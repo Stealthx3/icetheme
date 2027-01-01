@@ -23,7 +23,7 @@ A keyframe animation **rides on a `transition` token**: the token's value gives 
 | `direction`, `fill` | no | As in CSS and the Web Animations API |
 | `trigger` | no | Where the app plays it, from the app profile's `animationHooks` (`focus.enter`, `screen.enter`, `card.appear`). 0.2: written like a token path |
 
-Policy limits: at most 3 flashes a second (WCAG 2.3.1, rule `flash`, [below](#flashes)), at most 10 seconds per animation. Family `animations`, all trust levels. Until an administrator trusts the pack, each person is asked before its animations play (`motion`, receiver standard R7).
+Policy limits: at most 3 flashes a second (WCAG 2.3.1, rule `flash`, [below](#flashes)), at most 10 seconds per animation. Family `animations`, all trust levels. Until an administrator trusts the pack, each person is asked before its animations play and before its animated SVGs move (`animations`, receiver standard R7).
 
 ### Flashes
 
@@ -63,7 +63,7 @@ A pack lists motion-library packs in `imports` and references their animations w
 
 ## Receivers
 
-A receiver counts the flashes of every animation when it loads the pack, and never plays one that is too fast. An untrusted pack's animations wait for a yes to `motion`, their `reduced` alternatives too (R7).
+A receiver counts the flashes of every animation when it loads the pack, and never plays one that is too fast. An untrusted pack's animations wait for a yes to `animations`, their `reduced` alternatives too (R7). Animations with the same `trigger` play together, so they are counted together, each after its `delay`: above three a second none of them plays, and rule `flash` says so. A hook that starts again and again doesn't bring more than three a second either.
 
 Reduced motion wins over every yes. Under it a receiver plays `reduced` alternatives, once and never further, and no effects: it follows an effect's `fallback` to an animation, whose `reduced` it plays, or to `none`. A receiver that can't draw an effect follows `fallback` to the first one it can, an animation or `none` (receiver standard R5 and R6); in low-power mode it **SHOULD** do the same for `heavy` ones, and play the `reduced` alternative of a `heavy` animation (receiver rule R6). An effect the receiver may not draw, for want of trust for example, gives way to its `fallback` too. Web plays animations through the Web Animations API, QML through Qt Quick animations, Compose through its animation APIs.
 

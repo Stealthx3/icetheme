@@ -6,7 +6,7 @@
 import { policy, type Trust } from '../../../src/data.ts';
 import { assetsOf, mediaOf } from '../../../src/compiled.ts';
 import { selectableContexts, type ReceiverLike } from '../../../src/contexts.ts';
-import { consentNeeds, sortFiles, type ConsentNeed, type SortedFiles } from '../../../src/sanitize.ts';
+import { consentNeeds, sortFiles, usedFiles, type ConsentNeed, type SortedFiles } from '../../../src/sanitize.ts';
 import { withAddresses } from './extension.ts';
 import { checkPack, MissingFile, Refused, type Checked, type PackSource, type Refusal } from './pack.ts';
 import type { Font, Page, Sheet } from './page.ts';
@@ -17,7 +17,7 @@ import { contextAttribute } from '../../../src/webplan.ts';
 import { contextsNow, sizeProblem, unknownFonts, valueSheet } from './values.ts';
 
 /** A person's answers for one pack. Only `true` is a yes, and what is left out is a no. */
-export interface Answer { pack: string; 'style-sheet'?: boolean; motion?: boolean }
+export interface Answer { pack: string; 'style-sheet'?: boolean; motion?: boolean; animations?: boolean }
 export interface Declined { path: string; rule: string; message: string }
 export type Undecodable = Omit<Declined, 'rule'>;
 export interface PackName { id: string; name: string; version: string; hash: string }
@@ -36,7 +36,7 @@ export interface State {
   /** Why style sheets stay out although the answers allow them, or null. */
   withheld: Withheld | null;
   /** The answers that hold now. */
-  answers: { 'style-sheet': boolean; motion: boolean };
+  answers: { 'style-sheet': boolean; motion: boolean; animations: boolean };
   /** The pack's style sheets on the page now. */
   sheets: string[];
   /** Files that nobody can allow (R7). */
@@ -103,7 +103,7 @@ const AGAIN = 10000;
 const SHEET = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
 /** An answer as it was passed on, with the trust the pack had then. */
-interface Held { pack: string; sheet: boolean; motion: boolean; trust: Trust }
+interface Held { pack: string; sheet: boolean; motion: boolean; animations: boolean; trust: Trust }
 interface Extension { sheet: Sheet; addresses: string[] }
 /** What the files are at one level of trust, and the style sheets made at it. */
 interface Level { trust: Trust; sorted: SortedFiles; built: Map<string, Extension> }
@@ -277,15 +277,15 @@ export class WebReceiver {
   /** The same, and the receiver no longer follows the page. */
   close(): void { this.#stop(); this.remove(); }
 
-  /** The pack's pictures and style sheets that R7 and the answers let be drawn now, by their paths. Whether each can be decoded is another question (`undecodable`). */
+  /** The pack's pictures and style sheets that R7 and the answers let be drawn now, by their paths. A picture that moves and isn't among them may be shown still; otherwise the app shows its own. Whether each can be decoded is another question (`undecodable`). */
   usable(): string[] { const p = this.#current; return p && this.#trust(p.name.hash) === p.level.trust ? this.#usable(p, p.level.sorted) : []; }
 
   state(): State {
     const p = this.#current, yes = this.#answer, uses = p && this.#uses('web-css');
     return {
-      pack: p && { ...p.name }, trust: p && p.level.trust, waiting: uses ? consentNeeds(p.level.sorted).map((c) => ({ ...c, files: [...c.files], reasons: [...c.reasons] })) : [],
+      pack: p && { ...p.name }, trust: p && p.level.trust, waiting: p ? consentNeeds({ needs: new Map([...p.level.sorted.needs].filter(([path]) => uses || !p.level.sorted.sheets.has(path))) }).map((c) => ({ ...c, files: [...c.files], reasons: [...c.reasons] })) : [],
       withheld: uses && p.doc.extensions?.web?.length ? this.#withheld(p) ?? this.#waits : null,
-      answers: { 'style-sheet': yes?.sheet ?? false, motion: yes?.motion ?? false }, sheets: [...p?.used ?? []],
+      answers: { 'style-sheet': yes?.sheet ?? false, motion: yes?.motion ?? false, animations: yes?.animations ?? false }, sheets: [...p?.used ?? []],
       declined: (p?.level.sorted.declined ?? []).map(({ path, rule, message }) => ({ path, rule, message })), undecodable: (p?.undecodable ?? []).map((u) => ({ ...u })),
       contexts: p ? this.#contexts(p) : {}, reducedMotion: this.#still(), unknownFonts: p ? unknownFonts(this.#profile, this.#without) : [],
     };
@@ -306,13 +306,13 @@ export class WebReceiver {
 
   /** An answer as the app gives it, copied: what the app does with its object later changes nothing here. */
   #held(a: Answer | null | undefined): Held | null {
-    return a !== null && typeof a === 'object' && typeof a.pack === 'string' ? { pack: a.pack, sheet: a['style-sheet'] === true, motion: a.motion === true, trust: this.#trust(a.pack) } : null;
+    return a !== null && typeof a === 'object' && typeof a.pack === 'string' ? { pack: a.pack, sheet: a['style-sheet'] === true, motion: a.motion === true, animations: a.animations === true, trust: this.#trust(a.pack) } : null;
   }
   #hold(answers: Map<string, Held>, a: Answer | null | undefined) { const held = this.#held(a); if (held) answers.set(held.pack, held); }
-  /** When trust was withdrawn, the answer about the style sheet goes with it (R7). */
+  /** When trust was withdrawn, every answer goes with it (R7). */
   #settle(held: Held): void {
     const now = this.#trust(held.pack);
-    if (LEVELS.indexOf(now) < LEVELS.indexOf(held.trust)) held.sheet = false;
+    if (LEVELS.indexOf(now) < LEVELS.indexOf(held.trust)) held.sheet = held.motion = held.animations = false;
     held.trust = now;
   }
 
@@ -329,13 +329,10 @@ export class WebReceiver {
   }
 
   // ---- the page ----
-  /** The files that may be drawn now by R7: none that was refused, and one that needs a yes only with a yes to all of it. Reduced motion wins over a yes to `motion`. */
-  #usable(p: Pack, { declined, checked, needs }: SortedFiles): string[] {
-    const refused = new Set(declined.map((d) => d.path)), yes = this.#answer?.pack === p.name.hash ? this.#answer : null, still = this.#still();
-    return checked.filter((path) => {
-      const need = needs.get(path);
-      return !refused.has(path) && (!need?.has('style-sheet') || yes?.sheet === true) && (!need?.has('motion') || (yes?.motion === true && !still));
-    });
+  /** The files that may be drawn now by R7, with this person's answers, reduced motion and the note of R8. */
+  #usable(p: Pack, sorted: SortedFiles): string[] {
+    const yes = this.#answer;
+    return usedFiles(sorted, p.name.hash, yes && { pack: yes.pack, 'style-sheet': yes.sheet, motion: yes.motion, animations: yes.animations }, this.#still(), this.#off.has(p.name.hash));
   }
   /** What keeps all of a pack's style sheets out, whatever the answers are (R8). */
   #withheld(p: Pack): Withheld | null {

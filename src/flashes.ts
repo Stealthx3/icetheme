@@ -65,13 +65,8 @@ function redSwings(row: [at: number, is: Place][]): number[] {
   return out;
 }
 
-/**
- * The flashes in the worst second of an animation as `compiled.json` has it; exact below 12. `Infinity` where it takes no time.
- * Each part of the element (its content, and each colour that is animated) is counted alone and the worst one counts.
- * Not counted: movement, turning, blur, saturation, the jumps into the first pass and out of the last, and what several
- * parts, animations or elements do together.
- */
-export function animationFlashes(a: any): number {
+/** When the changes of each part of an animation end, in ms from its first pass: as far as `reach` ms and a little more, or enough to be too many. */
+function* changesOf(a: any, reach: number): Generator<number[]> {
   const { minStep, maxDarker, area, between: steps } = policy.motion.flash, ease = a.timingFunction ?? [0, 0, 1, 1];
   const stops: any[] = [...a.keyframes].sort((x, y) => x.offset - y.offset), offsets = [0, 1].flatMap((end) => (stops.some((k) => k.offset === end) ? [] : [end])).concat(stops.map((k) => k.offset)).sort((x, y) => x - y);
   // each stop, and some moments between two; where two stops stand at one moment, it stands twice
@@ -97,15 +92,52 @@ export function animationFlashes(a: any): number {
     const row = of<Mixed>((k) => (k[name] ? mixed(k[name]) : undefined), () => [0, 0, 0, 0], (x, y, t) => x.map((v, i) => between(v, y[i], t)) as Mixed); // nobody knows its own colour, so the ground shows
     if (row) for (const ground of [0, 1]) seen((i) => row[i], ground, true);
   }
-  const cycles = a.iterations === 'infinite' ? Infinity : a.iterations ?? 1, n = a.duration > 0 ? Math.min(cycles, Math.ceil(1000 / a.duration) + 2, 24) : 2; // a second, or enough passes to be too many
+  const cycles = a.iterations === 'infinite' ? Infinity : a.iterations ?? 1, n = a.duration > 0 ? Math.min(cycles, Math.ceil(reach / a.duration) + 2, 24) : 2;
   const order = Array.from({ length: n }, (_, k) => { const back = a.direction === 'reverse' || (a.direction === 'alternate' && k % 2 === 1) || (a.direction === 'alternate-reverse' && k % 2 === 0); return moments.map((_, i) => { const at = back ? moments.length - 1 - i : i; return [(k + (back ? 1 - moments[at] : moments[at])) * (a.duration > 0 ? a.duration : 1), at] as const; }); }).flat();
-  let most = 0;
   for (const { light, step, dark, colours } of rows) {
-    if (most >= MANY) break; // no row can make it better, and the worst pack takes the longest here
     const low = Math.min(...light), high = Math.max(...light), turns = light.map((v, i) => i === 0 || i === light.length - 1 || (v - light[i - 1]) * (light[i + 1] - v) <= 0);
     const general = high - low < step - 1e-9 || low >= dark ? [] : swings(order.filter(([, i]) => turns[i]).map(([t, i]) => [t, light[i]]), step, dark);
     const places = colours?.some(([r, g, b]) => r > 0 && r >= policy.motion.flash.saturatedRed * (r + g + b)) ? colours.map(redness) : null, red = places ? redSwings(order.map(([t, i]) => [t, places[i]])) : [];
-    for (const times of [general, red]) if (times.length) most = Math.max(most, a.duration > 0 ? Math.floor(inOneSecond(times.map((t) => [t, t])) / 2) : Infinity); // there and back is one
+    for (const times of [general, red]) if (times.length) yield times;
   }
+}
+
+const inWorst = (times: number[]) => inOneSecond(times.map((t) => [t, t]));
+/** The most changes in a second of the worst part. */
+function changes(a: any): number {
+  let most = 0;
+  for (const times of changesOf(a, 1000)) { most = Math.max(most, a.duration > 0 ? inWorst(times) : Infinity); if (most >= 2 * MANY) break; } // no other part can make it better, and the worst pack takes the longest here
   return most;
+}
+
+/**
+ * The flashes in the worst second of an animation as `compiled.json` has it; exact below 12. `Infinity` where it takes no time.
+ * Each part of the element (its content, and each colour that is animated) is counted alone and the worst one counts.
+ * Not counted: movement, turning, blur, saturation, the jumps into the first pass and out of the last, and what several
+ * parts or elements do together.
+ */
+export const animationFlashes = (a: any): number => Math.floor(changes(a) / 2); // there and back is one
+
+/** It repeats for longer than two seconds, so it meets every other animation some time. */
+const lasting = (a: any) => a.duration > 0 && (a.iterations === 'infinite' || ((a.iterations ?? 1) > 1 && a.iterations * a.duration > 2000));
+
+/**
+ * The flashes in the worst second of animations that start together, each after its own delay; exact below 12. The changes
+ * of all of them add up, of each those of its worst part in that second. One that lasts adds its own worst second to every other.
+ */
+export function flashesTogether(all: any[]): number {
+  if (all.length < 2) return all.length ? animationFlashes(all[0]) : 0;
+  let always = 0;
+  const events: [at: number, of: number, part: number][] = [];
+  for (const [i, a] of all.entries()) {
+    if (lasting(a) || !(a.duration > 0)) always += changes(a); else { let part = 0; for (const times of changesOf(a, 2000)) { for (const t of times) events.push([(a.delay ?? 0) + t, i, part]); part++; } }
+    if (always >= 2 * MANY) return always === Infinity ? Infinity : Math.floor(always / 2);
+  }
+  // a window of one second, its end left out, moves over all changes
+  events.sort((x, y) => x[0] - y[0]);
+  const now = new Map<number, number[]>(), worst = (i: number) => Math.max(0, ...(now.get(i) ?? []).filter((n) => n > 0));
+  let most = 0, sum = 0, from = 0;
+  const count = ([, i, part]: typeof events[number], by: number) => { const was = worst(i), of = now.get(i) ?? []; of[part] = (of[part] ?? 0) + by; now.set(i, of); sum += worst(i) - was; };
+  for (const e of events) { count(e, 1); while (e[0] - events[from][0] > 1000 - 1e-6) count(events[from++], -1); most = Math.max(most, sum); }
+  return Math.floor((always + most) / 2);
 }

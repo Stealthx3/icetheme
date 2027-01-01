@@ -10,8 +10,9 @@ import { directorySource } from '../src/source.ts';
 import { compile, compiledBytes } from '../src/compile.ts';
 import { fitGotWorse, fitReport, untrustedView } from '../src/fit.ts';
 import { sortCss } from '../src/check/css.ts';
+import { mayStart, playedFor, sortAnimations, startedBy } from '../src/animations.ts';
 import { consentNeeds, declinedFiles, sortFiles, usedFiles } from '../src/sanitize.ts';
-import { packHash } from '../src/hash.ts';
+import { packHash, sha256 } from '../src/hash.ts';
 import { ROOT, policy, validate, type State, type Trust } from '../src/spec.ts';
 import { samples } from './helpers.ts';
 
@@ -61,13 +62,13 @@ test('only a yes for this pack counts, each for itself, and reduced motion wins'
 test('the fit report says what waits and why, the same whatever anyone answered, and never holds an answer', () => {
   const { doc, dir, read } = unpacked(SPIN), { properties } = JSON.parse(fs.readFileSync(path.join(ROOT, 'spec/schema/fit-report.schema.json'), 'utf8'));
   assert.deepEqual(Object.keys(properties.consent.items.properties), ['for', 'files', 'animations', 'reasons']);
-  const all = [...new Set(['style-sheet', 'motion'].flatMap((n) => policy.consent[n].reasons))];
+  const all = [...new Set(['style-sheet', 'motion', 'animations'].flatMap((n) => policy.consent[n].reasons))];
   assert.deepEqual(properties.consent.items.properties.reasons.items.enum, all, 'the schema and the policy name the same reasons');
   for (const id of ['web', 'qml']) {
     const report = (trust: Trust, assetsDir?: string) => { const r = fitReport(doc, receiver(id), { trust, assetsDir }) as any; assert.deepEqual(validate('fit-report.schema.json', r), []); return r; };
     const r = report('untrusted', dir), item = (x: any, f: string) => { const { status, rule } = x.items.find((i: any) => i.id === f); return [status, rule]; };
     const own = Object.keys(doc.animations).map((a) => ({ id: a, flashes: 0 }));
-    assert.deepEqual(r.consent, [{ for: 'style-sheet', files: [PLAIN, MOVES], reasons: ['untrusted'] }, { for: 'motion', files: [MOVES], reasons: ['animation', 'pack-animation'], animations: own }]);
+    assert.deepEqual(r.consent, [{ for: 'style-sheet', files: [PLAIN, MOVES], reasons: ['untrusted'] }, { for: 'motion', files: [MOVES], reasons: ['animation'] }, { for: 'animations', files: [], reasons: ['pack-animation'], animations: own }]);
     assert.deepEqual(r.consent, consentNeeds(sortFiles(doc, read, 'untrusted'), own));
     assert.deepEqual([item(r, PLAIN), item(r, MOVES), r.outcome], [['declined', 'consent'], ['declined', 'consent'], 'needs-review']);
     const trusted = report('trusted', dir);
@@ -77,11 +78,11 @@ test('the fit report says what waits and why, the same whatever anyone answered,
       const blind = report(trust), found = blind.items.find((i: any) => i.id === PLAIN);
       assert.deepEqual([found.status, found.rule, found.why, blind.outcome], ['declined', 'sanitize-css', "not checked: the pack's files weren't there", 'needs-review']);
     }
-    assert.deepEqual([report('untrusted').consent, report('trusted').consent], [[{ for: 'style-sheet', files: [PLAIN, MOVES], reasons: ['untrusted'] }, { for: 'motion', files: [], reasons: ['pack-animation'], animations: own }], undefined]);
+    assert.deepEqual([report('untrusted').consent, report('trusted').consent], [[{ for: 'style-sheet', files: [PLAIN, MOVES], reasons: ['untrusted'] }, { for: 'animations', files: [], reasons: ['pack-animation'], animations: own }], undefined]);
   }
   // Compose reads no style sheet, so only the animations wait
   const compose = fitReport(doc, receiver('compose'), { trust: 'untrusted', assetsDir: dir }) as any, sheet = compose.items.find((i: any) => i.id === PLAIN);
-  assert.deepEqual([compose.consent.map((c: any) => [c.for, c.files, c.animations.length]), sheet.status, sheet.rule], [[['motion', [], Object.keys(doc.animations).length]], 'declined', undefined]);
+  assert.deepEqual([compose.consent.map((c: any) => [c.for, c.files, c.animations.length]), sheet.status, sheet.rule], [[['animations', [], Object.keys(doc.animations).length]], 'declined', undefined]);
   assert.equal(Object.keys(doc.animations).length, 3);
   assert.match(untrustedView(doc)!, /each person is asked before 2 style sheets are used; each person is asked before 3 animations are played$/);
 });
@@ -101,7 +102,7 @@ test('the checker tells the author what each sheet needs, and a pack that ships 
   const says = (css: string | undefined, state: State, trust: Trust) => built(css, state, trust).findings.filter((f) => f.rule === 'consent').map((f) => [f.severity, f.path, f.message] as const);
   const plain = says(undefined, 'published', 'untrusted');
   assert.deepEqual(plain.map(([s, p]) => [s, p]), [['warning', PLAIN], ['warning', 'tokens/motion.tokens.json']]);
-  assert.match(plain[1][2], /^the pack's \d animations need the `motion` answer: until an administrator trusts this pack/);
+  assert.match(plain[1][2], /^the pack's \d animations need the `animations` answer: until an administrator trusts this pack/);
   assert.match(plain[0][2], /^needs the `style-sheet` answer/);
   assert.deepEqual(says(undefined, 'published', 'trusted'), []);
   assert.deepEqual(says(undefined, 'built-in', 'built-in'), []);
@@ -179,4 +180,57 @@ test('an animation that flashes too fast is declined at every trust level, with 
     assert.deepEqual([item(second).status, item(second).rule], trust === 'untrusted' ? ['declined', 'consent'] : ['applied', undefined]);
     assert.deepEqual(r.consent?.at(-1).animations, trust === 'untrusted' ? Object.keys(doc.animations).filter((a) => a !== first).map((id) => ({ id, flashes: 0 })) : undefined, 'what is refused is never asked about');
   }
+});
+
+const TURNS = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><path d="M0 0h1v1z"><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="9s" repeatCount="indefinite"/></path></svg>';
+test("a stranger's picture that moves waits like the animations, and the report says that it stands still", () => {
+  const { doc, dir, read } = unpacked(undefined), at = 'assets/turns.svg';
+  doc.extensions = {}; doc.animations = {}; doc.effects = {}; doc.actions = []; doc.slots['background.app'] = { path: at, hash: sha256(Buffer.from(TURNS)), bytes: Buffer.byteLength(TURNS), media: 'image/svg+xml' };
+  fs.writeFileSync(path.join(dir, at), TURNS); doc.hash = packHash(doc);
+  const report = (trust: Trust) => { const r = fitReport(doc, receiver('web'), { trust, assetsDir: dir }) as any; assert.deepEqual(validate('fit-report.schema.json', r), []); return [r.consent, r.items.find((i: any) => i.kind === 'slot' && i.id === 'background.app')]; };
+  const [waits, item] = report('untrusted'), [none, free] = report('trusted');
+  assert.deepEqual([waits, item.status, item.how, item.rule], [[{ for: 'animations', files: [at], reasons: ['moving-picture'] }], 'adapted', 'without moving', 'consent']);
+  assert.deepEqual([none, free.status], [undefined, 'applied']);
+  const used = (trust: Trust, ...now: [any?, boolean?, boolean?]) => usedFiles(sortFiles(doc, read, trust), doc.hash, ...now).includes(at), yes = { pack: doc.hash, animations: true };
+  assert.deepEqual([used('untrusted'), used('untrusted', { pack: doc.hash, 'style-sheet': true, motion: true }), used('untrusted', yes), used('trusted')], [false, false, true, true]);
+  assert.deepEqual([used('untrusted', yes, true), used('trusted', null, true), used('untrusted', yes, false, true), used('trusted', null, false, true)], [false, false, false, false], 'reduced motion and the note win');
+});
+
+test('whatever could play is asked about: alternatives on a hook the app lacks, of what is too fast, and at the end of an effect', () => {
+  const { doc } = unpacked(undefined), fade = { duration: 300, delay: 0, timingFunction: [0, 0, 1, 1], cost: 'light', reduced: 'none', keyframes: [{ offset: 0, opacity: 0 }, { offset: 1, opacity: 1 }] };
+  const profile = { ...JSON.parse(fs.readFileSync(path.join(ROOT, 'profiles/icerom.json'), 'utf8')), animationHooks: ['focus.enter'] }, A = (n: string) => `motion.animation.${n}`;
+  profile.capabilities = { ...profile.capabilities, animations: 1, effects: 1 };
+  const asks = (animations: object, effects = {}) => { const d = { ...doc, extensions: {}, slots: {}, actions: [], animations, effects }; d.hash = packHash(d); return ((fitReport(d, { ...receiver('web'), effects: ['depth'] }, { trust: 'untrusted', profile }) as any).consent ?? []).flatMap((c: any) => c.animations.map((a: any) => a.id)); };
+  assert.deepEqual(asks({ [A('a')]: { ...fade, trigger: 'focus.enter', reduced: A('b') }, [A('b')]: { ...fade, trigger: 'card.appear' }, [A('c')]: { ...fade, trigger: 'card.appear' } }), [A('a'), A('b')], 'nothing plays the third');
+  const strobe = { ...fade, duration: 100, iterations: 'infinite', trigger: 'focus.enter', reduced: A('b') };
+  assert.deepEqual(asks({ [A('a')]: strobe, [A('b')]: { ...fade, trigger: 'card.appear' } }), [A('b')]);
+  const end = { [A('a')]: { ...fade, trigger: 'card.appear', reduced: A('b') }, [A('b')]: { ...fade, trigger: 'card.appear' } };
+  assert.deepEqual([asks(end), asks(end, { 'motion.effect.x': { use: 'depth', intensity: 1, parameters: {}, fallback: A('a'), cost: 'light' } })], [[], [A('a'), A('b')]]);
+});
+
+test('what one hook starts is counted together, and starting again brings no more than three flashes a second', () => {
+  const twice = { duration: 400, delay: 0, timingFunction: [0, 0, 1, 1], iterations: 2, cost: 'light', reduced: 'none', trigger: 'focus.enter', keyframes: [{ offset: 0, opacity: 0 }, { offset: 0.5, opacity: 1 }, { offset: 1, opacity: 0 }] };
+  const doc = { hash: 'x', animations: { a: twice, b: twice } }, sorted = sortAnimations(doc, 'trusted');
+  assert.deepEqual([playedFor(doc, sorted, 'a'), startedBy(doc, sorted, 'focus.enter'), startedBy(doc, sorted, 'card.appear')], ['a', { flashes: 4, plays: [] }, { flashes: 0, plays: [] }], 'alone it may play');
+  const far = { hash: 'x', animations: { a: twice, b: { ...twice, delay: 1000 } } }; assert.deepEqual(startedBy(far, sortAnimations(far, 'trusted'), 'focus.enter').plays, ['a', 'b']);
+  // a key that is held starts a fade of 0.3 seconds as often as it may
+  const starts: { at: number; end: number; flashes: number }[] = [];
+  for (let t = 0; t < 5000; t += 30) if ((starts.at(-1)?.end ?? 0) <= t && mayStart(starts, t, 0)) starts.push({ at: t, end: t + 300, flashes: 0 });
+  assert.ok(starts.length > 8); for (const s of starts) assert.ok(starts.filter((x) => x.at >= s.at && x.at < s.at + 1000).length <= 3);
+  assert.deepEqual([mayStart([], 0, 3), mayStart([{ at: 0, flashes: 3 }], 9999, 0), mayStart([{ at: 0, end: 500, flashes: 3 }], 1499, 0), mayStart([{ at: 0, end: 500, flashes: 3 }], 1500, 3)], [true, false, false, true], 'one that still runs counts, and one counts until a second after its end');
+});
+
+test('the checker warns of moving pictures, and refuses what flashes too often together', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ice-consent-')); fs.cpSync(path.join(samples, 'full'), dir, { recursive: true });
+  const m = JSON.parse(fs.readFileSync(path.join(dir, 'theme.json'), 'utf8')), logo = m.slots['brand.logo'];
+  fs.writeFileSync(path.join(dir, logo), TURNS);
+  const said = (trust: Trust) => compile(directorySource(dir), { state: 'published', trust, audio: false }).findings.filter((f) => f.path === logo && f.rule === 'consent').map((f) => [f.severity, f.message]);
+  assert.match(said('untrusted')[0][1], /^this picture moves, so it needs the `animations` answer/); assert.equal(said('untrusted')[0][0], 'warning'); assert.deepEqual(said('trusted'), []);
+  const file = fs.readdirSync(path.join(dir, 'tokens'), { recursive: true }).map((f) => path.join(dir, 'tokens', String(f))).find((f) => f.endsWith('.json') && fs.readFileSync(f, 'utf8').includes('org.icesuite.animation'))!, tokens = JSON.parse(fs.readFileSync(file, 'utf8')), all: any[] = [];
+  const walk = (o: any) => { if (o && typeof o === 'object') { if (o['org.icesuite.animation']) all.push(o['org.icesuite.animation']); Object.values(o).forEach(walk); } }; walk(tokens);
+  for (const a of all.slice(0, 2)) Object.assign(a, { trigger: 'focus.enter', iterations: 'infinite', keyframes: [{ offset: 0, opacity: 0 }, { offset: 0.5, opacity: 1 }, { offset: 1, opacity: 0 }] });
+  const slow = (x: any) => { if (x && typeof x === 'object') { if (x.$value?.duration) x.$value.duration = { value: 450, unit: 'ms' }; Object.values(x).forEach(slow); } }; slow(tokens);
+  fs.writeFileSync(file, JSON.stringify(tokens));
+  const flash = compile(directorySource(dir), { state: 'published', trust: 'trusted', audio: false }).findings.filter((f) => f.rule === 'flash');
+  assert.deepEqual(flash.map((f) => [f.path, f.severity]), [['focus.enter', 'error']]); assert.match(flash[0].message, /^the 3 animations for focus\.enter flash 5 times a second, more than 3, when they play together$/);
 });

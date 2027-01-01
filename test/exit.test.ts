@@ -24,7 +24,7 @@ test(`Glacier is clean as an untrusted pack (${state}), and its animations wait 
   assert.equal(r.status, 0, r.stdout + r.stderr);
   // Spec 0.2's `font-files` warns while Glacier names DejaVu Sans without shipping it (exchange log row 1, for
   // the theme thread, which owns packs/); every other finding still fails this test.
-  const all = JSON.parse(r.stdout), waits = (f: any) => f.rule === 'consent' && f.severity === 'warning' && f.message.startsWith("the pack's 2 animations need the `motion` answer");
+  const all = JSON.parse(r.stdout), waits = (f: any) => f.rule === 'consent' && f.severity === 'warning' && f.message.startsWith("the pack's 2 animations need the `animations` answer");
   assert.equal(all.filter(waits).length, 1);
   assert.deepEqual(all.filter((f: any) => !waits(f) && !(f.rule === 'font-files' && f.severity === 'warning' && !shipsDejaVu) && !(f.rule === 'license-files' && f.severity === 'warning' && !licensed)), []);
 });

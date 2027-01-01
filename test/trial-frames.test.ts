@@ -13,8 +13,14 @@ const judged = (v: object = step, { browser = 'firefox', name = SWITCHES[0], ste
 test('one frame at a change of full screen passes in Firefox, and is told with version and count', () => {
   const { faults, notes } = judged();
   assert.deepEqual([faults, notes.length], [[], 1]);
-  assert.match(notes[0], /^NOTE firefox, Firefox 1: in 1 of 4 changes .*can't be tried\. The cause isn't known\. A guess: /);
+  assert.match(notes[0], /^NOTE firefox, Firefox 1: in one of 4 changes .*can't be tried\. The cause isn't known\. A guess: /);
   assert.deepEqual(judged(fine), { faults: [], notes: [] });
+});
+
+test('a second one in the same run, and neither passes', () => {
+  const { faults, notes } = missingFrames('firefox', 'Firefox 1', { [SWITCHES[0]]: step, [SWITCHES[1]]: fine, [SWITCHES[2]]: step }, true);
+  assert.deepEqual([faults.length, notes], [2, []]);
+  for (const f of faults) assert.match(f, /one of 2 frames in this run/);
 });
 
 test('every other missing frame is a fault', () => {

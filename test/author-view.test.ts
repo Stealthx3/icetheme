@@ -10,7 +10,7 @@ import path from 'node:path';
 import { check } from '../src/check/index.ts';
 import { compile } from '../src/compile.ts';
 import { fitReport, untrustedView } from '../src/fit.ts';
-import { packHash } from '../src/hash.ts';
+import { packHash, sha256 } from '../src/hash.ts';
 import { loadModel } from '../src/model.ts';
 import { directorySource } from '../src/source.ts';
 import { ROOT } from '../src/spec.ts';
@@ -28,6 +28,11 @@ test('the untrusted view counts what trust holds back, and nothing else', () => 
   const plain = compile(directorySource(path.join(ROOT, 'packs/glacier')), { state: 'draft', trust: 'untrusted', audio: false });
   assert.ok(plain.ok);
   assert.equal(untrustedView(plain.compiled), 'until an administrator trusts this pack, users get it as untrusted: each person is asked before 2 animations are played');
+  // with the pack's files, its pictures that move are counted too
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ice-view-')), svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><path d="M0 0h1v1z"><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="9s"/></path></svg>');
+  for (const [rel, bytes] of [...built.files, ['a.svg', svg] as const]) { fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); fs.writeFileSync(path.join(dir, rel), bytes); }
+  const moving = changed((d) => { d.slots['background.app'] = { path: 'a.svg', hash: sha256(svg), bytes: svg.length, media: 'image/svg+xml' }; });
+  assert.match(untrustedView(moving, dir)!, /each person is asked before 2 animations and a moving picture are played$/);
   assert.equal(untrustedView({ ...plain.compiled, animations: {} }), null, 'a pack that needs no trust says nothing');
 });
 

@@ -100,7 +100,7 @@ Reference: [contexts](reference/contexts.md).
 
 Mark anything that animates blur or shadows `heavy`. Never flash more than three times a second. **Write animations here, as data,** and not in extension CSS: every app can count and reduce them here, and once an administrator trusts your pack, nobody has to be asked ([extensions](#extensions)). Until then each person is asked before your animations play, so make sure the pack works without them. Avoid large areas of strong stripes, still ones too: they can trigger seizures as well, more so when they move, and no check looks for them. Epilepsy Action names 5 to 8 pairs of stripes or more as the riskier range on screens. Engine effects (`glass`, `crt`, …) need a trusted pack and always name a fallback.
 
-**For receiver authors.** Play animations with your platform's animation API from the compiled `animations` block. Under the system's reduced-motion setting, play `reduced` instead; in low-power mode, also replace `heavy` ones (rule R6). Count each animation's flashes at load and never play one that is too fast. An untrusted pack's wait for a yes to `motion` (rule R7).
+**For receiver authors.** Play animations with your platform's animation API from the compiled `animations` block. Under the system's reduced-motion setting, play `reduced` instead; in low-power mode, also replace `heavy` ones (rule R6). Count each animation's flashes at load and never play one that is too fast. Count those of one hook together, and don't let a held key turn a fade into a strobe. An untrusted pack's wait for a yes to `animations` (rule R7). If your app plays no animations of a pack, leave `animations` out of your declaration: you conform without them.
 
 Reference: [motion](reference/motion.md).
 
@@ -160,13 +160,15 @@ Until an administrator trusts your pack, each person is asked before your sheet 
 
 **For app authors.** The receiver tells you what waits, and you ask. What you have to say, and what you have to do with the answers, is in the receiver standard (R7). In short:
 
-- **Ask about `style-sheet` and `motion` separately,** when someone picks the theme and never in the middle of something else. Start from no, and don't ask again after a no.
-- **Answers belong to a person** and to one version of a theme. Pass them on before the first draw, and again when another person takes over. Drop the `style-sheet` answers when trust is withdrawn. The receiver forgets its own copy then, and all of them when another person takes over.
+- **Ask about `style-sheet`, `motion` and `animations` separately,** each only if something waits for it, when someone picks the theme and never in the middle of something else. Start from no, and don't ask again after a no.
+- **Answers belong to a person** and to one version of a theme. Pass them on before the first draw, and again when another person takes over. Drop all answers for a theme when trust in it is withdrawn. The receiver forgets its own copy then, and all of them when another person takes over.
+- **Show one question, not a report and a question.** The fit report of an untrusted theme with animations says `needs-review`, but that is for its author and the administrator.
+- **With two receivers, ask once** for both, and pass the same answers to each. `animations` counts in both; the other two only where style sheets are used. What neither named when you asked has no yes yet.
 - **Never offer "try it for ten seconds".** A seizure can come faster than that.
 - **The key that turns it off must work whatever the theme does,** so handle it yourself and don't rely on a button that is drawn. Choose one that works with one hand, since the other covers an eye. Show it again in the theme settings.
 - **Always have a way to switch style sheets off,** on every kind of input your app supports, also for themes that an administrator trusts. A sheet can hide or disguise Back in ways that no check finds. On the web, use a small "Theme off" control that no sheet can reach; R8 says how to build it. For full screen, fill the screen with the whole page and lay your element over it, so the control stays in reach. Without one, tell people about the other way before the first sheet is used.
 - **Mark your Back, Home, menu, quit, power and accessibility controls** with `data-ice-command`. Without a mark, the receiver uses no style sheets.
-- **Store it when style sheets go off,** because one broke a command, the receiver's check failed or someone used the way out. Keep that for each person and theme, apart from the answers, and pass it on before the first draw. Lift it only when the person asks for the style sheets again.
+- **Store it when style sheets go off,** because one broke a command, the receiver's check failed or someone used the way out. Keep that for each person and theme, apart from the answers, and pass it on before the first draw. While it is off, nothing of the theme moves either. Lift it only when the person asks, with a command that names what comes back: "Turn this theme's styles and animations back on", or only one of the two.
 - **On a phone,** keep wide content from shrinking the page, or the control gets tiny with it: `minimum-scale=1` in the viewport, or `overflow-x: clip` on `html` and `body`. Nobody has tried this on a real phone yet.
 - **Never call a theme safe for people with photosensitive epilepsy** because it passed the checks.
 - **A yes doesn't make your app accessible.** WCAG 2.3.1 has no exception for content that somebody agreed to.
@@ -183,13 +185,13 @@ Until an administrator trusts your pack, each person is asked before your sheet 
 >
 > **[Leave them off]** · [Turn them on]
 
-**An example for `motion` where only the pack's own animations wait,** and all were counted as slow. Name the highest count if there is one.
+**An example for `animations`,** where all were counted as slow. Name the highest count if there is one.
 
 > **Play this theme's animations?**
 >
-> They come from the theme's author, <author>, and no administrator has trusted this theme. We counted no fast flashes, but a count can't see everything. Flashing can cause seizures, also in people with no prior history of epilepsy.
+> They come from the theme's author, <author>, and no administrator has trusted this theme. That includes pictures that move. We counted no fast flashes, but a count can't see everything. Flashing can cause seizures, also in people with no prior history of epilepsy.
 >
-> The theme works without them. You can turn them off at any time with **<key>** or **<controller button>**, without looking at the screen.
+> The theme works without them, and its pictures then stand still. You can turn them off at any time with **<key>** or **<controller button>**, without looking at the screen.
 >
 > **[Leave them off]** · [Play them]
 
@@ -269,7 +271,7 @@ Reference: [app profiles](reference/app-profiles.md).
 
 ## Policy and trust
 
-**For pack creators.** Packs start untrusted. Untrusted packs get tokens, assets, data animations, options, layouts and sounds, and their sanitized CSS for each person who agrees to it. Trusted packs (an administrator's decision, bound to the exact compiled pack) bring their CSS without that question and add engine effects, scripted actions and shaders. Built-in packs ship with an app.
+**For pack creators.** Packs start untrusted. Untrusted packs get tokens, assets, options, layouts and sounds. Their animations, pictures that move and sanitized CSS come in for each person who agrees to them; until then the pictures stand still. Trusted packs (an administrator's decision, bound to the exact compiled pack) bring their animations and CSS without that question, except CSS that moves, and add engine effects, scripted actions and shaders. Built-in packs ship with an app.
 
 **For receiver authors.** Read limits from `policy/icetheme-policy.json`; don't copy them into code. You may be stricter; declare it.
 

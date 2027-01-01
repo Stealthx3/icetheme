@@ -13,8 +13,8 @@
     "ids": { "type": "object" },
     "css": { "type": "object", "required": ["strict", "extended", "motion"] },
     "consent": {
-      "type": "object", "required": ["meaning", "style-sheet", "motion"], "description": "Spec 0.2: what a receiver uses only after the app has passed on a person's yes (receiver standard R7): for each answer, the trust levels at which it is needed and the reasons a fit report may give",
-      "properties": { "meaning": { "type": "string" }, "style-sheet": { "$ref": "#/$defs/need" }, "motion": { "$ref": "#/$defs/need" } }, "additionalProperties": false
+      "type": "object", "required": ["meaning", "style-sheet", "motion", "animations"], "description": "Spec 0.2: what a receiver uses only after the app has passed on a person's yes (receiver standard R7): for each answer, the trust levels at which it is needed and the reasons a fit report may give",
+      "properties": { "meaning": { "type": "string" }, "style-sheet": { "$ref": "#/$defs/need" }, "motion": { "$ref": "#/$defs/need" }, "animations": { "$ref": "#/$defs/need" } }, "additionalProperties": false
     },
     "svg": { "type": "object", "required": ["forbiddenProperties", "forbiddenEasings", "elements", "attributes", "textOnly", "plainText", "maxBytes", "maxDepth", "maxDrawn"] },
     "preview": { "type": "object", "required": ["path", "maxBytes", "requires", "forbids"] },
@@ -34,6 +34,6 @@
   "additionalProperties": false,
 
   "$defs": {
-    "need": { "type": "object", "required": ["meaning", "trust", "reasons"], "properties": { "meaning": { "type": "string" }, "trust": { "type": "array", "items": { "enum": ["untrusted", "trusted", "built-in"] } }, "packAnimations": { "type": "array", "uniqueItems": true, "items": { "enum": ["untrusted", "trusted", "built-in"] }, "description": "The trust levels at which a pack's own animations need this answer too" }, "reasons": { "type": "array", "minItems": 1, "items": { "type": "string" } } }, "additionalProperties": false }
+    "need": { "type": "object", "required": ["meaning", "trust", "reasons"], "properties": { "meaning": { "type": "string" }, "trust": { "type": "array", "items": { "enum": ["untrusted", "trusted", "built-in"] } }, "reasons": { "type": "array", "minItems": 1, "items": { "type": "string" } } }, "additionalProperties": false }
   }
 }

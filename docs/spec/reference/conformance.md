@@ -16,13 +16,15 @@ One suite, run against all three receivers. **A spec item counts as done only wh
 - how a variant is found, and that a colour's components are drawn (R4);
 - that a receiver's own overlay lies over the variant (R4);
 - on the web, the lengths written for a pack and a profile (R4);
-- which SVGs and other pictures and, on the web, which style sheets are refused, which wait for a yes, and what is used for each answer, trust level and setting of reduced motion (R7);
-- how often each of a pack's own animations flashes, which are never played, which wait for a yes, and what plays for each answer, trust level and setting of reduced motion (R6, R7).
+- which SVGs and other pictures and, on the web, which style sheets are refused, which wait for a yes, and what is used for each answer, trust level, setting of reduced motion and R8's note (R7, R8);
+- how often each of a pack's own animations flashes, which are never played, which wait for a yes, and what plays for each answer, trust level, setting of reduced motion and R8's note; the same for what one hook starts together (R6 to R8).
 
 It can't test the app's own part in R7:
 
 - how its style sheets write animations beside extension CSS;
 - what it says when it asks, whether it stores answers for each person, and whether it passes the right ones on when people change or an administrator switches them off.
+
+**It has no clock and sees no screen,** so it can't test what happens over time. It asks what the note of R8 keeps out, but not whether the way out works at once. Nor does it ask whether an animation that is running stops, whether a picture that moves really stands still, or whether a hook that starts again and again stays below three flashes a second. A receiver needs tests of its own for these.
 
 Nor can it test the app's part in R8: the marks, and a way to switch style sheets off on every kind of input. `npm run browser-test` tries the way that R8 recommends for the web, but not an app's own.
 

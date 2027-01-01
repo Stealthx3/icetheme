@@ -61,20 +61,20 @@
     "refusals": { "type": "array", "items": { "$ref": "#/$defs/finding" } },
     "findings": { "type": "array", "description": "Checks run against the app's profile that don't refuse the pack, such as rule `contrast-app` on its fixed pairs. Any finding makes the outcome `needs-review`; severities follow the pack's state", "items": { "$ref": "#/$defs/finding" } },
     "consent": {
-      "type": "array", "minItems": 1, "maxItems": 2,
+      "type": "array", "minItems": 1, "maxItems": 3,
       "description": "Spec 0.2: the files, and the pack's own animations, that the receiver uses only after the app has passed on a person's yes (receiver standard R7), one entry for each answer. It says what is needed, never what was answered: answers belong to a person and aren't stored here. Absent when nothing needs one",
       "items": {
         "type": "object", "required": ["for", "files", "reasons"],
         "properties": {
-          "for": { "enum": ["style-sheet", "motion"] },
-          "files": { "type": "array", "uniqueItems": true, "items": { "type": "string" }, "description": "Empty only where nothing but the pack's own animations waits" },
+          "for": { "enum": ["style-sheet", "motion", "animations"] },
+          "files": { "type": "array", "uniqueItems": true, "items": { "type": "string" }, "description": "Style sheets; for `animations` the pictures that move by themselves. Empty only where nothing but the pack's own animations waits" },
           "animations": {
-            "type": "array", "minItems": 1, "description": "The pack's own animations that wait, each with how often it was counted to flash in its worst second. The count can't see everything, so it is no promise",
+            "type": "array", "minItems": 1, "description": "Only for `animations`: the pack's own animations that wait, each with how often it was counted to flash in its worst second. The count can't see everything, so it is no promise",
             "items": { "type": "object", "required": ["id", "flashes"], "properties": { "id": { "type": "string" }, "flashes": { "type": "integer", "minimum": 0, "maximum": 3 } }, "additionalProperties": false }
           },
-          "reasons": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["untrusted", "animation", "moving-picture", "fast-change", "pack-animation"] }, "description": "`untrusted`: nobody has trusted the pack. `animation`: the sheet defines or plays an animation. `moving-picture`: it shows an SVG that moves. `fast-change`: a transition could change something fast, such as with `linear()`; what is plainly too fast is refused instead. `pack-animation`: nobody has trusted the pack, and it has animations of its own" }
+          "reasons": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["untrusted", "animation", "moving-picture", "fast-change", "pack-animation"] }, "description": "`untrusted`: nobody has trusted the pack. `animation`: the sheet defines or plays an animation. `moving-picture`: the sheet shows an SVG that moves, or the pack has one as a picture. `fast-change`: a transition could change something fast, such as with `linear()`; what is plainly too fast is refused instead. `pack-animation`: nobody has trusted the pack, and it has animations of its own" }
         },
-        "if": { "not": { "required": ["animations"] } }, "then": { "properties": { "files": { "type": "array", "minItems": 1 } } },
+        "if": { "required": ["animations"] }, "then": { "properties": { "for": { "const": "animations" } } }, "else": { "properties": { "files": { "type": "array", "minItems": 1 } } },
         "additionalProperties": false
       }
     },

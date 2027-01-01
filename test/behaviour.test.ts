@@ -68,7 +68,7 @@ test('effects, untrusted: every chain ends at the animation, which waits for a y
     const r = report(id, 'untrusted', profile), gives = 'declined, rule consent';
     assert.deepEqual(lines(r, 'effect'), { [`${E}depth`]: gives, [`${E}panel`]: gives, [`${E}sheen`]: gives, [`${E}scanlines`]: 'declined, rule trust' }, id);
     assert.deepEqual(lines(r, 'animation'), { [RISE]: gives, [FADE]: gives }, id);
-    assert.deepEqual(r.consent, [{ for: 'motion', files: [], reasons: ['pack-animation'], animations: [RISE, FADE].map((a) => ({ id: a, flashes: 0 })) }], id);
+    assert.deepEqual(r.consent, [{ for: 'animations', files: [], reasons: ['pack-animation'], animations: [RISE, FADE].map((a) => ({ id: a, flashes: 0 })) }], id);
   }
 });
 

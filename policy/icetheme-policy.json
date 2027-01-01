@@ -120,10 +120,14 @@
       "reasons": ["untrusted"]
     },
     "motion": {
-      "meaning": "A style sheet with motion that nobody can judge (`css.motion`), which may flash, at the levels in `trust`; and a pack's own animations, which are counted but may still flash in ways the count can't see, at those in `packAnimations`",
+      "meaning": "A style sheet with motion that nobody can judge (`css.motion`), which may flash",
       "trust": ["untrusted", "trusted", "built-in"],
-      "packAnimations": ["untrusted"],
-      "reasons": ["animation", "moving-picture", "fast-change", "pack-animation"]
+      "reasons": ["animation", "moving-picture", "fast-change"]
+    },
+    "animations": {
+      "meaning": "The pack's own animations and its pictures that move by themselves. Their flashes are counted, but they may still flash in ways the count can't see",
+      "trust": ["untrusted"],
+      "reasons": ["moving-picture", "pack-animation"]
     }
   },
 
