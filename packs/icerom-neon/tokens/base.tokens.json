@@ -271,6 +271,18 @@
         }
       },
       "vuetify": {
+        "romm-gray": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.3647,
+              0.3647,
+              0.3647
+            ],
+            "hex": "#5d5d5d"
+          }
+        },
         "romm-green": {
           "$type": "color",
           "$value": {

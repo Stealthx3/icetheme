@@ -20,10 +20,6 @@ export interface IceRomTheme {
   fonts?: { family: string; src: string; weight?: number | string; style?: string }[];
   pwa?: { themeColor?: string };
   extraCss?: string;
-  /** How strong the classic screens' secondary text is, when not Vuetify's own 0.7 (dark) and 0.6 (light). */
-  mediumEmphasis?: Record<Scheme, string>;
-  /** Values set here that the source doesn't have yet, for the notice. */
-  changedHere?: string;
 }
 
 /** IceRom's own values at the pinned commit: the token catalog, the Vuetify themes (with the text colours Vuetify adds) and the browser bar. */
@@ -82,13 +78,18 @@ export function convertIceRom(theme: IceRomTheme, stock: IceRomStock, profile: a
   const copied: [string, string][] = []; // pack file ← source file
   const copy = (out: string, rel: string) => { files.set(out, readFile(rel)); copied.push([out, rel]); };
   const catalog = new Map(stock.catalog.map((t) => [t.name, t]));
+  // How strong the classic screens' secondary text is, where a theme's own CSS sets it for a mode. It becomes a token as
+  // well, so the text keeps its strength where the sheet isn't used. Vuetify's own is 0.7 (dark) and 0.6 (light).
+  const ownCss = theme.extraCss ? readFile(theme.extraCss).toString('utf8').replace(/\/\*[\s\S]*?\*\//g, '') : '';
+  const emphasis = (s: Scheme) => new RegExp(`\\.v-theme--${s}\\s*\\{[^{}]*--v-medium-emphasis-opacity:\\s*([\\d.]+)`).exec(ownCss)?.[1];
+  const medium: Partial<Record<Scheme, string>> = emphasis('dark') || emphasis('light') ? { dark: emphasis('dark') ?? '0.7', light: emphasis('light') ?? '0.6' } : {};
   /** What IceRom shows for a variable in a scheme: the theme's scheme value, its common value, then IceRom's own. */
   const eff = (name: string, scheme: Scheme): string | null => {
     const t = theme.tokens ?? {};
     if (name.startsWith('--v-theme-')) { const k = name.slice(10); return theme.vuetify?.[scheme]?.[k] ?? stock.vuetify[scheme][k] ?? null; }
     if (name.startsWith('--themeable-cover-')) return theme.covers?.colors?.[name.slice(18)] ?? null;
     if (name === 'meta:theme-color') return theme.pwa?.themeColor ?? stock.themeColor;
-    if (name === '--v-medium-emphasis-opacity') return theme.mediumEmphasis?.[scheme] ?? null;
+    if (name === '--v-medium-emphasis-opacity') return medium[scheme] ?? null;
     const d = catalog.get(name)?.defaults ?? {};
     return t[scheme]?.[name] ?? t.common?.[name] ?? d[scheme] ?? d.common ?? null;
   };
@@ -238,7 +239,6 @@ export function convertIceRom(theme: IceRomTheme, stock: IceRomStock, profile: a
       `Source: ${repository}, commit ${ref}`,
       licenseLine(opts.license, opts.licenseText),
       ...(credit ? ['', credit] : []),
-      ...(theme.changedHere ? ['', theme.changedHere] : []),
       '',
       'Files:',
       ...copied.map(([out, rel]) => `  ${out}  <-  ${rel}`),

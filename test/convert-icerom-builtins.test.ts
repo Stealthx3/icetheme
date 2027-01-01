@@ -3,6 +3,7 @@
 // romm-themeable at the pinned commit in test/fixtures/icerom-<id>-<ref>.json.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from '../src/spec.ts';
@@ -12,9 +13,10 @@ import { composite, contrast, srgbColor, type Color } from '../src/color.ts';
 import { blockPlan } from '../src/webplan.ts';
 import { parseDimension, sameValue } from '../src/convert/css.ts';
 import { convertIceRom, parsePart } from '../src/convert/icerom.ts';
-import { AHEAD, gitShow, iceRomBuiltIn, iceRomSource, iceRomStock } from '../src/convert/cli.ts';
+import { gitShow, iceRomBuiltIn, iceRomSource, iceRomStock } from '../src/convert/cli.ts';
 
-const REF = 'e1ca4a757';
+/** The commit each was converted from: IceRom 2.0.6 changed the two high-contrast themes, and nothing in the others. */
+const refOf = (id: string) => (id.startsWith('contrast-') ? '052f25002' : 'e1ca4a757');
 const readJson = (rel: string) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
 const profile = readJson('profiles/icerom.json');
 const packDir = (id: string) => path.join(ROOT, 'packs', `icerom-${id}`);
@@ -55,11 +57,11 @@ const THEMES: Record<string, { /** One palette in both modes. */ oneMode?: true;
   'contrast-dark': { oneMode: true, hand: [
     ['color.background', 'default', byte, [0, 0, 0]], ['color.background', 'scheme=light', byte, [0, 0, 0]],
     ['color.surface.raised', 'scheme=light', (v) => v.hex, '#0d0d0d'], ['size.focus.width', 'input=gamepad', (v) => v, { value: 4.5, unit: 'px' }],
-    ['app.icerom.vuetify.warning', 'default', (v) => v.hex, '#ffd400'], ['app.icerom.size.focus-offset', 'default', (v) => v, { value: 3, unit: 'px' }]] },
+    ['app.icerom.vuetify.warning', 'default', (v) => v.hex, '#ffd400'], ['app.icerom.vuetify.accent', 'scheme=light', (v) => v.hex, '#ffd400'], ['app.icerom.vuetify.romm-gray', 'default', (v) => v.hex, '#b3b3b3'], ['app.icerom.size.focus-offset', 'default', (v) => v, { value: 3, unit: 'px' }]] },
   'contrast-light': { oneMode: true, hand: [
     ['color.background', 'default', byte, [255, 255, 255]], ['app.icerom.color.canvas-deep', 'default', byte, [0, 0, 0]],
     ['color.surface.raised', 'default', (v) => [...byte(v), v.alpha], [0, 0, 0, 0.03]], ['size.focus.width', 'default', (v) => v, { value: 3, unit: 'px' }],
-    ['app.icerom.vuetify.primary', 'scheme=light', (v) => v.hex, '#0b3fa8']] },
+    ['app.icerom.vuetify.primary', 'scheme=light', (v) => v.hex, '#0b3fa8'], ['app.icerom.vuetify.accent', 'default', (v) => v.hex, '#7a2e00'], ['app.icerom.vuetify.romm-gray', 'scheme=light', (v) => v.hex, '#474747']] },
   cabinet: { hand: [
     ['color.background', 'default', byte, [7, 7, 7]], ['color.background', 'scheme=light', byte, [255, 247, 224]],
     ['font.display', 'default', (v) => v, ['Impact', 'Arial Black', 'Haettenschweiler', 'Franklin Gothic Heavy', 'sans-serif']],
@@ -85,11 +87,11 @@ const THEMES: Record<string, { /** One palette in both modes. */ oneMode?: true;
 };
 
 for (const [id, { hand, oneMode }] of Object.entries(THEMES)) {
-  const fixture = readJson(`test/fixtures/icerom-${id}-${REF}.json`);
+  const fixture = readJson(`test/fixtures/icerom-${id}-${refOf(id)}.json`);
 
   test(`${id}: every target gets the theme's own value, in every mode`, () => {
     const c = compiled(id);
-    assert.equal(fixture.targets.length, 89);
+    assert.equal(fixture.targets.length, 90);
     assert.equal(Object.keys(c.variants).length, fixture.inputs ? 6 : 2);
     for (const [key, tokens] of Object.entries<any>(c.variants)) {
       const scheme = key.includes('scheme=light') ? 'light' : 'dark', input = /input=([a-z]+)/.exec(key)?.[1] ?? 'pointer';
@@ -140,23 +142,35 @@ for (const [id, textMin] of [['contrast-dark', 7], ['contrast-light', 7], ['sign
 
 // Exchange row 20: IceRom's classic screens (Vuetify). `on-*` is the text on each ground; plain and secondary text take the page's.
 for (const id of ['default', ...Object.keys(THEMES)]) test(`${id}: text on the classic screens reads on the page, the cards and the top layer`, () => {
-  const c = compiled(id), min = AHEAD[id] ? 7 : 4.5;
+  const c = compiled(id), high7 = id.startsWith('contrast-'), min = high7 ? 7 : 4.5;
   for (const [key, high, medium] of [['default', 1, 0.7], ['scheme=light', 0.87, 0.6]] as const) {
     const get = (n: string) => c.variants[key][`app.icerom.vuetify.${n}`]?.value, soft = get('medium-emphasis') ?? medium;
     for (const g of ['background', 'surface', 'toplayer']) for (const t of [g, 'background']) for (const alpha of [high, soft]) {
       const r = contrast({ ...get(`on-${t}`), alpha }, get(g));
       assert.ok(r >= min, `on-${t} at ${alpha} on ${g} (${key}): ${r.toFixed(2)}:1`);
     }
-    if (AHEAD[id]) for (const g of ['background', 'surface', 'toplayer']) for (const n of ['romm-red', 'romm-green']) assert.ok(contrast(get(n), get(g)) >= 7, `${n} on ${g} (${key})`);
+    if (high7) for (const g of ['background', 'surface', 'toplayer']) for (const n of ['romm-red', 'romm-green', 'romm-gray']) assert.ok(contrast(get(n), get(g)) >= 7, `${n} on ${g} (${key})`);
   }
 });
 
-test('corrections made ahead of IceRom are marked, and only the high-contrast themes have any', () => {
+test('only the high-contrast themes bring a style sheet: IceRom\'s own file, which passes at every trust level and never asks for motion', () => {
   for (const id of Object.keys(THEMES)) {
-    const f = readJson(`test/fixtures/icerom-${id}-${REF}.json`);
-    assert.deepEqual(f.ahead, AHEAD[id] && JSON.parse(JSON.stringify(AHEAD[id])), id);
-    const notice = fs.readFileSync(path.join(packDir(id), 'assets/notice.txt'), 'utf8');
-    assert.equal(/Changed here/.test(notice), !!AHEAD[id], `${id}: the notice says what isn't IceRom's`);
+    const own = id.startsWith('contrast-'), src = directorySource(packDir(id)), notice = fs.readFileSync(path.join(packDir(id), 'assets/notice.txt'), 'utf8');
+    assert.deepEqual(readJson(`packs/icerom-${id}/theme.json`).extensions, own ? { web: ['extensions/web/extra.css'] } : undefined, id);
+    assert.equal(notice.includes('  extensions/web/extra.css  <-  classic.css'), own, id);
+    if (own) for (const trust of ['untrusted', 'trusted', 'built-in'] as const) {
+      const found = compile(src, { state: trust === 'built-in' ? 'built-in' : 'submitted', trust }).findings;
+      assert.deepEqual(found.filter((f) => f.severity === 'error'), [], `${id} ${trust}`);
+      // the one question is the one every stranger's sheet gets, never the one about motion
+      assert.deepEqual(found.filter((f) => f.path === 'extensions/web/extra.css').map((f) => [f.rule, /`([\w-]+)` answer/.exec(f.message)?.[1]]), trust === 'untrusted' ? [['consent', 'style-sheet']] : [], `${id} ${trust}`);
+    }
+  }
+});
+
+test('the strength of secondary text comes from the theme\'s own sheet, and Vuetify\'s own fills the other mode', () => {
+  for (const id of Object.keys(THEMES)) {
+    const strength = readJson(`test/fixtures/icerom-${id}-${refOf(id)}.json`).targets.find((t: any) => t.target.name === '--v-medium-emphasis-opacity').values;
+    assert.deepEqual(strength, id.startsWith('contrast-') ? { dark: '0.7', light: '0.7' } : { dark: null, light: null }, id);
   }
 });
 
@@ -166,20 +180,20 @@ test('signal: the ring widens for keyboard and gamepad through IceRom\'s own inp
     const b = blocks.find((x) => x.kind === 'variant' && x.key === `input=${ctx}`);
     assert.ok(b?.selectors.some((s) => s.includes(`[data-input="${attr}"]`)), `${ctx}: ${b?.selectors.join(', ')}`);
   }
-  const w = readJson(`test/fixtures/icerom-signal-${REF}.json`).inputs;
+  const w = readJson(`test/fixtures/icerom-signal-${refOf('signal')}.json`).inputs;
   assert.ok(parseDimension(w.pointer)!.value < parseDimension(w.keyboard)!.value && parseDimension(w.keyboard)!.value < parseDimension(w.gamepad)!.value);
 });
 
-const repo = path.resolve(ROOT, '../romm-themeable');
-test('converting the built-ins again gives the same packs (when romm-themeable is beside this repository)', (t) => {
-  if (!fs.existsSync(path.join(repo, '.git'))) { t.skip('romm-themeable is not checked out beside icetheme'); return; }
-  const stock = iceRomStock(repo, REF), licenseText = gitShow(repo, REF, 'LICENSE');
-  for (const id of Object.keys(THEMES)) {
-    const { theme, read } = iceRomBuiltIn(repo, REF, id);
-    const r = convertIceRom(theme, stock, profile, read, { license: 'AGPL-3.0-only', licenseText, source: iceRomSource(repo, REF, id) });
+const repo = process.env.ICEROM_REPO ?? path.resolve(ROOT, '../romm-themeable');
+for (const ref of ['e1ca4a757', '052f25002']) test(`converting the built-ins again from ${ref} gives the same packs (when romm-themeable, or ICEROM_REPO, holds the commit)`, (t) => {
+  if (spawnSync('git', ['-C', repo, 'cat-file', '-e', `${ref}^{commit}`]).status !== 0) { t.skip(`no repository here holds ${ref}`); return; }
+  const stock = iceRomStock(repo, ref), licenseText = gitShow(repo, ref, 'LICENSE');
+  for (const id of Object.keys(THEMES).filter((x) => refOf(x) === ref)) {
+    const { theme, read } = iceRomBuiltIn(repo, ref, id);
+    const r = convertIceRom(theme, stock, profile, read, { license: 'AGPL-3.0-only', licenseText, source: iceRomSource(repo, ref, id) });
     assert.deepEqual(r.problems, [], id);
     for (const [rel, data] of r.files) assert.ok(Buffer.from(data).equals(fs.readFileSync(path.join(packDir(id), rel))), `${id}/${rel}`);
-    const f = readJson(`test/fixtures/icerom-${id}-${REF}.json`);
+    const f = readJson(`test/fixtures/icerom-${id}-${ref}.json`);
     assert.deepEqual(JSON.parse(JSON.stringify([r.expected, r.pinned, r.pending])), [f.targets, f.pinned, []], id);
   }
 });

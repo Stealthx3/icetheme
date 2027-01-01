@@ -462,3 +462,17 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
     - The sheet's `@scope` also ends at `:fullscreen`. It can't protect an element inside the content from a sheet that hides what is around it, but it keeps the sheet off the element itself.
     - The further tests count only what plainly hides. The one for covers that let presses through is dropped, since it can't tell a cover from fine lines over the screen.
   — _why:_ read literally, R8 restarted the app's animations at every look, and the control couldn't be pressed in full screen
+- **2027-01-01** · action · **IceRom's two high-contrast packs are converted again from IceRom 2.0.6** (052f25002; the owner's release, coordinating session's order), and the corrections made here ahead of it (`AHEAD`) are gone. Exchange rows 20 and 24
+  - Both bring IceRom's `classic.css` unchanged, the first style sheets in this repository's packs. It has no animation.
+  - **By claude:** IceRom's profile doesn't turn on `web-css`. R8 forbids an app to use sheets without a way to switch them off, and IceRom has none.
+  - **By claude:** the strength of secondary text, which IceRom now sets in that sheet, stays a token too, read from the sheet. Otherwise that text would fall under 7:1 in light mode wherever the sheet isn't used.
+  - **By claude:** the profile has a target for the classic grey (`romm-gray`), so all eleven IceRom packs carry it. In the other nine it is IceRom's own value.
+- **2027-01-01** · action · **A closest colour is proposed for every weak pair, and the music is measured** (coordinating session's order): [contrast-proposals.md](themes/contrast-proposals.md). No pack and no app is changed; new colours wait for the owner
+  - **By claude:** a proposal has to be readable on the page, cards and raised panels, not only on cards, where the checker looks. The value that only clears the checker stands beside it.
+  - **By claude:** where a theme has a fitting colour of its own, that one is proposed, even if another is nearer. So bright accents stay and the text on them turns dark.
+  - IceRom's first proposals (leaving-draft B and C) missed raised panels on a card, and are replaced.
+- **2027-01-01** · action · **Plaza's and Mosaic's focus are measured as the app draws them, and the music's new levels are a work order** (coordinating session's order; lowering the music needs no answer from the owner, whose veto is open). No pack and no app is changed
+  - Plaza's proposed focus blue is now `#027ea8` with white text. The first, `#1292c2` with dark text, failed on the field's stripes, empty channels and the bottom bar. Exchange row 25
+  - Mosaic's dark mode keeps `#009a00` for the focus, apart from the new green, with dark text on it.
+  - **By claude:** the rings that Plaza draws half-transparent or in the accent, and Mosaic's ring low on its light field, are proposed too, since a better focus colour alone wouldn't reach them.
+  - **By claude:** the music's levels (work order W1 in `docs/exchange/LOG.md`) aim at −16.3 LUFS and were tried out on the recipes. Lumen, Media Center and Tide are included.

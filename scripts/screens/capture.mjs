@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Cdp, Page, browserVersion, launchBrowser, sleep } from './cdp.mjs';
-import { aheadSheet, loudSheet, patchNames, pickTheme } from './looks.mjs';
+import { loudSheet, patchNames, pickTheme } from './looks.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
@@ -92,7 +92,6 @@ function icerom(app, o) {
       await page.send('Page.navigate', { url: String(u) });
       await page.until("!window.__iceOld && document.readyState === 'complete' && document.body.innerText.trim()", u.pathname);
       await sleep(1000);
-      if (own && app.ahead) await page.eval(putSheet('ice-ahead', aheadSheet(app.ahead, page.mode)));
       if (!own && app.control === 'loud') { const l = loudSheet(app.targets, page.mode); await page.eval(putSheet('ice-loud', l.css)); o.note('left as they were by the control', l.left); }
       if (look === 'pack') await o.apply(page);
     },
@@ -189,7 +188,7 @@ async function step(page, s, names) {
 export const sizesOf = (app, s, first) => (s.sizes ?? [Object.keys(app.sizes)[0]]).filter((z) => !app.only || app.only.includes(z)).slice(0, first ? 1 : undefined);
 
 export async function capture(app, driver, o) {
-  const fixture = readJson(path.join(ROOT, app.fixture)); app = { ...app, ahead: fixture.ahead, targets: fixture.targets };
+  const fixture = readJson(path.join(ROOT, app.fixture)); app = { ...app, targets: fixture.targets };
   const names = [...new Set(fixture.targets.map((t) => t.target.name))].filter((n) => n.startsWith('--'));
   const drv = { icerom, icefin }[driver](app, o), run = { pack: app.pack, theme: app.theme, shots: {}, notes: o.notes ?? {} };
   fs.mkdirSync(o.out, { recursive: true });
