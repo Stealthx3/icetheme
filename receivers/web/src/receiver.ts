@@ -598,11 +598,11 @@ export class WebReceiver {
         const blocks = startBlocks(p.doc, this.#profile, SELF, this.#without);
         text = JSON.stringify({ format: 'icetheme-start', by: this.#key!.by, person, pack: p.name.hash, name: `${p.name.id}@${p.name.version}`, blocks, plan, said, reduced } satisfies StartRecord);
         if (!readRecord(text, this.#key!)) text = null; // the next start would refuse it, such as one that is too long
-        if (why === 'chosen') { const now = s.kept!(); if (now !== was && now !== text && now !== this.#text) text = null; }
+        if (why === 'chosen') { const now = s.kept!(); if (now !== was && now !== text && (now === null || now !== this.#text)) text = null; }
       }
     } catch { text = null; }
     this.#text = null; this.#stored = key;
-    try { s.keep(text ?? nothing()); this.#text = text; } catch { this.#quietly(() => s.keep!(null)); }
+    try { s.keep(text ?? nothing()); this.#text = text; } catch { this.#quietly(() => s.keep!(null)); this.#quietly(() => s.keep!(nothing())); } // once it's empty there is room for the note
   }
 
   /** Takes the pack off the page, and gives up one that is on its way. When it throws, the page failed: the pack's sheets are empty, and another call takes the rest away. */

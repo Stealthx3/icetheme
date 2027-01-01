@@ -272,6 +272,13 @@ test('a pack that was taken away never comes back, also where nothing was stored
     const loading = a.receiver.load({ document: async () => { await gate; return one.source.document(); }, file: (p) => one.source.file(p) });
     await b.receiver.load(source(two)); act(b.receiver); go(); assert.equal((await loading).outcome, 'applied'); assert.deepEqual([packIn(store), begin(store).drawn], [null, false], `${what}, ${first}`);
   }
+  // the other tab's pack doesn't fit, and a note does: then too the old one doesn't come back
+  for (const [before, room] of [[true, 200], [false, 200], [true, 0]] as [boolean, number][]) { // the last one has no room for a note either
+    const store = { text: null as string | null }; if (before) { const c = app({ store }); await c.receiver.load(source(one)); }
+    const a = app({ store }), b = app({ store, more: { keep: (t) => { if (t !== null && t.length > room) throw new Error('full'); store.text = t; } } }); let go = () => {}; const gate = new Promise<void>((done) => { go = done; });
+    const loading = a.receiver.load({ document: async () => { await gate; return one.source.document(); }, file: (p) => one.source.file(p) });
+    assert.equal((await b.receiver.load(source(two))).outcome, 'applied'); go(); assert.equal((await loading).outcome, 'applied'); assert.deepEqual([packIn(store), begin(store).drawn], [null, false], `full, ${before}, ${room}`);
+  }
   // a storage that takes no such note is emptied
   const store = { text: 'x' as string | null }, full = app({ store, more: { keep: (t) => { if (t !== null) throw new Error('full'); store.text = null; } } }); full.receiver.remove(); assert.equal(store.text, null);
 });
