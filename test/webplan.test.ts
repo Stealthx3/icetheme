@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { directorySource } from '../src/source.ts';
 import { compile } from '../src/compile.ts';
-import { blockPlan, specificity, atLeast, fontStack, cssString } from '../src/webplan.ts';
+import { blockPlan, contextAttribute, specificity, atLeast, fontStack, cssString } from '../src/webplan.ts';
 import { ROOT } from '../src/spec.ts';
 import { packHash } from '../src/hash.ts';
 import { element, winner, type El } from './css-match.ts';
@@ -194,6 +194,45 @@ test('row 17: a pin\'s app token follows the mode wherever the pack sets it, the
     }
   }
   assert.ok(states >= 48, `${states}`);
+});
+
+test('two contexts of one modifier at once: the later in the pack\'s list is drawn, whether a class or media shows it, pins included; the default gives way', () => {
+  const orders = [['soft', 'standard', 'high-contrast'], ['high-contrast', 'soft', 'standard'], ['standard', 'high-contrast', 'soft']];
+  const shows: Record<string, any> = { soft: { condition: '.soft.very' }, standard: { condition: '.std' }, 'high-contrast': { media: '(prefers-contrast: more)' } };
+  const p = { ...profile, contexts: { ...profile.contexts, preset: { source: 'app', values: shows } }, pins: [{ screen: 'login', selector: '.pinned', contexts: { scheme: 'dark' }, why: 'test' }] };
+  for (const contexts of orders) {
+    const doc = changed(glacier, (d) => { d.modifiers.preset = { contexts, default: 'standard' }; for (const k of Object.keys(d.variants).filter((x) => x.includes('preset'))) d.variants[k.replace('high-contrast', 'soft')] = d.variants[k]; });
+    const plan = blockPlan(doc, p, web), last = contexts.filter((c) => c !== 'standard').at(-1);
+    assertSpecificity(plan);
+    for (const sch of ['dark', 'light']) for (const scope of ['.r-v2', '.v-theme']) {
+      const root = element(`:root.r-v2.r-v2-${sch}.soft.very.std`); root.attrs = { 'data-ice-pack': 'x' };
+      const page = scope === '.r-v2' ? [root] : [root, element(`.v-theme--${sch}`)];
+      // the Vuetify scope may take a context from the receiver's attribute, which names the one that counts
+      root.attrs['data-ice-context-preset'] = last!; root.attrs['data-ice-context-scheme'] = sch;
+      assert.equal(winner(plan, page, ['(prefers-contrast: more)'])?.key, `${sch === 'light' ? 'scheme=light,' : ''}preset=${last}`, `${contexts}, ${sch}, ${scope}`);
+      const pin = winner(plan, [...page, element('.pinned')], ['(prefers-contrast: more)']);
+      assert.deepEqual([pin?.kind, pin?.key], ['pin', `preset=${last}`], `${contexts}, ${sch}, ${scope}: pinned`);
+    }
+  }
+});
+
+test('reduced motion counts whatever else the page shows, wherever the pack lists it (R6)', () => {
+  for (const contexts of [['full', 'reduced', 'calm'], ['full', 'calm', 'reduced']]) {
+    const doc = changed(glacier, (d) => { d.modifiers = { motion: { contexts, default: 'full' } }; const v = d.variants.default; d.variants = { default: v, 'motion=reduced': v, 'motion=calm': v }; });
+    const plan = blockPlan(doc, { ...profile, contexts: { motion: { source: 'app', values: { calm: { condition: '.calm.very' }, reduced: { media: '(prefers-reduced-motion: reduce)' } } } }, pins: [] }, web);
+    const root = element(':root.r-v2.calm.very');
+    root.attrs = { 'data-ice-pack': 'x' };
+    assert.equal(winner(plan, [root])?.key, 'motion=calm');
+    assert.equal(winner(plan, [root], ['(prefers-reduced-motion: reduce)'])?.key, 'motion=reduced', 'the system asks');
+    root.attrs['data-ice-context-motion'] = 'reduced';
+    assert.equal(winner(plan, [root])?.key, 'motion=reduced', 'the app\'s own switch asks');
+  }
+});
+
+test('no two modifiers share the attribute that names their context', () => {
+  const names = ['scheme', 'app.icetome-reader.x', 'app.icetome.reader-x', 'app-icetome-reader-x'];
+  assert.equal(new Set(names.map(contextAttribute)).size, names.length);
+  assert.equal(contextAttribute('app.icerom.x'), 'data-ice-context-app_icerom_x');
 });
 
 test('a receiver that reads no platform setting writes no platform-selected variant', () => {

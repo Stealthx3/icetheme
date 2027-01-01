@@ -106,7 +106,7 @@ Before using any part of a compiled pack, a receiver **MUST**, in this order:
    - the file's size must equal the asset's `bytes` and be within `receiver.maxAssetBytes`;
    - its SHA-256 must equal the asset's `hash`.
 
-   Any mismatch refuses the pack;
+   Any mismatch refuses the pack. An asset without `media` counts everywhere as what its name's ending means: in the checks, for the limits on pictures below and in how it is served;
 3. find the pack's trust level: `trusted` only if an administrator bound that level to this exact hash, `built-in` only if the pack ships inside the app or carries its publisher's signature, otherwise `untrusted`.
 
 **0.2: which rule a refusal names.** Every refusal names the rule for a check that failed. A receiver may stop at the first or report them all, so it may name others too:
@@ -118,7 +118,7 @@ Before using any part of a compiled pack, a receiver **MUST**, in this order:
 | The document's hash | `integrity` |
 | An asset: missing, a symbolic link, another size or SHA-256 than its entry says, one over `maxAssetBytes`, or together over `maxAssets` or `maxTotalAssetBytes` | `integrity` |
 | The pack's own values break a reserved command (R8) | `reserved` |
-| Nothing in the pack: the receiver couldn't put it into use (R9), for example for want of memory | `apply` |
+| Nothing in the pack: the receiver couldn't put it into use (R9), for example because the page failed during the switch. A file that can't be decoded is left out instead | `apply` |
 
 A refusal is reported as a fit report with `outcome: refused` and at least one entry in `refusals`. A changed pack has a new hash and is a new pack: trust never carries over. **0.2:** the hash covers `compiler.version` too, so a pack compiled anew by another version of the compiler is a new pack even when nothing else changed, and whoever trusted it is asked again. A receiver **MUST NOT** treat the two as the same.
 
@@ -129,7 +129,7 @@ A refusal is reported as a fit report with `outcome: refused` and at least one e
 
 **0.2: a compiled pack is stamped with the lowest minor it needs.** Recompiling a 0.1 pack keeps 0.1 receivers able to load it. A receiver that declares only an older minor refuses a newer pack under step 1, on purpose.
 
-**0.2: decoding.** A decoded image larger than the policy's `receiver.maxImagePixels`, or wider or taller than `receiver.maxImageSide`, is declined. So is any asset that can't be decoded (an image, a sound, a font). The fit report says so, and the rest of the pack still applies.
+**0.2: decoding.** A decoded image larger than the policy's `receiver.maxImagePixels`, or wider or taller than `receiver.maxImageSide`, is declined. So is any asset that can't be decoded (an image, a sound, a font). The fit report says so, and the rest of the pack still applies. A receiver may find this out only when it draws the file. The slot then falls back (R5), and the report needn't be written anew.
 
 ### R3. Ignore and report
 
@@ -171,12 +171,13 @@ A receiver **MUST** build the values it applies in this order, each layer overri
    How each context is selected on the page:
 
    - A context the profile gives a `condition` or `media` uses them.
-   - Everything else uses the attribute `data-ice-context-<modifier>="<context>"` (dots as dashes) on the root element. This covers a context with neither: a preset chosen on a pack preferences page, reduced motion (R6), or a platform setting the receiver reads in script. It also covers a context with a `condition` in a scope that can't carry it: one with no `&`, or one whose `for` leaves the modifier out.
+   - Everything else uses the attribute `data-ice-context-<modifier>="<context>"` on the root element, with every dot in the modifier's name as `_`: `data-ice-context-app_icerom_x`. No modifier's name holds a `_`, so two never share one. This covers a context with neither: a preset chosen on a pack preferences page, reduced motion (R6), or a platform setting the receiver reads in script. It also covers a context with a `condition` in a scope that can't carry it: one with no `&`, or one whose `for` leaves the modifier out.
    - The receiver **MUST** therefore keep that attribute set on the root element, to the active context, for every modifier of the pack the app can select, however the context was chosen. A web scope's template starts with `:root`, so the attribute always has a place.
+   - **At most one context of a modifier should hold at a time;** the profile's author sees to that. Where more do, the active one is the last of them in the modifier's `contexts` list. Two count out of turn: the context of the base block comes first, and `motion=reduced` last, whoever asked for it (R6).
    - Where the profile chooses reduced motion by `media`, the block is written twice: once under the media and once under the attribute, for the app's own switch (R6).
    - A context the app can't select is never written.
 
-   **Specificity.** Every block's selectors **MUST** have at least the specificity of the base block's selector from the same scope. Conditions only add to a template, so of two blocks matching with equal specificity, the later one wins. Each modifier's `media` wraps the block in its own nested `@media`, and a list of queries means any of them.
+   **Specificity.** Every block's selectors **MUST** have at least the specificity of the base block's selector from the same scope. Conditions only add to a template, so of two blocks matching with equal specificity, the later one wins. Two contexts of one modifier may have conditions of different weight, such as two classes for one and only `media` for the other. So a block **MUST** also be at least as specific as every earlier one that names the same modifiers in the same scope; repeating `:root` raises it. Each modifier's `media` wraps the block in its own nested `@media`, and a list of queries means any of them.
 
    `src/webplan.ts` (`blockPlan`) is the reference plan, tested in `test/webplan.test.ts` and, for pins, in a real browser (`npm run browser-test`).
 
@@ -247,7 +248,7 @@ The plan's wording "base, receiver overlay, active contexts" is the same order: 
   - the pack's own fallback slot, the app's logo, `color.background` or neutral art are information (`applied` with `how`), so a pack can still be clean;
   - the app's own brand art is `adapted`.
 - **0.2, fonts:** family names are compared without regard to case. A **pack font** is one this receiver registered from the pack; one it declined or couldn't load doesn't count.
-  - **A receiver whose platform picks a font for each character (the web)** **MUST** write the pack's whole list, in order, and after it the app's own list: the value the target has without a pack. It changes only the names of pack fonts, to their namespaced ones (R7); a declined font keeps its original name. Ending the list early would lose characters, since a list may start with a font that has only flags, as IceRom's does. Ending it without the app's list would give the browser's default where nothing in it is installed.
+  - **A receiver whose platform picks a font for each character (the web)** **MUST** write the pack's whole list, in order, and after it the app's own list: the value the target has without a pack. The receiver reads that value on the root element before it draws the first pack. Where the app sets the target on another element, or changes it later, the app passes it to the receiver. It changes only the names of pack fonts, to their namespaced ones (R7); a declined font keeps its original name. Ending the list early would lose characters, since a list may start with a font that has only flags, as IceRom's does. Ending it without the app's list would give the browser's default where nothing in it is installed.
   - **A receiver that must pick one family (QML, whose `font.family` takes a single name, and Compose)** takes the first pack font in the list, or a font the app itself supplies (`appFonts` in its profile, read only when `systemFonts` is false), then the first installed family if it can load fonts by name (`systemFonts`), then the first generic family, then the app's own font. It skips a declined font.
   - `fontStack()` in `src/webplan.ts` is the web reference.
 
@@ -357,13 +358,15 @@ The plan's wording "base, receiver overlay, active contexts" is the same order: 
   - An asset without `media` is checked as what its name's ending says.
   - An address in extension CSS **MUST** name a picture or a font by its ending (`svg`, `png`, `webp`, `jpg`, `jpeg`, `woff2`, `ttf`, `otf`). A browser may show an image under any name, and nothing else was checked as one.
 - **0.2, loading extension CSS:** the sheet **MUST** be loaded as a style sheet of its own, never joined with other CSS, wrapped in a rule or written into HTML text. The one exception is `@scope`, as R8 describes it. A sheet's rules for `<html>` and `<body>` then do nothing.
+  - **One byte-order mark** at the start of a sheet is dropped, never a second. The check and the page **MUST** read the same text. A decoder that drops one by itself and a page that drops another would use a text that nobody checked.
+  - **A page that checks the files itself (R2)** **MUST** replace each address of a file in the sheet with one for the bytes it checked (`blob:`), and that of a file it may not use with one that leads nowhere. Nothing else in the sheet changes.
 - **0.2, the app's own animations beside extension CSS:** the names of the app's own `@keyframes` **MUST NOT** start with `ice-`, which the receiver writes for the pack's animations (R4), or `pack-`. The names of a sheet's own `@keyframes` **SHOULD** start with `pack-<id>__`, with the pack's id and every dot in it as `_` (R4), or its `spin` replaces the app's. An animation of the app that repeats **MUST** be written whole in `animation`, never as `animation-name` alone, or a pack's `animation` could give it another time. Extension CSS may set every variable, so for an app that loads it:
   - What stands in an animation that repeats **MUST NOT** come from a variable, its name included.
   - An easing **MUST NOT** come from a variable, in transitions, one-off animations and keyframes too.
   - A duration, a count or a direction **MUST NOT** stand on its own (`animation-duration` and the like), where a pack's `animation` could meet it. A reset for reduced motion is fine, if it also sets the count to 1.
   - A transition's time may come from a variable.
   - The conformance suite can't test this, since it never sees the app's own style sheets. A review or a lint rule can.
-- **0.2, a second wall:** a web receiver's own page **SHOULD** have a content security policy that allows images, fonts and styles only from where the app needs them, such as `img-src 'self' data:; font-src 'self'; style-src 'self'`. Without `data:` for images, a `data:image/svg+xml` in extension CSS stays blank. A gap in the check is then a gap in one wall of two.
+- **0.2, a second wall:** a web receiver's own page **SHOULD** have a content security policy that allows images, fonts and styles only from where the app needs them, such as `img-src 'self' data:; font-src 'self'; style-src 'self'`. Without `data:` for images, a `data:image/svg+xml` in extension CSS stays blank. A page that checks the files itself also needs `blob:` in `img-src`, and in `font-src` where sheets bring fonts, or those stay out without a word. A gap in the check is then a gap in one wall of two.
 - **0.2, serving a pack's files:** someone can also open a file by its own address, and then no `<img>` stands around it. So where a pack's files are served over HTTP, every response **MUST** carry:
   - `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox`
   - `X-Content-Type-Options: nosniff`
@@ -373,6 +376,8 @@ The plan's wording "base, receiver overlay, active contexts" is the same order: 
   - **A scheme of the app's own** (`app://…`) sends the same headers.
   - **`blob:` addresses** carry no headers, and a `blob:` file opened as a page runs as part of the app. So only a file that passed the check **MAY** get one, and then the page **MUST** have a policy of its own as described above.
   - **A declined file,** other than one with rule `consent`, **MUST NOT** be served at all, also when a style sheet that passed names it.
+    - **The one exception** is a page that checks the files itself (R2): it refuses a pack with a file missing. For such a page the host serves the declined file too, as `application/octet-stream` with the same headers, and the page gives it no address.
+    - A host that checks nothing can't know which files these are. The headers above are the protection there.
 - **0.2, drawing an SVG:** a receiver **MUST** draw a pack's SVG as an image (`<img>`, a CSS image, a decoded picture) and **MUST NOT** put it into the app's page as markup. A style sheet in it would reach the whole page there, and could hide a reserved command (R8).
 - QML extensions load only from `built-in` packs; precompiled shaders (`.qsb`, never source) from `trusted` packs and above. Both load only on the QML receiver.
 - **0.2, text:** any string from a pack shown to a person (a pack's name, a preference label, a licence text) **MUST** be shown as plain text. In QML, `Text` defaults to `AutoText`, which renders rich text and can load remote images, so the receiver sets `textFormat: Text.PlainText`. On the web it uses `textContent`, never `innerHTML`.
@@ -423,7 +428,7 @@ The plan's wording "base, receiver overlay, active contexts" is the same order: 
 ### R9. All or nothing
 
 - A receiver **MUST** apply a pack atomically: the app draws either the whole new pack or the previous one, never a mixture.
-- On any failure before the switch (refusal, a missing or corrupt asset, an out-of-memory decode) it **MUST** keep the last good pack, or its built-in default when there is none.
+- On any failure before the switch (a refusal, a missing or changed file, or a failure of the receiver's own) it **MUST** keep the last good pack, or its built-in default when there is none. **0.2:** a file that can't be decoded isn't such a failure: it is left out (R2), whatever the decoder's reason.
 - It **MUST** tell the user in plain words which pack was refused and why. **0.2:** a failure of its own, with nothing wrong in the pack, is reported under rule `apply`, and it says that the app couldn't apply the pack, not that the pack is bad.
 - **0.2:** it **MUST** keep the last good compiled pack across restarts, so it falls back to that pack at the next start too.
 - **0.2: a stored pack is checked again at every start.** Before drawing it, the receiver **MUST** run R2 and R7 on the stored copy as if it were new, against its current `spec` list, policy and trust bindings, and write a new fit report. A pack refused then is dropped for the **built-in default**, and the user is told. The stored report is a record only: a receiver **MUST NOT** take the trust level, or any other result, from it.
@@ -433,7 +438,7 @@ The plan's wording "base, receiver overlay, active contexts" is the same order: 
   - It checks the stored report against the fit-report schema before reading it. Without a valid accepted report for that hash, receiver and app, it asks as for a new pack.
   - The accepted report decides only whether to ask. What is applied always comes from the new checks.
   - `fitGotWorse()` in `src/fit.ts` is the reference.
-- **0.2: trust can change while a pack is applied.** When it is withdrawn, the receiver **MUST** at once run R2 step 3 and R7 again with the new level and apply the result, all or nothing as above. It **MUST NOT** keep any result from the higher level: no style sheet, effect, scripted action, shader or QML extension that the new level doesn't allow, and none from a cache. While it asks the user, it draws the pack without what the new checks decline.
+- **0.2: trust can change while a pack is applied.** The app **MUST** tell the receiver at once when it does, since a receiver can't notice it by itself. When it is withdrawn, the receiver **MUST** at once run R2 step 3 and R7 again with the new level and apply the result, all or nothing as above. It **MUST NOT** keep any result from the higher level: no style sheet, effect, scripted action, shader or QML extension that the new level doesn't allow, and none from a cache. While it asks the user, it draws the pack without what the new checks decline.
 - **0.2: so can an answer (R7).** When a yes is taken back, or reduced motion comes on, the receiver **MUST** at once draw the pack without the sheets that needed it, all or nothing as above, and keep nothing of them from a cache. A yes brings them in the same way.
   - **Waiting for a yes is never "worse".** A sheet that was `applied` and now only waits doesn't make the receiver ask at a later start, and its item in the report has `rule: consent`. One that is refused now is worse, also when it waited before.
   - **Nor are sheets that are off by R8's note,** because one broke a command or the user switched them off. The report's items stay as they are, and the receiver doesn't ask at a later start.

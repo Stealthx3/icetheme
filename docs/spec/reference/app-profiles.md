@@ -74,6 +74,7 @@ A modifier left out is picked on a pack preferences page when the app has one. O
 **On the web**, an `app` or `platform` context gives each context value a `condition`, a `media` query or both:
 
 - A `condition` is a compound-selector fragment the app puts on its root element, such as `.r-v2-dark`. It replaces `&` in each of `web.scopes`, which may have one `&` each.
+- **Only one context of a modifier should hold at a time.** Where more do, the last of them in the pack's `contexts` list is drawn. The pack's default gives way to any other, and reduced motion wins over any other.
 - A `{name}` in a scope stands for the page's own state for modifier `name`, so `.v-theme--{scheme}` becomes `.v-theme--dark`. A block for no particular context of `name` takes the app's fixed value or every listed one, whatever the pack has.
 - Every scope starts with `:root`, where the receiver marks the active contexts.
 - A `media` value is one query, or a list of queries any of which selects the context: `["(prefers-contrast: more)", "(forced-colors: active)"]` selects a `high-contrast` preset. A query joins features with `and` only; commas are refused, because joining `A, B` with another condition would change its meaning. Each modifier's media wraps the block in its own nested `@media`.
@@ -82,7 +83,7 @@ A modifier left out is picked on a pack preferences page when the app has one. O
 **What the web receiver writes:**
 
 1. **The base block**, unconditional, always: the pack's `default` variant with every `fixed` context applied. In it, each `{name}` placeholder expands to the fixed context, or else to every value the profile lists for that modifier. So a pack with no `scheme` still covers `.v-theme--dark` and `.v-theme--light`; a pack never disappears under a context it doesn't define (`prefers-contrast: less`, or light mode for a dark-only pack); and an app fixed at light is drawn light.
-2. **One block per variant the app can select**, overriding the base. That way the app's own switch picks Glacier's matching variant with no script. A context the profile gives no page condition (a preset picked on a pack preferences page, reduced motion under R6, a platform setting the receiver reads in script) is selected by `[data-ice-context-<modifier>="<context>"]`, an attribute the receiver itself sets on the root element. So is a context whose condition a scope can't carry. Every scope gets every variant. Reduced motion chosen by `media` is written under the attribute as well, for the app's own switch.
+2. **One block per variant the app can select**, overriding the base. That way the app's own switch picks Glacier's matching variant with no script. A context the profile gives no page condition (a preset picked on a pack preferences page, reduced motion under R6, a platform setting the receiver reads in script) is selected by `[data-ice-context-<modifier>="<context>"]`, an attribute the receiver itself sets on the root element, with every dot in the modifier's name as `_`. So is a context whose condition a scope can't carry. Every scope gets every variant. Reduced motion chosen by `media` is written under the attribute as well, for the app's own switch.
 3. **The pins**, in the profile's order.
 4. **The user's overrides**, under the selectors and media of every block before them, the pins' included, so none is more specific.
 

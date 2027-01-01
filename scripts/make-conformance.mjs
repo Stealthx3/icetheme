@@ -623,6 +623,7 @@ inCss('css-edges', [
   ['A `;` outside every rule, which swallows the next rule in one reading only', 'a{color:red};@keyframes b{50%{opacity:0}}'],
   ['A custom property with a block, which is a rule to one reading', '--x:{color:red}a{color:red}'],
   [null, '@layer a,b;@layer a{@media (min-width:1px){a{color:red;&:hover{color:blue};color:green}}}@supports (color:red){}', 'At-rules that end in `;`, and declarations between nested rules'],
+  [null, '\ufeff\ufeff@font-face{font-family:x;src:local(Arial)}', 'Two byte-order marks: only the first is dropped, and the second makes the rule one that means nothing'],
 ], 'A style sheet ends where it began, and nothing in it reaches out');
 // what moves in a style sheet needs the `motion` answer, at every trust level; beside the sheets stands a drawing that moves, in a slot, where it may
 const mixed = { receiver: 'web', at: (n, data) => (data.kind ? `assets/a${n}.svg` : `extensions/web/a${n}.css`), place: (d, assets) => { const svgs = assets.filter((a) => a.path.endsWith('.svg')); d.slots = Object.fromEntries(svgs.map((a, i) => [`app.icerom.a${i + 1}`, a])); d.extensions = { web: assets.filter((a) => !svgs.includes(a)) }; } };
@@ -738,6 +739,7 @@ sanitize('pictures', { files: [
   ['A WebP with the animation flag', webp(['VP8X', [2, 0, 0, 0]])],
   ['A WebP with a chunk of an animation, after one of an odd length', webp(['VP8X', [0, 0, 0, 0]], ['ICCP', [1, 2, 3]], ['ANIM', [0, 0]])],
   ['An SVG without `media`, which its name makes one', Object.assign(as('svg', svg('<script>x()</script>')), { unnamed: true })],
+  ['An SVG that calls itself a PNG, without `media`', Object.assign(as('png', svg('<script>x()</script>')), { unnamed: true })],
 ], at: (n, data) => `assets/a${n}.${data.kind}`, place: (d, assets) => { d.slots = Object.fromEntries(assets.map((a, i) => [`app.icerom.a${i + 1}`, a])); }, why: 'A picture starts as its type says and does not move' });
 
 // most packs need nothing new and carry 0.1's stamp; a receiver of 0.2 checks their files all the same

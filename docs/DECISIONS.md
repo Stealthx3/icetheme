@@ -400,3 +400,15 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
     - The control's label is real text in a generic font. In both browsers a sheet could replace neither `sans-serif` nor `system-ui`, but it could replace a named font, and in Chrome the default one.
     - The look after a second is made with animations on, or one that hides a command would never be seen.
   — _why:_ a promise that can't be kept is found out by the first receiver, and after the freeze a new duty on apps would have to wait for 0.3
+- **2027-01-01** · decision · **Nine gaps in the rules that the first web receiver showed are closed before the freeze** (coordinating session, in the words of the web receiver's review; the owner's veto is open)
+  - **Declined files (R7, R2):** a page that checks the files itself refuses a pack with one missing, so its host serves a declined file too, as `application/octet-stream`.
+  - **Files that can't be decoded (R9, R2)** are always left out. They never make a receiver keep the last pack.
+  - **The attribute for a context (R4)** has dots as `_`, not as dashes: `app.icetome.reader-x` and `app.icetome-reader.x` would have shared one. Attributes of shared modifiers stay as they are.
+  - **Two contexts of one modifier at once (R4):** the last in the pack's list counts.
+  - **The app's own font list (R5)** is read on the root element before the first pack; the app passes what stands elsewhere or changes.
+  - **Addresses in a sheet (R7):** a page that checks the files itself points them at the bytes it checked, and its policy allows `blob:`.
+  - **One byte-order mark (R7)** is dropped, never a second, so the check and the page read the same text.
+  - **A missing `media` (R2)** means what the name's ending says, everywhere.
+  - **Trust (R9):** the app tells the receiver at once when it changes.
+  - **By claude, for two contexts at once:** "the last in the list" alone wasn't what a page draws. The pack's default has no block of its own, so it counts first. A context with two classes beat a later one with only `media`, so blocks for the same modifiers are now raised to at least the weight of the earlier ones. Reduced motion counts last wherever it stands, or a pack's third `motion` context could bring motion back for someone who switched it off. Nothing changes for the profiles we have.
+  — _why:_ a pack or an app could follow the old words to the letter and still get a page that shows something else than the receiver says

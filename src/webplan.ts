@@ -33,8 +33,13 @@ type Part = [string, string];
 
 export const scopesOf = (profile: any): Scope[] => (profile?.web?.scopes ?? [':root&']).map((s: any) => (typeof s === 'string' ? { template: s } : s));
 const mediaList = (m: string | string[] | undefined): string[] => (m === undefined ? [] : [m].flat());
-/** The attribute a receiver sets on the root element for an active context; the prefix keeps a modifier's name from colliding with the receiver's own `data-ice-pack` and `data-ice-command`. */
-export const receiverCondition = (m: string, c: string) => `[data-ice-context-${m.replace(/\./g, '-')}="${c}"]`;
+/**
+ * The attribute a receiver sets on the root element for an active context; the prefix keeps a modifier's name from
+ * colliding with the receiver's own `data-ice-pack` and `data-ice-command`. Dots become `_`, which no name holds: as
+ * dashes, `app.icetome.reader-x` and `app.icetome-reader.x` would share one.
+ */
+export const contextAttribute = (m: string) => `data-ice-context-${m.replace(/\./g, '_')}`;
+export const receiverCondition = (m: string, c: string) => `[${contextAttribute(m)}="${c}"]`;
 
 /**
  * Expand a scope template: `&` takes the page's own conditions, the root element the receiver's attributes. A `{name}`
@@ -99,11 +104,22 @@ export function blockPlan(doc: any, profile: any, receiver: ReceiverLike = 'web'
   blocks.push({ kind: 'base', key: keyOf(base), ...place([]) });
   // 2. every combination of selectable contexts that differs from the base, as the pack has variants for it
   let combos: Part[][] = [[]];
-  for (const [m] of mods) combos = combos.flatMap((parts) => [parts, ...sel[m].filter((c) => c !== base[m]).map((c) => [...parts, [m, c] as Part])]);
+  // where two contexts of one modifier hold at once the later counts, and reduced motion, whoever asked for it, counts last
+  const later = (m: string) => sel[m].filter((c) => c !== base[m]).sort((a, b) => Number(m === 'motion' && a === 'reduced') - Number(m === 'motion' && b === 'reduced'));
+  for (const [m] of mods) combos = combos.flatMap((parts) => [parts, ...later(m).map((c) => [...parts, [m, c] as Part])]);
   const variants = combos.filter((p) => p.length)
     .map((parts) => ({ parts, ctx: { ...base, ...Object.fromEntries(parts) } }))
     .sort((a, b) => a.parts.length - b.parts.length || cmp(a.parts.map(([m]) => order.get(m)!), b.parts.map(([m]) => order.get(m)!)));
-  for (const v of variants) for (const p of places(v.parts)) blocks.push({ kind: 'variant', key: keyOf(v.ctx), ...p });
+  // Two blocks for the same modifiers can hold at once only through two contexts of one of them. The later one must win
+  // then, so it is at least as specific as the earlier ones in its scope: one context may have a class, the next only media.
+  const placed = new Map<string, Placed[]>([['', places([])]]), before = new Map<string, [number, number, number]>();
+  for (const v of variants) {
+    const mine = places(v.parts), at = (i: number) => `${i} ${v.parts.map(([m]) => m).join(' ')}`;
+    for (const p of mine) p.selectors = p.selectors.map((s, i) => raise(s, before.get(at(p.scopes[i])) ?? [0, 0, 0]));
+    for (const p of mine) p.selectors.forEach((s, i) => { const k = at(p.scopes[i]), n = specificity(s), was = before.get(k); if (!was || atLeast(n, was)) before.set(k, n); });
+    placed.set(String(v.parts), mine);
+    for (const p of mine) blocks.push({ kind: 'variant', key: keyOf(v.ctx), ...p });
+  }
   // 3. pins: fix only the modifiers they name; the others follow the active contexts (high contrast still reaches a pinned screen).
   // The page around a pinned element still shows the app's own state, so placeholders of pinned modifiers stay unbound.
   // A scope's own element that is inside the pinned one (a Vuetify theme element on the sign-in screen), or is it, gets its
@@ -129,12 +145,12 @@ export function blockPlan(doc: any, profile: any, receiver: ReceiverLike = 'web'
     const targets: string[] | undefined = pin.targets?.filter((t: string) => !own.some(([o]) => o === t));
     if (!targets || targets.length) for (const v of all.filter((x) => !x.parts.some(([m]) => pinned(m)))) {
       const { pinnedKey: key } = keysOf(v);
-      for (const p of places(v.parts)) blocks.push({ kind: 'pin', key, ...under(p), ...(targets ? { targets } : {}) });
+      for (const p of placed.get(String(v.parts))!) blocks.push({ kind: 'pin', key, ...under(p), ...(targets ? { targets } : {}) });
     }
     for (const v of own.length ? all : []) {
       const { active, pinnedKey } = keysOf(v);
       const has = own.filter(([, token]) => sets(active, token)), not = own.filter(([, token]) => !sets(active, token)).map(([t]) => t);
-      for (const p of places(v.parts)) {
+      for (const p of placed.get(String(v.parts))!) {
         if (has.length) blocks.push({ kind: 'pin', key: active, ...under(p), targets: has.map(([t]) => t), values: Object.fromEntries(has) });
         if (not.length) blocks.push({ kind: 'pin', key: pinnedKey, ...under(p), targets: not });
       }

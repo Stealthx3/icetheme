@@ -5,6 +5,11 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
 ## [Unreleased]
 
 ### Added
+- **Nine gaps in the receiver standard closed,** which the first web receiver showed:
+  - **For apps:** the attribute for a context of an app's own modifier now has dots as `_` (`data-ice-context-app_icerom_x`); shared ones are unchanged. An app tells the receiver at once when trust changes, and passes it font lists that aren't on the root element.
+  - **For pages that check a pack's files themselves:** the host serves declined files too, addresses in a sheet lead to the checked bytes, and the page's policy allows `blob:`.
+  - **For receivers:** where two contexts of one modifier hold at once, the last in the pack's list counts, and reduced motion always wins. A file that can't be decoded is left out and never keeps the last pack. Only one byte-order mark of a sheet is dropped. An asset without `media` is what its name's ending says.
+  - **Conformance suite:** a case for a second byte-order mark and one for a picture without `media`.
 - **Reserved commands beside a style sheet** (receiver standard R8):
   - **R8 promises only what can be kept.** A receiver checks the marked commands at the switch and after every change of the page, and takes out all of a pack's style sheets when one broke a command. What no check can see stands there too.
   - **New duty for apps:** a way to switch style sheets off on every kind of input they support, which no sheet can reach, also for trusted and built-in packs. People are told about it before the first sheet is used. Once used, it holds until they ask for the style sheets again.
