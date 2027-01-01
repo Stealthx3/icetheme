@@ -3,7 +3,7 @@
 // nothing (R9). It never asks anyone anything. What needs a person's yes is named in `waiting`, the app asks, and what the
 // app passes on with `answer()` holds for that one pack. Every answer, context and trust level is looked at in the moment
 // the page changes, never before, so nothing that came while a pack was loading is missed.
-import { countAnimations, couldPlay, mayPlay, mayStart, perSecond, sortAnimations, startedBy, type SortedAnimations, type Start } from '../../../src/animations.ts';
+import { countAnimations, couldPlay, mayPlay, mayStart, perSecond, sortAnimations, together, type SortedAnimations, type Start } from '../../../src/animations.ts';
 import { policy, type Trust } from '../../../src/data.ts';
 import { assetsOf, mediaOf, standInFor } from '../../../src/compiled.ts';
 import { selectableContexts, type ReceiverLike } from '../../../src/contexts.ts';
@@ -341,7 +341,7 @@ export class WebReceiver {
   /** What a hook starts together, before anyone is asked. */
   #together(p: Pack, hook: string, reduced = this.#still(), low = !reduced && this.#low()) {
     const key = `${reduced} ${low} ${hook}`;
-    if (!p.together.has(key)) p.together.set(key, startedBy(p.doc, this.#moves(p, 'built-in'), hook, { reduced, low }));
+    if (!p.together.has(key)) p.together.set(key, together(p.doc, this.#moves(p, 'built-in'), hook, { reduced, low }));
     return p.together.get(key)!;
   }
   /** What may play now for what the app asks. */
@@ -385,7 +385,7 @@ export class WebReceiver {
     const never = new Map(animates ? this.#moves(p, p.level.trust).refused.map((r) => [r.id, r.message]) : []);
     const hooks = animates ? this.#hooks().filter((h) => Object.values<any>(p.doc.animations ?? {}).some((a) => a.trigger === h)).map((hook) => { const { flashes } = this.#together(p, hook); return { hook, flashes, ...(flashes > policy.motion.maxFlashesPerSecond ? { never: `together they flash ${perSecond(flashes)}; nobody can allow that` } : {}) }; }) : [];
     return {
-      pack: p && { ...p.name }, trust: p && p.level.trust, waiting: p ? consentNeeds({ needs: new Map([...p.level.sorted.needs].filter(([path]) => uses || !p.level.sorted.sheets.has(path))) }, animates ? couldPlay(p.doc, this.#moves(p, p.level.trust), 'web', this.#hooks(), (h) => this.#together(p, h, false, false).flashes) : []).map((c) => ({ ...c, files: [...c.files], reasons: [...c.reasons], ...(c.animations ? { animations: c.animations.map((a) => ({ ...a })) } : {}) })) : [],
+      pack: p && { ...p.name }, trust: p && p.level.trust, waiting: p ? consentNeeds({ needs: new Map([...p.level.sorted.needs].filter(([path]) => uses || !p.level.sorted.sheets.has(path))) }, animates ? couldPlay(p.doc, this.#moves(p, p.level.trust), 'web', this.#hooks(), (h, now) => this.#together(p, h, !!now.reduced, !!now.low)) : []).map((c) => ({ ...c, files: [...c.files], reasons: [...c.reasons], ...(c.animations ? { animations: c.animations.map((a) => ({ ...a })) } : {}) })) : [],
       withheld: uses && p.doc.extensions?.web?.length ? this.#withheld(p) ?? this.#waits : null,
       answers: { 'style-sheet': yes?.sheet ?? false, motion: yes?.motion ?? false, animations: yes?.animations ?? false }, sheets: [...p?.used ?? []],
       declined: (p?.level.sorted.declined ?? []).map(({ path, rule, message }) => ({ path, rule, message })), undecodable: (p?.undecodable ?? []).map((u) => ({ ...u })),

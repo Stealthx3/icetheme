@@ -12,7 +12,7 @@
   "author": "IceSuite",
   "license": "CC0-1.0"
  },
- "hash": "sha256:ec2831b9f11b6ef7e2a8b0c21451b4c524052e7358b509145e3cb188cbee4bbb",
+ "hash": "sha256:f3c94722e9e8cd36d0b7f2a0f94790a57138507940fbe8c167c15b9e130a991f",
  "modifiers": {},
  "variants": {
   "default": {
@@ -2724,7 +2724,7 @@
     1,
     1
    ],
-   "iterations": 9,
+   "iterations": 5,
    "cost": "light",
    "keyframes": [
     {

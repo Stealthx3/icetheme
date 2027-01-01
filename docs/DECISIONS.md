@@ -562,14 +562,19 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
     - An animation whose hook the app lacks can't be asked for by its id either, since the report says that it doesn't play there and nobody was asked about it
 - **2027-01-01** · decision · **A pack's animations can't take a reserved command away** (coordinating session, after the review of the change above; the owner's veto is open). All of it is in the standard (R7 and R8), before the freeze
   - **On a marked element or around one,** an animation is over within a second, its delay included, and is never held. There is no exception for a calm one: a container that is held turned or grown moves Back off the screen just as well. It stops when a marked element appears inside
-  - **Everywhere else,** what is held or endless moves and grows only a little. Spinners stay possible
+  - **Everywhere else,** what moves further than 32 pixels or grows to more than 1.1 times its size is over within a second too, and isn't held that far out. At first only what was endless, held or longer than ten seconds was limited, but one of 9.9 seconds that a hover starts again and again could keep Back covered. Spinners stay possible
+  - **A size counts without its sign,** since an easing can swing it below zero: mirrored, and larger
+  - **A person is asked about what plays only in low-power mode too,** and the suite can ask for that
+  - **Turning and scaling are about the centre, in the order move, turn, scale.** That is in the standard now, as is that Back needs a focus mark of the app's own
   - **At most 64 animations in a pack:** the checker refuses more, and a receiver plays none of them. Packs and samples have three at most. A limit in time would differ from computer to computer
   - **A last picture that is held** counts for the limit on starting again, which is one for the whole page
   - **By its id** an animation plays only where its own hook would play something, as a person wasn't asked about any other
   - **Another person** stops everything that runs, also with a yes of their own. A note stops it too, whatever set it
   - **By claude:**
     - **The numbers are 32 pixels and a scale of 1.1,** proposed after measuring every pack and sample: the farthest movement is 12 pixels, the largest growth 1.03. The coordinating session had thought of about 64 and 1.25
-    - What isn't over within the policy's 10 seconds counts as endless, since a hundred slow passes are as good as no end
+    - The web receiver sets the centre itself while such an animation plays, since a style sheet could put `transform-origin` far away and let a spinner circle over Back
+    - Nobody is asked any more about an alternative that never plays, because its hooks are too much under reduced motion as well
+    - The question is the same for a receiver without a low-power mode, so that the report and every receiver name the same. Its harness says `lowPower: false`, and those requests are skipped
     - In a marked element counts like on it: a button's own label can fade away too
     - Between two stops an easing counts as far as its handles go. That is a little too strict, and a sum that every receiver gets the same
-    - One checker rule, `motion-limits`, for both limits, always an error
+    - One checker rule, `motion-limits`, for all limits, always an error

@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { packHash, sha256 } from './hash.ts';
-import { couldPlay, perSecond, sortAnimations, startedBy } from './animations.ts';
+import { couldPlay, perSecond, sortAnimations, together, type Now } from './animations.ts';
 import { consentNeeds, sortFiles, type ConsentNeed, type Need, type Reason } from './sanitize.ts';
 import { validate, compiledSchemaFor, SPEC_VERSION, SPEC_MINORS, roles, registry, vocabulary, trustAtLeast, capabilitiesOf, policy, ruleById, type Trust, type State } from './spec.ts';
 import { contrast, composite, type Color } from './color.ts';
@@ -345,16 +345,16 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
       push('layout', l.preset, 'layout-presets', () => (profile && !(profile.layoutPresets ?? []).some((p: any) => p.id === l.preset) ? { kind: 'layout', id: l.preset, status: 'adapted', how: `${app}'s default layout`, why: `${app} has no ${l.preset} preset`, family: 'layout-presets' } : null));
     }
     // motion
-    const together = new Map<string, number>(), moving = sortAnimations(doc, opts.trust), ruledOut = new Map(moving.refused.map((r) => [r.id, r]));
-    /** Why an animation doesn't play for everyone (R7): it flashes too fast or stays too far from its place, there are too many, or it waits for a yes. */
+    const started = new Map<string, ReturnType<typeof together>>(), moving = sortAnimations(doc, opts.trust), ruledOut = new Map(moving.refused.map((r) => [r.id, r]));
+    /** Why an animation doesn't play for everyone (R7): it flashes too fast or goes too far from its place for too long, there are too many, or it waits for a yes. */
     const still = (id: string) => (ruledOut.has(id) ? { why: ruledOut.get(id)!.message, rule: ruledOut.get(id)!.rule } : moving.waiting.includes(id) ? { why: "left out for everyone who hasn't said yes to `animations`", rule: 'consent' } : null);
-    const flash = (hook: string) => { if (!together.has(hook)) together.set(hook, startedBy(doc, moving, hook).flashes); return together.get(hook)!; };
+    const starts = (hook: string, now: Now = {}) => { const key = `${!!now.reduced} ${!!now.low} ${hook}`; if (!started.has(key)) started.set(key, together(doc, moving, hook, now)); return started.get(key)!; };
     for (const [k, a] of Object.entries<any>(doc.animations ?? {})) push('animation', k, 'animations', () => {
       const no = still(k);
       const missing = profile && a.trigger && !(profile.animationHooks ?? []).includes(a.trigger);
       if (no && no.rule !== 'consent') return { kind: 'animation', id: k, status: 'declined', why: no.why, family: 'animations', rule: no.rule };
       if (missing) return { kind: 'animation', id: k, status: 'declined', why: `${app} has no ${a.trigger} hook`, family: 'animations' };
-      const all = a.trigger ? flash(a.trigger) : 0;
+      const all = a.trigger ? starts(a.trigger).flashes : 0;
       if (all > policy.motion.maxFlashesPerSecond) return { kind: 'animation', id: k, status: 'declined', why: `the pack's animations for ${a.trigger} flash ${perSecond(all)}, when they play together`, family: 'animations', rule: 'flash' };
       return no && { kind: 'animation', id: k, status: 'declined', why: no.why, family: 'animations', rule: no.rule };
     });
@@ -373,7 +373,7 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
         items.push({ kind: 'effect', id: k, status: plays ? 'adapted' : 'declined', ...(plays ? { how: `fallback ${plays}` } : {}), why, family: 'effects', ...(held?.rule === 'consent' ? { rule: 'consent' } : b?.rule ? { rule: b.rule } : {}) });
       }
     }
-    const waiting = moving.waiting.length && !blocked('animations') ? couldPlay(doc, moving, rid, profile && (profile.animationHooks ?? []), flash) : [];
+    const waiting = moving.waiting.length && !blocked('animations') ? couldPlay(doc, moving, rid, profile && (profile.animationHooks ?? []), starts) : [];
     // scripted actions: what the app has no screen, region, state, sound event or slot for (reserved commands never)
     for (const a of doc.actions ?? []) push('action', a.id, 'scripted-actions', () => {
       if (!profile) return null;

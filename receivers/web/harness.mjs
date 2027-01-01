@@ -62,12 +62,12 @@ const ops = {
     for (const { for: need, files } of r.waiting) for (const f of files) (needs[f] ??= []).push(need);
     return { refused: r.declined.map((d) => d.path), consent: needs, used: receiver.usable(), detail: r.declined.map((d) => d.message) };
   },
-  async animations({ compiled, trust, consent, reducedMotion, note }) {
+  async animations({ compiled, trust, consent, reducedMotion, lowPower, note }) {
     const { doc } = await checked(compiled), hooks = hooksOf(doc), ids = Object.keys(doc.animations ?? {});
     const app = { ...profile, capabilities: { ...profile.capabilities, animations: 1 }, animationHooks: hooks };
     const use = async (answer, still, off) => {
       const receiver = new WebReceiver({ page: page(), profile: app, trustOf: () => trust });
-      receiver.setReducedMotion(still);
+      receiver.setReducedMotion(still); if (lowPower === true) receiver.setContexts({ motion: 'low' });
       const r = await receiver.load(folder(compiled), { answer });
       if (r.outcome !== 'applied') throw new Error(JSON.stringify(r));
       if (off) receiver.sheetsOff();

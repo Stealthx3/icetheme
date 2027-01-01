@@ -341,7 +341,7 @@ function checkMotion(model: PackModel, add: Add) {
     // flash (WCAG 2.3.1): what a receiver will count in the compiled pack
     const compiled = tv && kf.length > 1 && !many ? animationOf(r, d) : null, flashes = compiled ? flashesOf([compiled]) : 0, far = compiled && staysFar(compiled);
     if (flashes > policy.motion.maxFlashesPerSecond) add('flash', `${flashes === Infinity ? 'it takes no time, so all its changes come at once' : `${flashes >= 12 ? '12 or more' : flashes} flashes in one second`}, more than ${policy.motion.maxFlashesPerSecond}`, where);
-    // motion-limits: what stays doesn't go far (R8)
+    // motion-limits: what goes far is over soon (R8)
     if (far) add('motion-limits', far, where);
     // motion-reduced: the alternative exists, is an animation, and is itself calm
     if (an.reduced === undefined) add('motion-reduced', 'no reduced alternative', where);

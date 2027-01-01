@@ -35,14 +35,14 @@ test('nothing plays by itself: the app starts each animation, on an element of i
 });
 
 test("each member of a keyframe is written as CSS has it, and a stop's own easing counts before the animation's", async () => {
-  const b = pack({ all: { duration: 500, delay: 40, iterations: 2, direction: 'alternate', fill: 'backwards', keyframes: [
+  const b = pack({ all: { duration: 400, delay: 40, iterations: 2, direction: 'alternate', fill: 'backwards', keyframes: [
     { offset: 1, translateX: { value: 2, unit: 'rem' }, scale: 1.5, rotate: -90, brightness: 1.2, color: { colorSpace: 'oklch', components: [0, 0, 0] } },
     { offset: 0, easing: [0.1, 0, 1, 1], blur: { value: 3, unit: 'px' }, saturate: 0, backgroundColor: white, borderColor: { ...black, alpha: 0.5 }, outlineColor: white }] } });
   const { page, r } = await used(b); r.play(card(), { id: A('all') });
-  assert.deepEqual(page.moving[0].timing, { duration: 500, delay: 40, iterations: 2, direction: 'alternate', fill: 'backwards' });
+  assert.deepEqual(page.moving[0].timing, { duration: 400, delay: 40, iterations: 2, direction: 'alternate', fill: 'backwards' });
   assert.deepEqual(page.moving[0].frames, [
-    { offset: 0, easing: 'cubic-bezier(0.1, 0, 1, 1)', filter: 'blur(3px) brightness(1) saturate(0)', backgroundColor: 'rgb(255 255 255)', borderColor: 'rgb(0 0 0 / 0.5)', outlineColor: 'rgb(255 255 255)' },
-    { offset: 1, easing: 'cubic-bezier(0, 0, 1, 1)', translate: '2rem 0px', rotate: '-90deg', scale: '1.5', filter: 'blur(0px) brightness(1.2) saturate(1)', color: 'rgb(0 0 0)' }], 'in order, and a part of `translate` or `filter` that is missing is at rest');
+    { offset: 0, easing: 'cubic-bezier(0.1, 0, 1, 1)', transformOrigin: '50% 50%', filter: 'blur(3px) brightness(1) saturate(0)', backgroundColor: 'rgb(255 255 255)', borderColor: 'rgb(0 0 0 / 0.5)', outlineColor: 'rgb(255 255 255)' },
+    { offset: 1, easing: 'cubic-bezier(0, 0, 1, 1)', transformOrigin: '50% 50%', translate: '2rem 0px', rotate: '-90deg', scale: '1.5', filter: 'blur(0px) brightness(1.2) saturate(1)', color: 'rgb(0 0 0)' }], 'in order, and a part of `translate` or `filter` that is missing is at rest');
   const dp = await used(pack({ dp: { keyframes: [{ offset: 0, translateX: { value: 8, unit: 'dp' } }, { offset: 1 }] } }));
   assert.equal(dp.r.play(card(), { id: A('dp') }), null, 'CSS has no such length'); assert.equal(dp.page.moving.length, 0);
 });
@@ -190,8 +190,14 @@ test('what stays moves and grows only a little, or nobody can allow it', async (
   const far = row('translateX', { value: 0, unit: 'px' }, { value: 900, unit: 'px' }), b = pack({ cover: { ...far, fill: 'forwards' }, sweep: { ...far, iterations: 'infinite' }, pass: far, spin: { ...row('rotate', 0, 360), iterations: 'infinite' } });
   const { r } = await used(b, 'built-in'), says = (id: string) => r.state().animations.counted.find((a) => a.id === A(id))!.never;
   assert.deepEqual(['cover', 'sweep', 'pass', 'spin'].map((id) => !!r.play(card(), { id: A(id) })), [false, false, true, true]);
-  assert.deepEqual([says('cover'), says('sweep'), says('pass')], ['its last picture stays, and moves 900 px from its place, more than 32; nobody can allow that', 'it goes on for longer than 10 seconds and moves 900 px from its place, more than 32; nobody can allow that', undefined]);
+  assert.deepEqual([says('cover'), says('sweep'), says('pass')], ['its last picture stays, and moves 900 px from its place, more than 32; nobody can allow that', "it isn't over within 1 second and moves 900 px from its place, more than 32; nobody can allow that", undefined]);
   assert.deepEqual(asked((await used(b, 'untrusted')).r)!.animations!.map((a) => a.id), [RISE, FADE, PULSE, A('pass'), A('spin')]);
+});
+
+test('what plays only in low-power mode is in the question, and plays there after a yes', async () => {
+  const thrice = { trigger: 'screen.enter', ...row('opacity', 0, 1, 0), duration: 400, iterations: 2 }, b = pack({ heavy: { ...thrice, cost: 'heavy', reduced: 'none' }, light: thrice }), { page, r } = await used(b, 'untrusted');
+  assert.ok(asked(r)!.animations!.some((a) => a.id === A('light'))); assert.ok(!asked(r)!.animations!.some((a) => a.id === A('heavy')));
+  r.answer(yes(b)); assert.equal(r.play(card(), { id: A('light') }), null, 'too much beside the heavy one'); r.setContexts({ motion: 'low' }); assert.deepEqual(r.play(card(), { id: A('light') })!.ids, [A('light')]); assert.equal(runs(page), 1);
 });
 
 test('a pack with more than 64 animations plays none, and the app hears why', async () => {

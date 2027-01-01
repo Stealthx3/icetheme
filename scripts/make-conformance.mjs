@@ -811,22 +811,23 @@ sanitize('stamped-0.1-css', { ...mixed, stamp: M.spec, files: [
 // ---------- a pack's own animations (R6, R7) ----------
 /**
  * One pack with many animations, numbered in the order given. Of each: how often it flashes, worked out by hand from the
- * standard's text, what it is about, its data, and `FAR` where it stays too far from its place to be played. Unless it says otherwise, one takes 200 ms, never ends and is linear,
+ * standard's text, what it is about, its data, and `FAR` where it goes too far from its place, for too long, to be played. Unless it says otherwise, one takes 200 ms, never ends and is linear,
  * so that what goes there and back in one pass flashes five times a second.
  */
 const MOVES = (id) => `motion.animation.${id}`, FAR = true, MOST = 64;
-/** @param hooks by name: what it is about, how often its animations flash together, and the numbers of those that play with every yes, under full and under reduced motion */
+/** @param hooks by name: what it is about, how often its animations flash together, and the numbers of those that play with every yes, under full motion, under reduced motion, and in low-power mode where that is different */
 function animations(id, { list: all, hooks = {}, requests, why }) {
   const doc = mutate2((d) => { d.animations = Object.fromEntries(all.map(([, , a], i) => [MOVES(`a${i + 1}`), { duration: 200, delay: 0, timingFunction: [0, 0, 1, 1], iterations: 'infinite', cost: 'light', ...a, reduced: a.reduced ? MOVES(a.reduced) : 'none' }])); });
   const names = all.map((_, i) => MOVES(`a${i + 1}`)), many = all.length > MOST, flashes = many ? {} : Object.fromEntries(all.map(([n], i) => [names[i], n])), refused = names.filter((n, i) => many || flashes[n] > 3 || all[i][3]);
-  // nobody is asked about one that only its hook could start, where that is too much
-  const asked = (of, n) => !(of[n].trigger && hooks[of[n].trigger][1][0] > 3) || Object.values(of).some((a) => a.reduced === n);
+  const mode = (h, { reducedMotion, lowPower }) => { const [, full, reduced, low = full] = hooks[h]; return reducedMotion ? reduced : lowPower ? low : full; };
+  // a person is asked about what could play: by its id, as the alternative of such a one, or from a hook in one of the three settings
+  const asked = (of, n, i) => !of[n].trigger || Object.values(of).some((a) => !a.trigger && a.reduced === n) || Object.values(hooks).some(([, ...modes]) => modes.some(([f, ...plays]) => f <= 3 && plays.includes(i + 1)));
   emit(id, minimal, { doc, dir: path.join(OUT, 'animations', id), expect: (d) => ({
     since: '0.2', animations: Object.fromEntries(all.map(([, about], i) => [names[i], about])), hooks: Object.fromEntries(Object.entries(hooks).map(([h, [about]]) => [h, about])),
-    requests: requests.map(({ trust, yes, raw, hash, reducedMotion, note, why: about }) => {
-      const consent = raw ?? yes ? { pack: hash ?? d.hash, ...(raw ?? Object.fromEntries(yes.map((n) => [n, true]))) } : null, waits = trust === 'untrusted', may = !note && (!waits || (consent?.pack === d.hash && consent.animations === true));
-      const plays = names.flatMap((n) => { const x = reducedMotion ? d.animations[n].reduced : n, hook = d.animations[n].trigger; return (hook && hooks[hook][reducedMotion ? 2 : 1][0] > 3) || x === 'none' || refused.includes(x) || !may ? [] : [[n, x]]; });
-      return { ...(about ? { why: about } : {}), ask: { trust, ...(consent ? { consent } : {}), ...(reducedMotion ? { reducedMotion } : {}), ...(note ? { note } : {}) }, answer: { flashes, refused, consent: waits ? names.filter((n) => !refused.includes(n) && asked(d.animations, n)) : [], plays: Object.fromEntries(plays), hooks: Object.fromEntries(Object.entries(hooks).map(([h, [, ...modes]]) => { const [n, ...of] = modes[reducedMotion ? 1 : 0]; return [h, { flashes: n, plays: may && n <= 3 ? of.map((i) => names[i - 1]) : [] }]; })) } };
+    requests: requests.map(({ trust, yes, raw, hash, reducedMotion, lowPower, note, why: about }) => {
+      const consent = raw ?? yes ? { pack: hash ?? d.hash, ...(raw ?? Object.fromEntries(yes.map((n) => [n, true]))) } : null, waits = trust === 'untrusted', may = !note && (!waits || (consent?.pack === d.hash && consent.animations === true)), now = { reducedMotion, lowPower };
+      const plays = names.flatMap((n) => { const a = d.animations[n], x = reducedMotion || (lowPower && a.cost === 'heavy') ? a.reduced : n, hook = a.trigger; return (hook && mode(hook, now)[0] > 3) || x === 'none' || refused.includes(x) || !may ? [] : [[n, x]]; });
+      return { ...(about ? { why: about } : {}), ask: { trust, ...(consent ? { consent } : {}), ...(reducedMotion ? { reducedMotion } : {}), ...(lowPower ? { lowPower } : {}), ...(note ? { note } : {}) }, answer: { flashes, refused, consent: waits ? names.filter((n, i) => !refused.includes(n) && asked(d.animations, n, i)) : [], plays: Object.fromEntries(plays), hooks: Object.fromEntries(Object.keys(hooks).map((h) => { const [n, ...of] = mode(h, now); return [h, { flashes: n, plays: may && n <= 3 ? of.map((i) => names[i - 1]) : [] }]; })) } };
     }), why }) });
 }
 const grey = (v, alpha) => ({ ...srgb(v, v, v), ...(alpha === undefined ? {} : { alpha }) });
@@ -895,7 +896,7 @@ animations('flashes', { list: [
   [4, 'The same with a short delay', { ...frames('opacity', 0, 1, 0), iterations: 3, delay: 300, fill: 'both' }],
   [4, 'With `fill` the last picture stays, and can be taken away at once', { ...frames('opacity', 0, 1, 0), iterations: 3, fill: 'forwards' }],
   [0, 'No time at all, and it never changes: it has no jumps', { ...HELD, duration: 0 }],
-  [0, 'Movement and turning are not counted', { iterations: 9, keyframes: [{ offset: 0, translateX: px(0), rotate: 0 }, { offset: 0.5, translateX: px(900), rotate: 180 }, { offset: 1, translateX: px(0), rotate: 0 }] }],
+  [0, 'Movement and turning are not counted', { iterations: 5, keyframes: [{ offset: 0, translateX: px(0), rotate: 0 }, { offset: 0.5, translateX: px(900), rotate: 180 }, { offset: 1, translateX: px(0), rotate: 0 }] }],
 ], requests: [{ trust: 'trusted' }, { trust: 'built-in' }, { trust: 'untrusted', yes: ['animations'], why: 'A yes lifts no refusal' }], why: 'How often each animation flashes in its worst second; more than three times is never played, whatever the trust or the answer' });
 
 const FADE = { ...frames('opacity', 0, 1), duration: 300, iterations: 1 }, SLIDE = { ...frames('translateY', px(20), px(0)), duration: 300, iterations: 1 }, STROBE = frames('opacity', 0, 1, 0);
@@ -942,14 +943,35 @@ animations('together', { list: [
   { trust: 'trusted' }, { trust: 'trusted', reducedMotion: true }, { trust: 'trusted', note: true }, { trust: 'untrusted', why: 'No answer is a no' }, { trust: 'untrusted', yes: ['animations'], why: 'A yes lifts no refusal' },
 ], why: 'What one hook starts plays together, so it is counted together, each after its own delay. Too often, and none of it plays' });
 
-// what stays moves and grows only a little, so that no card covers a reserved command for good (R8)
+// only heavy ones give way in low-power mode (R6), which can leave few enough for the rest to play
+const HEAVY = { cost: 'heavy' };
+animations('low-power', { list: [
+  [3, 'Heavy, flashes three times, on a hook with the next', on('card.press', { ...THRICE, ...HEAVY })], [3, 'Light, so it plays only when the heavy one beside it gives way', on('card.press', THRICE)],
+  [0, 'Heavy; its alternative is the fade', { ...SLIDE, ...HEAVY, reduced: 'a5' }], [0, 'Light with the same alternative: it plays itself', { ...SLIDE, reduced: 'a5' }], [1, 'The fade', FADE], [0, 'Heavy, without an alternative', { ...SLIDE, ...HEAVY }],
+  [0, 'Heavy; its alternative flashes three times', on('card.appear', { ...SLIDE, ...HEAVY, reduced: 'a9' })], [3, 'Light, flashes three times: too much beside that alternative', on('card.appear', THRICE)], [3, 'The alternative', { ...THRICE, duration: 390 }],
+  [3, 'Two heavy ones that flash three times each: together they never play', on('screen.enter', { ...THRICE, ...HEAVY })], [3, 'The other one', on('screen.enter', { ...THRICE, ...HEAVY })],
+  [0, 'Moves; its alternative is too much beside the next one', on('state.hover', { ...SLIDE, reduced: 'a14' })], [0, 'The same with the other alternative', on('state.hover', { ...SLIDE, reduced: 'a15' })],
+  [3, 'An alternative whose own hook is too much as well: it never plays', on('focus.enter', THRICE)], [3, 'The other one', on('focus.enter', { ...THRICE, duration: 390 })],
+], hooks: {
+  'card.press': ['Too much together, and few enough when the heavy one gives way', [6], [0], [3, 2]],
+  'card.appear': ['Few enough, and too much with the alternative of the heavy one', [3, 7, 8], [3, 9], [6]],
+  'screen.enter': ['Too much, and nothing when both give way', [6], [0], [0]],
+  'state.hover': ['Under reduced motion the alternatives are too much together', [0, 12, 13], [6]],
+  'focus.enter': ['Too much, and nothing under reduced motion', [6], [0]],
+}, requests: [
+  { trust: 'trusted' }, { trust: 'trusted', lowPower: true }, { trust: 'trusted', lowPower: true, reducedMotion: true, why: 'Reduced motion goes further, so it decides' },
+  { trust: 'untrusted', why: 'The question names what plays in any setting, and nothing that never plays' }, { trust: 'untrusted', lowPower: true, why: 'The same question' },
+  { trust: 'untrusted', yes: ['animations'], lowPower: true }, { trust: 'untrusted', yes: ['animations'], lowPower: true, note: true, why: 'The note wins' }, { trust: 'untrusted', yes: ['animations'], why: 'Out of low-power mode again' },
+], why: "In low-power mode heavy animations give way to their alternatives, and what a hook starts is counted anew. A person is asked about what could play in any setting" });
+
+// what moves or grows far is over within a second and isn't held there, so that no card is carried over a reserved command for longer (R8)
 const ENDS = (fill, more) => ({ iterations: 1, fill, ...more }), BEYOND = [0.3, 2, 0.7, 1], rem = (value) => ({ value, unit: 'rem' });
 animations('staying', { list: [
   [0, 'Without an end, as far as it may go', frames('translateX', px(0), px(-32), px(0))], [0, 'Without an end, one pixel more', frames('translateX', px(0), px(-33), px(0)), FAR],
   [0, 'Two rem are 32 pixels', frames('translateY', rem(0), rem(2), rem(0))], [0, 'More than two rem', frames('translateY', rem(0), rem(2.1), rem(0)), FAR],
   [0, 'Without an end, as large as it may get', frames('scale', 1, 1.1, 1)], [0, 'Without an end, a little larger', frames('scale', 1, 1.11, 1), FAR],
   [0, 'Smaller is no harm', { ...frames('scale', 1, 0.2, 1), duration: 4000 }], [0, 'A spinner', frames('rotate', 0, 360)],
-  [0, 'Far, but over within ten seconds', { ...frames('translateX', px(0), px(900), px(0)), iterations: 50 }], [0, 'The same with its delay takes longer', { ...frames('translateX', px(0), px(900), px(0)), iterations: 50, delay: 1 }, FAR],
+  [0, 'Far, but over within a second', { ...frames('translateX', px(0), px(900), px(0)), iterations: 5 }], [0, 'The same with its delay takes longer', { ...frames('translateX', px(0), px(900), px(0)), iterations: 5, delay: 1 }, FAR],
   [0, 'From far away to its place, where it is held', ENDS('both', frames('translateX', px(900), px(0)))], [0, 'To far away, and held there', ENDS('forwards', frames('translateX', px(0), px(900))), FAR],
   [0, 'To far away, and back at once', ENDS('none', frames('translateX', px(0), px(900)))], [0, 'The same with its first picture only', ENDS('backwards', frames('translateX', px(0), px(900)))],
   [0, 'Backwards it ends at its first stop', ENDS('forwards', { ...frames('translateX', px(0), px(900)), direction: 'reverse' })], [0, 'Two passes, there and back, end where they began', ENDS('both', { ...frames('translateX', px(0), px(900)), iterations: 2, direction: 'alternate' })],
@@ -958,8 +980,10 @@ animations('staying', { list: [
   [0, 'Before its first stop it is at rest, and so is one direction at a stop that names only the other', { keyframes: [{ offset: 0.5, translateX: px(30) }, { offset: 0.9, translateY: px(30) }] }],
   [0, 'Far for a moment, without an end', frames('translateX', px(0), px(900), px(0)), FAR], [0, 'One whose alternative is played in its place', { ...frames('translateX', px(0), px(900), px(0)), reduced: 'a24' }, FAR], [1, 'That alternative', FADE],
   [0, 'Beside another of its hook, too far', on('screen.enter', frames('translateX', px(0), px(900), px(0))), FAR], [1, 'The other one still plays', on('screen.enter', FADE)],
-], hooks: { 'screen.enter': ['One that stays too far away is left out, and the other plays', [1, 26], [0]] },
-requests: [{ trust: 'trusted' }, { trust: 'trusted', reducedMotion: true }, { trust: 'built-in' }, { trust: 'untrusted' }, { trust: 'untrusted', yes: ['animations'], why: 'A yes lifts no refusal' }], why: 'What goes on for long, or whose last picture is held, moves no more than 32 pixels and grows no more than 1.1 times, or it is never played' });
+  [1, 'An easing that swings a size below zero: mirrored, and by its handles five times as large', { ...frames('scale', 1, 0), duration: 9900, iterations: 1, timingFunction: [0.3, 6, 0.7, 6] }, FAR], [1, 'Mirrored, and no larger than it is', { ...frames('scale', 1, 0), duration: 9900, iterations: 1, timingFunction: [0.3, 2, 0.7, 2] }],
+  [0, 'Near its place it may take ten seconds', { ...frames('translateX', px(0), px(32), px(0)), duration: 9900, iterations: 1 }], [0, 'Far, and ten seconds long', { ...frames('translateX', px(0), px(900), px(0)), duration: 9900, iterations: 1 }, FAR],
+], hooks: { 'screen.enter': ['One that goes too far is left out, and the other plays', [1, 26], [0]] },
+requests: [{ trust: 'trusted' }, { trust: 'trusted', reducedMotion: true }, { trust: 'built-in' }, { trust: 'untrusted' }, { trust: 'untrusted', yes: ['animations'], why: 'A yes lifts no refusal' }], why: 'What moves further than 32 pixels or grows to more than 1.1 times its size is over within a second and not held there, or it is never played' });
 const calm = (n) => Array.from({ length: n }, (_, i) => [1, `Number ${i + 1}, a fade`, i ? FADE : on('screen.enter', FADE)]);
 animations('most', { list: calm(MOST), hooks: { 'screen.enter': ['The first of them', [1, 1], [0]] }, requests: [{ trust: 'trusted' }], why: '64 animations, the most that a receiver plays' });
 animations('too-many', { list: calm(MOST + 1), hooks: { 'screen.enter': ['The first of them', [0], [0]] }, requests: [{ trust: 'trusted' }, { trust: 'built-in' }, { trust: 'untrusted', yes: ['animations'], why: 'A yes lifts no refusal' }], why: '65 animations, one too many: none is counted and none is played, and the rest of the pack is used' });

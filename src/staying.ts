@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: MIT
-// Receiver rule R8 for a pack's own animations: one that stays (its last picture is held, or it goes on for long) must not
-// carry its element far or let it grow much, or a card could cover Back. The checker and the receivers measure alike.
+// Receiver rule R8 for a pack's own animations: one that carries its element far or lets it grow much is over within a
+// second, and its last picture isn't held there, or a card could cover Back. The checker and the receivers measure alike.
 import { policy } from './data.ts';
 
-const { maxPixels, maxScale, pixelsPerRem } = policy.motion.staying;
+const { maxPixels, maxScale, pixelsPerRem } = policy.motion.staying, MOST = policy.motion.maxCoveringSeconds;
 type Read = (k: any) => number | undefined;
 const pixels = (d: any): number => (d ? d.value * (d.unit === 'rem' ? pixelsPerRem : 1) : 0);
 // `translateX` and `translateY` are one property: a stop with one of them has the other at rest
 const shift = (axis: 'translateX' | 'translateY'): Read => (k) => (k.translateX || k.translateY ? pixels(k[axis]) : undefined);
 const PARTS: { read: Read; rest: number; far: (v: number) => string | null }[] = [
   ...(['translateX', 'translateY'] as const).map((axis) => ({ read: shift(axis), rest: 0, far: (v: number) => (Math.abs(v) > maxPixels + 1e-9 ? `moves ${round(Math.abs(v))} px from its place, more than ${maxPixels}` : null) })),
-  { read: (k) => k.scale, rest: 1, far: (v) => (v > maxScale + 1e-9 ? `grows to ${round(v)} times its size, more than ${maxScale}` : null) },
+  // an easing may swing a size below zero, which mirrors the element: only how large it gets counts
+  { read: (k) => k.scale, rest: 1, far: (v) => (Math.abs(v) > maxScale + 1e-9 ? `grows to ${round(Math.abs(v))} times its size, more than ${maxScale}` : null) },
 ];
 const round = (v: number) => Math.ceil(v * 100 - 1e-6) / 100;
 
@@ -35,11 +36,11 @@ function* reached(a: any, { read, rest }: { read: Read; rest: number }): Generat
 /** How long it takes from its start to its end, its delay included, in ms. */
 export const lasts = (a: any): number => (a.delay ?? 0) + (a.iterations === 'infinite' ? Infinity : a.duration * (a.iterations ?? 1));
 
-/** Why an animation that stays may play nowhere, or null. */
+/** Why an animation may play nowhere, as it goes too far for too long, or null. */
 export function staysFar(a: any): string | null {
-  const long = lasts(a) > policy.motion.maxAnimationSeconds * 1000;
+  const long = lasts(a) > MOST * 1000;
   for (const part of PARTS) {
-    if (long) for (const v of reached(a, part)) { const why = part.far(v); if (why) return `it goes on for longer than ${policy.motion.maxAnimationSeconds} seconds and ${why}`; }
+    if (long) for (const v of reached(a, part)) { const why = part.far(v); if (why) return `it isn't over within ${MOST} second${MOST === 1 ? '' : 's'} and ${why}`; }
     if (/^(?:forwards|both)$/.test(a.fill)) { const v = lastPicture(a).map(part.read).filter((x) => x !== undefined).at(-1), why = v === undefined ? null : part.far(v); if (why) return `its last picture stays, and ${why}`; }
   }
   return null;

@@ -31,7 +31,7 @@ export function heldFlashes(a: any): number {
 export function timingOf(a: any, marked: boolean): Timing | null {
   const t: Timing = { duration: a.duration, delay: a.delay, iterations: a.iterations === 'infinite' ? Infinity : a.iterations ?? 1, direction: a.direction ?? 'normal', fill: a.fill ?? 'none' };
   if (!marked) return t;
-  if (lasts(a) > policy.motion.maxMarkedSeconds * 1000) return null;
+  if (lasts(a) > policy.motion.maxCoveringSeconds * 1000) return null;
   return { ...t, fill: t.fill === 'both' || t.fill === 'backwards' ? 'backwards' : 'none' };
 }
 
@@ -39,12 +39,15 @@ const COLOURS = ['color', 'backgroundColor', 'borderColor', 'outlineColor'];
 /**
  * Its keyframes as CSS, in order; null where CSS has no such length. Each move is a property of its own, so the app's
  * `transform` stays. As in CSS, a stop without an easing takes the animation's, and a property that a stop leaves out goes on
- * between its neighbours; a part of `translate` or `filter` that is missing beside another is at rest.
+ * between its neighbours; a part of `translate` or `filter` that is missing beside another is at rest. What turns or grows
+ * does so about its centre (R4), wherever the app or a style sheet has put `transform-origin`.
  */
 export function framesOf(a: any): Frame[] | null {
   const shift = (d: any) => (d ? cssLength(d) : '0px');
+  const centred = a.keyframes.some((k: any) => k.rotate !== undefined || k.scale !== undefined);
   const out = [...a.keyframes].sort((x: any, y: any) => x.offset - y.offset).map((k: any) => {
     const frame: Record<string, string | number | null> = { offset: k.offset, easing: curve(k.easing ?? a.timingFunction) }, x = shift(k.translateX), y = shift(k.translateY), blur = shift(k.blur);
+    if (centred) frame.transformOrigin = '50% 50%';
     if (k.opacity !== undefined) frame.opacity = k.opacity;
     if (k.translateX || k.translateY) frame.translate = x === null || y === null ? null : `${x} ${y}`;
     if (k.rotate !== undefined) frame.rotate = `${number(k.rotate)}deg`;

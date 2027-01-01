@@ -19,7 +19,7 @@
     "svg": { "type": "object", "required": ["forbiddenProperties", "forbiddenEasings", "elements", "attributes", "textOnly", "plainText", "maxBytes", "maxDepth", "maxDrawn"] },
     "preview": { "type": "object", "required": ["path", "maxBytes", "requires", "forbids"] },
     "sound": { "type": "object" },
-    "motion": { "type": "object", "required": ["maxFlashesPerSecond", "maxAnimationSeconds", "maxAnimations", "maxMarkedSeconds", "staying", "safeProperties"] },
+    "motion": { "type": "object", "required": ["maxFlashesPerSecond", "maxAnimationSeconds", "maxAnimations", "maxCoveringSeconds", "staying", "safeProperties"] },
     "actions": { "type": "object", "required": ["minTrust", "maxStepsPerAction", "maxActions"] },
     "reservedCommands": { "type": "array", "items": { "type": "string" } },
     "checker": {

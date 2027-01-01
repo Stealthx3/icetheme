@@ -12,7 +12,7 @@
   "author": "IceSuite",
   "license": "CC0-1.0"
  },
- "hash": "sha256:a7657422cf2e70c669c4a55fe61b1929e8a71f0fcbd25ebbbe59eb9ae5e257b4",
+ "hash": "sha256:60e0ef6d333687ad799d60f87ac7e7902384e513cd4f60136ac357b4ecc7440e",
  "modifiers": {},
  "variants": {
   "default": {
@@ -903,7 +903,7 @@
     1,
     1
    ],
-   "iterations": 50,
+   "iterations": 5,
    "cost": "light",
    "keyframes": [
     {
@@ -939,7 +939,7 @@
     1,
     1
    ],
-   "iterations": 50,
+   "iterations": 5,
    "cost": "light",
    "keyframes": [
     {
@@ -1450,6 +1450,124 @@
     }
    ],
    "trigger": "screen.enter",
+   "reduced": "none"
+  },
+  "motion.animation.a27": {
+   "duration": 9900,
+   "delay": 0,
+   "timingFunction": [
+    0.3,
+    6,
+    0.7,
+    6
+   ],
+   "iterations": 1,
+   "cost": "light",
+   "keyframes": [
+    {
+     "offset": 0,
+     "scale": 1
+    },
+    {
+     "offset": 1,
+     "scale": 0
+    }
+   ],
+   "reduced": "none"
+  },
+  "motion.animation.a28": {
+   "duration": 9900,
+   "delay": 0,
+   "timingFunction": [
+    0.3,
+    2,
+    0.7,
+    2
+   ],
+   "iterations": 1,
+   "cost": "light",
+   "keyframes": [
+    {
+     "offset": 0,
+     "scale": 1
+    },
+    {
+     "offset": 1,
+     "scale": 0
+    }
+   ],
+   "reduced": "none"
+  },
+  "motion.animation.a29": {
+   "duration": 9900,
+   "delay": 0,
+   "timingFunction": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "iterations": 1,
+   "cost": "light",
+   "keyframes": [
+    {
+     "offset": 0,
+     "translateX": {
+      "value": 0,
+      "unit": "px"
+     }
+    },
+    {
+     "offset": 0.5,
+     "translateX": {
+      "value": 32,
+      "unit": "px"
+     }
+    },
+    {
+     "offset": 1,
+     "translateX": {
+      "value": 0,
+      "unit": "px"
+     }
+    }
+   ],
+   "reduced": "none"
+  },
+  "motion.animation.a30": {
+   "duration": 9900,
+   "delay": 0,
+   "timingFunction": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "iterations": 1,
+   "cost": "light",
+   "keyframes": [
+    {
+     "offset": 0,
+     "translateX": {
+      "value": 0,
+      "unit": "px"
+     }
+    },
+    {
+     "offset": 0.5,
+     "translateX": {
+      "value": 900,
+      "unit": "px"
+     }
+    },
+    {
+     "offset": 1,
+     "translateX": {
+      "value": 0,
+      "unit": "px"
+     }
+    }
+   ],
    "reduced": "none"
   }
  }

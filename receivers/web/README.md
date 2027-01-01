@@ -64,14 +64,16 @@ const result = await receiver.load(httpSource('https://app.example/themes/glacie
 - **A held key makes no strobe.** What could bring more than three flashes in a second on one element isn't started, whichever receiver of the page started the others. **The limit belongs to the element:** an app that makes a new element for every key press goes round it, and so does one that loads this module twice. Elements inside each other are counted apart, so play on one of them only.
 - **What may no longer play stops at once:** after the way out, an answer that is taken back, reduced motion, withdrawn trust, another person (also one who said yes) or another pack, and when a style sheet broke a command. An animation without an end doesn't start again by itself; the app calls `play()` once more.
 - **Reduced motion and low power** (`setContexts({ motion: 'low' })`) play the pack's alternative. This receiver draws no effect, so one that is asked for by its id gives way to its fallback.
-- **On a marked button, in one or around one,** an animation is over within a second and isn't held after its end. One that takes longer doesn't play there, and that includes an endless pulse for the focus: give Back a focus mark of the app's own. When a marked button comes into an animated element, what couldn't have begun there stops.
-- **Anywhere else, what stays moves 32 pixels at most and grows by a tenth at most.** Shorter ones can still cover Back for as long as they take, so don't play them on a large element right beside it.
+- **On a marked button, in one or around one,** an animation is over within a second and isn't held after its end. One that takes longer doesn't play there, and `play()` gives back `null`. When a marked button comes into an animated element, what couldn't have begun there stops.
+- **Anywhere else, what moves further than 32 pixels or grows by more than a tenth is over within a second too,** and isn't held that far out. It can still cover Back for that second, each time it starts, and a long element that turns can cover it for as long as it turns. So play nothing on a large element right beside Back.
+- **Turning and growing are about the element's centre,** in the order move, turn, scale. While such an animation plays or is held, the element's `transform-origin` is its centre, also for the app's own `transform`, which stays otherwise.
 - **Of a pack with more than 64 animations** none plays. `state().animations` says so.
 - **An app that passes a yes to `animations` needs a way out for it:** a control that can be seen for as long as something may move, says what it does ("Theme animations off") and calls `sheetsOff()`. The receiver's own control is there only while a style sheet is in use.
 
 **What the app must do:**
 
 - Mark Back, Home, menu, quit, power and accessibility controls with `data-ice-command="<id>"`, on every screen, and put one away with `hidden` or `inert`. Otherwise each look takes the sheets out and puts them in again.
+- **Show the focus on every marked control with a mark of the app's own.** A pack's pulse for the focus usually has no end, so it doesn't play there (R8), and `play()` only gives back `null`. Without a mark of its own, a person with a controller or a keyboard doesn't see that Back has the focus.
 - Have a second way out for every kind of input that the control doesn't serve, such as a controller. For sheets with motion there has to be one that works without looking at the screen (R7), such as a key. Both call `sheetsOff()`.
 - Tell each person about the way out before a sheet is used for them the first time. The visible control is enough.
 - Start without the sheets when the last start with them never got to the end of `load()`, since a sheet can make a page too slow to answer (R8).
@@ -121,7 +123,7 @@ The conformance suite is made with the compiler, so where the receiver runs the 
 | Command | What |
 | --- | --- |
 | `npm test` | The tests above, without a browser |
-| `npm run conformance -- --harness "node receivers/web/harness.mjs" --receiver web` | The conformance core: 1547 checks pass and 11 are skipped, nine because they are for other receivers and two because they need symbolic links, which a page can't see. The `profile` cases are answered by the compiler's check, which an app runs when it is built, so they say nothing about the receiver |
+| `npm run conformance -- --harness "node receivers/web/harness.mjs" --receiver web` | The conformance core: 1735 checks pass and 11 are skipped, nine because they are for other receivers and two because they need symbolic links, which a page can't see. The `profile` cases are answered by the compiler's check, which an app runs when it is built, so they say nothing about the receiver |
 | `npm run browser-test` | `browser-check.mjs`: the same receiver in a real browser, under a strict page policy; `motion-check.mjs`: in Chrome and Firefox, that an animation is drawn as it was counted, stops at once, and makes no strobe under a held key; and `trial/`: its look at marked buttons and its control, against sheets that hide them, with [what that finds and misses](../../docs/spec/reserved-commands-trial.md). Runs in CI |
 
 ---

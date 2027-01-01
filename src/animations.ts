@@ -54,25 +54,30 @@ export function playedFor(doc: any, sorted: SortedAnimations, id: string, now: N
   return plays !== null && mayPlay(sorted, plays, doc.hash, now) ? plays : null;
 }
 
-/** The animations that one of the app's hooks starts on an element, and how often they flash together. Too often, and none of them plays. */
-export function startedBy(doc: any, sorted: SortedAnimations, hook: string, now: Now = {}): { plays: string[]; flashes: number } {
+/** What one of the app's hooks starts together, before anyone is asked, and how often that flashes. Too often, and none of it plays. */
+export function together(doc: any, sorted: SortedAnimations, hook: string, now: Now = {}): { plays: string[]; flashes: number } {
   const ids = Object.keys(doc.animations ?? {}).filter((id) => doc.animations[id].trigger === hook).map((id) => inPlace(doc, id, now));
   const all = [...new Set(ids)].filter((id): id is string => id !== null && !sorted.refused.some((r) => r.id === id)), flashes = shown(flashesOf(all.map((id) => doc.animations[id])));
-  return { flashes, plays: flashes > MAX ? [] : all.filter((id) => mayPlay(sorted, id, doc.hash, now)) };
+  return { flashes, plays: flashes > MAX ? [] : all };
 }
+/** The same for this person: what of it may play now. */
+export function startedBy(doc: any, sorted: SortedAnimations, hook: string, now: Now = {}): { plays: string[]; flashes: number } {
+  const { plays, flashes } = together(doc, sorted, hook, now);
+  return { flashes, plays: plays.filter((id) => mayPlay(sorted, id, doc.hash, now)) };
+}
+/** Every setting of motion in which something else may play: a person is asked once, for all of them. */
+const SETTINGS: Now[] = [{}, { low: true }, { reduced: true }];
 /**
  * The waiting animations that could play in an app, each with its count: what a person is asked about (R7). That takes in
- * alternatives whose own hook the app lacks, those of what is too fast, and what stands at the end of an effect's fallbacks.
+ * what plays only in low-power mode or under reduced motion, alternatives whose own hook the app lacks, and what stands at
+ * the end of an effect's fallbacks.
  * @param hooks the app's own; without them any hook counts
- * @param together how often what a hook starts flashes, under full motion
+ * @param starts what a hook starts together in one setting of motion, before anyone is asked
  */
-export function couldPlay(doc: any, sorted: SortedAnimations, receiver: string, hooks?: string[], together = (hook: string) => startedBy(doc, sorted, hook).flashes): { id: string; flashes: number }[] {
-  const all = doc.animations ?? {}, could = new Set<string>(), fine = new Map<string, boolean>(), plays = (hook: string) => { if (!fine.has(hook)) fine.set(hook, together(hook) <= MAX); return fine.get(hook)!; };
-  for (const [id, a] of Object.entries<any>(all)) {
-    if (a.trigger && hooks && !hooks.includes(a.trigger)) continue;
-    could.add(a.reduced);
-    if (!a.trigger || plays(a.trigger)) could.add(id);
-  }
+export function couldPlay(doc: any, sorted: SortedAnimations, receiver: string, hooks?: string[], starts = (hook: string, now: Now) => together(doc, sorted, hook, now)): { id: string; flashes: number }[] {
+  const all = doc.animations ?? {}, could = new Set<string>();
+  for (const hook of hooksOf(doc)) if (!hooks || hooks.includes(hook)) for (const now of SETTINGS) for (const id of starts(hook, now).plays) could.add(id);
+  for (const [id, a] of Object.entries<any>(all)) if (!a.trigger) { could.add(id); could.add(a.reduced); }
   const lacks = new Map(Object.values<any>(doc.effects ?? {}).map((e) => [e, lostParameters(doc, e, receiver).length > 0])); // once each: a long chain asks again and again
   for (const id of Object.keys(doc.effects ?? {})) { const end = standInFor(doc, id, receiver, () => false, { lost: (e) => lacks.get(e)! }); if (end && 'animation' in end) { could.add(end.animation); could.add(all[end.animation].reduced); } }
   return sorted.waiting.filter((id) => could.has(id)).map((id) => ({ id, flashes: sorted.flashes.get(id)! }));
