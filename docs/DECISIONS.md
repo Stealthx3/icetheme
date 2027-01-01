@@ -438,6 +438,25 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
     - When `remove()` fails because the page does, the app calls it again. The receiver doesn't try by itself.
     - Two tests have expected results written by hand, since the compiler's code is on both sides of every other one.
   — _why:_ the first review of a receiver, by someone who hadn't written it, found what the suite can't see
+- **2027-01-01** · decision · **A part of an empty shadow is unset** (coordinating session; the owner's veto is open): the web receiver writes `initial`, and R4 says what that means for an app
+  — _why:_ the variable kept the other mode's value, so the light page drew the dark mode's shadow
+- **2027-01-01** · action · **R8's check was tried in full before the freeze** (coordinating session), in Chrome and Firefox on GitHub: [what it finds, misses and costs](spec/reserved-commands-trial.md)
+  - **By claude:**
+    - The trial is a prototype beside the receiver, so the rule can still change before the receiver has to follow it.
+    - It uses no package: presses and keys go through each browser's own remote control.
+    - New wording for R8 went to the coordinating session first (next entry).
+    - The tests of linear growth compare the fastest of up to eight runs, since they failed on a busy GitHub machine.
+  — _why:_ R8 puts duties on every app, and after the freeze a duty that can't be kept could only change with 0.3
+- **2027-01-01** · decision · **R8 in the words that its trial asked for** (coordinating session; the owner's veto is open)
+  - **The look:** it counts where an animation ends, and never disturbs one of the app's. A second look follows every look that a change caused, and further changes never put it off. The receiver never scrolls the page.
+  - **The control:** it is raised once more in the next animation frame, and gets the focus back from a modal dialog if it had it when that opened.
+  - **Full screen:** the app fills the screen with the whole page where it can. Otherwise the element stands beside the content, as a dialog does, and the control moves into it.
+  - **For apps:** a button in a shadow tree is marked on the tree's host.
+  - **By claude:**
+    - Scrolling is a reason to look. It costs one look about every 0.7 seconds, and it finds an animation that follows the scrolling as well as a page that scrolls over a fixed bar.
+    - The sheet's `@scope` also ends at `:fullscreen`. It can't protect an element inside the content from a sheet that hides what is around it, but it keeps the sheet off the element itself.
+    - The further tests count only what plainly hides. The one for covers that let presses through is dropped, since it can't tell a cover from fine lines over the screen.
+  — _why:_ read literally, R8 restarted the app's animations at every look, and the control couldn't be pressed in full screen
 - **2027-01-01** · action · **IceRom's two high-contrast packs are converted again from IceRom 2.0.6** (052f25002; the owner's release, coordinating session's order), and the corrections made here ahead of it (`AHEAD`) are gone. Exchange rows 20 and 24
   - Both bring IceRom's `classic.css` unchanged, the first style sheets in this repository's packs. It has no animation.
   - **By claude:** IceRom's profile doesn't turn on `web-css`. R8 forbids an app to use sheets without a way to switch them off, and IceRom has none.

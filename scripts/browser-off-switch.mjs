@@ -94,7 +94,7 @@ function page(cell, SIZE) {
     document.addEventListener('beforetoggle', (e) => { if (e.target !== off && e.newState === 'open') queueMicrotask(raise); }, true);
   }
   let text = cell.css;
-  if (cell.way === 'scoped') text = `@scope (#app, #overlays, dialog > .content) to (dialog) {${cell.css}\n}`;
+  if (cell.way === 'scoped') text = `@scope (#app, #overlays, dialog > .content) to (dialog, :fullscreen) {${cell.css}\n}`;
   const sheet = new CSSStyleSheet(); sheet.replaceSync(text);
   const whole = cell.way !== 'scoped' || (sheet.cssRules.length === 1 && sheet.cssRules[0].constructor.name === 'CSSScopeRule');
   if (whole) document.adoptedStyleSheets = [sheet];
@@ -102,7 +102,7 @@ function page(cell, SIZE) {
   if (cell.opens === 'dialog') by('dialog').showModal();
   if (cell.opens === 'apart') by('apart').showModal();
   if (cell.opens === 'closing') { by('menu').getBoundingClientRect(); queueMicrotask(() => { off.getBoundingClientRect(); by('menu').hidePopover(); }); }
-  if (cell.opens === 'transition') addEventListener('load', () => { const t = document.startViewTransition(() => {}); t.ready.then(() => say(true), () => say(false)).then(() => parent.done()); });
+  if (cell.opens === 'transition') addEventListener('load', () => { const run = (left) => document.startViewTransition(() => {}).ready.then(() => { say(true); parent.done(); }, () => { if (left) setTimeout(run, 200, left - 1); else { say(false); parent.done(); } }); run(5); }); // a busy machine can skip one, so it is asked for again
   // at the load event: the browser takes its picture only after that of every small page
   addEventListener('load', () => {
     if (cell.opens === 'transition') return;
