@@ -3,7 +3,7 @@
 // A proposal only: nothing reads these values but the page that shows them (docs/themes/contrast-proposals.md).
 // A colour is a hex value, or `#rrggbb@strength` over its ground. A pair is measured on every ground listed.
 
-/** `finds`: the checker's findings this row answers, as [role, ground, variant]. `floor`: the closest that only clears the checker. `mark`: a ring, line or dot, so 3:1 is enough. */
+/** `finds`: the checker's findings this row answers, as [role, ground, variant]. `floor`: the closest that only clears the checker. `mark`: a ring, line or dot, so 3:1 is enough. `inner`: a ring that stays inside the proposed one. */
 const row = (pair, mode, before, after, change, more = {}) => ({ pair, mode, need: more.mark ? 3 : 4.5, before: { fg: before[0], on: before[1] }, after: { fg: after[0], on: after[1] }, change, ...more });
 const find = (fg, bg, variant = 'default') => [`color.${fg}`, `color.${bg}`, variant];
 
@@ -15,6 +15,7 @@ const acL = ['#171d25', '#0c1117', '#23262e'], acD = ['#0e141b', '#06090d', '#17
 const blL = ['#202020', '#101010'], blD = ['#121212', '#000000', '#181818'];
 const msD = ['#1f2326', '#111315', '#2a2f33'];
 // Mosaic's light field from the top to 82% of the height, and its white panels.
+const msTiles = ['#dedee0', '#c4c4c6', '#a2a1a4', '#9d9c9f']; // the field behind the home tiles, 25% to 86% of the height
 const msRing = ['#ffffff', '#ececee', '#dcdcde', '#c4c4c6', '#a2a1a4'];
 
 export const packs = [
@@ -73,6 +74,7 @@ export const packs = [
     row('White on green', 'both', ['#ffffff', ['#009a00']], ['#ffffff', ['#008a00']], 'green', { finds: [find('text.on-accent', 'accent'), find('text.on-accent', 'accent', 'scheme=dark')] }),
     row('Text on the focus colour', 'dark', ['#ffffff', ['#009a00']], ['#111315', ['#009a00']], 'onFocus takes the page\'s own near-black; focus keeps #009a00, as a value of its own'),
     row('Focus ring', 'light', ['#009a00', msRing], ['#106000', msRing], 'focus, in light mode; the rings read focus instead of tile', { mark: true }),
+    row('Ring of a focused home tile', 'light', ['#ffffff', msTiles], ['#1f2326', msTiles], 'line 543: the white ring stays, with a thin line in the theme\'s own charcoal outside it', { mark: true, inner: '#ffffff' }),
     row('Error', 'dark', ['#c8372d', msD], ['#f16c5b', msD], 'error, a value of its own for dark', { finds: [find('status.error', 'surface', 'scheme=dark')], floor: '#e45e4e' }),
   ] },
   { id: 'icefin-orbit', name: 'IceFin: Orbit', rows: [
