@@ -125,6 +125,8 @@ export interface Starting {
   person?: () => string | null;
   /** Stores this text for the next start, in place of the one before, or lets go of it (`null`). It has to be done when the call comes back, so it goes into `localStorage` and not into a database. */
   keep?: (text: string | null) => void;
+  /** Reads what is stored now. Another tab may have stored another pack or let go of this one, and a page that only changes its contexts leaves that alone. Needed with `keep`. */
+  kept?: () => string | null;
 }
 
 const LEVELS: Trust[] = ['untrusted', 'trusted', 'built-in'];
@@ -223,6 +225,8 @@ export class WebReceiver {
   #start: Early | null = null;
   /** What the last stored text was made of; null for none, and undefined while nobody knows. */
   #stored: string | null | undefined = undefined;
+  /** That text itself. */
+  #text: string | null = null;
   /** Whose choice the pack in use is, as the app names them; null for nobody, or for the one before. */
   #person: string | null = null;
   #people = 0; // goes up with each change of person
@@ -240,7 +244,7 @@ export class WebReceiver {
     this.#sheets = styleSheets ? { ...styleSheets, roots: [...styleSheets.roots] } : null;
     this.#looks = new Looks(page, (moving) => { if (!moving) this.#quietly(() => this.#again()); return this.#look(moving); });
     const media = Object.values<any>(this.#profile.contexts ?? {}).flatMap((c) => Object.values<any>(c.values ?? {}).flatMap((h) => h.media ?? []));
-    if (start && (typeof start.build !== 'string' || !start.build || (start.keep && typeof start.person !== 'function'))) throw new Error('`start` needs the `build`, and with `keep` also `person`');
+    if (start && (typeof start.build !== 'string' || !start.build || (start.keep && (typeof start.person !== 'function' || typeof start.kept !== 'function')))) throw new Error('`start` needs the `build`, and with `keep` also `person` and `kept`');
     this.#starting = start ? { ...start } : null;
     this.#start = page.start();
     if (this.#start) {
@@ -290,7 +294,7 @@ export class WebReceiver {
       try { this.#show(); } catch (e) { this.#current = old; this.#answer = oldAnswer; this.#dropSheets(next.level); this.#guard(); throw e; }
       this.#load = null; this.#owed = null; fonts = []; this.#halt();
       if (old) this.#drop(old);
-      this.#person = people === this.#people ? whose : null; this.#keep();
+      this.#person = people === this.#people ? whose : null; this.#keep(true);
       const { declined, undecodable: left, waiting } = this.state();
       return { outcome: 'applied', pack: { ...pack }, declined, undecodable: left, waiting };
     } catch (e) {
@@ -558,8 +562,8 @@ export class WebReceiver {
     if (!this.#current) this.#quietly(() => this.#show());
     this.#quietly(() => start.drop());
   }
-  /** Gives the app what the next start may draw: this person's pack as it is now, or nothing. What can't be stored takes the old one with it. */
-  #keep(): void {
+  /** Gives the app what the next start may draw: this person's pack as it is now, or nothing. What can't be stored takes the old one with it. Only a pack that was just loaded (`chosen`) takes the place of what another tab did. */
+  #keep(chosen = false): void {
     const s = this.#starting, p = this.#current;
     if (!s?.keep) return;
     let person: string | null = null, key: string | null = null, text: string | null = null;
@@ -568,13 +572,13 @@ export class WebReceiver {
       if (p && typeof person === 'string' && person === this.#person) {
         const plan = contextPlan(p.doc, this.#profile, selectableContexts(p.doc, this.#profile, SELF)), said = Object.fromEntries(plan.flatMap(({ modifier: m, app }) => (app.includes(this.#said[m]) ? [[m, this.#said[m]]] : []))), reduced = this.#reduced || this.#said.motion === 'reduced';
         key = JSON.stringify([p.load, person, said, reduced]);
-        if (key === this.#stored) return;
+        if (key === this.#stored || (!chosen && (this.#text === null || s.kept!() !== this.#text))) return;
         const own = new Map<string, string>(), blocks = startBlocks(p.doc, this.#profile, SELF, (t) => { const v = this.#without(t); if (isValue(v)) own.set(t, v); return v; });
         text = JSON.stringify({ format: 'icetheme-start', by: writtenBy(s.build), person, pack: p.name.hash, name: `${p.name.id}@${p.name.version}`, blocks, plan, said, reduced, own: [...own] } satisfies StartRecord);
       }
     } catch { key = text = null; }
     if (key === null && this.#stored === null) return;
-    try { s.keep(text); this.#stored = key; } catch { this.#stored = undefined; if (text !== null) this.#quietly(() => s.keep!(null)); }
+    try { s.keep(text); this.#stored = key; this.#text = text; } catch { this.#stored = undefined; this.#text = null; if (text !== null) this.#quietly(() => s.keep!(null)); }
   }
 
   /** Takes the pack off the page, and gives up one that is on its way. When it throws, the page failed: the pack's sheets are empty, and another call takes the rest away. */

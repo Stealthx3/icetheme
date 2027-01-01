@@ -94,7 +94,8 @@ The check of a stored pack takes longer than a page should stay empty ([measured
 new WebReceiver({ …, start: {
   build: APP_VERSION,                       // changes with every release, and so with the profile and the receiver
   person: () => personKey,                  // an opaque key; null while nobody is signed in
-  keep: (text) => (text === null ? localStorage.removeItem('theme-start') : localStorage.setItem('theme-start', text))
+  keep: (text) => (text === null ? localStorage.removeItem('theme-start') : localStorage.setItem('theme-start', text)),
+  kept: () => localStorage.getItem('theme-start')
 } });
 ```
 
@@ -102,15 +103,16 @@ new WebReceiver({ …, start: {
 
   ```js
   import { drawStart } from '…/receivers/web/src/start.js';
-  const stored = localStorage.getItem('theme-start');
-  if (stored && !drawStart(document, { build: APP_VERSION, person: personKey, stored })) localStorage.removeItem('theme-start');
+  drawStart(document, { build: APP_VERSION, person: personKey, stored: () => localStorage.getItem('theme-start') });
   ```
 
   Pass `pack` (its hash, or `null` for none) where the app knows at that moment which one is chosen, and `contexts` where it chooses some itself. A page that doesn't know yet who uses it doesn't call it.
-- **From the app's server.** `startFile(source, { profile, build })` checks a pack in Node and gives the file's `name`, its `css`, and the attributes for the `link`. The file may lie in any cache for good. The page that names it depends on the person: send it with `Cache-Control: private` or `no-store`. The same early script without `stored` sets the contexts. Without that script the server writes what `root(contexts)` gives on `<html>`. `keep` and `person` aren't needed then. Make the files anew with every release, when the app is built or a pack is added.
+- **From the app's server.** `startFile(source, { profile, build })` checks a pack in Node and gives the file's `name`, its `css`, and the attributes for the `link`. The file may lie in any cache for good. The page that names it depends on the person: send it with `Cache-Control: private` or `no-store`. The same early script without `stored` sets the contexts. Without that script the server writes what `root(contexts)` gives on `<html>`. `keep`, `kept` and `person` aren't needed then. Make the files anew with every release, when the app is built or a pack is added.
 - **Then call `load()` as always,** or `remove()` when there is no pack for this person. Until one of them has ended, the early values stay. They are replaced in one step, or taken away when the pack is refused.
 - **What comes later:** durations, pictures, fonts, style sheets and animations. Text in a font that the pack brings may change its lines once. Where neither the profile nor the page's storage knows the app's own font list, as with a server and a profile without `ownFonts`, that target waits for the check too.
 - **Call `newPerson()` at a sign-out,** as before. It takes the early values away and forgets what was stored. Someone who signs in on a page that was closed meanwhile is told apart by `person`.
+- **Several tabs:** the pack that was loaded last, in whichever tab, is the one the next start draws. A tab that still shows an older one never puts it back. The receiver doesn't follow other tabs: an app that wants them to change together listens for the browser's `storage` event on its own choice of pack and calls `load()` or `remove()`. When the app passes `pack` to `drawStart()`, a start never draws a pack that is no longer chosen.
+- **A storage that is full or blocked** means a start without early values, and nothing else. What is there can have been changed by any script of the same site, so `drawStart()` lets through only what the receiver itself could have written.
 - **The pack itself isn't kept.** The app stores it and passes it to `load()`.
 
 **What the app must do:**

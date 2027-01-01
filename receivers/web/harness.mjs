@@ -65,7 +65,7 @@ const ops = {
   },
   /** Two visits: what the first one stored is drawn by the early script of the second, and then the receiver comes. */
   async start({ compiled, next, change, tokens }) {
-    const store = { text: null }, app = (on, build, person) => new WebReceiver({ page: on, profile, start: { build, person: () => person, keep: (t) => { store.text = t; } } });
+    const store = { text: null }, app = (on, build, person) => new WebReceiver({ page: on, profile, start: { build, person: () => person, keep: (t) => { store.text = t; }, kept: () => store.text } });
     const first = app(page(), '1', 'a'), r = await first.load(folder(compiled)); if (r.outcome !== 'applied') return { error: JSON.stringify(r) };
     if (change === 'removed') first.remove();
     const build = change === 'version' ? '2' : '1', person = change === 'person' ? 'b' : 'a', attributes = new Map(), none = ['person', 'removed'].includes(change);

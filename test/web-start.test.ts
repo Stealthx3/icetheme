@@ -32,7 +32,7 @@ const source = (b: Built) => b.source;
 function app({ doc = new Doc(), store = { text: null as string | null }, person = 'a' as string | null, build = '1', more = {} as Partial<Starting>, page = new FakePage(), profile = iceRom() } = {}) {
   const calls: (string | null)[] = [], who = { person };
   page.conditions = doc.classes; page.attributes = { ...doc.attributes }; page.early = startOn(doc);
-  const receiver = new WebReceiver({ page, profile, start: { build, person: () => who.person, keep: (t) => { calls.push(t); store.text = t; }, ...more } });
+  const receiver = new WebReceiver({ page, profile, start: { build, person: () => who.person, keep: (t) => { calls.push(t); store.text = t; }, kept: () => store.text, ...more } });
   return { receiver, page, store, calls, who, doc };
 }
 const begin = (store: { text: string | null }, more: Partial<StartOptions> = {}, doc = new Doc()) => ({ doc, drawn: drawStart(doc, { build: '1', person: 'a', stored: store.text, ...more }) });
@@ -146,7 +146,7 @@ test('what is kept follows the pack and the person', async () => {
   // a storage that is full lets go of the old one
   const store = { text: 'old' as string | null }, full = app({ store, more: { keep: (t) => { if (t !== null) throw new Error('full'); store.text = null; } } });
   assert.equal((await full.receiver.load(source(one))).outcome, 'applied'); assert.equal(store.text, null);
-  assert.throws(() => new WebReceiver({ page: new FakePage(), profile: iceRom(), start: { build: '' } }), /build/); assert.throws(() => new WebReceiver({ page: new FakePage(), profile: iceRom(), start: { build: '1', keep() {} } }), /person/);
+  assert.throws(() => new WebReceiver({ page: new FakePage(), profile: iceRom(), start: { build: '' } }), /build/); assert.throws(() => new WebReceiver({ page: new FakePage(), profile: iceRom(), start: { build: '1', keep() {} } }), /person/); assert.throws(() => new WebReceiver({ page: new FakePage(), profile: iceRom(), start: { build: '1', keep() {}, person: () => 'a' } }), /kept/);
 });
 
 test("the app's own font lists are remembered, since the page can't be asked while the early values stand", async () => {
@@ -166,6 +166,24 @@ test('a pack that one person asked for is never kept for the next', async () => 
   // an app that forgot to say that the person changed
   const b = await visited(one); b.who.person = 'b'; b.receiver.setReducedMotion(true); assert.equal(b.store.text, null);
   const c = app(), late = c.receiver.load(source(one)); c.who.person = 'b'; await late; assert.equal(c.store.text, null);
+});
+
+test('a page never puts back what another page of the app replaced or took away', async () => {
+  const one = built('packs/icerom-default'), two = built('packs/glacier'), tabs = async () => { const a = await visited(one), b = app({ store: a.store }); return { a, b, store: a.store }; };
+  const t = await tabs(); await t.b.receiver.load(source(two)); const theirs = t.store.text; t.a.receiver.setReducedMotion(true); assert.equal(t.store.text, theirs, 'another pack');
+  t.b.receiver.setReducedMotion(true); assert.deepEqual([JSON.parse(t.store.text!).pack, JSON.parse(t.store.text!).reduced], [two.doc.hash, true], 'the one that wrote it goes on');
+  await t.a.receiver.load(source(one)); assert.equal(JSON.parse(t.store.text!).pack, one.doc.hash, 'a new choice counts in either');
+  for (const gone of [(r: WebReceiver) => r.remove(), (r: WebReceiver) => r.newPerson()]) { const u = await tabs(); gone(u.b.receiver); assert.equal(u.store.text, null); u.a.receiver.setReducedMotion(true); assert.equal(u.store.text, null, 'taken away, or signed out'); }
+});
+
+test('a storage that is blocked or full only means a start without', async () => {
+  const one = built('packs/icerom-default'), no = () => { throw new Error('SecurityError'); };
+  const doc = new Doc(); assert.equal(drawStart(doc, { build: '1', person: 'a', stored: no }), false); assert.deepEqual([doc.text(), doc.attributes], ['', {}]);
+  const a = app({ more: { keep: no, kept: no } }); assert.equal((await a.receiver.load(source(one))).outcome, 'applied'); a.receiver.setReducedMotion(true); a.receiver.newPerson(); a.receiver.remove();
+  const { store } = await visited(one), d = new Doc(); assert.equal(drawStart(d, { build: '1', person: 'a', stored: () => store.text }), true);
+  // full from one moment to the next: the old values go, and come back with the next load only
+  let room = true; const b = app({ more: {} }), held = b.store, c = app({ store: held, more: { keep: (t) => { if (t !== null && !room) throw new Error('full'); held.text = t; } } });
+  await c.receiver.load(source(one)); room = false; c.receiver.setReducedMotion(true); assert.equal(held.text, null); room = true; c.receiver.setReducedMotion(false); assert.equal(held.text, null); await c.receiver.load(source(one)); assert.ok(held.text);
 });
 
 test("selectors as profiles write them come through, and what would end one doesn't", async () => {

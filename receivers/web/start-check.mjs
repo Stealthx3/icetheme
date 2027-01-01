@@ -48,7 +48,7 @@ function watch() {
 /** The app's own early script, with what `start.ts` holds before it. */
 function begin() {
   const { visit, hash: pack } = JSON.parse(document.querySelector('meta[name=visit]').content);
-  window.seen.early = drawStart(document, { build: visit.build, person: visit.person, ...(visit.early === 'stored' ? { stored: localStorage.getItem('start') } : {}), ...(visit.known ? { pack } : {}) }); // eslint-disable-line no-undef
+  window.seen.early = drawStart(document, { build: visit.build, person: visit.person, ...(visit.early === 'stored' ? { stored: () => localStorage.getItem('start') } : {}), ...(visit.known ? { pack } : {}) }); // eslint-disable-line no-undef
 }
 /** Runs as a module, and waits a while before it checks, so that many frames are drawn until then. */
 async function run() {
@@ -56,7 +56,7 @@ async function run() {
   const frames = async (n) => { for (let i = 0; i < n; i++) await new Promise((done) => { requestAnimationFrame(done); }); }, attributes = () => root.getAttributeNames().filter((n) => n.startsWith('data-ice-')).sort().map((n) => `${n}=${root.getAttribute(n)}`).join(' ');
   const { WebReceiver, browserPage, httpSource } = await import('/dist/receivers/web/src/index.js'), profile = await (await fetch('/profile.json')).json();
   await frames(12); got.before = attributes();
-  const receiver = new WebReceiver({ page: browserPage(document), profile, start: { build: visit.build, person: () => visit.person, keep: (text) => { if (text === null) localStorage.removeItem('start'); else localStorage.setItem('start', text); } } });
+  const receiver = new WebReceiver({ page: browserPage(document), profile, start: { build: visit.build, person: () => visit.person, kept: () => localStorage.getItem('start'), keep: (text) => { if (text === null) localStorage.removeItem('start'); else localStorage.setItem('start', text); } } });
   if (visit.does === 'load') got.outcome = (await receiver.load(httpSource(new URL(`/pack/${visit.pack}/`, location.href).href))).outcome; else if (visit.does === 'remove') receiver.remove();
   await frames(6);
   return { ...got, after: attributes(), frames: seen.frames, places: seen.places.length, list: getComputedStyle(root).getPropertyValue('--r-font-family-sans').trim(), slow: getComputedStyle(root).getPropertyValue('--r-motion-slow').trim(), kept: localStorage.getItem('start') !== null, link: !!document.querySelector('link[data-ice-start]') };

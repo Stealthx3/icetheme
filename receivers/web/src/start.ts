@@ -107,8 +107,8 @@ export interface StartOptions {
   build: string;
   /** Who uses the app, as the app stores it beside the values. An opaque key and no name. */
   person?: string;
-  /** What `start.keep` stored last. Left out where the app's server gives the values by a `<link>`. */
-  stored?: string | null;
+  /** What `start.keep` stored last, or how to read it: a browser that blocks its storage throws there, and then the page starts without. Left out where the app's server gives the values by a `<link>`. */
+  stored?: string | null | (() => string | null);
   /** The pack that is chosen now, by its hash, where the app knows it already. `null`: none. */
   pack?: string | null;
   /** What the app chooses itself, as in `setContexts()`. Without it, what it chose last. */
@@ -135,7 +135,7 @@ export function drawStart(given: object, { build, person, stored, pack, contexts
       set(name, plan, contexts ?? {}, reducedMotion === true)();
       return true;
     }
-    const record = readRecord(stored);
+    const record = readRecord(typeof stored === 'function' ? stored() : stored);
     if (!record || record.by !== writtenBy(build) || record.person !== person || (pack !== undefined && pack !== record.pack)) return false;
     const mark = set(record.name, record.plan, contexts ?? record.said, reducedMotion ?? record.reduced), sheet = new window.CSSStyleSheet();
     sheet.replaceSync(writeBlocks(record.blocks));

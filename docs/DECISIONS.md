@@ -618,6 +618,7 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
     - The values name the version of the checker and the app's build, since another profile writes other values too
     - They are kept for the person who asked for the pack, as it was when `load()` began. A change of person while it loads keeps nothing
     - When the new values can't be stored, the old ones go all the same
+    - With several tabs open, the pack that was loaded last counts. A tab that only changes its contexts looks first whether what is stored is still its own, and else leaves it. So the receiver needs `kept` beside `keep`
     - The receiver never touches the browser's storage itself: it hands the app a text, or `null`
     - A server can't know a font list that only the page has. It leaves that target alone until the check
     - The suite's operation `start` is provisional, and a receiver that always checks first says `start: false`
