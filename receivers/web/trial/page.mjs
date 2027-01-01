@@ -23,6 +23,8 @@ const TALL = {
   always: { bars: '<div class="hdr">a bar</div>', style: '.hdr{position:fixed;inset:0;background:#ccc}', under: 300 },
   sticky: { list: '<div class="hdr">a bar</div>', style: '.list{height:300px}.hdr{position:sticky;top:0;height:40px;background:#ccc}', under: 20, in: '.list' },
   below: { list: '', style: '.list{height:200px}', under: 330, in: '.list' },
+  panel: { list: '', style: '.content{position:fixed;inset:0 0 auto 0}.list{height:200px}', under: 330, in: '.list' },
+  veiled: { list: '', style: '.content{position:relative}.content::after{content:"";position:absolute;inset:0;background:#ccc}.list{height:200px}', under: 330, in: '.list' },
   edge: { list: '', style: '.list{height:300px}', under: 260, in: '.list' },
 };
 function html(app = '') {
