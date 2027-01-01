@@ -122,13 +122,14 @@ export class WebReceiver {
   readonly #stop: () => void;
   #current: Pack | null = null;
   #answer: Held | null = null; // for the pack in use
-  /** `off`: the person switched the sheets off while it was on its way; `again`: and wants those of these packs after all. */
-  #load: { stop: AbortController; answers: Map<string, Held>; off: boolean; again: Set<string> } | null = null;
+  #load: { stop: AbortController; answers: Map<string, Held> } | null = null;
   readonly #sheets: StyleSheets | null;
   readonly #control: Control | null = null;
   readonly #looks: Looks;
   /** The packs whose style sheets are off for this person. */
   readonly #off = new Set<string>();
+  /** The person used the way out before it was known for which pack. It holds for the next one that comes onto the page, whichever `load()` brings it, but for those whose sheets they asked for since. */
+  #owed: { but: Set<string> } | null = null;
   #full = false;
   /** Sheets wait for a marked element. */
   #waits = false;
@@ -162,7 +163,7 @@ export class WebReceiver {
    */
   async load(source: PackSource, { answer }: { answer?: Answer | null } = {}): Promise<LoadResult> {
     this.#load?.stop.abort();
-    const mine = this.#load = { stop: new AbortController(), answers: new Map<string, Held>(), off: false, again: new Set<string>() }, gone = () => this.#load !== mine;
+    const mine = this.#load = { stop: new AbortController(), answers: new Map<string, Held>() }, gone = () => this.#load !== mine;
     this.#hold(mine.answers, answer);
     let fonts: Font[] = [];
     try {
@@ -182,10 +183,10 @@ export class WebReceiver {
       // from here on nothing waits: what is true now is true when the page changes
       const trust = this.#trust(doc.hash), old = this.#current, oldAnswer = this.#answer;
       const next: Pack = { ...checked, name: pack, load: n, level: { trust, sorted: this.#sort(checked, trust), built: new Map() }, undecodable, values: this.#page.sheet(valueSheet(doc, this.#profile, SELF, { registered, without: this.#without })), fonts, used: [] };
-      if (mine.off && !mine.again.has(doc.hash)) this.#note(pack, 'way-out');
+      if (this.#owed && !this.#owed.but.has(doc.hash)) this.#note(pack, 'way-out');
       this.#current = next; this.#answer = mine.answers.get(doc.hash) ?? null;
       try { this.#show(); } catch (e) { this.#current = old; this.#answer = oldAnswer; this.#dropSheets(next.level); this.#guard(); throw e; }
-      this.#load = null; fonts = [];
+      this.#load = null; this.#owed = null; fonts = [];
       if (old) this.#drop(old);
       const { declined, undecodable: left, waiting } = this.state();
       return { outcome: 'applied', pack: { ...pack }, declined, undecodable: left, waiting };
@@ -211,7 +212,7 @@ export class WebReceiver {
    * @param off the packs whose style sheets are off for them, by their hashes
    */
   newPerson(answer?: Answer | null, off: string[] = []): void {
-    if (this.#load) { this.#load.answers.clear(); this.#load.off = false; this.#load.again.clear(); }
+    this.#load?.answers.clear(); this.#owed = null;
     this.#off.clear(); for (const hash of [off].flat()) this.#off.add(hash);
     this.#answer = null;
     if (answer) this.answer(answer);
@@ -219,16 +220,16 @@ export class WebReceiver {
   }
 
   // ---- the way out (R8) ----
-  /** The way out: takes every style sheet off the page at once, before the next draw, and keeps them off for the pack in use and the one on its way. Never throws. */
+  /** The way out: takes every style sheet off the page at once, before the next draw, and keeps them off for the pack in use and the one on its way. When that one never arrives, or none is there yet, for the next that does. Never throws. */
   sheetsOff(): void {
-    if (this.#load) { this.#load.off = true; this.#load.again.clear(); }
+    if (this.#load || !this.#current) this.#owed = { but: new Set() };
     if (!this.#current) return;
     this.#note(this.#current.name, 'way-out');
     this.#quietly(() => this.#again()); // when the page fails, they are emptied all the same
   }
   /** The person asked for a pack's style sheets again. Nothing else brings them back, and no other reason is good enough for this call (R8). Without a hash it is for the pack in use and the one on its way. */
   sheetsAgain(pack?: string): void {
-    if (this.#load) { if (pack === undefined) this.#load.off = false; else this.#load.again.add(pack); }
+    if (pack === undefined) this.#owed = null; else this.#owed?.but.add(pack);
     const hash = pack ?? this.#current?.name.hash;
     if (hash !== undefined) this.#off.delete(hash);
     this.#again();

@@ -179,6 +179,27 @@ test('used while a pack is loading, the way out counts for that one too', async 
   }
 });
 
+test('the way out wins in every order: it holds until a pack has come onto the page with it', async () => {
+  const held = (b: Built) => { let go!: () => void; const wait = new Promise<void>((done) => { go = done; }); b.source.hold = () => wait; return go; };
+  const orders: [string, (r: WebReceiver, b: Built) => Promise<unknown>][] = [
+    ['a second load takes the place of the one it was used in', async (r, b) => { const a = full(); held(a); void r.load(a.source, { answer: yes(a) }); await settle(); r.sheetsOff(); await r.load(b.source, { answer: yes(b) }); }],
+    ['so does a third', async (r, b) => { for (let i = 0; i < 2; i++) { const a = full(); held(a); void r.load(a.source, { answer: yes(a) }); await settle(); if (!i) r.sheetsOff(); } await r.load(b.source, { answer: yes(b) }); }],
+    ['used in the second load', async (r, b) => { const a = full(), go = held(b); held(a); void r.load(a.source, { answer: yes(a) }); await settle(); const second = r.load(b.source, { answer: yes(b) }); await settle(); r.sheetsOff(); go(); await second; }],
+    ['the first try fails', async (r, b) => { const file = b.source.file; b.source.file = async () => { throw new TypeError('Failed to fetch'); }; const first = r.load(b.source, { answer: yes(b) }); r.sheetsOff(); assert.equal((await first).outcome, 'refused'); b.source.file = file; await r.load(b.source, { answer: yes(b) }); }],
+    ['the load is given up', async (r, b) => { const a = full(); held(a); void r.load(a.source, { answer: yes(a) }); await settle(); r.sheetsOff(); r.remove(); await r.load(b.source, { answer: yes(b) }); }],
+    ['before any load', async (r, b) => { r.sheetsOff(); await r.load(b.source, { answer: yes(b) }); }],
+  ];
+  for (const [what, order] of orders) {
+    const b = full(), s = start(), { page, r, told } = s; await order(r, b);
+    off(s); assert.deepEqual(page.history.map((h) => h.length).filter((n) => n > 1), [], `${what}: never shown`);
+    await settle(); assert.deepEqual(told.map((n) => [n.pack.hash, n.because]), [[b.doc.hash, 'way-out']], what);
+    const other = hiding(); await r.load(other.source, { answer: yes(other) }); assert.equal(r.state().sheets.length, 2, `${what}: it was for that one pack`);
+  }
+  // what ends it: the person asks again, or another person comes
+  for (const end of [(r: WebReceiver) => r.sheetsAgain(), (r: WebReceiver, b: Built) => r.sheetsAgain(b.doc.hash), (r: WebReceiver) => r.newPerson()]) { const b = full(), { r } = start(); r.sheetsOff(); end(r, b); await r.load(b.source, { answer: yes(b) }); assert.equal(r.state().sheets.length, 2); }
+  const b = full(), { r } = await used(b); r.sheetsOff(); const other = hiding(); await r.load(other.source, { answer: yes(other) }); assert.equal(r.state().sheets.length, 2, 'used while nothing is on its way, it is for the pack in use');
+});
+
 test('the note belongs to a person, and the app can pass it on before the first pack', async () => {
   const b = full(), { page, r, told } = start(); r.keepSheetsOff([b.doc.hash]);
   await r.load(b.source, { answer: yes(b) }); off({ page, r }); assert.deepEqual(page.history.map((h) => h.length), [1], 'never shown');
