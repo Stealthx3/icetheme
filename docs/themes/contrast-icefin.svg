@@ -1,120 +1,135 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 2282" width="800" height="2282" font-family="sans-serif" font-size="15" fill="#202020">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 2552" width="800" height="2552" font-family="sans-serif" font-size="15" fill="#202020">
 <title>IceFin's weak colour pairs, before and after</title>
 <desc>Each weak colour pair on the ground where it is weakest today, as it is and as proposed, with its lowest contrast on any ground. Samples, not screens.</desc>
-<rect width="800" height="2282" fill="#ffffff"/>
+<rect width="800" height="2552" fill="#ffffff"/>
 <text x="16" y="36" font-size="18" font-weight="bold">IceFin: Plaza</text><text x="380" y="36">Today</text><text x="590" y="36">Proposed</text>
 <text x="16" y="68">Focus ring</text><text x="16" y="86" font-size="13" fill="#555555">light, needs 3</text>
-<rect x="380" y="48" width="140" height="44" rx="6" fill="#ececec" stroke="#c8c8c8"/><rect x="394" y="58" width="64" height="24" rx="6" fill="none" stroke="#34bdf2" stroke-width="5"/><circle cx="480" cy="70" r="8" fill="#34bdf2"/><text x="528" y="76" font-size="15">1.83</text>
-<rect x="590" y="48" width="140" height="44" rx="6" fill="#ececec" stroke="#c8c8c8"/><rect x="604" y="58" width="64" height="24" rx="6" fill="none" stroke="#1292c2" stroke-width="5"/><circle cx="690" cy="70" r="8" fill="#1292c2"/><text x="738" y="76" font-size="15">3.00</text>
+<rect x="380" y="48" width="140" height="44" rx="6" fill="#d0d1d8" stroke="#c8c8c8"/><rect x="394" y="58" width="64" height="24" rx="6" fill="none" stroke="#34bdf2" stroke-width="5"/><circle cx="480" cy="70" r="8" fill="#34bdf2"/><text x="528" y="76" font-size="15">1.42</text>
+<rect x="590" y="48" width="140" height="44" rx="6" fill="#d0d1d8" stroke="#c8c8c8"/><rect x="604" y="58" width="64" height="24" rx="6" fill="none" stroke="#027ea8" stroke-width="5"/><circle cx="690" cy="70" r="8" fill="#027ea8"/><text x="738" y="76" font-size="15">3.03</text>
 <text x="16" y="122">Text on the accent</text><text x="16" y="140" font-size="13" fill="#555555">light, needs 4.5</text>
 <rect x="380" y="102" width="140" height="44" rx="6" fill="#34bdf2" stroke="#c8c8c8"/><text x="394" y="131" font-size="20" fill="#ffffff">Sample text</text><text x="528" y="130" font-size="15">2.16</text>
 <rect x="590" y="102" width="140" height="44" rx="6" fill="#34bdf2" stroke="#c8c8c8"/><text x="604" y="131" font-size="20" fill="#062433">Sample text</text><text x="738" y="130" font-size="15">7.42</text>
 <text x="16" y="176">Text on the focus colour</text><text x="16" y="194" font-size="13" fill="#555555">light, needs 4.5</text>
 <rect x="380" y="156" width="140" height="44" rx="6" fill="#34bdf2" stroke="#c8c8c8"/><text x="394" y="185" font-size="20" fill="#ffffff">Sample text</text><text x="528" y="184" font-size="15">2.16</text>
-<rect x="590" y="156" width="140" height="44" rx="6" fill="#1292c2" stroke="#c8c8c8"/><text x="604" y="185" font-size="20" fill="#062433">Sample text</text><text x="738" y="184" font-size="15">4.52</text>
-<text x="16" y="230">Error</text><text x="16" y="248" font-size="13" fill="#555555">light, needs 4.5</text>
-<rect x="380" y="210" width="140" height="44" rx="6" fill="#ececec" stroke="#c8c8c8"/><text x="394" y="239" font-size="20" fill="#e0514a">Sample text</text><text x="528" y="238" font-size="15">3.26</text>
-<rect x="590" y="210" width="140" height="44" rx="6" fill="#ececec" stroke="#c8c8c8"/><text x="604" y="239" font-size="20" fill="#c83031">Sample text</text><text x="738" y="238" font-size="15">4.53</text>
-<text x="16" y="284">Error</text><text x="16" y="302" font-size="13" fill="#555555">dark, needs 4.5</text>
-<rect x="380" y="264" width="140" height="44" rx="6" fill="#33373c" stroke="#c8c8c8"/><text x="394" y="293" font-size="20" fill="#e0514a">Sample text</text><text x="528" y="292" font-size="15">3.11</text>
-<rect x="590" y="264" width="140" height="44" rx="6" fill="#33373c" stroke="#c8c8c8"/><text x="604" y="293" font-size="20" fill="#fb7768">Sample text</text><text x="738" y="292" font-size="15">4.53</text>
-<text x="16" y="338">Secondary text</text><text x="16" y="356" font-size="13" fill="#555555">light, needs 4.5</text>
-<rect x="380" y="318" width="140" height="44" rx="6" fill="#ececec" stroke="#c8c8c8"/><text x="394" y="347" font-size="20" fill="#777b80">Sample text</text><text x="528" y="346" font-size="15">3.61</text>
-<rect x="590" y="318" width="140" height="44" rx="6" fill="#ececec" stroke="#c8c8c8"/><text x="604" y="347" font-size="20" fill="#656a6f">Sample text</text><text x="738" y="346" font-size="15">4.62</text>
-<text x="16" y="392">Strong accent</text><text x="16" y="410" font-size="13" fill="#555555">light, needs 4.5</text>
-<rect x="380" y="372" width="140" height="44" rx="6" fill="#ececec" stroke="#c8c8c8"/><text x="394" y="401" font-size="20" fill="#1b8fd6">Sample text</text><text x="528" y="400" font-size="15">2.99</text>
-<rect x="590" y="372" width="140" height="44" rx="6" fill="#ececec" stroke="#c8c8c8"/><text x="604" y="401" font-size="20" fill="#0270ad">Sample text</text><text x="738" y="400" font-size="15">4.53</text>
-<text x="16" y="446">Strong accent</text><text x="16" y="464" font-size="13" fill="#555555">dark, needs 4.5</text>
-<rect x="380" y="426" width="140" height="44" rx="6" fill="#33373c" stroke="#c8c8c8"/><text x="394" y="455" font-size="20" fill="#1b8fd6">Sample text</text><text x="528" y="454" font-size="15">3.39</text>
-<rect x="590" y="426" width="140" height="44" rx="6" fill="#33373c" stroke="#c8c8c8"/><text x="604" y="455" font-size="20" fill="#3aa7ee">Sample text</text><text x="738" y="454" font-size="15">4.53</text>
-<text x="16" y="514" font-size="18" font-weight="bold">IceFin: Almanac</text><text x="380" y="514">Today</text><text x="590" y="514">Proposed</text>
-<text x="16" y="546">Time on the &quot;now&quot; colour</text><text x="16" y="564" font-size="13" fill="#555555">light, needs 4.5</text>
-<rect x="380" y="526" width="140" height="44" rx="6" fill="#ff5a3c" stroke="#c8c8c8"/><text x="394" y="555" font-size="20" fill="#ffffff">Sample text</text><text x="528" y="554" font-size="15">3.10</text>
-<rect x="590" y="526" width="140" height="44" rx="6" fill="#ff704f" stroke="#c8c8c8"/><text x="604" y="555" font-size="20" fill="#0a1a33">Sample text</text><text x="738" y="554" font-size="15">6.36</text>
-<text x="16" y="600">Now line, recording dot</text><text x="16" y="618" font-size="13" fill="#555555">light, needs 3</text>
-<rect x="380" y="580" width="140" height="44" rx="6" fill="#1e4c96" stroke="#c8c8c8"/><rect x="394" y="590" width="64" height="24" rx="6" fill="none" stroke="#ff5a3c" stroke-width="5"/><circle cx="480" cy="602" r="8" fill="#ff5a3c"/><text x="528" y="608" font-size="15">2.68</text>
-<rect x="590" y="580" width="140" height="44" rx="6" fill="#1e4c96" stroke="#c8c8c8"/><rect x="604" y="590" width="64" height="24" rx="6" fill="none" stroke="#ff704f" stroke-width="5"/><circle cx="690" cy="602" r="8" fill="#ff704f"/><text x="738" y="608" font-size="15">3.04</text>
-<text x="16" y="654">Lyrics not yet sung</text><text x="16" y="672" font-size="13" fill="#555555">light, needs 4.5</text>
-<rect x="380" y="634" width="140" height="44" rx="6" fill="#071a3d" stroke="#c8c8c8"/><text x="394" y="663" font-size="20" fill="#6f7c94">Sample text</text><text x="528" y="662" font-size="15">4.07</text>
-<rect x="590" y="634" width="140" height="44" rx="6" fill="#071a3d" stroke="#c8c8c8"/><text x="604" y="663" font-size="20" fill="#7b879e">Sample text</text><text x="738" y="662" font-size="15">4.74</text>
-<text x="16" y="708">Lyrics not yet sung</text><text x="16" y="726" font-size="13" fill="#555555">dark, needs 4.5</text>
-<rect x="380" y="688" width="140" height="44" rx="6" fill="#02081a" stroke="#c8c8c8"/><text x="394" y="717" font-size="20" fill="#6c7281">Sample text</text><text x="528" y="716" font-size="15">4.15</text>
-<rect x="590" y="688" width="140" height="44" rx="6" fill="#02081a" stroke="#c8c8c8"/><text x="604" y="717" font-size="20" fill="#787e8d">Sample text</text><text x="738" y="716" font-size="15">4.91</text>
-<text x="16" y="762">Second line of a played song</text><text x="16" y="780" font-size="13" fill="#555555">light, needs 4.5</text>
-<rect x="380" y="742" width="140" height="44" rx="6" fill="#112e60" stroke="#c8c8c8"/><text x="394" y="771" font-size="20" fill="#657695">Sample text</text><text x="528" y="770" font-size="15">2.89</text>
-<rect x="590" y="742" width="140" height="44" rx="6" fill="#112e60" stroke="#c8c8c8"/><text x="604" y="771" font-size="20" fill="#929cb1">Sample text</text><text x="738" y="770" font-size="15">4.81</text>
-<text x="16" y="816">Second line of a played song</text><text x="16" y="834" font-size="13" fill="#555555">dark, needs 4.5</text>
-<rect x="380" y="796" width="140" height="44" rx="6" fill="#091c42" stroke="#c8c8c8"/><text x="394" y="825" font-size="20" fill="#606b81">Sample text</text><text x="528" y="824" font-size="15">3.12</text>
-<rect x="590" y="796" width="140" height="44" rx="6" fill="#091c42" stroke="#c8c8c8"/><text x="604" y="825" font-size="20" fill="#9095a3">Sample text</text><text x="738" y="824" font-size="15">5.58</text>
-<text x="16" y="884" font-size="18" font-weight="bold">IceFin: Arcade</text><text x="380" y="884">Today</text><text x="590" y="884">Proposed</text>
-<text x="16" y="916">Text on the accent</text><text x="16" y="934" font-size="13" fill="#555555">light, needs 4.5</text>
-<rect x="380" y="896" width="140" height="44" rx="6" fill="#1a9fff" stroke="#c8c8c8"/><text x="394" y="925" font-size="20" fill="#ffffff">Sample text</text><text x="528" y="924" font-size="15">2.82</text>
-<rect x="590" y="896" width="140" height="44" rx="6" fill="#1a9fff" stroke="#c8c8c8"/><text x="604" y="925" font-size="20" fill="#04121f">Sample text</text><text x="738" y="924" font-size="15">6.70</text>
-<text x="16" y="970">Focused button, stock pages</text><text x="16" y="988" font-size="13" fill="#555555">dark, needs 4.5</text>
-<rect x="380" y="950" width="140" height="44" rx="6" fill="#3d4450" stroke="#c8c8c8"/><text x="394" y="979" font-size="20" fill="#04121f">Sample text</text><text x="528" y="978" font-size="15">1.93</text>
-<rect x="590" y="950" width="140" height="44" rx="6" fill="#3d4450" stroke="#c8c8c8"/><text x="604" y="979" font-size="20" fill="#ffffff">Sample text</text><text x="738" y="978" font-size="15">9.81</text>
-<text x="16" y="1024">First button of the details page</text><text x="16" y="1042" font-size="13" fill="#555555">both, needs 4.5</text>
-<rect x="380" y="1004" width="140" height="44" rx="6" fill="#6bd150" stroke="#c8c8c8"/><text x="394" y="1033" font-size="20" fill="#ffffff">Sample text</text><text x="528" y="1032" font-size="15">1.93</text>
-<rect x="590" y="1004" width="140" height="44" rx="6" fill="#6bd150" stroke="#c8c8c8"/><text x="604" y="1033" font-size="20" fill="#04121f">Sample text</text><text x="738" y="1032" font-size="15">5.20</text>
-<text x="16" y="1078">Error</text><text x="16" y="1096" font-size="13" fill="#555555">light, needs 4.5</text>
-<rect x="380" y="1058" width="140" height="44" rx="6" fill="#23262e" stroke="#c8c8c8"/><text x="394" y="1087" font-size="20" fill="#e0453a">Sample text</text><text x="528" y="1086" font-size="15">3.66</text>
-<rect x="590" y="1058" width="140" height="44" rx="6" fill="#23262e" stroke="#c8c8c8"/><text x="604" y="1087" font-size="20" fill="#f15a47">Sample text</text><text x="738" y="1086" font-size="15">4.53</text>
-<text x="16" y="1132">Error</text><text x="16" y="1150" font-size="13" fill="#555555">dark, needs 4.5</text>
-<rect x="380" y="1112" width="140" height="44" rx="6" fill="#171d25" stroke="#c8c8c8"/><text x="394" y="1141" font-size="20" fill="#e0453a">Sample text</text><text x="528" y="1140" font-size="15">4.10</text>
-<rect x="590" y="1112" width="140" height="44" rx="6" fill="#171d25" stroke="#c8c8c8"/><text x="604" y="1141" font-size="20" fill="#f15a47">Sample text</text><text x="738" y="1140" font-size="15">5.08</text>
-<text x="16" y="1200" font-size="18" font-weight="bold">IceFin: Baseline</text><text x="380" y="1200">Today</text><text x="590" y="1200">Proposed</text>
-<text x="16" y="1232">Text on the accent</text><text x="16" y="1250" font-size="13" fill="#555555">both, needs 4.5</text>
-<rect x="380" y="1212" width="140" height="44" rx="6" fill="#00a4dc" stroke="#c8c8c8"/><text x="394" y="1241" font-size="20" fill="#ffffff">Sample text</text><text x="528" y="1240" font-size="15">2.86</text>
-<rect x="590" y="1212" width="140" height="44" rx="6" fill="#00a4dc" stroke="#c8c8c8"/><text x="604" y="1241" font-size="20" fill="#00151d">Sample text</text><text x="738" y="1240" font-size="15">6.53</text>
-<text x="16" y="1286">Error</text><text x="16" y="1304" font-size="13" fill="#555555">light, needs 4.5</text>
-<rect x="380" y="1266" width="140" height="44" rx="6" fill="#202020" stroke="#c8c8c8"/><text x="394" y="1295" font-size="20" fill="#c62828">Sample text</text><text x="528" y="1294" font-size="15">2.90</text>
-<rect x="590" y="1266" width="140" height="44" rx="6" fill="#202020" stroke="#c8c8c8"/><text x="604" y="1295" font-size="20" fill="#e7564e">Sample text</text><text x="738" y="1294" font-size="15">4.53</text>
-<text x="16" y="1340">Error</text><text x="16" y="1358" font-size="13" fill="#555555">dark, needs 4.5</text>
-<rect x="380" y="1320" width="140" height="44" rx="6" fill="#181818" stroke="#c8c8c8"/><text x="394" y="1349" font-size="20" fill="#c62828">Sample text</text><text x="528" y="1348" font-size="15">3.16</text>
-<rect x="590" y="1320" width="140" height="44" rx="6" fill="#181818" stroke="#c8c8c8"/><text x="604" y="1349" font-size="20" fill="#e7564e">Sample text</text><text x="738" y="1348" font-size="15">4.94</text>
-<text x="16" y="1394">Lyrics not yet sung</text><text x="16" y="1412" font-size="13" fill="#555555">both, needs 4.5</text>
-<rect x="380" y="1374" width="140" height="44" rx="6" fill="#101010" stroke="#c8c8c8"/><text x="394" y="1403" font-size="20" fill="#646464">Sample text</text><text x="528" y="1402" font-size="15">3.22</text>
-<rect x="590" y="1374" width="140" height="44" rx="6" fill="#101010" stroke="#c8c8c8"/><text x="604" y="1403" font-size="20" fill="#7c7c7c">Sample text</text><text x="738" y="1402" font-size="15">4.56</text>
-<text x="16" y="1448">Button under the pointer</text><text x="16" y="1466" font-size="13" fill="#555555">both, needs 4.5</text>
-<rect x="380" y="1428" width="140" height="44" rx="6" fill="#616161" stroke="#c8c8c8"/><text x="394" y="1457" font-size="20" fill="#d0d0d0">Sample text</text><text x="528" y="1456" font-size="15">4.02</text>
-<rect x="590" y="1428" width="140" height="44" rx="6" fill="#575757" stroke="#c8c8c8"/><text x="604" y="1457" font-size="20" fill="#cdcdcd">Sample text</text><text x="738" y="1456" font-size="15">4.55</text>
-<text x="16" y="1502">Large white letters on a card</text><text x="16" y="1520" font-size="13" fill="#555555">both, needs 3</text>
-<rect x="380" y="1482" width="140" height="44" rx="6" fill="#44bae1" stroke="#c8c8c8"/><text x="394" y="1515" font-size="30" font-weight="bold" fill="#ffffff">Movies</text><text x="528" y="1510" font-size="15">2.24</text>
-<rect x="590" y="1482" width="140" height="44" rx="6" fill="#22a0c8" stroke="#c8c8c8"/><text x="604" y="1515" font-size="30" font-weight="bold" fill="#ffffff">Movies</text><text x="738" y="1510" font-size="15">3.03</text>
-<text x="16" y="1556">Large white letters on a card</text><text x="16" y="1574" font-size="13" fill="#555555">both, needs 3</text>
-<rect x="380" y="1536" width="140" height="44" rx="6" fill="#00a4db" stroke="#c8c8c8"/><text x="394" y="1569" font-size="30" font-weight="bold" fill="#ffffff">Movies</text><text x="528" y="1564" font-size="15">2.86</text>
-<rect x="590" y="1536" width="140" height="44" rx="6" fill="#009fd6" stroke="#c8c8c8"/><text x="604" y="1569" font-size="30" font-weight="bold" fill="#ffffff">Movies</text><text x="738" y="1564" font-size="15">3.03</text>
-<text x="16" y="1624" font-size="18" font-weight="bold">IceFin: Harbor</text><text x="380" y="1624">Today</text><text x="590" y="1624">Proposed</text>
-<text x="16" y="1656">White on the accent and focus</text><text x="16" y="1674" font-size="13" fill="#555555">both, needs 4.5</text>
-<rect x="380" y="1636" width="140" height="44" rx="6" fill="#0f85a5" stroke="#c8c8c8"/><text x="394" y="1665" font-size="20" fill="#ffffff">Sample text</text><text x="528" y="1664" font-size="15">4.27</text>
-<rect x="590" y="1636" width="140" height="44" rx="6" fill="#1480a1" stroke="#c8c8c8"/><text x="604" y="1665" font-size="20" fill="#ffffff">Sample text</text><text x="738" y="1664" font-size="15">4.53</text>
-<text x="16" y="1710">Focus on the middle of the backdrop</text><text x="16" y="1728" font-size="13" fill="#555555">light, needs 3</text>
-<rect x="380" y="1690" width="140" height="44" rx="6" fill="#083c51" stroke="#c8c8c8"/><rect x="394" y="1700" width="64" height="24" rx="6" fill="none" stroke="#0f85a5" stroke-width="5"/><circle cx="480" cy="1712" r="8" fill="#0f85a5"/><text x="528" y="1718" font-size="15">2.77</text>
-<rect x="590" y="1690" width="140" height="44" rx="6" fill="#023145" stroke="#c8c8c8"/><rect x="604" y="1700" width="64" height="24" rx="6" fill="none" stroke="#1480a1" stroke-width="5"/><circle cx="690" cy="1712" r="8" fill="#1480a1"/><text x="738" y="1718" font-size="15">3.03</text>
-<text x="16" y="1778" font-size="18" font-weight="bold">IceFin: Mosaic</text><text x="380" y="1778">Today</text><text x="590" y="1778">Proposed</text>
-<text x="16" y="1810">Text on the white panels</text><text x="16" y="1828" font-size="13" fill="#555555">dark, needs 4.5</text>
-<rect x="380" y="1790" width="140" height="44" rx="6" fill="#ffffff" stroke="#c8c8c8"/><text x="394" y="1819" font-size="20" fill="#f2f3f3">Sample text</text><text x="528" y="1818" font-size="15">1.11</text>
-<rect x="590" y="1790" width="140" height="44" rx="6" fill="#1f2326" stroke="#c8c8c8"/><text x="604" y="1819" font-size="20" fill="#f2f3f3">Sample text</text><text x="738" y="1818" font-size="15">14.24</text>
-<text x="16" y="1864">White on green</text><text x="16" y="1882" font-size="13" fill="#555555">both, needs 4.5</text>
-<rect x="380" y="1844" width="140" height="44" rx="6" fill="#009a00" stroke="#c8c8c8"/><text x="394" y="1873" font-size="20" fill="#ffffff">Sample text</text><text x="528" y="1872" font-size="15">3.74</text>
-<rect x="590" y="1844" width="140" height="44" rx="6" fill="#008a00" stroke="#c8c8c8"/><text x="604" y="1873" font-size="20" fill="#ffffff">Sample text</text><text x="738" y="1872" font-size="15">4.53</text>
-<text x="16" y="1918">Error</text><text x="16" y="1936" font-size="13" fill="#555555">dark, needs 4.5</text>
-<rect x="380" y="1898" width="140" height="44" rx="6" fill="#2a2f33" stroke="#c8c8c8"/><text x="394" y="1927" font-size="20" fill="#c8372d">Sample text</text><text x="528" y="1926" font-size="15">2.60</text>
-<rect x="590" y="1898" width="140" height="44" rx="6" fill="#2a2f33" stroke="#c8c8c8"/><text x="604" y="1927" font-size="20" fill="#f16c5b">Sample text</text><text x="738" y="1926" font-size="15">4.53</text>
-<text x="16" y="1986" font-size="18" font-weight="bold">IceFin: Orbit</text><text x="380" y="1986">Today</text><text x="590" y="1986">Proposed</text>
-<text x="16" y="2018">Text straight on the sky</text><text x="16" y="2036" font-size="13" fill="#555555">light, needs 4.5</text>
-<rect x="380" y="1998" width="140" height="44" rx="6" fill="#cce18a" stroke="#c8c8c8"/><text x="394" y="2027" font-size="20" fill="#fbfef9">Sample text</text><text x="528" y="2026" font-size="15">1.40</text>
-<rect x="590" y="1998" width="140" height="44" rx="6" fill="#353d45" stroke="#c8c8c8"/><text x="604" y="2027" font-size="20" fill="#fbfef9">Sample text</text><text x="738" y="2026" font-size="15">10.84</text>
-<text x="16" y="2072">Initials on their tile</text><text x="16" y="2090" font-size="13" fill="#555555">both, needs 4.5</text>
-<rect x="380" y="2052" width="140" height="44" rx="6" fill="#3f6e0c" stroke="#c8c8c8"/><text x="394" y="2081" font-size="20" fill="#16300a">Sample text</text><text x="528" y="2080" font-size="15">2.36</text>
-<rect x="590" y="2052" width="140" height="44" rx="6" fill="#63a03a" stroke="#c8c8c8"/><text x="604" y="2081" font-size="20" fill="#16300a">Sample text</text><text x="738" y="2080" font-size="15">4.53</text>
-<text x="16" y="2126">Recording mark on what is on now</text><text x="16" y="2144" font-size="13" fill="#555555">both, needs 3</text>
-<rect x="380" y="2106" width="140" height="44" rx="6" fill="#5f6b74" stroke="#c8c8c8"/><rect x="394" y="2116" width="64" height="24" rx="6" fill="none" stroke="#ff7a6b" stroke-width="5"/><circle cx="480" cy="2128" r="8" fill="#ff7a6b"/><text x="528" y="2134" font-size="15">2.15</text>
-<rect x="590" y="2106" width="140" height="44" rx="6" fill="#5f6b74" stroke="#c8c8c8"/><rect x="604" y="2116" width="64" height="24" rx="6" fill="none" stroke="#ffac9e" stroke-width="5"/><circle cx="690" cy="2128" r="8" fill="#ffac9e"/><text x="738" y="2134" font-size="15">3.03</text>
-<text x="16" y="2180">Error</text><text x="16" y="2198" font-size="13" fill="#555555">light, needs 4.5</text>
-<rect x="380" y="2160" width="140" height="44" rx="6" fill="#353d45" stroke="#c8c8c8"/><text x="394" y="2189" font-size="20" fill="#d64541">Sample text</text><text x="528" y="2188" font-size="15">2.51</text>
-<rect x="590" y="2160" width="140" height="44" rx="6" fill="#353d45" stroke="#c8c8c8"/><text x="604" y="2189" font-size="20" fill="#ff8173">Sample text</text><text x="738" y="2188" font-size="15">4.54</text>
-<text x="16" y="2234">Error</text><text x="16" y="2252" font-size="13" fill="#555555">dark, needs 4.5</text>
-<rect x="380" y="2214" width="140" height="44" rx="6" fill="#1d2227" stroke="#c8c8c8"/><text x="394" y="2243" font-size="20" fill="#d64541">Sample text</text><text x="528" y="2242" font-size="15">3.65</text>
-<rect x="590" y="2214" width="140" height="44" rx="6" fill="#1d2227" stroke="#c8c8c8"/><text x="604" y="2243" font-size="20" fill="#e7594e">Sample text</text><text x="738" y="2242" font-size="15">4.53</text>
+<rect x="590" y="156" width="140" height="44" rx="6" fill="#027ea8" stroke="#c8c8c8"/><text x="604" y="185" font-size="20" fill="#ffffff">Sample text</text><text x="738" y="184" font-size="15">4.61</text>
+<text x="16" y="230">Ring of a focused round button</text><text x="16" y="248" font-size="13" fill="#555555">light, needs 3</text>
+<rect x="380" y="210" width="140" height="44" rx="6" fill="#d0d1d8" stroke="#c8c8c8"/><rect x="394" y="220" width="64" height="24" rx="6" fill="none" stroke="#99cae1" stroke-width="5"/><circle cx="480" cy="232" r="8" fill="#99cae1"/><text x="528" y="238" font-size="15">1.16</text>
+<rect x="590" y="210" width="140" height="44" rx="6" fill="#d0d1d8" stroke="#c8c8c8"/><rect x="604" y="220" width="64" height="24" rx="6" fill="none" stroke="#027ea8" stroke-width="5"/><circle cx="690" cy="232" r="8" fill="#027ea8"/><text x="738" y="238" font-size="15">3.03</text>
+<text x="16" y="284">Ring of a focused round button</text><text x="16" y="302" font-size="13" fill="#555555">dark, needs 3</text>
+<rect x="380" y="264" width="140" height="44" rx="6" fill="#33373c" stroke="#c8c8c8"/><rect x="394" y="274" width="64" height="24" rx="6" fill="none" stroke="#33667c" stroke-width="5"/><circle cx="480" cy="286" r="8" fill="#33667c"/><text x="528" y="292" font-size="15">1.90</text>
+<rect x="590" y="264" width="140" height="44" rx="6" fill="#33373c" stroke="#c8c8c8"/><rect x="604" y="274" width="64" height="24" rx="6" fill="none" stroke="#34bdf2" stroke-width="5"/><circle cx="690" cy="286" r="8" fill="#34bdf2"/><text x="738" y="292" font-size="15">5.54</text>
+<text x="16" y="338">Ring of a focused or hovered pill, tab or row</text><text x="16" y="356" font-size="13" fill="#555555">light, needs 3</text>
+<rect x="380" y="318" width="140" height="44" rx="6" fill="#f7f8f9" stroke="#c8c8c8"/><rect x="394" y="328" width="64" height="24" rx="6" fill="none" stroke="#34bdf2" stroke-width="5"/><circle cx="480" cy="340" r="8" fill="#34bdf2"/><text x="528" y="346" font-size="15">2.03</text>
+<rect x="590" y="318" width="140" height="44" rx="6" fill="#f7f8f9" stroke="#c8c8c8"/><rect x="604" y="328" width="64" height="24" rx="6" fill="none" stroke="#027ea8" stroke-width="5"/><circle cx="690" cy="340" r="8" fill="#027ea8"/><text x="738" y="346" font-size="15">4.34</text>
+<text x="16" y="392">Error</text><text x="16" y="410" font-size="13" fill="#555555">light, needs 4.5</text>
+<rect x="380" y="372" width="140" height="44" rx="6" fill="#ececec" stroke="#c8c8c8"/><text x="394" y="401" font-size="20" fill="#e0514a">Sample text</text><text x="528" y="400" font-size="15">3.26</text>
+<rect x="590" y="372" width="140" height="44" rx="6" fill="#ececec" stroke="#c8c8c8"/><text x="604" y="401" font-size="20" fill="#c83031">Sample text</text><text x="738" y="400" font-size="15">4.53</text>
+<text x="16" y="446">Error</text><text x="16" y="464" font-size="13" fill="#555555">dark, needs 4.5</text>
+<rect x="380" y="426" width="140" height="44" rx="6" fill="#33373c" stroke="#c8c8c8"/><text x="394" y="455" font-size="20" fill="#e0514a">Sample text</text><text x="528" y="454" font-size="15">3.11</text>
+<rect x="590" y="426" width="140" height="44" rx="6" fill="#33373c" stroke="#c8c8c8"/><text x="604" y="455" font-size="20" fill="#fb7768">Sample text</text><text x="738" y="454" font-size="15">4.53</text>
+<text x="16" y="500">Secondary text</text><text x="16" y="518" font-size="13" fill="#555555">light, needs 4.5</text>
+<rect x="380" y="480" width="140" height="44" rx="6" fill="#ececec" stroke="#c8c8c8"/><text x="394" y="509" font-size="20" fill="#777b80">Sample text</text><text x="528" y="508" font-size="15">3.61</text>
+<rect x="590" y="480" width="140" height="44" rx="6" fill="#ececec" stroke="#c8c8c8"/><text x="604" y="509" font-size="20" fill="#656a6f">Sample text</text><text x="738" y="508" font-size="15">4.62</text>
+<text x="16" y="554">Strong accent</text><text x="16" y="572" font-size="13" fill="#555555">light, needs 4.5</text>
+<rect x="380" y="534" width="140" height="44" rx="6" fill="#ececec" stroke="#c8c8c8"/><text x="394" y="563" font-size="20" fill="#1b8fd6">Sample text</text><text x="528" y="562" font-size="15">2.99</text>
+<rect x="590" y="534" width="140" height="44" rx="6" fill="#ececec" stroke="#c8c8c8"/><text x="604" y="563" font-size="20" fill="#0270ad">Sample text</text><text x="738" y="562" font-size="15">4.53</text>
+<text x="16" y="608">Strong accent</text><text x="16" y="626" font-size="13" fill="#555555">dark, needs 4.5</text>
+<rect x="380" y="588" width="140" height="44" rx="6" fill="#33373c" stroke="#c8c8c8"/><text x="394" y="617" font-size="20" fill="#1b8fd6">Sample text</text><text x="528" y="616" font-size="15">3.39</text>
+<rect x="590" y="588" width="140" height="44" rx="6" fill="#33373c" stroke="#c8c8c8"/><text x="604" y="617" font-size="20" fill="#3aa7ee">Sample text</text><text x="738" y="616" font-size="15">4.53</text>
+<text x="16" y="676" font-size="18" font-weight="bold">IceFin: Almanac</text><text x="380" y="676">Today</text><text x="590" y="676">Proposed</text>
+<text x="16" y="708">Time on the &quot;now&quot; colour</text><text x="16" y="726" font-size="13" fill="#555555">light, needs 4.5</text>
+<rect x="380" y="688" width="140" height="44" rx="6" fill="#ff5a3c" stroke="#c8c8c8"/><text x="394" y="717" font-size="20" fill="#ffffff">Sample text</text><text x="528" y="716" font-size="15">3.10</text>
+<rect x="590" y="688" width="140" height="44" rx="6" fill="#ff704f" stroke="#c8c8c8"/><text x="604" y="717" font-size="20" fill="#0a1a33">Sample text</text><text x="738" y="716" font-size="15">6.36</text>
+<text x="16" y="762">Now line, recording dot</text><text x="16" y="780" font-size="13" fill="#555555">light, needs 3</text>
+<rect x="380" y="742" width="140" height="44" rx="6" fill="#1e4c96" stroke="#c8c8c8"/><rect x="394" y="752" width="64" height="24" rx="6" fill="none" stroke="#ff5a3c" stroke-width="5"/><circle cx="480" cy="764" r="8" fill="#ff5a3c"/><text x="528" y="770" font-size="15">2.68</text>
+<rect x="590" y="742" width="140" height="44" rx="6" fill="#1e4c96" stroke="#c8c8c8"/><rect x="604" y="752" width="64" height="24" rx="6" fill="none" stroke="#ff704f" stroke-width="5"/><circle cx="690" cy="764" r="8" fill="#ff704f"/><text x="738" y="770" font-size="15">3.04</text>
+<text x="16" y="816">Lyrics not yet sung</text><text x="16" y="834" font-size="13" fill="#555555">light, needs 4.5</text>
+<rect x="380" y="796" width="140" height="44" rx="6" fill="#071a3d" stroke="#c8c8c8"/><text x="394" y="825" font-size="20" fill="#6f7c94">Sample text</text><text x="528" y="824" font-size="15">4.07</text>
+<rect x="590" y="796" width="140" height="44" rx="6" fill="#071a3d" stroke="#c8c8c8"/><text x="604" y="825" font-size="20" fill="#7b879e">Sample text</text><text x="738" y="824" font-size="15">4.74</text>
+<text x="16" y="870">Lyrics not yet sung</text><text x="16" y="888" font-size="13" fill="#555555">dark, needs 4.5</text>
+<rect x="380" y="850" width="140" height="44" rx="6" fill="#02081a" stroke="#c8c8c8"/><text x="394" y="879" font-size="20" fill="#6c7281">Sample text</text><text x="528" y="878" font-size="15">4.15</text>
+<rect x="590" y="850" width="140" height="44" rx="6" fill="#02081a" stroke="#c8c8c8"/><text x="604" y="879" font-size="20" fill="#787e8d">Sample text</text><text x="738" y="878" font-size="15">4.91</text>
+<text x="16" y="924">Second line of a played song</text><text x="16" y="942" font-size="13" fill="#555555">light, needs 4.5</text>
+<rect x="380" y="904" width="140" height="44" rx="6" fill="#112e60" stroke="#c8c8c8"/><text x="394" y="933" font-size="20" fill="#657695">Sample text</text><text x="528" y="932" font-size="15">2.89</text>
+<rect x="590" y="904" width="140" height="44" rx="6" fill="#112e60" stroke="#c8c8c8"/><text x="604" y="933" font-size="20" fill="#929cb1">Sample text</text><text x="738" y="932" font-size="15">4.81</text>
+<text x="16" y="978">Second line of a played song</text><text x="16" y="996" font-size="13" fill="#555555">dark, needs 4.5</text>
+<rect x="380" y="958" width="140" height="44" rx="6" fill="#091c42" stroke="#c8c8c8"/><text x="394" y="987" font-size="20" fill="#606b81">Sample text</text><text x="528" y="986" font-size="15">3.12</text>
+<rect x="590" y="958" width="140" height="44" rx="6" fill="#091c42" stroke="#c8c8c8"/><text x="604" y="987" font-size="20" fill="#9095a3">Sample text</text><text x="738" y="986" font-size="15">5.58</text>
+<text x="16" y="1046" font-size="18" font-weight="bold">IceFin: Arcade</text><text x="380" y="1046">Today</text><text x="590" y="1046">Proposed</text>
+<text x="16" y="1078">Text on the accent</text><text x="16" y="1096" font-size="13" fill="#555555">light, needs 4.5</text>
+<rect x="380" y="1058" width="140" height="44" rx="6" fill="#1a9fff" stroke="#c8c8c8"/><text x="394" y="1087" font-size="20" fill="#ffffff">Sample text</text><text x="528" y="1086" font-size="15">2.82</text>
+<rect x="590" y="1058" width="140" height="44" rx="6" fill="#1a9fff" stroke="#c8c8c8"/><text x="604" y="1087" font-size="20" fill="#04121f">Sample text</text><text x="738" y="1086" font-size="15">6.70</text>
+<text x="16" y="1132">Focused button, stock pages</text><text x="16" y="1150" font-size="13" fill="#555555">dark, needs 4.5</text>
+<rect x="380" y="1112" width="140" height="44" rx="6" fill="#3d4450" stroke="#c8c8c8"/><text x="394" y="1141" font-size="20" fill="#04121f">Sample text</text><text x="528" y="1140" font-size="15">1.93</text>
+<rect x="590" y="1112" width="140" height="44" rx="6" fill="#3d4450" stroke="#c8c8c8"/><text x="604" y="1141" font-size="20" fill="#ffffff">Sample text</text><text x="738" y="1140" font-size="15">9.81</text>
+<text x="16" y="1186">First button of the details page</text><text x="16" y="1204" font-size="13" fill="#555555">both, needs 4.5</text>
+<rect x="380" y="1166" width="140" height="44" rx="6" fill="#6bd150" stroke="#c8c8c8"/><text x="394" y="1195" font-size="20" fill="#ffffff">Sample text</text><text x="528" y="1194" font-size="15">1.93</text>
+<rect x="590" y="1166" width="140" height="44" rx="6" fill="#6bd150" stroke="#c8c8c8"/><text x="604" y="1195" font-size="20" fill="#04121f">Sample text</text><text x="738" y="1194" font-size="15">5.20</text>
+<text x="16" y="1240">Error</text><text x="16" y="1258" font-size="13" fill="#555555">light, needs 4.5</text>
+<rect x="380" y="1220" width="140" height="44" rx="6" fill="#23262e" stroke="#c8c8c8"/><text x="394" y="1249" font-size="20" fill="#e0453a">Sample text</text><text x="528" y="1248" font-size="15">3.66</text>
+<rect x="590" y="1220" width="140" height="44" rx="6" fill="#23262e" stroke="#c8c8c8"/><text x="604" y="1249" font-size="20" fill="#f15a47">Sample text</text><text x="738" y="1248" font-size="15">4.53</text>
+<text x="16" y="1294">Error</text><text x="16" y="1312" font-size="13" fill="#555555">dark, needs 4.5</text>
+<rect x="380" y="1274" width="140" height="44" rx="6" fill="#171d25" stroke="#c8c8c8"/><text x="394" y="1303" font-size="20" fill="#e0453a">Sample text</text><text x="528" y="1302" font-size="15">4.10</text>
+<rect x="590" y="1274" width="140" height="44" rx="6" fill="#171d25" stroke="#c8c8c8"/><text x="604" y="1303" font-size="20" fill="#f15a47">Sample text</text><text x="738" y="1302" font-size="15">5.08</text>
+<text x="16" y="1362" font-size="18" font-weight="bold">IceFin: Baseline</text><text x="380" y="1362">Today</text><text x="590" y="1362">Proposed</text>
+<text x="16" y="1394">Text on the accent</text><text x="16" y="1412" font-size="13" fill="#555555">both, needs 4.5</text>
+<rect x="380" y="1374" width="140" height="44" rx="6" fill="#00a4dc" stroke="#c8c8c8"/><text x="394" y="1403" font-size="20" fill="#ffffff">Sample text</text><text x="528" y="1402" font-size="15">2.86</text>
+<rect x="590" y="1374" width="140" height="44" rx="6" fill="#00a4dc" stroke="#c8c8c8"/><text x="604" y="1403" font-size="20" fill="#00151d">Sample text</text><text x="738" y="1402" font-size="15">6.53</text>
+<text x="16" y="1448">Error</text><text x="16" y="1466" font-size="13" fill="#555555">light, needs 4.5</text>
+<rect x="380" y="1428" width="140" height="44" rx="6" fill="#202020" stroke="#c8c8c8"/><text x="394" y="1457" font-size="20" fill="#c62828">Sample text</text><text x="528" y="1456" font-size="15">2.90</text>
+<rect x="590" y="1428" width="140" height="44" rx="6" fill="#202020" stroke="#c8c8c8"/><text x="604" y="1457" font-size="20" fill="#e7564e">Sample text</text><text x="738" y="1456" font-size="15">4.53</text>
+<text x="16" y="1502">Error</text><text x="16" y="1520" font-size="13" fill="#555555">dark, needs 4.5</text>
+<rect x="380" y="1482" width="140" height="44" rx="6" fill="#181818" stroke="#c8c8c8"/><text x="394" y="1511" font-size="20" fill="#c62828">Sample text</text><text x="528" y="1510" font-size="15">3.16</text>
+<rect x="590" y="1482" width="140" height="44" rx="6" fill="#181818" stroke="#c8c8c8"/><text x="604" y="1511" font-size="20" fill="#e7564e">Sample text</text><text x="738" y="1510" font-size="15">4.94</text>
+<text x="16" y="1556">Lyrics not yet sung</text><text x="16" y="1574" font-size="13" fill="#555555">both, needs 4.5</text>
+<rect x="380" y="1536" width="140" height="44" rx="6" fill="#101010" stroke="#c8c8c8"/><text x="394" y="1565" font-size="20" fill="#646464">Sample text</text><text x="528" y="1564" font-size="15">3.22</text>
+<rect x="590" y="1536" width="140" height="44" rx="6" fill="#101010" stroke="#c8c8c8"/><text x="604" y="1565" font-size="20" fill="#7c7c7c">Sample text</text><text x="738" y="1564" font-size="15">4.56</text>
+<text x="16" y="1610">Button under the pointer</text><text x="16" y="1628" font-size="13" fill="#555555">both, needs 4.5</text>
+<rect x="380" y="1590" width="140" height="44" rx="6" fill="#616161" stroke="#c8c8c8"/><text x="394" y="1619" font-size="20" fill="#d0d0d0">Sample text</text><text x="528" y="1618" font-size="15">4.02</text>
+<rect x="590" y="1590" width="140" height="44" rx="6" fill="#575757" stroke="#c8c8c8"/><text x="604" y="1619" font-size="20" fill="#cdcdcd">Sample text</text><text x="738" y="1618" font-size="15">4.55</text>
+<text x="16" y="1664">Large white letters on a card</text><text x="16" y="1682" font-size="13" fill="#555555">both, needs 3</text>
+<rect x="380" y="1644" width="140" height="44" rx="6" fill="#44bae1" stroke="#c8c8c8"/><text x="394" y="1677" font-size="30" font-weight="bold" fill="#ffffff">Movies</text><text x="528" y="1672" font-size="15">2.24</text>
+<rect x="590" y="1644" width="140" height="44" rx="6" fill="#22a0c8" stroke="#c8c8c8"/><text x="604" y="1677" font-size="30" font-weight="bold" fill="#ffffff">Movies</text><text x="738" y="1672" font-size="15">3.03</text>
+<text x="16" y="1718">Large white letters on a card</text><text x="16" y="1736" font-size="13" fill="#555555">both, needs 3</text>
+<rect x="380" y="1698" width="140" height="44" rx="6" fill="#00a4db" stroke="#c8c8c8"/><text x="394" y="1731" font-size="30" font-weight="bold" fill="#ffffff">Movies</text><text x="528" y="1726" font-size="15">2.86</text>
+<rect x="590" y="1698" width="140" height="44" rx="6" fill="#009fd6" stroke="#c8c8c8"/><text x="604" y="1731" font-size="30" font-weight="bold" fill="#ffffff">Movies</text><text x="738" y="1726" font-size="15">3.03</text>
+<text x="16" y="1786" font-size="18" font-weight="bold">IceFin: Harbor</text><text x="380" y="1786">Today</text><text x="590" y="1786">Proposed</text>
+<text x="16" y="1818">White on the accent and focus</text><text x="16" y="1836" font-size="13" fill="#555555">both, needs 4.5</text>
+<rect x="380" y="1798" width="140" height="44" rx="6" fill="#0f85a5" stroke="#c8c8c8"/><text x="394" y="1827" font-size="20" fill="#ffffff">Sample text</text><text x="528" y="1826" font-size="15">4.27</text>
+<rect x="590" y="1798" width="140" height="44" rx="6" fill="#1480a1" stroke="#c8c8c8"/><text x="604" y="1827" font-size="20" fill="#ffffff">Sample text</text><text x="738" y="1826" font-size="15">4.53</text>
+<text x="16" y="1872">Focus on the middle of the backdrop</text><text x="16" y="1890" font-size="13" fill="#555555">light, needs 3</text>
+<rect x="380" y="1852" width="140" height="44" rx="6" fill="#083c51" stroke="#c8c8c8"/><rect x="394" y="1862" width="64" height="24" rx="6" fill="none" stroke="#0f85a5" stroke-width="5"/><circle cx="480" cy="1874" r="8" fill="#0f85a5"/><text x="528" y="1880" font-size="15">2.77</text>
+<rect x="590" y="1852" width="140" height="44" rx="6" fill="#023145" stroke="#c8c8c8"/><rect x="604" y="1862" width="64" height="24" rx="6" fill="none" stroke="#1480a1" stroke-width="5"/><circle cx="690" cy="1874" r="8" fill="#1480a1"/><text x="738" y="1880" font-size="15">3.03</text>
+<text x="16" y="1940" font-size="18" font-weight="bold">IceFin: Mosaic</text><text x="380" y="1940">Today</text><text x="590" y="1940">Proposed</text>
+<text x="16" y="1972">Text on the white panels</text><text x="16" y="1990" font-size="13" fill="#555555">dark, needs 4.5</text>
+<rect x="380" y="1952" width="140" height="44" rx="6" fill="#ffffff" stroke="#c8c8c8"/><text x="394" y="1981" font-size="20" fill="#f2f3f3">Sample text</text><text x="528" y="1980" font-size="15">1.11</text>
+<rect x="590" y="1952" width="140" height="44" rx="6" fill="#1f2326" stroke="#c8c8c8"/><text x="604" y="1981" font-size="20" fill="#f2f3f3">Sample text</text><text x="738" y="1980" font-size="15">14.24</text>
+<text x="16" y="2026">White on green</text><text x="16" y="2044" font-size="13" fill="#555555">both, needs 4.5</text>
+<rect x="380" y="2006" width="140" height="44" rx="6" fill="#009a00" stroke="#c8c8c8"/><text x="394" y="2035" font-size="20" fill="#ffffff">Sample text</text><text x="528" y="2034" font-size="15">3.74</text>
+<rect x="590" y="2006" width="140" height="44" rx="6" fill="#008a00" stroke="#c8c8c8"/><text x="604" y="2035" font-size="20" fill="#ffffff">Sample text</text><text x="738" y="2034" font-size="15">4.53</text>
+<text x="16" y="2080">Text on the focus colour</text><text x="16" y="2098" font-size="13" fill="#555555">dark, needs 4.5</text>
+<rect x="380" y="2060" width="140" height="44" rx="6" fill="#009a00" stroke="#c8c8c8"/><text x="394" y="2089" font-size="20" fill="#ffffff">Sample text</text><text x="528" y="2088" font-size="15">3.74</text>
+<rect x="590" y="2060" width="140" height="44" rx="6" fill="#009a00" stroke="#c8c8c8"/><text x="604" y="2089" font-size="20" fill="#111315">Sample text</text><text x="738" y="2088" font-size="15">4.99</text>
+<text x="16" y="2134">Focus ring</text><text x="16" y="2152" font-size="13" fill="#555555">light, needs 3</text>
+<rect x="380" y="2114" width="140" height="44" rx="6" fill="#a2a1a4" stroke="#c8c8c8"/><rect x="394" y="2124" width="64" height="24" rx="6" fill="none" stroke="#009a00" stroke-width="5"/><circle cx="480" cy="2136" r="8" fill="#009a00"/><text x="528" y="2142" font-size="15">1.45</text>
+<rect x="590" y="2114" width="140" height="44" rx="6" fill="#a2a1a4" stroke="#c8c8c8"/><rect x="604" y="2124" width="64" height="24" rx="6" fill="none" stroke="#106000" stroke-width="5"/><circle cx="690" cy="2136" r="8" fill="#106000"/><text x="738" y="2142" font-size="15">3.03</text>
+<text x="16" y="2188">Error</text><text x="16" y="2206" font-size="13" fill="#555555">dark, needs 4.5</text>
+<rect x="380" y="2168" width="140" height="44" rx="6" fill="#2a2f33" stroke="#c8c8c8"/><text x="394" y="2197" font-size="20" fill="#c8372d">Sample text</text><text x="528" y="2196" font-size="15">2.60</text>
+<rect x="590" y="2168" width="140" height="44" rx="6" fill="#2a2f33" stroke="#c8c8c8"/><text x="604" y="2197" font-size="20" fill="#f16c5b">Sample text</text><text x="738" y="2196" font-size="15">4.53</text>
+<text x="16" y="2256" font-size="18" font-weight="bold">IceFin: Orbit</text><text x="380" y="2256">Today</text><text x="590" y="2256">Proposed</text>
+<text x="16" y="2288">Text straight on the sky</text><text x="16" y="2306" font-size="13" fill="#555555">light, needs 4.5</text>
+<rect x="380" y="2268" width="140" height="44" rx="6" fill="#cce18a" stroke="#c8c8c8"/><text x="394" y="2297" font-size="20" fill="#fbfef9">Sample text</text><text x="528" y="2296" font-size="15">1.40</text>
+<rect x="590" y="2268" width="140" height="44" rx="6" fill="#353d45" stroke="#c8c8c8"/><text x="604" y="2297" font-size="20" fill="#fbfef9">Sample text</text><text x="738" y="2296" font-size="15">10.84</text>
+<text x="16" y="2342">Initials on their tile</text><text x="16" y="2360" font-size="13" fill="#555555">both, needs 4.5</text>
+<rect x="380" y="2322" width="140" height="44" rx="6" fill="#3f6e0c" stroke="#c8c8c8"/><text x="394" y="2351" font-size="20" fill="#16300a">Sample text</text><text x="528" y="2350" font-size="15">2.36</text>
+<rect x="590" y="2322" width="140" height="44" rx="6" fill="#63a03a" stroke="#c8c8c8"/><text x="604" y="2351" font-size="20" fill="#16300a">Sample text</text><text x="738" y="2350" font-size="15">4.53</text>
+<text x="16" y="2396">Recording mark on what is on now</text><text x="16" y="2414" font-size="13" fill="#555555">both, needs 3</text>
+<rect x="380" y="2376" width="140" height="44" rx="6" fill="#5f6b74" stroke="#c8c8c8"/><rect x="394" y="2386" width="64" height="24" rx="6" fill="none" stroke="#ff7a6b" stroke-width="5"/><circle cx="480" cy="2398" r="8" fill="#ff7a6b"/><text x="528" y="2404" font-size="15">2.15</text>
+<rect x="590" y="2376" width="140" height="44" rx="6" fill="#5f6b74" stroke="#c8c8c8"/><rect x="604" y="2386" width="64" height="24" rx="6" fill="none" stroke="#ffac9e" stroke-width="5"/><circle cx="690" cy="2398" r="8" fill="#ffac9e"/><text x="738" y="2404" font-size="15">3.03</text>
+<text x="16" y="2450">Error</text><text x="16" y="2468" font-size="13" fill="#555555">light, needs 4.5</text>
+<rect x="380" y="2430" width="140" height="44" rx="6" fill="#353d45" stroke="#c8c8c8"/><text x="394" y="2459" font-size="20" fill="#d64541">Sample text</text><text x="528" y="2458" font-size="15">2.51</text>
+<rect x="590" y="2430" width="140" height="44" rx="6" fill="#353d45" stroke="#c8c8c8"/><text x="604" y="2459" font-size="20" fill="#ff8173">Sample text</text><text x="738" y="2458" font-size="15">4.54</text>
+<text x="16" y="2504">Error</text><text x="16" y="2522" font-size="13" fill="#555555">dark, needs 4.5</text>
+<rect x="380" y="2484" width="140" height="44" rx="6" fill="#1d2227" stroke="#c8c8c8"/><text x="394" y="2513" font-size="20" fill="#d64541">Sample text</text><text x="528" y="2512" font-size="15">3.65</text>
+<rect x="590" y="2484" width="140" height="44" rx="6" fill="#1d2227" stroke="#c8c8c8"/><text x="604" y="2513" font-size="20" fill="#e7594e">Sample text</text><text x="738" y="2512" font-size="15">4.53</text>
 </svg>
