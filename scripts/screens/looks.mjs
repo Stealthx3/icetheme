@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-// What the plan and the fixtures say about one theme, without a browser: its screens, its loud control, and the
-// corrections its pack is ahead of the app by. test/screens.test.ts checks it in npm test.
+// What the plan and the fixtures say about one theme, without a browser: its screens and its loud control.
+// test/screens.test.ts checks it in npm test.
 
 /** One theme's run: the app's common part with the theme's own on top, and its parts filled into the steps. */
 export function pickTheme(plan, app, theme) {
@@ -36,13 +36,6 @@ export function loudSheet(targets, mode) {
   for (const t of targets) { if (!t.target.name.startsWith('--') || t.values[mode] === null) continue; const v = loudValue(t); if (v === null) left.push(t.target.name); else set.push([t.target.name, v]); }
   const rule = (sel, some) => `${sel} {${some.map(([n, v]) => `${n}:${v}`).join(';')}}`, vuetify = ([n]) => n.startsWith('--v-');
   return { css: [rule(`.r-v2.r-v2-${mode}, .r-v2-${mode} .r-v2`, set.filter((x) => !vuetify(x))), rule(`:root .v-theme--${mode}`, set.filter(vuetify))].join('\n'), count: set.length, left };
-}
-
-/** The corrections a pack carries ahead of its app (fixture.ahead), as a sheet for the app's own look. */
-export function aheadSheet(ahead, mode) {
-  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',');
-  const all = [...Object.entries(ahead.vuetify).map(([n, v]) => [`--v-theme-${n}`, rgb(v)]), ['--v-medium-emphasis-opacity', ahead.mediumEmphasis[mode]]];
-  return `.v-theme--${mode} {${all.map(([n, v]) => `${n}:${v} !important`).join(';')}}`;
 }
 
 /** The colours a named-colours patch adds to its theme's tokens.json; a line that only gains a comma isn't one. */

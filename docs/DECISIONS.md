@@ -457,3 +457,8 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
     - The sheet's `@scope` also ends at `:fullscreen`. It can't protect an element inside the content from a sheet that hides what is around it, but it keeps the sheet off the element itself.
     - The further tests count only what plainly hides. The one for covers that let presses through is dropped, since it can't tell a cover from fine lines over the screen.
   — _why:_ read literally, R8 restarted the app's animations at every look, and the control couldn't be pressed in full screen
+- **2027-01-01** · action · **IceRom's two high-contrast packs are converted again from IceRom 2.0.6** (052f25002; the owner's release, coordinating session's order), and the corrections made here ahead of it (`AHEAD`) are gone. Exchange rows 20 and 24
+  - Both bring IceRom's `classic.css` unchanged, the first style sheets in this repository's packs. It has no animation.
+  - **By claude:** IceRom's profile doesn't turn on `web-css`. R8 forbids an app to use sheets without a way to switch them off, and IceRom has none.
+  - **By claude:** the strength of secondary text, which IceRom now sets in that sheet, stays a token too, read from the sheet. Otherwise that text would fall under 7:1 in light mode wherever the sheet isn't used.
+  - **By claude:** the profile has a target for the classic grey (`romm-gray`), so all eleven IceRom packs carry it. In the other nine it is IceRom's own value.

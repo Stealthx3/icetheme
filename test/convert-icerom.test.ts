@@ -51,7 +51,7 @@ test('no visible change: every target gets IceRom\'s own value in both schemes',
   const c = compiled();
   const variant = { dark: c.variants.default, light: c.variants['scheme=light'] } as const;
   const fallbackOf = (p: string) => (profile.appTokens ?? []).find((a: any) => a.path === p)?.fallback;
-  assert.equal(fixture.targets.length, 89);
+  assert.equal(fixture.targets.length, 90);
   for (const e of fixture.targets) for (const scheme of ['dark', 'light'] as const) {
     const css = e.values[scheme], tok = variant[scheme][e.path];
     if (css === null) {
