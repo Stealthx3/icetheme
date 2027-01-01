@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: MIT
+# One check for one occasion, on this branch only and never for main: the packs' style sheets against R8.
+name: r8-packs
+
+on:
+  push:
+    branches: [test/contrast-sheets-r8]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: r8-packs
+  cancel-in-progress: true
+
+jobs:
+  r8-packs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx tsc -p .
+      - run: node scripts/r8-packs/run.mjs
