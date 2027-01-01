@@ -1,6 +1,6 @@
 {
  "format": "icetheme-conformance-suite",
- "version": "1.0.0-draft",
+ "version": "1.0.0",
  "spec": "0.2",
  "protocol": 1,
  "note": "The version is the suite's own. `files` holds the SHA-256 of every file, by its path in spec/; once the version is no draft, none of them changes, and cases that are added raise it. A case found wrong is named in `withdrawn` with the reason, and nobody is asked it any more. `rules` holds the same for the protocol and the runner, by their path in the repository: a change to them raises the version too.",

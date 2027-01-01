@@ -1,6 +1,6 @@
 # Conformance
 
-_Spec 0.2 draft · reference · status: started (the core is in place; per-receiver cases come with each receiver)_
+_Spec 0.2 · reference · status: started (the core is in place; per-receiver cases come with each receiver)_
 
 **Defined by:** [`spec/harness-protocol.md`](../../../spec/harness-protocol.md), [`spec/samples/`](../../../spec/samples/), [`spec/conformance/`](../../../spec/conformance/), [`scripts/conformance.mjs`](../../../scripts/conformance.mjs) (`npm run conformance`), [`scripts/validate-spec.mjs`](../../../scripts/validate-spec.mjs) (`npm run validate`) · **Guide:** [Conformance](../guide.md#conformance) · plan §6.4
 

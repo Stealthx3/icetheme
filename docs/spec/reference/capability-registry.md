@@ -1,6 +1,6 @@
 # Capability registry
 
-_Spec 0.2 draft · reference · status: started_
+_Spec 0.2 · reference · status: started_
 
 **Defined by:** [`spec/registry/capabilities.json`](../../../spec/registry/capabilities.json), [`spec/schema/registry.schema.json`](../../../spec/schema/registry.schema.json) · **Guide:** [Capability registry](../guide.md#capability-registry) · plan §6.3
 

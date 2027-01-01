@@ -1,6 +1,6 @@
 # Component options, layout presets and preference pages
 
-_Spec 0.2 draft · reference · status: started_
+_Spec 0.2 · reference · status: started_
 
 **Defined by:** `options`, `layout`, `preferences` in [`theme.schema.json`](../../../spec/schema/theme.schema.json); `componentOptions` and `layoutPresets` in [`vocabulary.json`](../../../spec/vocabulary.json) · **Guide:** [Options and layout presets](../guide.md#options-and-layout-presets) · **Layer:** 4 of 5
 

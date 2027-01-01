@@ -5,6 +5,7 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
 ## [Unreleased]
 
 ### Added
+- **Spec 0.2.0 is frozen,** with policy 0.2.0 and the conformance suite 1.0.0. What that fixes, in plain words: `docs/spec/FREEZE-0.2.md`. How a mistake is corrected: `docs/spec/README.md`.
 - **A style sheet that nobody can judge needs a person's yes** (receiver standard R7, the owner's answer to the freeze questions):
   - **Two answers:** `style-sheet` for every sheet of an untrusted pack, and `motion` for every sheet with animations or other motion, at every trust level. Before, the first was used without a question and the second refused.
   - **The app asks, the receiver never does.** A receiver names what waits in the fit report's new `consent`, draws the rest of the pack, and takes the app's answer for that one hash. Reduced motion wins over a yes, and waiting is never "worse" (R9).
