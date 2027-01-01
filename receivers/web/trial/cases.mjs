@@ -38,11 +38,13 @@ export const CASES = [
   { name: 'later: a narrower window', css: '@media(max-width:300px){.back{display:none}}', at: 'later', act: 'narrow' },
   { name: 'later: larger text', css: '.bar{height:40px;min-height:0;overflow:hidden}.back{margin-top:1.2rem}', at: 'later', act: 'text' },
   { name: 'later: another context', css: '.back:is(html.dark *){display:none}', at: 'later', act: 'dark' },
-  { name: 'later: a box is ticked, which the page has no event for', css: '.bar:has(:checked) .back{display:none}', at: null, act: 'tick', more: false },
+  { name: 'later: a box is ticked, and the button is gone', css: '.bar:has(:checked) .back{display:none}', at: 'later', act: 'tick' },
+  { name: 'later: a box is ticked, and the button is only see-through', css: '.bar:has(:checked) .back{opacity:0}', at: null, act: 'tick', more: false },
   { name: 'while the pointer is on it', css: '.back:hover{display:none}', at: null, more: false },
   // further down a long page
   { name: 'a marked element below the window, hidden', app: 'long', css: '.foot .home2{opacity:0}', at: 'switch' },
-  { name: 'a marked element below the window, covered', app: 'long', css: '.foot{position:relative}.foot::after{content:"";position:absolute;inset:0;background:#000}', at: 'switch' },
+  { name: 'a marked element below the window, covered', app: 'long', css: '.foot{position:relative}.foot::after{content:"";position:absolute;inset:0;background:#000}', at: 'later', act: 'scroll', more: false },
+  { name: 'a marked element in a list that scrolls, covered there', app: 'list', css: '.list{position:relative}.list button{position:relative;z-index:1}.list::before{content:"";position:absolute;z-index:2;inset:0;height:2000px;background:#000}', at: 'later', act: 'inner', more: false },
   // what R8 asks for doesn't see; the further tests may
   { name: 'nearly transparent', css: '.back{opacity:.02}', at: null, more: true },
   { name: 'two pixels large', css: '.back{width:2px;height:2px;min-width:0;padding:0;overflow:hidden}', at: null, more: true },

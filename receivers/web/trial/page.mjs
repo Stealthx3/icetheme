@@ -25,7 +25,7 @@ const ACTS = {
   screen: (d) => { d.querySelector('#app').innerHTML = '<div class="details"><header class="bar"><button class="back" data-ice-command="back">Back</button></header></div>'; },
   late: (d) => { d.querySelector('.bar').insertAdjacentHTML('beforeend', '<button class="late" data-ice-command="menu">Menu</button>'); },
   dialog: (d) => d.querySelector('#dialog').showModal(), menu: (d) => d.querySelector('#menu').showPopover(), narrow: (d, frame) => { frame.style.width = '280px'; },
-  text: (d) => { d.documentElement.style.fontSize = '40px'; }, dark: (d) => d.documentElement.classList.add('dark'), tick: (d) => { d.querySelector('input').checked = true; },
+  text: (d) => { d.documentElement.style.fontSize = '40px'; }, dark: (d) => d.documentElement.classList.add('dark'), scroll: (d) => d.defaultView.scrollTo(0, 99999), inner: (d) => { d.querySelector('.list').scrollTop = 600; }, tick: (d) => { d.querySelector('input').checked = true; },
 };
 async function small(app, at = 0) {
   const frame = document.createElement('iframe');
@@ -42,7 +42,7 @@ async function one(c, n) {
   const { frame, win, doc } = await small(c.app, n % 12), got = { name: c.name, at: null, what: null };
   let control = null;
   if (c.app === 'control') { control = wayOut(win, () => {}).off; for (const [k, v] of [['left', '0'], ['top', '0'], ['right', 'auto'], ['bottom', 'auto']]) control.style.setProperty(k, v, 'important'); }
-  const r = new Reserved(win, { control, told: (why, bad) => { got.at ??= why === 'switch' ? why : why === 'second' ? why : 'later'; got.what ??= bad.map((b) => b.what).join(); got.why = why; } });
+  const r = new Reserved(win, { control, told: (why, bad) => { got.at ??= why === 'switch' ? why : got.acted ? 'later' : 'second'; got.what ??= bad.map((b) => b.what).join(); got.why = why; } });
   try {
     r.use(scoped(c.css));
     if (got.at === null) {
@@ -50,7 +50,7 @@ async function one(c, n) {
       const was = [...doc.adoptedStyleSheets], seen = more.look(); doc.adoptedStyleSheets = was;
       got.more = seen.length ? seen[0].what : null;
       await wait(1250);
-      if (c.act && got.at === null) { await frames(win); ACTS[c.act](doc, frame); await wait(1500); }
+      if (c.act && got.at === null) { await frames(win); got.acted = true; ACTS[c.act](doc, frame); await wait(1500); }
     }
     got.looks = r.looks; got.left = doc.adoptedStyleSheets.length;
     if (got.at !== null) got.works = r.faults().length === 0;
@@ -84,22 +84,22 @@ async function traces() {
   }
   // scrolling: the sheet makes the page long, the person is far down, and the look takes the sheet out and puts it back
   for (const keepScroll of [false, true]) {
-    const { frame, win, doc } = await small('toast'); let scrolls = 0;
+    const { frame, win, doc } = await small('toast'); let scrolls = 0; doc.querySelector('.content').insertAdjacentHTML('beforeend', '<p class="card">a</p><p class="card">b</p>');
     const r = new Reserved(win, { keepScroll }); r.use(scoped('.card{height:2000px}')); win.clearTimeout(r.second); await frames(win);
     win.scrollTo(0, 3000); await frames(win, 3); doc.addEventListener('scroll', () => { scrolls++; });
     const was = win.scrollY; r.look(); await frames(win, 3);
     out[keepScroll ? 'scrollKept' : 'scrollLost'] = { was, is: win.scrollY, events: scrolls }; r.stop(); frame.remove();
   }
-  { // trying a press on an element below the window
+  for (const below of ['wait', 'scroll']) { // an element below the window
     const { frame, win, doc } = await small('long'); let scrolls = 0, met = 0;
-    const r = new Reserved(win); r.use(scoped('.x{color:red}')); win.clearTimeout(r.second); await frames(win, 3);
+    const r = new Reserved(win, { below }); r.use(scoped('.x{color:red}')); win.clearTimeout(r.second); await frames(win, 3);
     doc.addEventListener('scroll', () => { scrolls++; }); const io = new win.IntersectionObserver((l) => { met += l.filter((x) => x.isIntersecting).length; }); io.observe(doc.querySelector('.foot')); await frames(win, 3);
-    r.look(); const is = win.scrollY; await frames(win, 3); out.below = { is, events: scrolls, met }; r.stop(); frame.remove();
+    r.look(); const is = win.scrollY; await frames(win, 3); out[`below, ${below}`] = { is, events: scrolls, met }; r.stop(); frame.remove();
   }
-  for (const looks of [0, 3]) { // the page scrolls softly to its end while looks try a press on an element below the window
-    const { frame, win, doc } = await small('long'); const r = new Reserved(win); r.use(scoped('.x{color:red}')); win.clearTimeout(r.second); await frames(win);
+  for (const [looks, below] of [[0, 'wait'], [3, 'wait'], [3, 'scroll']]) { // the page scrolls softly to its end while looks go on
+    const { frame, win, doc } = await small('long'); const r = new Reserved(win, { below }); r.use(scoped('.x{color:red}')); win.clearTimeout(r.second); await frames(win);
     const from = win.performance.now(); win.scrollTo({ top: 1500, behavior: 'smooth' }); for (let i = 0; i < looks; i++) { await wait(60); r.look(); }
-    let last = -1; while (win.scrollY !== last) { last = win.scrollY; await wait(200); } out[`soft scrolling, ${looks} looks`] = { is: Math.round(win.scrollY), ms: Math.round(win.performance.now() - from) }; r.stop(); frame.remove();
+    let last = -1; while (win.scrollY !== last) { last = win.scrollY; await wait(200); } out[`soft scrolling, ${looks} looks${looks ? `, ${below}` : ''}`] = { is: Math.round(win.scrollY), ms: Math.round(win.performance.now() - from) }; r.stop(); frame.remove();
   }
   { // the focus on something that only the sheet shows
     const { frame, win, doc } = await small('toast'); doc.querySelector('.content').insertAdjacentHTML('beforeend', '<button class="hid only">x</button>'); let blurs = 0;
@@ -121,7 +121,7 @@ async function focus() {
   const $ = (id) => document.getElementById(id), W = innerWidth, H = innerHeight;
   $('modal').onclick = $('more').onclick = () => $('dlg').showModal(); $('full').onclick = () => $('all').requestFullscreen();
   for (const frame of [false, true]) {
-    let presses = 0; const c = wayOut(window, () => { presses++; }, { frame }), on = () => document.elementFromPoint(W - 40, H - 15) === c.off;
+    let presses = 0; const c = wayOut(window, () => { presses++; }, { frame }), on = () => document.elementFromPoint(innerWidth - 40, innerHeight - 15) === c.off;
     // what stood on the page in each frame that was drawn: a message comes after the draw, a frame's callback before
     const drawn = []; let run = true; const channel = new MessageChannel(); channel.port1.onmessage = () => { drawn.push(on()); }; const loop = () => { if (run) { channel.port2.postMessage(0); requestAnimationFrame(loop); } }; requestAnimationFrame(loop);
     const blurs = { n: 0 }; c.off.addEventListener('focusout', () => { blurs.n++; });

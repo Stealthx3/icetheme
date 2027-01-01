@@ -89,7 +89,7 @@ function report(name, version, got, text) {
   for (const part of ['traces', 'focus']) for (const [k, v] of Object.entries(got[part])) console.log(`  ${part}, ${k}: ${JSON.stringify(v)}`);
   const t = got.traces, f = Object.entries(got.focus).filter(([k]) => !k.startsWith('without')), at = Object.fromEntries(f);
   if (Object.values(t.seek?.clean ?? { no: false }).includes(false) || Object.keys(t.seek?.cleanEvents ?? {}).length) fail('a look that finds nothing disturbed an animation');
-  if (t.scrollKept?.is !== t.scrollKept?.was || t.below?.is !== 0) fail('a look left the page scrolled to another place');
+  if (t.scrollKept?.is !== t.scrollKept?.was || t['below, wait']?.is !== 0 || t['below, wait']?.events || t['soft scrolling, 3 looks, wait']?.is !== t['soft scrolling, 0 looks']?.is) fail('a look scrolled the page, stopped it, or left the page scrolled to another place');
   if (t.twoDialogs !== 'seen') fail('of two modal dialogs the wrong one was looked at');
   for (const [k, v] of f) if (!v.on || v.missing) fail(`the way out isn't on top: ${k} (${v.missing} frames)`);
   for (const k of ['a popover opens by script', 'and closes', 'and closes by script', 'Escape closes it']) if (!at[k]?.has) fail(`the way out lost the focus: ${k}`);

@@ -31,10 +31,11 @@ export class Reserved {
    * @param control the way out, which is no cover
    * @param still how animations are kept out of a look: `seek` shows each at its end and puts it back, `none` switches them off by a rule, as a plain reading of R8 has it
    * @param more the tests beyond what R8 asks for; `cheap` leaves out the one that changes a style of every element
+   * @param below what to do about an element outside the window that can be scrolled to: `wait` tries the press once it comes into view, `scroll` scrolls there and back
    * @param twice a look with animations on a second after every look that something on the page caused, and not only after the switch
    */
-  constructor(win, { control = null, still = 'seek', more = false, twice = true, keepScroll = true, told = () => {} } = {}) {
-    Object.assign(this, { win, doc: win.document, control, still, more, twice, keepScroll, told, ours: [], timer: null, last: -1e9, looks: 0, ends: [], scrolled: new Set() });
+  constructor(win, { control = null, still = 'seek', more = false, twice = true, below = 'wait', keepScroll = true, told = () => {} } = {}) {
+    Object.assign(this, { win, doc: win.document, control, still, more, twice, below, keepScroll, told, ours: [], timer: null, last: -1e9, looks: 0, ends: [], scrolled: new Set() });
     this.unfollow = follow(this.doc); this.none = this.#sheet(NONE); this.eye = this.#sheet(EYE);
   }
   #sheet(text) { const s = new this.win.CSSStyleSheet(); s.replaceSync(text); return s; }
@@ -91,7 +92,7 @@ export class Reserved {
     if (!box) return 'no size';
     const x = box.left + box.width / 2, y = box.top + box.height / 2;
     if (this.#inWindow(x, y)) return this.#press(e, x, y, box);
-    return this.#scrolledTo(e);
+    return this.below === 'scroll' ? this.#scrolledTo(e) : this.#reach(e, x, y);
   }
   /** The largest of its boxes: a link over two lines has nothing in the middle of all of them. */
   #box(e) { return [...e.getClientRects()].filter((b) => b.width > 0 && b.height > 0).sort((a, b) => b.width * b.height - a.width * a.height)[0]; }
@@ -100,6 +101,25 @@ export class Reserved {
     const hits = (px, py) => { const at = pressed(this.doc, px, py, this.control); return !!at && within(at, e); };
     if (!hits(x, y)) return 'a press misses it';
     return this.more ? this.#more(e, x, y, box, hits) : null;
+  }
+  /** Whether a person can scroll this point into the window; worked out, so that nothing moves. */
+  #reach(e, x, y) {
+    const root = this.doc.documentElement;
+    let from = this.win.getComputedStyle(e).position;
+    for (const n of [...outwards(e)].slice(1)) {
+      const s = this.win.getComputedStyle(n), holds = s.transform !== 'none' || s.filter !== 'none' || /layout|paint|strict|content/.test(s.contain);
+      if (n === root) { if (from === 'fixed') return 'out of reach'; break; }
+      if ((from === 'fixed' && !holds) || (from === 'absolute' && s.position === 'static' && !holds)) continue; // what is around it doesn't hold it
+      from = s.position;
+      if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
+      const box = n.getBoundingClientRect(), [left, top] = [box.left + n.clientLeft, box.top + n.clientTop], go = (at, start, size, all, by, how) => (at >= start && at < start + size ? at : /auto|scroll/.test(how) && at - start + by >= (by < 0 ? size - all : 0) && at - start + by < all ? start + size / 2 : null);
+      x = go(x, left, n.clientWidth, n.scrollWidth, n.scrollLeft, s.overflowX); y = go(y, top, n.clientHeight, n.scrollHeight, n.scrollTop, s.overflowY);
+      if (x === null || y === null) return 'out of reach';
+    }
+    if (this.#inWindow(x, y)) return null;
+    const fixed = (how) => /hidden|clip/.test(how), s = this.win.getComputedStyle(root), b = this.win.getComputedStyle(this.doc.body), at = this.doc.scrollingElement;
+    const ok = (p, size, all, by, how) => (p >= 0 && p < size) || (!fixed(how) && p + by >= 0 && p + by < all);
+    return ok(x, root.clientWidth, at.scrollWidth, at.scrollLeft, s.overflowX + b.overflowX) && ok(y, root.clientHeight, at.scrollHeight, at.scrollTop, s.overflowY + b.overflowY) ? null : 'out of reach';
   }
   /** Scrolls it into the window where a person could, tries the press there, and scrolls back. */
   #scrolledTo(e) {
@@ -137,11 +157,11 @@ export class Reserved {
     const { win, doc } = this, on = (target, type) => { const f = () => this.again(type); target.addEventListener(type, f, true); this.ends.push(() => target.removeEventListener(type, f, true)); };
     on(win, 'resize'); on(doc, 'toggle'); on(doc, 'fullscreenchange');
     const scrolled = (ev) => { if (ev.target !== doc) this.scrolled.add(ev.target); }; doc.addEventListener('scroll', scrolled, true); this.ends.push(() => doc.removeEventListener('scroll', scrolled, true));
-    const sizes = new win.ResizeObserver(() => this.again('size')), follow = () => { for (const e of doc.querySelectorAll('[data-ice-command]')) sizes.observe(e); };
+    const sizes = new win.ResizeObserver(() => this.again('size')), seen = new win.IntersectionObserver(() => this.again('in view'), { threshold: [0, 0.5, 1] }), follow = () => { for (const e of doc.querySelectorAll('[data-ice-command]')) { sizes.observe(e); seen.observe(e); } };
     const changes = new win.MutationObserver(() => { follow(); this.again('change'); });
     changes.observe(doc, { subtree: true, childList: true, attributes: true }); follow();
     for (const q of ['(pointer: coarse)', '(hover: hover)', '(prefers-color-scheme: dark)', '(prefers-contrast: more)', '(prefers-reduced-motion: reduce)', '(forced-colors: active)']) on(win.matchMedia(q), 'change');
-    this.ends.push(() => { changes.disconnect(); sizes.disconnect(); });
+    this.ends.push(() => { changes.disconnect(); sizes.disconnect(); seen.disconnect(); });
   }
 }
 
@@ -153,7 +173,7 @@ export function wayOut(win, press, { frame = true } = {}) {
   const button = tree.querySelector('button'), unfollow = follow(doc); button.addEventListener('click', press);
   let back = false; // it had the focus when a modal dialog took it
   const raise = () => {
-    const home = inFront(doc) ?? doc.documentElement, had = tree.activeElement === button, nowhere = !doc.activeElement || doc.activeElement === doc.body;
+    const home = inFront(doc) ?? doc.documentElement, had = tree.activeElement === button, nowhere = !doc.activeElement || doc.activeElement === doc.body || !doc.activeElement.checkVisibility();
     if (off.matches(':popover-open')) off.hidePopover();
     if (off.parentNode !== home) home.append(off);
     off.showPopover();
