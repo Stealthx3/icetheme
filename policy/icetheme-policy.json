@@ -61,10 +61,7 @@
       "allowedAtRules": ["@media", "@supports", "@font-face", "@layer", "@container"],
       "forbiddenAtRules": ["@import", "@namespace", "@charset", "@property", "@document"],
       "forbiddenFunctions": ["expression", "javascript:", "vbscript:"],
-      "forbiddenProperties": ["behavior", "-moz-binding", "content-visibility", "offset", "offset-distance"],
-      "forbiddenEasings": ["linear"],
-      "animationEnds": ["none", "initial", "unset", "revert"],
-      "maxTurn": 360,
+      "forbiddenProperties": ["behavior", "-moz-binding", "content-visibility"],
       "plainFunctions": [
         "calc", "min", "max", "clamp", "round", "mod", "rem", "abs", "sign", "sin", "cos", "tan", "asin", "acos", "atan", "atan2", "pow", "sqrt", "hypot", "log", "exp",
         "var", "env", "attr", "counter", "counters", "symbols", "format", "tech", "type",
@@ -86,19 +83,51 @@
       },
       "maxBytes": 262144,
       "reservedHide": "No rule may hide, cover or move the elements receivers mark as reserved commands (`display:none`, `visibility:hidden`, `opacity:0`, zero size, off-screen transforms, `pointer-events:none`); receivers mark them and re-assert their visibility after the pack's CSS",
-      "animation": "No animations: no `@keyframes`, and `animation` and `animation-name` only with one of `animationEnds`; `all` takes the same. Transitions stay. No easing of `forbiddenEasings` anywhere, custom properties included, and no value whose written angles add up to more than `maxTurn` degrees; in a custom property without a function that turns, none that is larger. An SVG that a sheet names stands still (receiver rule R7)"
+      "animation": "What moves needs the `motion` answer (`css.motion`, `consent`); an animation that plainly flashes too fast is refused",
+      "note": "Passing these rules is no permission: a sheet of an untrusted pack also needs the `style-sheet` answer (`consent`)"
     },
     "extended": {
       "inherits": "strict",
       "maxBytes": 1048576,
       "allowedAtRules": ["@property"],
       "note": "Trusted and built-in packs may register custom properties and ship larger CSS; the url, font and reserved-command rules still apply"
+    },
+    "motion": {
+      "note": "What makes a sheet need the `motion` answer, at every trust level: an at-rule, property or easing listed here; `animation`, every `animation-...` and `all`, unless `animation`, `animation-name` or `all` has one of `animationEnds`; a value whose written angles add up to more than `maxTurn` degrees (in a custom property without a function that turns, one that is larger); an address of an SVG that moves. Transitions need nothing",
+      "atRules": ["@keyframes", "@-webkit-keyframes"],
+      "properties": ["offset", "offset-distance"],
+      "easings": ["linear"],
+      "animationEnds": ["none", "initial", "unset", "revert"],
+      "maxTurn": 360,
+      "plainlyTooFast": {
+        "note": "Refused, whatever anyone answers: an animation that one rule and the `@keyframes` of the same sheet plainly write, and that alone flashes more than `motion.maxFlashesPerSecond` times in a second by one of these properties. A step smaller than `minStep` of opacity or relative luminance doesn't count, nor does the easing. Keyframes with more stops than `maxKeyframes`, and a sheet's animations after `maxAnimations`, aren't counted; they need the `motion` answer as every animation does",
+        "properties": ["opacity", "visibility", "filter", "color", "background", "background-color", "border-color", "border-top-color", "border-right-color", "border-bottom-color", "border-left-color", "outline-color", "text-decoration-color", "fill", "stroke"],
+        "minStep": 0.1,
+        "maxKeyframes": 200,
+        "maxAnimations": 2000
+      }
+    }
+  },
+
+  "consent": {
+    "meaning": "What a receiver uses only after the app has passed on a person's yes for this pack's hash (receiver rule R7). A file is used whole or not at all; one that is refused stays refused",
+    "style-sheet": {
+      "meaning": "The pack's own style sheet, which can hide, move, cover or disguise parts of the app",
+      "trust": ["untrusted"],
+      "reasons": ["untrusted"]
+    },
+    "motion": {
+      "meaning": "A style sheet with motion that nobody can judge (`css.motion`), which may flash",
+      "trust": ["untrusted", "trusted", "built-in"],
+      "reasons": ["animation", "moving-picture", "fast-change"]
     }
   },
 
   "svg": {
     "note": "An allow-list: the drawing is parsed as XML, and what isn't named here is refused",
     "allowedAtRules": ["@keyframes"],
+    "forbiddenProperties": ["offset", "offset-distance"],
+    "forbiddenEasings": ["linear"],
     "elements": [
       "svg", "g", "defs", "symbol", "use", "title", "desc", "style",
       "path", "rect", "circle", "ellipse", "line", "polyline", "polygon", "text", "tspan", "textPath",
@@ -178,6 +207,7 @@
       { "id": "reserved", "meaning": "No reserved command is taken over, hidden or targeted", "severity": { "draft": "error", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Remove the rule or action that touches the reserved command" },
       { "id": "way-back", "meaning": "Every layout preset and action sequence leaves `back` reachable", "severity": { "draft": "error", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Keep the back command visible in the preset's parameters" },
       { "id": "trust", "meaning": "The pack uses only capabilities its trust level allows. A receiver leaves out the others and loads the rest", "severity": { "draft": "warning", "submitted": "warning", "published": "warning", "built-in": "error" }, "fix": "Make sure the pack works without it, or remove it. An administrator can trust the compiled pack; only a pack that ships with an app may use QML extensions" },
+      { "id": "consent", "meaning": "Which style sheets a receiver uses only after a person's yes, and for what (`consent`)", "severity": { "draft": "warning", "submitted": "warning", "published": "warning", "built-in": "error" }, "fix": "Make sure the pack works without the sheet. To end an animation for reduced motion, write `animation: none`. A pack that ships with an app holds no sheet that needs `motion`" },
       { "id": "sanitize-css", "meaning": "Extension CSS passes the CSS sanitizer for the pack's trust level", "severity": { "draft": "error", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Remove the at-rule, function, selector or url the report names" },
       { "id": "sanitize-svg", "meaning": "Every SVG passes the SVG sanitizer", "severity": { "draft": "error", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Remove the element or attribute the report names; exporting as plain or optimised SVG removes what an editor adds for itself" },
       { "id": "archive", "meaning": "The archive is within its limits and its paths are safe", "severity": { "draft": "error", "submitted": "error", "published": "error", "built-in": "error" }, "fix": "Shrink, rename or remove the file the report names" },

@@ -13,7 +13,7 @@ import { fromWoff2, readSfnt } from '../fonts.ts';
 import { apps, policy, roles, vocabulary, ruleById, capabilitiesOf, type State, type Trust } from '../spec.ts';
 import { familiesUsed, minTrust } from '../families.ts';
 import { ANIMATION, EFFECT, durationMs, motionDifferences, type Mode } from '../motion.ts';
-import { cssProblems } from './css.ts';
+import { sortCss } from './css.ts';
 import { pictureProblem, movesIn, svgProblems, svgSize, pngSize, utf8Text } from './svg.ts';
 import { isAudio, parseWav, measurePcm, measureWithFfmpeg, type Loudness } from '../audio.ts';
 import { MAX_VARIANTS } from '../resolver.ts';
@@ -76,7 +76,14 @@ export function check(model: PackModel, opts: CheckOptions): CheckFinding[] {
   for (const f of [...new Set(list(m.extensions?.web))].filter((f) => !leavesPack(f) && source.has(f))) guard('sanitize-css', () => {
     const src = utf8Text(source.read(f));
     if (src === null) { add('sanitize-css', 'not UTF-8', f); return; }
-    for (const p of cssProblems(src, f, policy.trustLevels[opts.trust].css, (x) => source.has(x), fontFiles, moves)) add(p.rule, p.message, p.line ? `${f}:${p.line}` : f);
+    const { problems, motion, mixed } = sortCss(src, f, policy.trustLevels[opts.trust].css, (x) => source.has(x), fontFiles, moves);
+    for (const p of problems) add(p.rule, p.message, p.line ? `${f}:${p.line}` : f);
+    if (problems.length) return;
+    // a pack that ships with an app is the app's own
+    if (opts.state !== 'built-in' && policy.consent['style-sheet'].trust.includes(opts.trust)) add('consent', 'needs the `style-sheet` answer: until an administrator trusts this pack, each person is asked before the sheet is used', f);
+    if (!motion.length) return;
+    const first = motion.slice(0, 3).map((x) => x.message).join('; '), more = motion.length - 3;
+    add('consent', `needs the \`motion\` answer, since nobody can judge how fast it may flash: ${first}${more > 0 ? `; and ${more} more` : ''}${mixed ? '. Without that answer the other rules of this sheet are left out too: put the animations into a sheet of their own, listed last in `extensions.web`' : ''}`, motion[0].line ? `${f}:${motion[0].line}` : f);
   }, f);
   for (const f of source.files.filter((x) => x.rel.toLowerCase().endsWith('.svg') && source.has(x.rel))) guard('sanitize-svg', () => {
     if (f.bytes > policy.svg.maxBytes) { add('sanitize-svg', `larger than ${policy.svg.maxBytes} bytes`, f.rel); return; }

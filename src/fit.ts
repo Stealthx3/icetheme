@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { packHash, sha256 } from './hash.ts';
+import { consentNeeds, sortFiles, type ConsentNeed, type Need, type Reason } from './sanitize.ts';
 import { validate, compiledSchemaFor, SPEC_VERSION, SPEC_MINORS, roles, registry, vocabulary, trustAtLeast, capabilitiesOf, policy, ruleById, type Trust, type State } from './spec.ts';
 import { contrast, composite, type Color } from './color.ts';
 import { PLATFORM_SETTINGS, targetsOf } from './profile.ts';
@@ -221,11 +222,12 @@ export function untrustedView(doc: any): string | null {
   const capabilities = { ...Object.fromEntries(registry.families.map((f) => [f.id, f.version])), ...doc.coverage?.families };
   const effects = [...new Set(Object.values<any>(doc.effects ?? {}).map((x) => x.use))];
   const held = new Map<string, FitItem>();
-  for (const id of ['web', 'qml', 'compose']) for (const i of fitReport(doc, { id, version: '0', spec: SPEC_MINORS, capabilities, effects }, { trust: 'untrusted' }).items as FitItem[]) if (i.rule === 'trust') held.set(`${i.kind} ${i.id}`, i);
+  for (const id of ['web', 'qml', 'compose']) for (const i of fitReport(doc, { id, version: '0', spec: SPEC_MINORS, capabilities, effects }, { trust: 'untrusted' }).items as FitItem[]) if (i.rule === 'trust' || i.rule === 'consent') held.set(`${i.kind} ${i.id}`, i);
   const n = (kind: string, status?: string) => [...held.values()].filter((i) => i.kind === kind && (!status || i.status === status)).length;
   const s = (count: number, one: string, many = `${one}s`) => (count ? [`${count} ${count > 1 ? many : one}`] : []);
-  const off = [...s(n('effect', 'declined'), 'effect'), ...s(n('action'), 'scripted action'), ...s(n('extension'), 'extension file'), ...[...held.values()].filter((i) => i.kind === 'capability').map((i) => i.id)];
-  const said = [...s(n('effect', 'adapted'), 'effect gives way to its fallback', 'effects give way to their fallback'), ...(off.length ? [`off: ${off.join(', ')}`] : [])];
+  const asked = [...held.values()].filter((i) => i.rule === 'consent').length;
+  const off = [...s(n('effect', 'declined'), 'effect'), ...s(n('action'), 'scripted action'), ...s(n('extension') - asked, 'extension file'), ...[...held.values()].filter((i) => i.kind === 'capability').map((i) => i.id)];
+  const said = [...s(n('effect', 'adapted'), 'effect gives way to its fallback', 'effects give way to their fallback'), ...(off.length ? [`off: ${off.join(', ')}`] : []), ...(asked ? [`each person is asked before ${asked > 1 ? `${asked} style sheets are` : 'a style sheet is'} used`] : [])];
   return said.length ? `until an administrator trusts this pack, users get it as untrusted: ${said.join('; ')}` : null;
 }
 
@@ -256,6 +258,7 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
   };
 
   const problems = verifyCompiled(doc, opts.assetsDir, (receiver.spec ?? []).map(String));
+  let consent: ConsentNeed[] = [];
   const base = doc.variants?.default ?? Object.values(doc.variants ?? {})[0] ?? {};
   if (!problems.length) {
     // role groups (adapted when wide-gamut colours become sRGB on this receiver)
@@ -435,9 +438,20 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
     // extensions: each receiver reads its own kind
     const extFamily: Record<string, string> = { web: 'web-css', qml: 'qml-extensions', shaders: 'shaders' };
     const reads: Record<string, string[]> = { web: ['web'], qml: ['web', 'qml', 'shaders'], compose: ['compose'] };
+    // R7: a sheet may be refused, or wait for a person's yes. Without the files only the pack's trust is known
+    const sheetPaths = new Set<string>((doc.extensions?.web ?? []).map((a: any) => a.path)), asks = policy.consent['style-sheet'].trust.includes(opts.trust), { assetsDir } = opts;
+    const sorted = !sheetPaths.size || !reads[rid]?.includes('web') || blocked('web-css') ? null : assetsDir ? sortFiles(doc, (f) => fs.readFileSync(path.join(assetsDir, f)), opts.trust, (f) => sheetPaths.has(f))
+      : { declined: [], needs: new Map(asks ? [...sheetPaths].map((f) => [f, new Map([['style-sheet' as Need, new Set<Reason>(['untrusted'])]])]) : []) };
+    if (sorted) consent = consentNeeds(sorted);
+    const sheetItem = (file: string): FitItem | null => {
+      const no = sorted?.declined.find((d) => d.path === file), needs = [...sorted?.needs.get(file)?.keys() ?? []];
+      if (no) return { kind: 'extension', id: file, status: 'declined', why: no.message, family: 'web-css', rule: no.rule };
+      return needs.length ? { kind: 'extension', id: file, status: 'declined', why: `left out for everyone who hasn't said yes to ${needs.map((x) => `\`${x}\``).join(' and ')}`, family: 'web-css', rule: 'consent' } : null;
+    };
     for (const [k, list] of Object.entries<any>(doc.extensions ?? {})) for (const a of list) {
       if (!reads[rid]?.includes(k)) { items.push({ kind: 'extension', id: a.path, status: 'declined', why: `the ${rid} receiver does not read ${k} extensions`, ...(extFamily[k] ? { family: extFamily[k] } : {}) }); continue; }
-      if (extFamily[k]) push('extension', a.path, extFamily[k]);
+      if (k === 'web') push('extension', a.path, 'web-css', () => sheetItem(a.path));
+      else if (extFamily[k]) push('extension', a.path, extFamily[k]);
       else items.push({ kind: 'extension', id: a.path, status: 'applied' });
     }
     // a pin that draws a target from an app token the pack sets (exchange row 17)
@@ -483,6 +497,7 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
     items,
     ...(problems.length ? { refusals: problems.map((p) => ({ rule: p.rule, severity: severityOf(p.rule), message: p.message })) } : {}),
     ...(findings.length ? { findings } : {}),
+    ...(consent.length ? { consent } : {}),
     ...(doc.preview?.layout ? { preview: doc.preview.layoutByReceiver?.[rid]?.path ?? doc.preview.layout.path } : {}),
   };
 }
@@ -490,7 +505,8 @@ export function fitReport(doc: any, receiver: any, opts: FitOptions): Record<str
 /**
  * What got worse since the report the user accepted (R9): empty when a receiver may apply the stored pack without
  * asking again, null when the accepted report can't be compared, so it asks as for a new pack: there is none, it isn't a
- * fit report, or it is for another pack, receiver or app.
+ * fit report, or it is for another pack, receiver or app. A file that waits for a person's yes isn't worse for that: the
+ * report's `consent` names it, and the app holds the answers.
  */
 export function fitGotWorse(accepted: any, now: any): string[] | null {
   if (validate('fit-report.schema.json', accepted).length || accepted.outcome === 'refused') return null;
@@ -501,7 +517,7 @@ export function fitGotWorse(accepted: any, now: any): string[] | null {
     const m = new Map<string, { rank: number; missing: Set<string> }>();
     for (const i of items) {
       const k = `${i.kind} ${i.id}`, was = m.get(k) ?? { rank: 0, missing: new Set<string>() };
-      m.set(k, { rank: Math.max(was.rank, STATUS.indexOf(i.status)), missing: new Set([...was.missing, ...(i.missing ?? [])]) });
+      m.set(k, { rank: Math.max(was.rank, i.rule === 'consent' ? 0 : STATUS.indexOf(i.status)), missing: new Set([...was.missing, ...(i.missing ?? [])]) });
     }
     return m;
   };
