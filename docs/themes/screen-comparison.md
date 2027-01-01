@@ -139,7 +139,7 @@ If a screen comes out unsteady or blind, shoot it alone with `--only <id>` and a
 | `scripts/screens/compare.mjs` | judges the pictures and values, writes the report and the sheets |
 | `scripts/screens/start-icefin.py` | starts IceFin signed in, with IceFin's own lab harness |
 | `scripts/screens/looks.mjs` | what one theme needs: its screens, the loud values, the corrections |
-| `scripts/screens/selftest.mjs` | runs all of it on two stand-in apps, about two minutes |
+| `scripts/screens/selftest.mjs` | runs all of it on two stand-in apps, about four minutes |
 
 ```bash
 npm run screens-test
