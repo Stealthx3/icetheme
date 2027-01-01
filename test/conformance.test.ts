@@ -123,7 +123,7 @@ test('the reference harness passes the whole core suite', () => {
   assert.ok(out.skipped.every((s: any) => s.reason.startsWith('withdrawn: ')), JSON.stringify(out.skipped));
   assert.equal(out.skipped.length, Object.keys(suite.withdrawn ?? {}).length);
   assert.deepEqual([out.notes, out.suite], [[], suite.version]);
-  assert.deepEqual([...new Set(out.results.map((x: any) => x.kind))].sort(), ['animations', 'colors', 'jcs', 'lengths', 'load', 'profile', 'sanitize']);
+  assert.deepEqual([...new Set(out.results.map((x: any) => x.kind))].sort(), ['animations', 'colors', 'jcs', 'lengths', 'load', 'profile', 'sanitize', 'start']);
 });
 
 /** Those of these cases that a harness is still asked: all but the ones found wrong and withdrawn. */
@@ -163,6 +163,20 @@ test('the length cases catch a receiver that gets relative lengths wrong, and ar
   assert.deepEqual(failed(bare), ['app-token-in-one-mode#2']);
   const eager = altered("if (o.lengths && o.lengths['--backed']) o.lengths['--backed'] = '20px'", 'lengths/');
   assert.deepEqual(failed(eager), ['app-token-in-one-mode#2']);
+});
+
+test('the start cases catch a receiver that draws what it may not before the check, or keeps what failed it', () => {
+  const wrong = (change: string) => failed(altered(`if (q?.op === 'start') { const c = { 'color.background': '#ff0000' }; ${change} }`, '/start/'));
+  assert.deepEqual(wrong(''), []);
+  assert.deepEqual(wrong('o.before = c'), ['another-pack', 'another-person', 'another-version', 'taken-away']);
+  assert.deepEqual(wrong("if (q.change === 'spoilt') o.after = c"), ['stored-copy-spoilt']);
+  assert.deepEqual(wrong("if (q.change === 'removed') o.after = c"), ['taken-away']);
+  assert.deepEqual(wrong("if (q.change === 'pack') o.after = c"), ['another-pack']);
+  assert.deepEqual(wrong("if (o.before) o.before = { 'color.background': '#0000ff' }"), ['same', 'stored-copy-spoilt']);
+  assert.deepEqual(wrong('o.before = null'), ['same', 'stored-copy-spoilt'], 'one that checks first says so in `hello`');
+  // with no other case there is nothing left to run, and the runner says so
+  const shy = altered('if (o.receiver) o.start = false', '/start/'); assert.deepEqual([shy.status, /no case ran: 6 skipped/.test(shy.stderr)], [2, true]);
+  assert.match(altered("if (o.receiver) o.start = 'no'", 'load/ok-minimal').stderr, /`start` must be true or false/);
 });
 
 test('the sanitizing cases name each file a receiver gets wrong, in every direction', () => {

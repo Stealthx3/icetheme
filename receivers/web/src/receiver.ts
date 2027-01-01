@@ -6,7 +6,7 @@
 import { countAnimations, couldPlay, mayPlay, mayStart, perSecond, sortAnimations, together, type SortedAnimations, type Start } from '../../../src/animations.ts';
 import { policy, type Trust } from '../../../src/data.ts';
 import { assetsOf, mediaOf, standInFor } from '../../../src/compiled.ts';
-import { selectableContexts, type ReceiverLike } from '../../../src/contexts.ts';
+import { selectableContexts } from '../../../src/contexts.ts';
 import { consentNeeds, sortFiles, usedFiles, type ConsentNeed, type SortedFiles } from '../../../src/sanitize.ts';
 import { picturesFor, slotFamily, stillDrawing, type Choice } from '../../../src/still.ts';
 import { utf8Text } from '../../../src/check/svg.ts';
@@ -16,10 +16,12 @@ import { withAddresses } from './extension.ts';
 import { checkPack, MissingFile, Refused, type Checked, type PackSource, type Refusal } from './pack.ts';
 import type { Font, Page, Sheet, Stood } from './page.ts';
 import { Looks, type Broken, type Control, type Marks } from './reserved.ts';
+import { SELF } from './host.ts';
 import { schemaProblem } from './schema.ts';
 import { targetsOf } from '../../../src/targets.ts';
 import { contextAttribute } from '../../../src/webplan.ts';
-import { contextsNow, sizeProblem, unknownFonts, valueSheet } from './values.ts';
+import { contextPlan, contextsNow, sizeProblem, startBlocks, unknownFonts, valueSheet } from './values.ts';
+import { isValue, PACK, writtenBy, type Early, type StartRecord } from './start.ts';
 
 /** A person's answers for one pack. Only `true` is a yes, and what is left out is a no. */
 export interface Answer { pack: string; 'style-sheet'?: boolean; motion?: boolean; animations?: boolean }
@@ -113,12 +115,19 @@ export interface Options {
   trustOf?: (hash: string) => Trust | undefined;
   /** Without it the receiver uses no style sheet of any pack. */
   styleSheets?: StyleSheets;
+  /** What the next start of the page needs to draw the pack's values before the check (R9). Without it nothing is stored, and values that stand on the page already go at once. */
+  start?: Starting;
+}
+export interface Starting {
+  /** The app's build. It changes with every release, and the early script or the app's server names the same. */
+  build: string;
+  /** Who uses the app now, as an opaque key and no name; null while nobody does, and then nothing is kept. Left out where the app's server gives the values. */
+  person?: () => string | null;
+  /** Stores this text for the next start, in place of the one before, or lets go of it (`null`). It has to be done when the call comes back, so it goes into `localStorage` and not into a database. */
+  keep?: (text: string | null) => void;
 }
 
-/** What this receiver reads of the system (standard §5). */
-const SELF: ReceiverLike = { id: 'web', platformSettings: { 'reduced-motion': '(prefers-reduced-motion: reduce)', contrast: '(prefers-contrast: more), (forced-colors: active)' } };
 const LEVELS: Trust[] = ['untrusted', 'trusted', 'built-in'];
-const ATTRIBUTE = 'data-ice-pack';
 /** How long sheets stay out after a look that couldn't check every marked element, in milliseconds. */
 const AGAIN = 10000;
 /** Keeps a byte-order mark, so that exactly one is dropped and the page reads the text that was checked (R7). */
@@ -209,8 +218,16 @@ export class WebReceiver {
   #count = 0;
   #last = '';
   #left = false; // a pack that was taken away may still stand on the page
+  readonly #starting: Starting | null;
+  /** What was drawn before the receiver was there, until a pack is checked. */
+  #start: Early | null = null;
+  /** What the last stored text was made of; null for none, and undefined while nobody knows. */
+  #stored: string | null | undefined = undefined;
+  /** Whose choice the pack in use is, as the app names them; null for nobody, or for the one before. */
+  #person: string | null = null;
+  #people = 0; // goes up with each change of person
 
-  constructor({ page, profile, trustOf = () => undefined, styleSheets }: Options) {
+  constructor({ page, profile, trustOf = () => undefined, styleSheets, start }: Options) {
     const problem = schemaProblem('app-profile', profile) ?? (profile.receiver === 'web' ? null : `is for the ${profile.receiver} receiver`);
     if (problem) throw new Error(`the app's profile can't be used: ${problem}`);
     this.#page = page; this.#profile = structuredClone(profile); this.#trustOf = trustOf;
@@ -223,6 +240,13 @@ export class WebReceiver {
     this.#sheets = styleSheets ? { ...styleSheets, roots: [...styleSheets.roots] } : null;
     this.#looks = new Looks(page, (moving) => { if (!moving) this.#quietly(() => this.#again()); return this.#look(moving); });
     const media = Object.values<any>(this.#profile.contexts ?? {}).flatMap((c) => Object.values<any>(c.values ?? {}).flatMap((h) => h.media ?? []));
+    if (start && (typeof start.build !== 'string' || !start.build || (start.keep && typeof start.person !== 'function'))) throw new Error('`start` needs the `build`, and with `keep` also `person`');
+    this.#starting = start ? { ...start } : null;
+    this.#start = page.start();
+    if (this.#start) {
+      this.#left = true; this.#attributes = new Set(this.#start.attributes.filter((n) => n !== PACK));
+      if (!start || this.#start.by !== writtenBy(start.build)) this.#unstart(); // another version wrote them
+    }
     this.#stop = page.watch(media, () => this.#again());
   }
 
@@ -235,6 +259,8 @@ export class WebReceiver {
     this.#load?.stop.abort();
     const mine = this.#load = { stop: new AbortController(), answers: new Map<string, Held>() }, gone = () => this.#load !== mine;
     this.#hold(mine.answers, answer);
+    const people = this.#people; let whose: string | null = null;
+    this.#quietly(() => { whose = this.#starting?.person?.() ?? null; }); // who asks for it, not who is there when it's through
     let fonts: Font[] = [], gallery: Gallery | null = null;
     try {
       const checked = await checkPack(source, mine.stop.signal);
@@ -252,7 +278,7 @@ export class WebReceiver {
       let level = this.#trust(doc.hash), sorted = this.#sort(checked, level);
       gallery = { doc, files: checked.files, moves: sorted.moving, out: new Set([...sorted.declined, ...undecodable].map((d) => d.path)), made: new Map(), still: new Map() };
       for (let wait = this.#loading(gallery); wait.length; wait = this.#loading(gallery)) { await Promise.all(wait); if (gone()) return { outcome: 'superseded' }; } // so that they change with the rest
-      if (!this.#current && !this.#left) for (const t of targetsOf(this.#profile)) this.#own.set(t.name, this.#page.value(t.name));
+      if (!this.#current && (!this.#left || this.#start)) for (const t of targetsOf(this.#profile)) this.#own.set(t.name, this.#start?.own(t.name) ?? this.#page.value(t.name));
       // from here on nothing waits: what is true now is true when the page changes
       const trust = this.#trust(doc.hash);
       if (trust !== level) { level = trust; sorted = this.#sort(checked, trust); }
@@ -264,11 +290,13 @@ export class WebReceiver {
       try { this.#show(); } catch (e) { this.#current = old; this.#answer = oldAnswer; this.#dropSheets(next.level); this.#guard(); throw e; }
       this.#load = null; this.#owed = null; fonts = []; this.#halt();
       if (old) this.#drop(old);
+      this.#person = people === this.#people ? whose : null; this.#keep();
       const { declined, undecodable: left, waiting } = this.state();
       return { outcome: 'applied', pack: { ...pack }, declined, undecodable: left, waiting };
     } catch (e) {
       if (gone()) return { outcome: 'superseded' };
       this.#load = null;
+      if (!this.#current) { this.#unstart(); this.#keep(); } // nothing that was drawn early passed the check
       const refusal: Refusal = e instanceof Refused ? { rule: e.rule, message: e.message } : e instanceof MissingFile ? { rule: 'integrity', message: 'there is no compiled pack at this place' } : { rule: 'apply', message: `this app couldn't use the theme; nothing is wrong with the theme itself (${String((e as Error)?.message ?? e).slice(0, 200)})` };
       return { outcome: 'refused', refusals: [refusal] };
     } finally { for (const f of fonts) this.#quietly(() => this.#page.dropFont(f)); if (gallery && this.#current?.gallery !== gallery) this.#close(gallery); }
@@ -288,7 +316,7 @@ export class WebReceiver {
    * @param off the packs whose style sheets are off for them, by their hashes
    */
   newPerson(answer?: Answer | null, off: string[] = []): void {
-    this.#load?.answers.clear(); this.#owed = null; this.#halt(true);
+    this.#load?.answers.clear(); this.#owed = null; this.#halt(true); this.#people++; this.#person = null; this.#unstart(); this.#keep();
     this.#crowded = 0; this.#sure(); if (this.#current) this.#current.drawn = false; this.#off.clear(); for (const hash of [off].flat()) this.#off.add(hash);
     this.#answer = null;
     if (answer) this.answer(answer);
@@ -521,17 +549,48 @@ export class WebReceiver {
   }
   #close(g: Gallery): void { for (const x of g.made.values()) x.drop(); g.made.clear(); }
 
+  // ---- the start of a page (R9) ----
+  /** Takes away what was drawn before the check, in one step. */
+  #unstart(): void {
+    const start = this.#start;
+    if (!start) return;
+    this.#start = null;
+    if (!this.#current) this.#quietly(() => this.#show());
+    this.#quietly(() => start.drop());
+  }
+  /** Gives the app what the next start may draw: this person's pack as it is now, or nothing. What can't be stored takes the old one with it. */
+  #keep(): void {
+    const s = this.#starting, p = this.#current;
+    if (!s?.keep) return;
+    let person: string | null = null, key: string | null = null, text: string | null = null;
+    try {
+      person = s.person!();
+      if (p && typeof person === 'string' && person === this.#person) {
+        const plan = contextPlan(p.doc, this.#profile, selectableContexts(p.doc, this.#profile, SELF)), said = Object.fromEntries(plan.flatMap(({ modifier: m, app }) => (app.includes(this.#said[m]) ? [[m, this.#said[m]]] : []))), reduced = this.#reduced || this.#said.motion === 'reduced';
+        key = JSON.stringify([p.load, person, said, reduced]);
+        if (key === this.#stored) return;
+        const own = new Map<string, string>(), blocks = startBlocks(p.doc, this.#profile, SELF, (t) => { const v = this.#without(t); if (isValue(v)) own.set(t, v); return v; });
+        text = JSON.stringify({ format: 'icetheme-start', by: writtenBy(s.build), person, pack: p.name.hash, name: `${p.name.id}@${p.name.version}`, blocks, plan, said, reduced, own: [...own] } satisfies StartRecord);
+      }
+    } catch { key = text = null; }
+    if (key === null && this.#stored === null) return;
+    try { s.keep(text); this.#stored = key; } catch { this.#stored = undefined; if (text !== null) this.#quietly(() => s.keep!(null)); }
+  }
+
   /** Takes the pack off the page, and gives up one that is on its way. When it throws, the page failed: the pack's sheets are empty, and another call takes the rest away. */
   remove(): void {
     this.#load?.stop.abort(); this.#load = null;
+    try { this.#take(); } finally { this.#unstart(); this.#keep(); }
+  }
+  #take(): void {
     const old = this.#current;
     if (!old && !this.#left) return;
     this.#current = null; this.#answer = null; this.#left = true; this.#sure(); this.#halt();
     try { this.#show(); } finally { if (old) { this.#drop(old); old.used = []; } this.#waits = null; this.#last = ''; this.#guard(); }
   }
 
-  /** The same, and the receiver no longer follows the page. */
-  close(): void { this.#stop(); try { this.remove(); } finally { this.#places.clear(); this.#moving.clear(); this.#follow(); } }
+  /** The same, and the receiver no longer follows the page. What was stored for the next start stays. */
+  close(): void { this.#stop(); this.#load?.stop.abort(); this.#load = null; try { this.#take(); } finally { this.#unstart(); this.#places.clear(); this.#moving.clear(); this.#follow(); } }
 
   /** The pack's pictures and style sheets that R7 and the answers let be drawn now, by their paths. A picture that moves and isn't among them may only be shown still, which `show()` does by itself. Whether each can be decoded is another question (`undecodable`). */
   usable(): string[] { const p = this.#current; return p && this.#trust(p.name.hash) === p.level.trust ? this.#usable(p, p.level.sorted) : []; }
@@ -626,7 +685,7 @@ export class WebReceiver {
     const p = this.#current;
     if (!p) return;
     this.#halt(); // before the page is asked for anything, which may fail
-    try { this.#show(); } catch (e) {
+    try { this.#show(); this.#keep(); } catch (e) {
       let stays = new Set<string>();
       const was = p.level;
       try {
@@ -643,9 +702,9 @@ export class WebReceiver {
 
   /** Brings the page in line with what holds now, in one step, and looks at the reserved commands in the same. When it throws, the page is as it was. */
   #show(): void {
-    const p = this.#current, attributes: Record<string, string | null> = { [ATTRIBUTE]: p && `${p.name.id}@${p.name.version}` };
+    const p = this.#current, attributes: Record<string, string | null> = { [PACK]: p && `${p.name.id}@${p.name.version}` };
     for (const name of this.#attributes) attributes[name] = null;
-    if (!p) { this.#page.show([], attributes); this.#attributes.clear(); this.#last = ''; this.#left = false; return; }
+    if (!p) { this.#page.show([], attributes); this.#attributes.clear(); this.#last = ''; this.#left = false; this.#started(); return; }
     if (this.#answer) this.#settle(this.#answer);
     const trust = this.#trust(p.name.hash), was = p.level;
     const level: Level = trust === was.trust ? was : { trust, sorted: this.#sort(p, trust), built: new Map() }; // nothing of the other level is kept
@@ -670,12 +729,15 @@ export class WebReceiver {
       if (allowed.length) this.#control?.show(); // the way out comes before what it is for
       this.#page.show([p.values, ...allowed.map((path) => level.built.get(path)!.sheet)], { ...attributes, ...Object.fromEntries(contexts) });
     } catch (e) { for (const [path, x] of level.built) if (made.includes(x)) { level.built.delete(path); this.#dropAddresses(x.addresses); } throw e; }
-    this.#last = now; this.#left = false; p.used = allowed; this.#waits = waits; this.#attributes = new Set(contexts.map(([name]) => name)); p.level = level;
+    this.#started(); this.#last = now; this.#left = false; p.used = allowed; this.#waits = waits; this.#attributes = new Set(contexts.map(([name]) => name)); p.level = level;
     if (level !== was) this.#dropSheets(was);
     this.#dropSheets(level, new Set(allowed));
     this.#guard();
     if (allowed.length && this.#look(false)) { p.drawn = true; this.#looks.looked(); }
   }
+
+  /** The page has what comes after the early values, so they go in the same step. */
+  #started(): void { const s = this.#start; if (s) { this.#start = null; this.#quietly(() => s.drop()); } }
 
   // ---- reserved commands (R8) ----
   #shipped(hash: string): boolean { try { return this.#sheets?.shipped?.(hash) === true; } catch { return false; } }

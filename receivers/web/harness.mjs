@@ -11,15 +11,16 @@ import roles from '../../spec/roles.json' with { type: 'json' };
 import { validateProfile } from '../../dist/src/profile.js';
 import { hooksOf } from '../../dist/src/animations.js';
 import { targetsOf } from '../../dist/src/targets.js';
-import { WebReceiver, httpSource, SPEC } from '../../dist/receivers/web/src/index.js';
+import { WebReceiver, drawStart, httpSource, SPEC } from '../../dist/receivers/web/src/index.js';
 import { canonicalJson, parseJson, parseJsonBytes } from '../../dist/receivers/web/src/json.js';
 import { checkPack } from '../../dist/receivers/web/src/pack.js';
+import { startOn } from '../../dist/receivers/web/src/start.js';
 import { cssValue, inDefault, targetValues, tokensIn } from '../../dist/receivers/web/src/values.js';
 import { lines } from '../../scripts/lines.mjs';
 
 const page = () => ({
   sheet: (text) => ({ text }), empty() {}, font: async () => ({}), dropFont() {}, address: (_, media) => `blob:${media}`, dropAddress() {},
-  show() {}, holds: () => false, marks: () => ({ around() {}, end() {} }), now: () => 0, animate: () => ({ cancel() {}, over() {}, gone: () => false }), shows: () => false, reducedMotion: () => false, value: () => '', watch: () => () => {},
+  show() {}, holds: () => false, marks: () => ({ around() {}, end() {} }), now: () => 0, animate: () => ({ cancel() {}, over() {}, gone: () => false }), shows: () => false, reducedMotion: () => false, start: () => null, value: () => '', watch: () => () => {},
 });
 const profile = { format: 'icetheme-app-profile', spec: '0.2.0', app: 'harness', receiver: 'web', version: '1.0.0', web: { scopes: [':root'] }, roles: {}, capabilities: { 'web-css': 1, fonts: 1, 'image-slots': 1 } };
 /** The pack's folder as a server would give it. */
@@ -61,6 +62,21 @@ const ops = {
     const needs = {};
     for (const { for: need, files } of r.waiting) for (const f of files) (needs[f] ??= []).push(need);
     return { refused: r.declined.map((d) => d.path), consent: needs, used: receiver.usable(), detail: r.declined.map((d) => d.message) };
+  },
+  /** Two visits: what the first one stored is drawn by the early script of the second, and then the receiver comes. */
+  async start({ compiled, next, change, tokens }) {
+    const store = { text: null }, app = (on, build, person) => new WebReceiver({ page: on, profile, start: { build, person: () => person, keep: (t) => { store.text = t; } } });
+    const first = app(page(), '1', 'a'), r = await first.load(folder(compiled)); if (r.outcome !== 'applied') return { error: JSON.stringify(r) };
+    if (change === 'removed') first.remove();
+    const build = change === 'version' ? '2' : '1', person = change === 'person' ? 'b' : 'a', attributes = new Map(), none = ['person', 'removed'].includes(change);
+    const document = { adoptedStyleSheets: [], querySelector: () => null, defaultView: { CSSStyleSheet: class { replaceSync(t) { this.text = t; } }, matchMedia: () => ({ matches: false }) },
+      documentElement: { matches: () => false, getAttributeNames: () => [...attributes.keys()], setAttribute: (n, v) => attributes.set(n, v), removeAttribute: (n) => attributes.delete(n) } };
+    let shown = []; const texts = () => [...document.adoptedStyleSheets, ...shown].map((s) => s.text).join('\n');
+    const seen = () => { const css = texts(); return css ? Object.fromEntries(tokens.map((t) => { const c = new RegExp(`^--ice-${t.replace(/\./g, '-')}: rgb\\(([\\d.]+) ([\\d.]+) ([\\d.]+)\\);$`, 'm').exec(css); return [t, c ? `#${c.slice(1).map((n) => Math.round(Number(n)).toString(16).padStart(2, '0')).join('')}` : null]; })) : null; };
+    drawStart(document, { build, person, stored: store.text, ...(change === 'pack' ? { pack: parseJsonBytes(fs.readFileSync(next)).hash } : {}) });
+    const before = seen(), second = app({ ...page(), start: () => startOn(document), show: (sheets) => { shown = sheets; } }, build, person);
+    if (none) second.remove(); else await second.load(folder(next ?? compiled));
+    return { before, after: seen() };
   },
   async animations({ compiled, trust, consent, reducedMotion, lowPower, note }) {
     const { doc } = await checked(compiled), hooks = hooksOf(doc), ids = Object.keys(doc.animations ?? {});

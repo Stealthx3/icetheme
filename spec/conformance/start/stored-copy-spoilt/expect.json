@@ -1,0 +1,1 @@
+{"since":"0.2","start":{"change":"spoilt","next":true,"before":{"color.background":"#ff0000"},"after":null},"why":"The stored copy names the hash it had, and fails the check: everything that was drawn goes"}

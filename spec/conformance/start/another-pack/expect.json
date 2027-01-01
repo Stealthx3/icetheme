@@ -1,0 +1,1 @@
+{"since":"0.2","start":{"change":"pack","next":true,"before":null,"after":{"color.background":"#0000ff"}},"why":"The app knows at the start that another pack is chosen, so nothing of the old one is drawn"}

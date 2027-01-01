@@ -1,0 +1,1 @@
+{"since":"0.2","start":{"change":"version","before":null,"after":{"color.background":"#ff0000"}},"why":"Another version of the checker or the profile wrote the values, so the pack is checked first"}

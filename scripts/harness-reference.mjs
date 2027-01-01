@@ -44,6 +44,10 @@ for await (const line of lines(process.stdin)) {
       const { doc, problems } = verifyCompiledBytes(fs.readFileSync(req.compiled), path.dirname(req.compiled));
       if (problems.length) reply({ id, error: problems.map((p) => p.message).slice(0, 3).join('; ') });
       else reply({ id, colors: Object.fromEntries(req.tokens.map((t) => [t, srgbColor(toSrgb(appTokenAt(doc, req.receiver, req.contexts, t).value)).hex])) });
+    } else if (op === 'start') { // only what has to come out: what the last visit left is good for the same pack, person and version
+      const read = (f) => { const { doc, problems } = verifyCompiledBytes(fs.readFileSync(f), path.dirname(f)); return problems.length ? null : Object.fromEntries(req.tokens.map((t) => [t, srgbColor(toSrgb(appTokenAt(doc, 'web', {}, t).value)).hex])); };
+      const gone = ['person', 'removed'].includes(req.change), first = read(req.compiled);
+      reply({ id, before: ['none', 'spoilt'].includes(req.change) ? first : null, after: gone ? null : req.next ? read(req.next) : first });
     } else if (op === 'sanitize') {
       const dir = path.dirname(req.compiled), { doc, problems } = verifyCompiledBytes(fs.readFileSync(req.compiled), dir);
       if (problems.length) reply({ id, error: problems.map((p) => p.message).slice(0, 3).join('; ') });

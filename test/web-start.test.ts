@@ -1,0 +1,196 @@
+// SPDX-License-Identifier: MIT
+// The start of a page (R9): a pack's values before its check. That only the receiver's own values are drawn, only for the
+// same checker, pack and person, and that the check replaces or removes them in one step.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { WebReceiver, type Starting } from '../receivers/web/src/receiver.ts';
+import { drawStart, isValue, LINK, readRecord, startOn, writeBlocks, writtenBy, type StartOptions, type StartRecord, type ValueBlock } from '../receivers/web/src/start.ts';
+import { startFile } from '../receivers/web/src/host.ts';
+import { startBlocks, valueBlocks } from '../receivers/web/src/values.ts';
+import { roles } from '../src/data.ts';
+import { targetsOf } from '../src/targets.ts';
+import { built, FakePage, iceRom, readJson, type Built } from './web-page.ts';
+
+const SELF = { id: 'web', platformSettings: { 'reduced-motion': '(prefers-reduced-motion: reduce)', contrast: '(prefers-contrast: more), (forced-colors: active)' } };
+const DARK = '.r-v2-dark', LIGHT = '.r-v2-light', MORE = '(prefers-contrast: more)', REDUCED = '(prefers-reduced-motion: reduce)';
+const PACKS = ['spec/samples/full', 'spec/samples/minimal', 'packs/icerom-default', 'packs/icerom-contrast-light', 'packs/glacier'];
+
+/** A document before the receiver is there: what the early script and the receiver look at. */
+class Doc {
+  attributes: Record<string, string> = {};
+  classes = [DARK];
+  media: string[] = [];
+  adoptedStyleSheets: { text: string }[] = [{ text: 'the app' }];
+  link: { attributes: Record<string, string>; on: boolean } | null = null;
+  defaultView = (() => { const doc = this; return { CSSStyleSheet: class { text = ''; replaceSync(t: string) { this.text = t; } }, matchMedia: (q: string) => ({ matches: doc.media.includes(q) }) }; })();
+  documentElement = { matches: (s: string) => { if (/[{}]/.test(s)) throw new SyntaxError('no selector'); return this.classes.includes(s); }, getAttributeNames: () => Object.keys(this.attributes), setAttribute: (n: string, v: string) => { this.attributes[n] = v; }, removeAttribute: (n: string) => { delete this.attributes[n]; } };
+  querySelector() { const l = this.link; return l?.on ? { getAttribute: (n: string) => l.attributes[n] ?? null, remove: () => { l.on = false; } } : null; }
+  text() { return this.adoptedStyleSheets.slice(1).map((s) => s.text).join('\n'); }
+}
+const source = (b: Built) => b.source;
+/** An app with a storage, and the receiver on a page that begins as the document stands. */
+function app({ doc = new Doc(), store = { text: null as string | null }, person = 'a' as string | null, build = '1', more = {} as Partial<Starting>, page = new FakePage(), profile = iceRom() } = {}) {
+  const calls: (string | null)[] = [], who = { person };
+  page.conditions = doc.classes; page.attributes = { ...doc.attributes }; page.early = startOn(doc);
+  const receiver = new WebReceiver({ page, profile, start: { build, person: () => who.person, keep: (t) => { calls.push(t); store.text = t; }, ...more } });
+  return { receiver, page, store, calls, who, doc };
+}
+const begin = (store: { text: string | null }, more: Partial<StartOptions> = {}, doc = new Doc()) => ({ doc, drawn: drawStart(doc, { build: '1', person: 'a', stored: store.text, ...more }) });
+/** The text that is stored after one visit with this pack. */
+async function visited(b = built('packs/icerom-default'), before: (r: WebReceiver) => void = () => {}) { const a = app(); before(a.receiver); assert.equal((await a.receiver.load(source(b))).outcome, 'applied'); return a; }
+
+test('before the check every value is the one that comes after it, but for durations and the fonts that the pack brings', () => {
+  const typeOf = new Map(roles.roles.map((r) => [r.id, r.type]));
+  for (const where of PACKS) for (const profile of [iceRom(), readJson('profiles/icerom.json')]) {
+    const { doc } = built(where), fonts = { registered: {}, without: () => '' }, early = startBlocks(doc, profile, SELF, () => ''), late = valueBlocks(doc, profile, SELF, fonts);
+    assert.deepEqual(early.map((b) => [b.selectors, b.media]), late.map((b) => [b.selectors, b.media]), where);
+    const brought: string[] = (doc.fonts ?? []).map((f: any) => f.family), of = new Map(targetsOf(profile).map((t) => [t.name, t]));
+    for (const [i, b] of late.entries()) {
+      const mine = new Map(early[i].values);
+      for (const [name, value] of b.values) {
+        const t = of.get(name), role = roles.roles.find((r) => `--ice-${r.id.replace(/\./g, '-')}` === (t?.kind === 'alias' ? profile.aliases[name] : name));
+        const type = t && t.kind !== 'alias' ? (t.part === 'duration' || t.part === 'delay' ? 'duration' : typeOf.get(t.from) ?? profile.appTokens?.[Number(t.path.split('/')[2])]?.type) : role && typeOf.get(role.id);
+        if (type === 'duration' || type === 'transition') assert.equal(mine.has(name), false, `${where} ${name}`);
+        else if (/Font|typo/i.test(String(type)) && brought.length) assert.ok(!brought.some((f) => mine.get(name)?.includes(f)), `${where} ${name}: ${mine.get(name)}`);
+        else assert.equal(mine.get(name), value, `${where} ${name}`);
+        assert.ok(isValue(value), `${where} ${name}: ${value}`);
+      }
+      for (const [name, value] of mine) assert.ok(!value.startsWith('var(') || mine.has(value.slice(4, -1)) || b.values.length < 20, `${where}: ${name} names ${value}, which isn't there`);
+    }
+  }
+});
+
+test('what the writer can not write is no value', () => {
+  for (const good of ['#', 'url(x)', 'URL("x")', 'red;color:blue', 'red}', '{', '}a{b:c', 'image-set("x" 1x)', 'src("x")', 'rgb(0 0 0', 'rgb(0 0 0))', '"open', "'open", '"a\nb"', 'a\\', '\\75rl(x)', 'ur\\6c(x)', '/*', 'a/*b*/c', '<!--', '@import', 'red!important', 'attr(x)', 'env(x)', 'calc(1px + 1px)', 'element(#x)', 'expression(x)', 'paint(x)', '', ' ', '1px;', 'a:b', 'a=b', 'var(--x);', 'x'.repeat(20001), null, 1, ['red'], undefined]) assert.equal(isValue(good), false, String(good).slice(0, 40));
+  for (const ok of ['rgb(0 51 255 / 0.5)', 'oklch(0.7 0.1 0)', 'color(display-p3 1 0 0)', '-1e+30px', '1.5', '0.5em', '50%', '"Evil\\"; } *", sans-serif', '"a\\a b"', "'Noto Sans'", '-apple-system, system-ui', 'var(--ice-color-text)', 'cubic-bezier(0.2, 0, 0, 1)', 'none', 'initial', '400 16px/1.5 "Arial"', 'linear-gradient(180deg, rgb(255 0 0) 0%, rgb(0 0 255) 100%)', '0px 2px 4px -1px rgb(0 0 0 / 0.5), inset 0px 1px 0px 0px rgb(1 2 3)']) assert.equal(isValue(ok), true, ok);
+  const from = performance.now();
+  for (const t of ['1', '"', 'a', '-', '(', 'rgb(', '\\', '/', '/*', ' ', '1.', '1e', '"\\']) isValue(t.repeat(Math.floor(20000 / t.length)));
+  assert.ok(performance.now() - from < 1000);
+});
+
+test('a stored start is drawn for the same checker, person and pack, and for no other', async () => {
+  const b = built('packs/icerom-default'), { store } = await visited(b), other = `sha256:${'0'.repeat(64)}`;
+  const { doc, drawn } = begin(store);
+  assert.equal(drawn, true);
+  assert.match(doc.text(), /--r-color-bg: rgb\(/);
+  assert.equal(doc.attributes['data-ice-pack'], `${b.doc.pack.id}@${b.doc.pack.version}`);
+  assert.equal(begin(store, { pack: b.doc.hash }).drawn, true);
+  const fresh = JSON.stringify([new Doc().attributes, new Doc().text()]);
+  const no: [string, Partial<StartOptions>][] = [['another build', { build: '2' }], ['another person', { person: 'b' }], ['nobody', { person: undefined }], ['another pack', { pack: other }], ['no pack', { pack: null }], ['nothing stored', { stored: null }], ['no JSON', { stored: '{' }]];
+  for (const [what, more] of no) { const r = begin(store, more); assert.deepEqual([r.drawn, JSON.stringify([r.doc.attributes, r.doc.text()])], [false, fresh], what); }
+  const spoilt: [string, (r: any) => void][] = [
+    ['another checker', (r) => { r.by = r.by.replace(/\d/, '9'); }], ['an address in a value', (r) => { r.blocks[0].values[0][1] = 'url(https://x.invalid/)'; }], ['a second rule in a value', (r) => { r.blocks[0].values[0][1] = 'red} body{display:none'; }],
+    ['a property that is no variable', (r) => { r.blocks[0].values[0][0] = 'background'; }], ['a rule in a name', (r) => { r.blocks[0].values[0][0] = '--a:1}b{--c'; }], ['a rule in a selector', (r) => { r.blocks[0].selectors[0] = 'a{}:root'; }], ['a comment in a selector', (r) => { r.blocks[0].selectors[0] = ':root/*'; }],
+    ['a rule in a query', (r) => { r.blocks.at(-1).media = [['(x)){}@import "y";']]; }], ['no list', (r) => { r.blocks = {}; }], ['no blocks', (r) => { r.blocks = []; }], ['another attribute', (r) => { r.plan[0].attribute = 'onclick'; }], ['a list for a text', (r) => { r.said = { scheme: ['dark'] }; }],
+    ['a name that is none', (r) => { r.name = 'x y'; }], ['a font list that is none', (r) => { r.own = [['--r-font', 'url(x)']]; }], ['null in the plan', (r) => { r.plan = [null]; }], ['null in the blocks', (r) => { r.blocks = [null]; }], ['another format', (r) => { r.format = 'x'; }],
+  ];
+  for (const [what, spoil] of spoilt) { const r = JSON.parse(store.text!); spoil(r); const at = begin({ text: JSON.stringify(r) }); assert.deepEqual([at.drawn, JSON.stringify([at.doc.attributes, at.doc.text()])], [false, fresh], what); }
+  // a page that fails is left as it was
+  for (const fail of [(d: Doc) => { d.defaultView.matchMedia = () => { throw new Error('no'); }; }, (d: Doc) => { d.defaultView.CSSStyleSheet = class { text = ''; replaceSync() { throw new Error('no'); } }; }]) { const d = new Doc(); fail(d); assert.deepEqual([begin(store, {}, d).drawn, JSON.stringify([d.attributes, d.text()])], [false, fresh]); }
+});
+
+test('the contexts are those of this start, whatever held at the last one', async () => {
+  const modes = (d: any) => { const base = d.variants.default; d.modifiers = { scheme: { contexts: ['dark', 'light'], default: 'dark' }, preset: { contexts: ['default', 'high-contrast', 'calm'], default: 'default' }, motion: { contexts: ['full', 'reduced'], default: 'full' } }; d.variants = Object.fromEntries(['default', 'scheme=light', 'preset=high-contrast', 'preset=calm', 'motion=reduced', 'scheme=light,preset=high-contrast', 'scheme=light,preset=calm', 'scheme=light,motion=reduced', 'preset=high-contrast,motion=reduced', 'preset=calm,motion=reduced', 'scheme=light,preset=high-contrast,motion=reduced', 'scheme=light,preset=calm,motion=reduced'].map((k) => [k, base])); d.overlays = {}; };
+  const { store } = await visited(built('packs/icerom-default', {}, modes)), at = (d: Doc, more: Partial<StartOptions> = {}) => { assert.equal(begin(store, more, d).drawn, true); return ['scheme', 'preset', 'motion'].map((m) => d.attributes[`data-ice-context-${m}`]).join(); };
+  const page = (classes: string[], media: string[] = []) => { const d = new Doc(); d.classes = classes; d.media = media; return d; };
+  assert.deepEqual([at(page([DARK])), at(page([LIGHT])), at(page([DARK], [MORE])), at(page([LIGHT], [REDUCED])), at(page([DARK]), { reducedMotion: true })], ['dark,default,full', 'light,default,full', 'dark,high-contrast,full', 'light,default,reduced', 'dark,default,reduced']);
+  // the app's own switch as it stood last, unless the app says it anew
+  const off = await visited(built('packs/icerom-default', {}, modes), (r) => r.setReducedMotion(true));
+  const d = new Doc(); begin(off.store, {}, d); assert.equal(d.attributes['data-ice-context-motion'], 'reduced');
+  const e = new Doc(); begin(off.store, { reducedMotion: false }, e); assert.equal(e.attributes['data-ice-context-motion'], 'full');
+  // the same contexts as the receiver finds after the check
+  for (const [classes, media] of [[[DARK], []], [[LIGHT], [MORE]]] as [string[], string[]][]) { const doc = page(classes, media); begin(store, {}, doc); const a = app({ doc, store }); a.page.system.media = media; await a.receiver.load(source(built('packs/icerom-default', {}, modes))); assert.deepEqual(a.page.attributes, doc.attributes); }
+});
+
+test('the check takes the place of the early values in one step, and a failed one takes them away', async () => {
+  const good = built('packs/icerom-default'), { store } = await visited(good);
+  const start = () => { const { doc } = begin(store), a = app({ doc, store: { ...store } }), steps: string[] = []; a.page.on.show = () => { steps.push(doc.text() ? 'early still there' : 'early gone'); }; return { ...a, steps }; };
+  const a = start(); assert.equal(a.page.history.length, 0, 'the receiver alone changes nothing');
+  const loading = a.receiver.load(source(good)); await null; assert.ok(a.doc.text()); await loading;
+  assert.deepEqual([a.steps, a.doc.text(), a.page.history.length, a.receiver.state().pack?.hash], [['early still there'], '', 1, good.doc.hash]);
+  assert.match(a.page.texts()[0], /ms|[\d.]s/, 'durations come with the check');
+  // refused, unreadable, and another pack than the one that was drawn
+  const broken = built('packs/icerom-default'); broken.source.compiled = new TextEncoder().encode(new TextDecoder().decode(broken.source.compiled).replace('"version"', '"vers1on"'));
+  for (const bad of [source(broken), { document: async () => { throw new Error('offline'); }, file: async () => { throw new Error('offline'); } }]) {
+    const b = start(), r = await b.receiver.load(bad);
+    assert.deepEqual([r.outcome, b.doc.text(), b.page.attributes, b.page.texts(), b.store.text, b.calls], ['refused', '', {}, [], null, [null]]);
+  }
+  const c = start(), next = built('packs/glacier'); assert.equal((await c.receiver.load(source(next))).outcome, 'applied'); assert.deepEqual([c.doc.text(), JSON.parse(c.store.text!).pack], ['', next.doc.hash]);
+  // one that was overtaken says nothing about the pack
+  const d = start(), first = d.receiver.load(source(broken)), second = d.receiver.load(source(good)); assert.equal((await first).outcome, 'superseded'); assert.ok(d.doc.text()); await second; assert.deepEqual([d.doc.text(), d.steps.length], ['', 1]);
+  // the page fails: gone all the same
+  const e = start(); e.page.failAt.show = 1; assert.equal((await e.receiver.load(source(good))).outcome, 'refused'); assert.deepEqual([e.doc.text(), e.page.attributes, e.store.text], ['', {}, null]);
+  const f = start(); f.receiver.remove(); assert.deepEqual([f.doc.text(), f.page.attributes, f.store.text], ['', {}, null]);
+  const g = start(); g.receiver.newPerson(); assert.deepEqual([g.doc.text(), g.page.attributes, g.store.text], ['', {}, null]);
+  const h = start(); h.receiver.close(); assert.deepEqual([h.doc.text(), h.page.attributes, h.store.text], ['', {}, store.text]);
+});
+
+test('values that another version wrote go as soon as the receiver is there', async () => {
+  const { store } = await visited(), { doc } = begin(store); assert.ok(doc.text());
+  const a = app({ doc, store, build: '2' }); assert.deepEqual([doc.text(), a.page.attributes], ['', {}]);
+  const again = begin(store).doc, page = new FakePage(); page.attributes = { ...again.attributes }; page.early = startOn(again);
+  new WebReceiver({ page, profile: iceRom() }); assert.deepEqual([again.text(), page.attributes], ['', {}], 'an app that says nothing of a start');
+});
+
+test('what is kept follows the pack and the person', async () => {
+  const one = built('packs/icerom-default'), two = built('packs/glacier'), a = await visited(one), kept = () => (a.store.text ? JSON.parse(a.store.text) as StartRecord : null);
+  assert.deepEqual([a.calls.length, kept()!.pack, kept()!.person, kept()!.by], [1, one.doc.hash, 'a', writtenBy('1')]); assert.ok(readRecord(a.store.text));
+  a.receiver.setContexts({}); a.receiver.trustChanged(); a.receiver.answer({ pack: one.doc.hash, motion: true }); assert.equal(a.calls.length, 1, 'nothing new, nothing stored');
+  a.receiver.setReducedMotion(true); assert.deepEqual([a.calls.length, kept()!.reduced], [2, true]); assert.ok(!/motion":true|trust|answer/.test(a.store.text!));
+  const bad = built('packs/glacier'); bad.files.clear(); assert.equal((await a.receiver.load(source(bad))).outcome, 'refused'); assert.equal(kept()!.pack, one.doc.hash, 'the last good one stays');
+  await a.receiver.load(source(two)); assert.equal(kept()!.pack, two.doc.hash);
+  a.who.person = 'b'; a.receiver.newPerson(); assert.equal(a.store.text, null); a.receiver.setReducedMotion(false); assert.equal(a.store.text, null, "the pack on the page is still the one before's choice");
+  await a.receiver.load(source(one)); assert.equal(kept()!.person, 'b');
+  a.receiver.remove(); assert.equal(a.store.text, null);
+  a.who.person = null; await a.receiver.load(source(one)); assert.equal(a.store.text, null, 'nobody is there');
+  // a storage that is full lets go of the old one
+  const store = { text: 'old' as string | null }, full = app({ store, more: { keep: (t) => { if (t !== null) throw new Error('full'); store.text = null; } } });
+  assert.equal((await full.receiver.load(source(one))).outcome, 'applied'); assert.equal(store.text, null);
+  assert.throws(() => new WebReceiver({ page: new FakePage(), profile: iceRom(), start: { build: '' } }), /build/); assert.throws(() => new WebReceiver({ page: new FakePage(), profile: iceRom(), start: { build: '1', keep() {} } }), /person/);
+});
+
+test("the app's own font lists are remembered, since the page can't be asked while the early values stand", async () => {
+  const profile = iceRom(), target = targetsOf(profile).find((t) => t.kind === 'role' && !t.part && roles.roles.find((r) => r.id === t.from)?.type === 'fontFamily')!.name; for (const list of Object.values<any[]>(profile.roles)) list.forEach((t) => { if (typeof t === 'object') delete t.ownFonts; });
+  const b = built('packs/icerom-default'), page = new FakePage(); page.values[target] = ' "App Sans", serif'; const first = app({ page, profile }); await first.receiver.load(source(b));
+  const { doc, drawn } = begin(first.store); assert.equal(drawn, true); assert.match(doc.text(), new RegExp(`${target}: [^;]*"App Sans", serif;`));
+  const later = new FakePage(); later.values[target] = 'what the early values say'; const second = app({ doc, page: later, profile, store: first.store }); await second.receiver.load(source(b));
+  assert.equal(later.texts()[0], page.texts()[0]);
+});
+
+test('a pack that one person asked for is never kept for the next', async () => {
+  const one = built('packs/icerom-default'), a = app(), loading = a.receiver.load(source(one));
+  a.who.person = 'b'; a.receiver.newPerson(); await loading; assert.equal(a.store.text, null, 'the change came while the pack was checked');
+  a.receiver.setReducedMotion(true); assert.equal(a.store.text, null);
+  // an app that forgot to say that the person changed
+  const b = await visited(one); b.who.person = 'b'; b.receiver.setReducedMotion(true); assert.equal(b.store.text, null);
+  const c = app(), late = c.receiver.load(source(one)); c.who.person = 'b'; await late; assert.equal(c.store.text, null);
+});
+
+test("selectors as profiles write them come through, and what would end one doesn't", async () => {
+  const { store } = await visited(), at = (selector: string) => { const r = JSON.parse(store.text!); r.blocks[0].selectors[0] = selector; return begin({ text: JSON.stringify(r) }).drawn; };
+  for (const ok of [":root[data-x='a b']", '.sm\\:x', '[data-x="a}"]', ":is(.a, .b) > c", '.größe']) assert.equal(at(ok), true, ok);
+  for (const no of ["[x='", 'a}', 'a\\', 'a/*', '@x', 'a;b', "'\n'"]) assert.equal(at(no), false, no);
+});
+
+test("a server's file: the same values, for the page that it was written for", async () => {
+  const b = built('packs/icerom-default'), profile = iceRom(), file = await startFile(source(b), { profile, build: '1' });
+  assert.equal(file.css, writeBlocks(startBlocks(b.doc, profile, SELF, () => '')));
+  assert.match(file.name, new RegExp(`^${b.doc.hash.slice(7)}\\.[\\w.-]+\\.css$`)); assert.notEqual(file.name, (await startFile(source(b), { profile, build: '2' })).name);
+  assert.deepEqual([file.link[LINK.pack], file.link[LINK.by]], [b.doc.hash, writtenBy('1')]);
+  const page = (link = file.link) => { const d = new Doc(); d.link = { attributes: link, on: true }; d.adoptedStyleSheets = [{ text: 'the app' }]; return d; };
+  // with the early script, and without it with what the server writes on the root element
+  const d = page(); assert.equal(drawStart(d, { build: '1' }), true); assert.equal(d.attributes['data-ice-context-scheme'] ?? 'dark', 'dark'); assert.equal(d.attributes['data-ice-pack'], file.root()['data-ice-pack']);
+  for (const [more, link] of [[{ build: '2' }, file.link], [{ build: '1', pack: null }, file.link], [{ build: '1' }, { ...file.link, [LINK.plan]: '[{}]' }]] as [StartOptions, Record<string, string>][]) { const x = page(link); assert.deepEqual([drawStart(x, more), x.link!.on, x.attributes], [false, false, {}]); }
+  for (const how of ['applied', 'refused'] as const) {
+    const x = page(); Object.assign(x.attributes, file.root()); const a = app({ doc: x }); assert.ok(x.link!.on);
+    const given = built('packs/icerom-default'); if (how === 'refused') given.files.clear();
+    assert.equal((await a.receiver.load(source(given))).outcome, how); assert.deepEqual([x.link!.on, Object.keys(a.page.attributes).length > 0], [false, how === 'applied']);
+  }
+  // it can't know the font lists that only the page has: it leaves those targets alone, and the receiver still asks the page
+  const open = iceRom(); for (const list of Object.values<any[]>(open.roles)) list.forEach((t) => { if (typeof t === 'object') delete t.ownFonts; });
+  const target = targetsOf(open).find((t) => t.kind === 'role' && !t.part && roles.roles.find((r) => r.id === t.from)?.type === 'fontFamily')!.name, css = (await startFile(source(b), { profile: open, build: '1' })).css;
+  assert.ok(file.css.includes(`\n${target}: `)); assert.ok(!css.includes(`\n${target}: `)); assert.match(css, /\n--ice-font-body: /);
+  const x = page(); Object.assign(x.attributes, file.root()); const on = new FakePage(); on.values[target] = '"App Sans"'; const late = app({ doc: x, page: on, profile: open }); await late.receiver.load(source(b)); assert.match(on.texts()[0], new RegExp(`\\n${target}: [^;]*, "App Sans";`));
+  const broken = built('packs/icerom-default'); broken.files.clear(); await assert.rejects(startFile(source(broken), { profile, build: '1' }));
+  await assert.rejects(startFile(source(b), { profile, build: '' }), /build/); await assert.rejects(startFile(source(b), { profile: {}, build: '1' }), /profile/);
+});
