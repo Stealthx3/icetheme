@@ -244,6 +244,7 @@ export class WebReceiver {
   /** The colours that the app knows, as text, and whether it is about to hear of new ones. */
   #told = '';
   #telling = false;
+  #closed = false;
 
   constructor({ page, profile, trustOf = () => undefined, styleSheets, start, colors }: Options) {
     const problem = schemaProblem('app-profile', profile) ?? (profile.receiver === 'web' ? null : `is for the ${profile.receiver} receiver`);
@@ -394,6 +395,7 @@ export class WebReceiver {
     this.#telling = true;
     queueMicrotask(() => {
       this.#telling = false;
+      if (this.#closed) return; // the app may have put away by now what it draws with
       const now = this.colors(), text = JSON.stringify(now);
       if (now && text !== this.#told) { this.#told = text; this.#tell!(now); }
     });
@@ -646,7 +648,7 @@ export class WebReceiver {
   }
 
   /** The same, and the receiver no longer follows the page. What was stored for the next start stays. */
-  close(): void { this.#stop(); this.#load?.stop.abort(); this.#load = null; try { this.#take(); } finally { this.#unstart(); this.#places.clear(); this.#moving.clear(); this.#follow(); } }
+  close(): void { this.#closed = true; this.#stop(); this.#load?.stop.abort(); this.#load = null; try { this.#take(); } finally { this.#unstart(); this.#places.clear(); this.#moving.clear(); this.#follow(); } }
 
   /** The pack's pictures and style sheets that R7 and the answers let be drawn now, by their paths. A picture that moves and isn't among them may only be shown still, which `show()` does by itself. Whether each can be decoded is another question (`undecodable`). */
   usable(): string[] { const p = this.#current; return p && this.#trust(p.name.hash) === p.level.trust ? this.#usable(p, p.level.sorted) : []; }

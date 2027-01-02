@@ -81,13 +81,28 @@ test('of values that nobody has checked the app hears nothing, and always when t
   assert.equal((await loading).outcome, 'applied'); assert.deepEqual([a.heard.length, a.heard[0].early], [1, false], 'the early ones are gone by then'); assert.ok(a.bg()[0]);
   // without a pack in their place, too: the app has drawn nothing so far
   const bad = built('packs/icerom-default'); bad.files.delete([...bad.files.keys()][0]);
-  for (const over of [(r: WebReceiver) => r.load(bad.source), (r: WebReceiver) => r.remove(), (r: WebReceiver) => r.newPerson(), (r: WebReceiver) => r.close()]) {
+  for (const over of [(r: WebReceiver) => r.load(bad.source), (r: WebReceiver) => r.remove(), (r: WebReceiver) => r.newPerson()]) {
     const b = app({ early: true }); await over(b.r); await pause(); assert.deepEqual([b.heard.map(({ now, early }) => [now.page, early]), b.r.colors()!.page], [[[{}, false]], {}]);
   }
+  const shut = app({ early: true }); shut.r.close(); await pause(); assert.deepEqual([shut.heard, shut.r.colors()!.page], [[], {}]);
   const late = app({ early: true, more: { start: { build: '1', limit: 5 } } }); await new Promise((done) => { setTimeout(done, 60); }); assert.deepEqual(late.bg(), [null]);
   const fails = app({ early: true, more: { start: { build: '1', limit: 5 } } }); fails.page.failAt = { show: 1 }; await new Promise((done) => { setTimeout(done, 60); }); assert.deepEqual(fails.bg(), [null], 'they are gone, also where the page fails');
   // those of another build went before the app could ask
   const old = app({ early: true, more: { start: { build: '2' } } }); assert.deepEqual(old.r.colors()!.page, {}); await pause(); assert.equal(old.heard.length, 0);
+});
+
+test('after close() the app hears nothing more, and a function that throws harms nothing', async () => {
+  const { page, r, heard } = app(); await r.load(built('packs/icerom-default').source); assert.equal(heard.length, 1);
+  page.conditions = [LIGHT]; page.watched!(); r.close(); await pause(); assert.equal(heard.length, 1, 'nor of a change just before');
+  // an error of the app's is one that nobody caught, as with any function of a page; node's own test runner mustn't take it for its own
+  const before = process.listeners('uncaughtException'), errors: unknown[] = [], note = (e: unknown) => { errors.push(e); }; process.removeAllListeners('uncaughtException'); process.on('uncaughtException', note);
+  try {
+    let calls = 0; const q = new FakePage(); q.conditions = [DARK];
+    const s = new WebReceiver({ page: q, profile: iceRom(), colors: () => { calls++; throw new Error('mine'); } });
+    assert.equal((await s.load(built('packs/icerom-default').source)).outcome, 'applied'); await pause();
+    assert.deepEqual([calls, errors.map(String), q.shown.length, !!s.state().pack], [1, ['Error: mine'], 1, true]);
+    q.conditions = [LIGHT]; q.watched!(); await pause(); assert.deepEqual([calls, errors.length, s.state().contexts.scheme], [2, 2, 'light'], 'the next change is told as ever');
+  } finally { process.removeListener('uncaughtException', note); for (const f of before) process.on('uncaughtException', f); }
 });
 
 test('the page is never asked for the colours, and the app may act on what it hears', async () => {
