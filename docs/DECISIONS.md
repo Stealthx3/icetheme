@@ -653,3 +653,7 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
     - Found while building it: an `@keyframes` without a block passes the SVG rules, so the cut goes to its `;` there. Capitals and an escape count too. A prefixed one is declined with its file
     - **In a slot whose name ends in `.still` nothing moves,** whatever was answered. `background.signin.still` is the only such name today
     - **The suite asks for it** with `pictures`. A harness says `stills`: `cut`, `drawn` or `none`. Which picture of a list is shown stays open, and isn't asked
+- **2027-01-01** · decision · **Where the cut ends, and what stays inside it** (coordinating session; the owner's veto is open)
+    - **Without a block,** an `@keyframes` ends at its `;`, or else at the end of the block or sheet that it stands in, as CSS reads it
+    - — _why:_ the reference counted past the `}` of an `@media` around it. So it could take the whole rule after that along, and the second check didn't notice. Cutting to the end of the sheet was the other way; then such a drawing is never shown
+    - **An XML comment, or the marks of a CDATA section, inside the cut stay,** and the suite asks for it
