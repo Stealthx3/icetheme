@@ -633,6 +633,11 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
     - `startFile()` gives an `integrity` value. The suite asks a receiver that always checks first too
     - For IceRom: a file for the packs in the image, the browser's storage for added ones, no Node in its server and no second checker
   - Not in it: keeping the pack itself across restarts, with the answers and the note. That comes next but one
+- **2027-01-01** · decision · **A pack's pictures go into `<img>` elements, and not into CSS backgrounds** (coordinating session, after [the trial](spec/background-trial.md); the owner's veto is open)
+    - Only an `<img>` with `decoding="sync"` was right in every try of both runs that count. A background that is decoded and held was wrong in 3 of 18 late tries, all of them in the later run, and has nothing that asks the browser to decode first
+    - IceRom uses an `<img>` with `object-fit: cover` in the four places where it has a background
+    - The web receiver sets `decoding="sync"` itself and gives the app's own value back. That comes next, with the time it costs
+    - An SVG's elements stay out of the page, as before. A tab's icon comes later. A video's poster isn't a place for a pack's picture
 - **2027-01-01** · action · **A large picture of a pack no longer leaves an empty place in Firefox** (coordinating session; the owner's veto is open)
     - The web receiver sets `decoding="sync"` for as long as the pack's picture stands in an `<img>`, and gives the app's own value back. To set it only for the change isn't enough: in the trial the place was empty when an element came into view later, and after a minute and a half without use
     - It holds the page up for 134 ms at most in Firefox, with a WebP of 4096 × 2304, and in Chrome for no time that a page can see (measured in CI). The limit was 200 ms
