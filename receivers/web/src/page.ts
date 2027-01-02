@@ -34,12 +34,16 @@ export interface Page extends ReservedPage {
   picture(element: unknown): Stood;
   /** Shows a picture that `loadPicture()` has loaded, in the same step, or gives back what stood there. */
   putPicture(element: unknown, what: string | Stood): void;
+  /** The app has put its own picture on an element that the pack's stood on: what only the pack's needed goes. */
+  releasePicture(element: unknown, stood: Stood): void;
   /** Whether the app has left this address on it. */
   keepsPicture(element: unknown, address: string): boolean;
   /** Loads a picture beside the page, and tells whether it can be shown: a page policy may forbid its address. Gives back what lets it go. */
   loadPicture(address: string, done: (ok: boolean) => void): () => void;
   /** Puts exactly these sheets in place of the ones shown before, in this order and after the app's own, together with the attributes on the root element (`null` takes one away). All of it or, when it throws, nothing. */
   show(sheets: Sheet[], attributes: Record<string, string | null>): void;
+  /** From now on no transition starts that anyone sees, until what this gives back is called. All of it in one step of the page. */
+  calm(): () => void;
   /** The values of a pack that were drawn before the receiver was there (R9), or null. */
   start(): Early | null;
   /** Whether the page shows a context now: its root element meets the condition, and one of the media queries holds. */
@@ -72,7 +76,9 @@ interface Window {
 export interface BrowserDocument { defaultView: unknown; documentElement: unknown; adoptedStyleSheets: unknown[]; fonts: unknown; querySelector(selector: string): unknown }
 
 /** What decides which picture an `<img>` shows. `src` comes last, so that the others hold when it is read. */
-const SHOWS = ['crossorigin', 'sizes', 'srcset', 'src'];
+const SHOWS = ['crossorigin', 'decoding', 'sizes', 'srcset', 'src'];
+/** How often transitions are stopped that stopping others has started: an inherited value goes down the page one element at a time. */
+const DEEP = 50;
 const REDUCED = '(prefers-reduced-motion: reduce)';
 
 /** What a pack's sheets never reach by themselves: what is in front of the content, and the control in it. */
@@ -80,6 +86,7 @@ const LIMIT = 'dialog, :fullscreen';
 
 export function browserPage(given: BrowserDocument): Page {
   const document = given as BrowserDocument & { documentElement: Root; fonts: { add(f: object): void; delete(f: object): void } }, window = given.defaultView as Window, root = document.documentElement, reserved = browserReserved(given), all = given as unknown as { body: Root | null; querySelector(s: string): unknown; createElement(name: string): Root };
+  const running = given as unknown as { getAnimations(): { transitionProperty?: string; cancel(): void }[] };
   let ours: Sheet[] = [];
   const put = (name: string, value: string | null) => { if (root.getAttribute(name) !== value) { if (value === null) root.removeAttribute(name); else root.setAttribute(name, value); } };
   const control_ = all.createElement('div'); control_.setAttribute('popover', 'manual'); // what the control looks like to a selector
@@ -109,9 +116,10 @@ export function browserPage(given: BrowserDocument): Page {
       return Object.fromEntries(SHOWS.map((n) => [n, e.getAttribute(n)]));
     },
     putPicture(element, what) {
-      const e = element as Img, to: Stood = typeof what === 'string' ? { src: what } : what;
+      const e = element as Img, to: Stood = typeof what === 'string' ? { src: what, decoding: 'sync' } : what; // without it Firefox leaves the place empty until a large picture is decoded, and it forgets what it has decoded (docs/spec/background-trial.md)
       for (const n of SHOWS) { const v = to[n] ?? null; if (v !== e.getAttribute(n)) { if (v === null) e.removeAttribute(n); else e.setAttribute(n, v); } }
     },
+    releasePicture(element, stood) { const e = element as Img, was = stood.decoding ?? null; if (e.getAttribute('decoding') === 'sync') { if (was === null) e.removeAttribute('decoding'); else e.setAttribute('decoding', was); } },
     keepsPicture: (element, address) => (element as Img).getAttribute('src') === address && (element as Img).getAttribute('srcset') === null,
     loadPicture(address, done) {
       const image = new window.Image(); // held as long as the picture may be shown, so that the browser has it at hand
@@ -129,6 +137,10 @@ export function browserPage(given: BrowserDocument): Page {
         for (const [n, v] of was) put(n, v);
         throw e;
       }
+    },
+    calm() {
+      const had = new Set(running.getAnimations());
+      return () => { for (let n = 0; n < DEEP; n++) { const more = running.getAnimations().filter((a) => !had.has(a) && a.transitionProperty !== undefined); if (!more.length) return; for (const a of more) a.cancel(); } };
     },
     start: () => startOn(given),
     shows: ({ condition, media }) => (condition !== undefined || media !== undefined) && (condition === undefined || root.matches(condition)) && (media === undefined || [media].flat().some((q) => window.matchMedia(q).matches)),

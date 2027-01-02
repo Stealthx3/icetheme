@@ -139,6 +139,17 @@ test('the check takes the place of the early values in one step, and a failed on
   const h = start(); h.receiver.close(); assert.deepEqual([h.doc.text(), h.page.attributes, h.store.text], ['', {}, store.text]);
 });
 
+test("no transition of the app's is seen when the pack takes the place of the early values", async () => {
+  const b = built('packs/icerom-default'), { store } = await visited(b), { doc } = begin(store), a = app({ doc, store }); let early = '';
+  a.page.on.calm = () => { early = doc.text(); };
+  await a.receiver.load(source(b)); assert.ok(early, 'it begins while the early values are still there');
+  assert.deepEqual(a.page.calms, [['value', 'show']], 'reading the own lists without them is what starts one, and the end is after the draw');
+  await a.receiver.load(source(built('packs/glacier'))); assert.equal(a.page.calms.length, 1, 'another pack later changes as the app wants it');
+  const c = app(); await c.receiver.load(source(b)); assert.deepEqual(c.page.calms, [], 'so does one without early values');
+  // a page that can't do it has the pack all the same
+  const d = app({ doc: begin(store).doc, store }); d.page.failAt.calm = 1; assert.equal((await d.receiver.load(source(b))).outcome, 'applied'); assert.equal(d.doc.text(), '');
+});
+
 test('values that another version wrote go as soon as the receiver is there', async () => {
   const { store } = await visited(), { doc } = begin(store); assert.ok(doc.text());
   const a = app({ doc, store, build: '2' }); assert.deepEqual([doc.text(), a.page.attributes], ['', {}]);
