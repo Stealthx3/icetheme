@@ -14,7 +14,7 @@ import { built } from '../../dist/test/web-page.js';
 import { oneFile } from './one-file.mjs';
 import { browsers, launch } from './trial/browsers.mjs';
 
-const ROUNDS = Number(process.argv[2] ?? 5), RUN = 3, STOP = 12;
+const ROUNDS = Number(process.argv[2] ?? 31), RUN = 3, STOP = 12;
 const HERE = path.dirname(new URL(import.meta.url).pathname), DIST = path.join(HERE, '../../dist'), ROOT = path.join(HERE, '../..');
 const plain = { keyframes: Array.from({ length: 11 }, (_, i) => ({ offset: i / 10, opacity: 0.5 + (i % 2) * 0.05 })), duration: 3000, delay: 0, timingFunction: [0.3, 1.4, 0.7, -0.4], iterations: 'infinite', cost: 'light', reduced: 'none' };
 const PACKS = {
@@ -32,7 +32,7 @@ async function measure(browser, name) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ice-start-')), own = path.join(dir, 'profile'); fs.mkdirSync(own);
   // every way once in each round, so that a busy moment of the machine falls on all of them
   const visits = [{ mode: 'seed', pack: Object.keys(PACKS).join() }];
-  for (const slow of [false, true]) for (let r = 0; r < ROUNDS; r++) { visits.push({ mode: 'plain', pack: '', slow }); for (const pack of Object.keys(PACKS)) for (const mode of ['parts', 'whole', 'one', 'early']) visits.push({ mode, pack, slow }); }
+  for (const slow of [false, true]) for (let r = 0; r < ROUNDS; r++) { visits.push({ mode: 'plain', pack: '', slow }); for (const pack of ['icerom-cabinet', 'icerom-contrast-light']) for (const mode of r % 2 ? ['before', 'after'] : ['after', 'before']) visits.push({ mode, pack, slow }); }
   const address = (i) => { const { mode, pack } = visits[i]; return `/?mode=${mode}&pack=${pack}&id=${i}`; }, got = [];
   let child, slow = false, stopped = false, done; const finished = new Promise((ok) => { done = ok; });
   const signal = (s) => { try { process.kill(-child.pid, s); } catch { /* gone */ } };
@@ -58,7 +58,8 @@ async function measure(browser, name) {
   console.log(`  slowed down ${(works(true) / works(false)).toFixed(1)} times, by a fixed piece of work: ${works(false).toFixed(0)} ms and ${works(true).toFixed(0)} ms. Milliseconds, the middle of ${ROUNDS} and the most; the second pair is slowed down`);
   const line = (what, lists) => console.log(`  ${what.padEnd(34)}${lists.map((l) => (l.length ? `${middle(l).toFixed(1).padStart(8)} (${most(l).toFixed(0)})` : 'none').padEnd(18)).join('')}`);
   line('first draw, no theme', [false, true].map((s) => of('plain', '', s).map((x) => x.drawn)));
-  for (const pack of Object.keys(PACKS)) {
+  for (const pack of ['icerom-cabinet', 'icerom-contrast-light']) for (const mode of ['before', 'after']) line(`${pack}, ${mode}`, [false, true].map((s) => of(mode, pack, s).map((x) => x.svg)));
+  for (const pack of []) {
     const b = PACKS[pack], sizes = [...b.files.values()].reduce((n, x) => n + x.length, 0), first = of('parts', pack, false)[0] ?? {};
     console.log(`  -- ${pack}: document ${b.source.compiled.length} bytes, ${b.files.size} files with ${sizes}, ${first.pictures} pictures, ${first.css} characters of variables`);
     for (const k of Object.keys(first).filter((x) => !['work', 'files', 'pictures', 'css'].includes(x))) line(k, [false, true].map((s) => of('parts', pack, s).map((x) => x[k])));
