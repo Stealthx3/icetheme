@@ -667,7 +667,7 @@ export class WebReceiver {
     held.trust = now;
   }
 
-  #sort({ doc, files }: Checked, trust: Trust): SortedFiles { return sortFiles(doc, (p) => files.get(p)!, trust); }
+  #sort({ doc, files, drawings }: Checked, trust: Trust): SortedFiles { return sortFiles(doc, (p) => files.get(p)!, trust, undefined, drawings); }
   #tooLarge({ doc, files }: Checked): Undecodable[] {
     const seen = new Set<string>();
     return assetsOf(doc).flatMap(({ asset }) => {

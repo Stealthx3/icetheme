@@ -8,6 +8,8 @@ import vm from 'node:vm';
 import { WebReceiver, type Answer, type Options } from '../receivers/web/src/receiver.ts';
 import { movesByItself } from '../src/check/svg.ts';
 import type { Trust } from '../src/spec.ts';
+import { assetsOf } from '../src/compiled.ts';
+import { parses } from './helpers.ts';
 import { addFile, built, FakeImage, FakePage, iceRom, type Built } from './web-page.ts';
 
 const svg = (inner: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9">${inner}</svg>`;
@@ -212,4 +214,12 @@ test('an element that the app lets go of is not kept', async () => {
   assert.deepEqual(receiver.state().pictures.map((x) => x.file), ['assets/brand.logo-0.svg']);
   page.puts.length = 0; await new Promise((f) => setTimeout(f, 20)); gc(); await new Promise((f) => setTimeout(f, 20));
   assert.equal(receiver.state().pictures.length, 0); receiver.setReducedMotion(true); assert.equal(page.addresses.size, 0, 'and its address goes at the next change');
+});
+
+test('load() reads each drawing once, and a change of trust none', async () => {
+  let trust: Trust = 'trusted'; const { page, receiver } = use(new FakePage(), { trustOf: () => trust }), image = new FakeImage(), b = pack({ 'brand.logo': LOGO, 'cover.missing': [QUIET, MOVES] });
+  assert.equal(await parses(async () => { assert.equal((await receiver.load(from(b))).outcome, 'applied'); }), assetsOf(b.doc).filter(({ asset }) => asset.path.endsWith('.svg')).length, 'its own three, and its two previews');
+  assert.equal(await parses(() => { trust = 'untrusted'; receiver.trustChanged(); }), 0); assert.equal(receiver.state().trust, 'untrusted');
+  // one that has to stand still is cut and checked again, when it is asked for
+  assert.equal(await parses(async () => { receiver.show(image, 'cover.missing', 1); await settled(); }), 3, 'its text, its parts, and what is left of it'); assert.equal(page.seen(image), CUT);
 });

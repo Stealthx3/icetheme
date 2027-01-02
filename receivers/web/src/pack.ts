@@ -2,6 +2,7 @@
 // Receiver rule R2: nothing of a compiled pack is used before all of it is checked. Written from the standard's text and not
 // taken from the compiler, so that the two can disagree.
 import { policy } from '../../../src/data.ts';
+import type { Drawings } from '../../../src/check/svg.ts';
 import { canonicalJson, JsonError, parseJsonBytes } from './json.ts';
 import { schemaProblem } from './schema.ts';
 import { hashOf } from './sha256.ts';
@@ -28,7 +29,7 @@ export interface PackSource {
   file(path: string, bytes: number, signal: AbortSignal): Promise<Uint8Array>;
 }
 export interface Entry { path: string; hash: string; bytes: number; media?: string }
-export interface Checked { doc: any; files: Map<string, Uint8Array<ArrayBuffer>> }
+export interface Checked { doc: any; files: Map<string, Uint8Array<ArrayBuffer>>; /** What its SVGs were found to be, once they were looked at. */ drawings: Drawings }
 
 type Contexts = Record<string, string>;
 const own = (o: any, k: string): any => (o && Object.hasOwn(o, k) ? o[k] : undefined);
@@ -156,5 +157,5 @@ export async function checkPack(source: PackSource, signal: AbortSignal): Promis
     }
   };
   try { await Promise.all(Array.from({ length: AT_ONCE }, next)); } catch (e) { end(); throw e; } finally { signal.removeEventListener('abort', end); }
-  return { doc, files };
+  return { doc, files, drawings: new Map() };
 }

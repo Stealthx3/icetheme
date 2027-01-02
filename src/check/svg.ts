@@ -67,12 +67,24 @@ export function pngSize(buf: Uint8Array): { width: number; height: number } | nu
   return { width: b.getUint32(16), height: b.getUint32(20) };
 }
 
-export function svgProblems(src: string): string[] {
-  const { elements, attributes, maxBytes, maxDepth, maxDrawn } = policy.svg;
-  if (bytesIn(src) > maxBytes) return [`larger than ${maxBytes} bytes; not read further`];
+/** What a drawing was found to be: why it may not be used, and whether it moves by itself. One that is too large or no XML is declined for that, and isn't asked whether it moves. */
+export interface Drawing { problems: string[]; moving: boolean }
+/** Both answers from one reading of the drawing, which is what takes the time. */
+export function lookAt(src: string): Drawing {
+  const all = readDrawing(src);
+  return typeof all === 'string' ? { problems: [all], moving: false } : { problems: problemsOf(all), moving: isAnimated(all) };
+}
+export function svgProblems(src: string): string[] { const all = readDrawing(src); return typeof all === 'string' ? [all] : problemsOf(all); }
+
+/** The drawing's elements, or why it isn't read. */
+function readDrawing(src: string): XmlElement[] | string {
+  const { maxBytes, maxDepth } = policy.svg;
+  if (bytesIn(src) > maxBytes) return `larger than ${maxBytes} bytes; not read further`;
+  try { return readXml(src, ['style'], maxDepth); } catch (e) { if (e instanceof XmlError) return `not XML that every parser reads alike: ${e.message}`; throw e; }
+}
+function problemsOf(all: XmlElement[]): string[] {
+  const { elements, attributes, maxDrawn } = policy.svg;
   const out = new Set<string>(), allowed = new Set<string>(elements), listed = new Set<string>(attributes), plain = new Set<string>(policy.svg.plainText);
-  let all: XmlElement[];
-  try { all = readXml(src, ['style'], maxDepth); } catch (e) { if (e instanceof XmlError) return [`not XML that every parser reads alike: ${e.message}`]; throw e; }
   const rules = { ...cssRules('svg'), add: (m: string) => { out.add(m); }, address: (v: string) => { if (!inside(v)) out.add(`url(${v.trim().slice(0, 80)}) is not in the drawing; only #id is`); } };
   const css = (text: string) => walkCss(cssText(text), rules);
 
@@ -104,8 +116,8 @@ export function svgProblems(src: string): string[] {
 
 /** Whether an SVG is animated; one that is too large or no XML is declined for that. */
 export function movesByItself(src: string): boolean {
-  if (bytesIn(src) > policy.svg.maxBytes) return false;
-  try { return isAnimated(readXml(src, ['style'], policy.svg.maxDepth)); } catch (e) { if (e instanceof XmlError) return false; throw e; }
+  const all = readDrawing(src);
+  return typeof all !== 'string' && isAnimated(all);
 }
 
 /** Which SVGs of a pack are animated. Each is read once, however many style sheets name it. @param read an SVG's text, by its path */
@@ -113,6 +125,20 @@ export function movesIn(read: (path: string) => string): (path: string) => boole
   const known = new Map<string, boolean>();
   return (path) => { if (!known.has(path)) known.set(path, movesByItself(read(path))); return known.get(path)!; };
 }
+
+/**
+ * What each SVG of a pack was found to be; null for one that isn't UTF-8. Each is read once, whoever asks.
+ * @param read a file's bytes, by its path
+ * @param known what was found before, for the same bytes
+ */
+export function drawingsIn(read: (path: string) => Uint8Array, known: Drawings = new Map()): (path: string) => Drawing | null {
+  return (path) => {
+    let found = known.get(path);
+    if (found === undefined) { const src = utf8Text(read(path)); known.set(path, found = src === null ? null : lookAt(src)); }
+    return found;
+  };
+}
+export type Drawings = Map<string, Drawing | null>;
 
 /** Whether an address points into the drawing itself; spaces and line ends around it don't count. */
 const inside = (address: string) => /^[ \t\n]*#[^\u0000- ]+[ \t\n]*$/.test(address);

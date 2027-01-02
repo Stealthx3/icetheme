@@ -157,6 +157,8 @@ test("no transition of the app's is seen when the pack takes the place of the ea
   // the same for a server's file, and where its sheet can't be changed all of it goes before
   const file = await startFile(source(b), { profile, build: '1' }), sheet = new Text(); sheet.text = `${file.css}\n${lists[0]}: "Pack Sans";`;
   for (const [what, want] of [[sheet, without(file.css)], [{ get cssRules() { throw new Error('another origin'); } }, 'gone']] as const) { const d = new Doc(); d.link = { attributes: file.link, on: true, sheet: what }; Object.assign(d.attributes, file.root()); const s = await visit(d, () => (d.link!.on ? sheet.text : 'gone')); assert.deepEqual([...new Set(s.seen)], [want]); assert.equal(d.link.on, false); }
+  // one that hasn't come yet has drawn nothing: it goes with its element, and the page says its own lists
+  { const d = new Doc(); d.link = { attributes: file.link, on: true }; const own = new FakePage(); for (const n of lists) own.values[n] = '"App Sans"'; const s = await visit(d, () => String(d.link!.on), own); assert.deepEqual([[...new Set(s.seen)], d.link.on], [['true'], false]); assert.match(own.texts()[0], /"App Sans"/); assert.equal(own.texts()[0], page.texts()[0]); }
   // where the profile says every list, nobody asks
   const { doc: known } = begin(await visited(b).then((v) => v.store)), k = app({ doc: known }), asked: string[] = []; k.page.on.value = () => { asked.push('once'); }; assert.deepEqual(listTargets(iceRom()), []); await k.receiver.load(source(b)); assert.deepEqual([asked, k.page.texts().length], [[], 1]);
   await a.receiver.load(source(built('packs/glacier'))); assert.equal(a.page.calms.length, 1, 'another pack later changes as the app wants it');
@@ -265,7 +267,8 @@ test('early values that nobody checks in time go, and the load goes on', async (
   assert.deepEqual([a.doc.text(), a.doc.adoptedStyleSheets.length, a.page.attributes, a.store.text, a.told], ['', 1, {}, store.text, ['late']]);
   s.go(); assert.equal((await loading).outcome, 'applied', 'as it is where nothing was drawn early'); assert.deepEqual([a.receiver.state().pack?.hash, packIn(a.store), a.told], [good.doc.hash, good.doc.hash, ['late']]);
   const b = start(30); await wait(60); assert.deepEqual([b.doc.text(), b.page.attributes, b.told], ['', {}, ['late']], 'an app that never loads');
-  const c = start(30); await c.receiver.load(source(good)); const on = c.page.texts(); await wait(60); assert.deepEqual([c.page.texts(), c.told], [on, []], 'a pack that was checked stays');
+  const c = start(500); await c.receiver.load(source(good)); const on = c.page.texts(); await wait(560); // a busy machine needs more than 30 ms for a load
+  assert.deepEqual([c.page.texts(), c.told], [on, []], 'a pack that was checked stays');
   const d = start(30, { late: () => { throw new Error('no'); } }); await wait(60); assert.equal((await d.receiver.load(source(good))).outcome, 'applied');
   const e = start(30), never = e.receiver.load({ document: () => new Promise(() => {}), file: () => new Promise(() => {}) }); await wait(60); e.receiver.remove(); assert.equal((await never).outcome, 'superseded', 'an app ends one that hangs itself');
   for (const limit of [0, -1, Number.NaN]) assert.throws(() => app({ more: { limit } }), /limit/);

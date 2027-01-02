@@ -90,3 +90,11 @@ export function sample(change: (manifest: any) => void, files: Record<string, st
     compile: () => { const r = compile(directorySource(dir), { state: 'draft', trust: 'untrusted', audio: false }); assert.ok(r.ok, r.findings.map((f) => f.message).join('\n')); return r as typeof r & { compiled: any }; },
   };
 }
+
+/** How often a drawing's text is taken up while this runs, as each parse does. The reader drops a byte-order mark first, once for each text; so does the one of style sheets, which doesn't count. */
+export async function parses(run: () => unknown): Promise<number> {
+  const own = String.prototype.replace; let n = 0;
+  String.prototype.replace = function (this: string, ...given: any[]) { if (given[0] instanceof RegExp && given[0].source === '^\\ufeff' && /^\s*<svg/.test(this)) n++; return (own as any).apply(this, given); } as typeof own;
+  try { await run(); } finally { String.prototype.replace = own; }
+  return n;
+}
