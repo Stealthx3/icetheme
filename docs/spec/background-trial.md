@@ -28,7 +28,7 @@ _Plan of 1 January 2027, written before the first run. What came out is added be
 
 _Two runs in CI on 1 January 2027, in Chrome 158 (drawing without a graphics card, and with one that is only simulated) and Firefox 161. The numbers are from the second._
 
-**Use an `<img>`.** Only one way was right in every try: an `<img>` with `decoding="sync"` whose picture is loaded and held.
+**Use an `<img>`.** Two ways were right in every try: a background that is decoded and held, and an `<img>` with `decoding="sync"` whose picture is loaded and held. The `<img>` is the one chosen, because a background has nothing that asks the browser to decode first, and nine late tries are few.
 
 | Way | Chrome, both kinds | Firefox | Firefox, picture ready for 95 seconds |
 | --- | --- | --- | --- |
@@ -43,7 +43,7 @@ Chrome's numbers hold the 18 tries with a picture that was ready for long.
 
 - **What was wrong was always the same:** nothing stood there, for up to 187 ms. In no way with a held picture was the old, moving one seen after the change.
 - **It happened only with the large PNG, and only in Firefox.** That browser shows the page before it has decoded such a picture. SVGs were always right, also with 9,000 shapes.
-- **To decode it before isn't enough.** After 95 seconds two of nine tries were wrong in an `<img>`, so the browser seems to let go of what it has decoded. A receiver holds a still picture for as long as the moving one plays, which can be hours. The background was right in all nine, but nothing says that it's treated another way, and it has no `decoding`.
+- **To decode it before isn't enough.** After 95 seconds two of nine tries were wrong in an `<img>`, so the browser seems to let go of what it has decoded. A receiver holds a still picture for as long as the moving one plays, which can be hours. The background was right in all nine, but nothing says that it's treated another way.
 - **A background that wasn't loaded before** fails nearly always, for as long as the picture takes.
 - **The trial saw its own faults:** all of those with two frames. Of those with one frame, Chrome without a graphics card showed 14 of 16. In the first run it showed 7 of 16, too few to count, so the two-frame ones were added then, with the tries after 95 seconds and `decoding="sync"`.
 
