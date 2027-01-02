@@ -52,7 +52,7 @@ const MODES = {
     await part('hash files', async () => { for (const [, b] of all) await sha.hashOf(b); });
     await part('hash all, without HTTPS', () => { for (const b of [text, ...all.map(([, b]) => b)]) sha.sha256(b); }); // the browser's own SHA-256 is there with HTTPS only
     const seen = new Map(pack_.entriesOf(doc).map((e) => [e.path, e])); t.files = seen.size;
-    await part('svg', () => { for (const [p, b] of all) if (p.endsWith('.svg')) { const src = svg.utf8Text(b); if (svg.svgProblems(src).length) throw new Error(p); svg.movesByItself(src); } });
+    await part('svg', () => { for (const [p, b] of all) if (p.endsWith('.svg')) { const src = svg.utf8Text(b); if (svg.lookAt(src).problems.length) throw new Error(p); } });
     await part('sort files, svg again', () => sanitize.sortFiles(doc, (p) => files.get(p), 'untrusted'));
     await part('size of pictures', () => { for (const { asset } of compiled.assetsOf(doc)) { const m = compiled.mediaOf(asset); if (m?.startsWith('image/') && m !== 'image/svg+xml') v.sizeProblem(m, files.get(asset.path)); } });
     await part('flashes', () => anim.sortAnimations(doc, 'untrusted'));

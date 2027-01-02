@@ -4,7 +4,7 @@
 import { policy } from '../data.ts';
 import { bytesIn, cssText, trimmed, walkCss, type CssRules } from './css-read.ts';
 import { mixesMotion, motionIn, plainlyTooFast, type MotionReason } from './css-motion.ts';
-import { movesByItself, svgProblems } from './svg.ts';
+import { lookAt } from './svg.ts';
 
 export interface CssProblem { rule: 'sanitize-css' | 'reserved'; message: string; line?: number }
 /** What a sheet is (R7): `problems` refuse it for good; `motion` is what it needs that answer for. */
@@ -64,7 +64,7 @@ export function cssRules(mode: 'strict' | 'extended' | 'svg'): Omit<CssRules, 'a
 
 /** A `data:` address read as a browser reads it: tabs and line ends dropped, CR too, cut at `#`, then percent signs decoded, then base64. */
 function dataSvg(address: string): { problems: string[]; moving: boolean } {
-  const no = (why: string) => ({ problems: [why], moving: false }), read = (src: string) => { const problems = svgProblems(src); return { problems, moving: !problems.length && movesByItself(src) }; };
+  const no = (why: string) => ({ problems: [why], moving: false }), read = (src: string) => { const { problems, moving } = lookAt(src); return { problems, moving: !problems.length && moving }; };
   const m = /^data:image\/svg\+xml(?:;charset="?utf-?8"?|;utf-?8)?(;base64)?,([^#]*)/i.exec(address.replace(/[\t\n\r]/g, ''));
   if (!m) return no('only `data:image/svg+xml` in UTF-8 is allowed');
   if (/%(?![\da-f]{2})/i.test(m[2])) return no('a `%` that starts no escape; write `%25`');

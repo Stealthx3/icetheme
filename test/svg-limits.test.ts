@@ -3,12 +3,13 @@
 // `svg.maxDrawn`). The expected results follow from CSS Animations, SMIL and WCAG 2.3.1, worked out by hand.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { movesIn, svgProblems } from '../src/check/svg.ts';
-import { declinedFiles } from '../src/sanitize.ts';
+import { lookAt, movesIn, svgProblems, type Drawings } from '../src/check/svg.ts';
+import { declinedFiles, sortFiles, type SortedFiles } from '../src/sanitize.ts';
+import type { Trust } from '../src/spec.ts';
 import { sortCss } from '../src/check/css.ts';
 import { drawnElements } from '../src/check/svg-limits.ts';
 import { readXml } from '../src/check/xml.ts';
-import { growsLinearly } from './helpers.ts';
+import { growsLinearly, parses } from './helpers.ts';
 
 const svg = (inner: string) => `<svg xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
 const BLINK = '@keyframes b{50%{opacity:0}}';
@@ -287,7 +288,19 @@ test('an SVG that sheets name is read once for the whole pack, and never when it
   let read = 0;
   const doc = { slots: { logo: { path: 'x.svg', media: 'image/svg+xml' } }, extensions: { web: [{ path: 'css/a.css', media: 'text/css' }, { path: 'css/b.css', media: 'text/css' }] } };
   assert.deepEqual(declinedFiles(doc, (p) => { if (p === 'x.svg') read++; return files[p]; }, 'untrusted'), []);
-  assert.equal(read, 2, 'once for itself, once for both sheets');
+  assert.equal(read, 1, 'once for itself and both sheets');
+});
+
+test('each drawing is read once, and for another trust level not at all', async () => {
+  const files: Record<string, Buffer> = { 'css/a.css': Buffer.from(`a{background:url(../smil.svg)}b{background:url("data:image/svg+xml,${encodeURIComponent(MOVING['still.svg']!)}")}`), 'bad.svg': Buffer.from([0xff]), 'refused.svg': Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script/><set/></svg>') };
+  for (const p of ['smil.svg', 'still.svg']) files[p] = Buffer.from(MOVING[p]!);
+  const svgs = Object.keys(files).filter((p) => p.endsWith('.svg')), doc = { slots: Object.fromEntries(svgs.map((path, i) => [`app.icerom.s${i}`, { path, media: 'image/svg+xml' }])), extensions: { web: [{ path: 'css/a.css', media: 'text/css' }] } };
+  const known: Drawings = new Map(), sort = async (trust: Trust, drawings?: Drawings) => { let got!: SortedFiles; const n = await parses(() => { got = sortFiles(doc, (p) => files[p], trust, undefined, drawings); }); return { n, got }; };
+  const first = await sort('untrusted', known), second = await sort('trusted', known);
+  assert.deepEqual([first.n, second.n], [4, 1], 'three files and the one in the sheet; then the one in the sheet');
+  assert.deepEqual(second.got, (await sort('trusted')).got, 'and the answers are the same as without what was known');
+  assert.deepEqual(first.got.declined.map((d) => [d.path, d.rule]), [['bad.svg', 'sanitize-svg'], ['refused.svg', 'sanitize-svg']]); assert.deepEqual([...first.got.moving], ['smil.svg']);
+  assert.deepEqual(lookAt(files['refused.svg'].toString()), { problems: svgProblems(files['refused.svg'].toString()), moving: true });
 });
 
 test('a transition of up to a second needs no answer, unless it turns further than once or swings a curve at will', () => {

@@ -4,7 +4,7 @@
 // choose alike.
 import { policy, vocabulary } from './data.ts';
 import { cssText, cssTokens, type Token } from './check/css-read.ts';
-import { movesByItself, svgProblems } from './check/svg.ts';
+import { lookAt } from './check/svg.ts';
 import { SMIL } from './check/svg-limits.ts';
 import { readXml, xmlText, type XmlElement } from './check/xml.ts';
 
@@ -44,7 +44,8 @@ export function stillDrawing(src: string): string | null {
   let out = '', from = 0;
   for (const [a, b] of moving(all)) if (b > from) { out += s.slice(from, Math.max(from, a)); from = b; } // one may stand inside another
   out += s.slice(from);
-  return svgProblems(out).length || movesByItself(out) ? null : out;
+  const left = lookAt(out);
+  return left.problems.length || left.moving ? null : out;
 }
 
 /** A picture of the pack for a slot: the file as it is, or `cut`: drawn without its animations. */

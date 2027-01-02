@@ -32,6 +32,8 @@ const VISITS = {
   'stored again': { ...from }, 'another pack': { ...from, early: 'stored', pack: 'other', known: true }, 'stored once more': { ...from },
   'another version': { ...from, early: 'stored', build: '2' }, 'another person': { ...from, early: 'stored', build: '2', person: 'b', does: 'remove' }, 'after them': { ...from, early: 'stored', build: '2', does: 'nothing' },
   server: { ...from, early: 'file' }, 'server, no early script': { ...from, early: 'file', root: true }, 'server, spoilt': { ...from, early: 'file', pack: 'spoilt' }, 'server, another version': { ...from, early: 'file', build: '2' }, 'server, another text': { ...from, early: 'file', text: 'other' },
+  // the file comes from a second origin: with leave to read it, without, and without but with its hash, which a browser then can't compare
+  'far': { ...from, early: 'file', far: 'open' }, 'far, unread': { ...from, early: 'file', far: 'closed' }, 'far, not compared': { ...from, early: 'file', far: 'blocked' },
   'for a cut': { ...from }, 'server down': { ...from, early: 'stored', pack: 'down' }, 'no answer': { ...from, early: 'stored', pack: 'never', limit: 400 }, 'there again': { ...from, early: 'stored' },
   'two tabs, changed': { ...from, early: 'stored', does: 'tabs', other: 'other' }, 'after the change': { ...from, early: 'stored', does: 'nothing' },
   'for apart': { ...from }, 'two tabs apart, changed': { ...from, early: 'stored', does: 'tabs', other: 'other', apart: true }, 'after the change apart': { ...from, early: 'stored', does: 'nothing' },
@@ -102,19 +104,22 @@ const fixed = {
 const line = new BroadcastChannel('tabs'); if (!opener) { line.onmessage = async ({ data: { act } }) => { if (act) line.postMessage({ said: act === 'remove' ? window.app.remove() ?? 'removed' : (await window.app.load(window.source(act))).outcome }); }; line.postMessage({ said: 'here' }); }`],
   '/run.js': ['text/javascript', `(${run})().then((got) => ({ got }), (e) => ({ error: String(e?.stack ?? e) })).then((body) => fetch('/result', { method: 'POST', body: JSON.stringify(body) })).then((r) => r.json()).then(({ next }) => { if (next) location.replace(next); });`],
 };
-function html(visit) {
-  const link = visit.early === 'file' ? `<link rel="stylesheet" href="/start/${file.name}${visit.text ? '?other' : ''}"${Object.entries(file.link).map(([n, v]) => ` ${n}="${escape(v)}"`).join('')}>` : '', on = visit.root ? Object.entries(file.root()).map(([n, v]) => ` ${n}="${escape(v)}"`).join('') : '';
+function html(visit, far) {
+  const given = { ...file.link }; if (visit.far === 'open') given.crossorigin = 'anonymous'; if (visit.far === 'closed') delete given.integrity;
+  const link = visit.early === 'file' ? `<link rel="stylesheet" href="${visit.far ? far : ''}/start/${file.name}${visit.text ? '?other' : ''}"${Object.entries(given).map(([n, v]) => ` ${n}="${escape(v)}"`).join('')}>` : '', on = visit.root ? Object.entries(file.root()).map(([n, v]) => ` ${n}="${escape(v)}"`).join('') : '';
   return `<!doctype html><html class="r-v2 r-v2-${visit.scheme}"${on}><head><meta charset="utf-8"><title>a</title><meta name="visit" content="${escape(JSON.stringify({ visit, hash: hash(visit.pack) }))}"><link rel="stylesheet" href="/app.css">${link}<script src="/watch.js"></script>${visit.early && !visit.root ? '<script src="/early.js"></script>' : ''}<script type="module" src="/run.js"></script></head><body><h1>A page</h1><div class="shade"><template shadowrootmode="open"><i part="text">In a shadow tree</i></template></div>${Array.from({ length: 30 }, (_, i) => `<div class="card"><b>Title ${i}</b><p>Some <i>text</i> of this card</p></div>`).join('')}</body></html>`;
 }
 
 async function check(browser, name) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ice-begin-')), own = path.join(dir, 'profile'); fs.mkdirSync(own);
   const got = {}; let at = 0, answer, tabs = null, child = null; const result = new Promise((done) => { answer = done; });
+  const second = http.createServer((req, res) => { res.writeHead(200, { 'Content-Type': 'text/css', 'X-Content-Type-Options': 'nosniff', ...(req.headers.origin ? { 'Access-Control-Allow-Origin': req.headers.origin } : {}) }).end(file.css); });
+  await new Promise((done) => { second.listen(0, '127.0.0.1', done); }); const far = `http://127.0.0.1:${second.address().port}`, policy = POLICY.replace("style-src 'self'", `style-src 'self' ${far}`);
   const server = http.createServer((req, res) => {
-    const url = new URL(req.url, 'http://x').pathname, send = (type, body) => res.writeHead(200, { 'Content-Type': type, 'Content-Security-Policy': POLICY, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' }).end(body);
+    const url = new URL(req.url, 'http://x').pathname, send = (type, body) => res.writeHead(200, { 'Content-Type': type, 'Content-Security-Policy': policy, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' }).end(body);
     if (url === '/result') { let b = ''; req.on('data', (d) => { b += d; }).on('end', () => { const r = JSON.parse(b); got[names[at]] = r.got; at++; const more = !r.error && at < names.length; send('application/json', JSON.stringify({ next: more ? `/visit/${at}` : null })); if (!more) answer(r.error && `${names[at - 1]}: ${r.error}`); }); return; }
     if (url === '/open' || url === '/shut') { let b = ''; req.on('data', (d) => { b += d; }).on('end', () => { (tabs ??= tabsOf(name, own, () => child.said())).then((t) => (url === '/open' ? t.open(`http://${req.headers.host}/tab`) : t.close(b))).then((id) => send('application/json', JSON.stringify({ id: id ?? null })), (e) => { console.log(String(e)); res.writeHead(500).end(); }); }); return; }
-    const visit = /^\/visit\/(\d+)$/.exec(url)?.[1]; if (visit !== undefined && names[visit]) { send('text/html', html(VISITS[names[visit]])); return; }
+    const visit = /^\/visit\/(\d+)$/.exec(url)?.[1]; if (visit !== undefined && names[visit]) { send('text/html', html(VISITS[names[visit]], far)); return; }
     if (fixed[url]) { send(...fixed[url]); return; }
     if (url === `/start/${file.name}`) { send('text/css', req.url.endsWith('?other') ? file.css.replaceAll('--r-color-bg: rgb(', '--r-color-bg: rgb(9 ') : file.css); return; }
     if (url.startsWith('/pack/never/')) return;
@@ -129,7 +134,7 @@ async function check(browser, name) {
   child = launch(browser, name, own, `http://127.0.0.1:${server.address().port}/visit/0`);
   const error = await Promise.race([result, new Promise((done) => { setTimeout(done, 140000, 'the page never answered'); })]);
   try { (await tabs)?.end(); } catch { /* it never opened */ }
-  await child.close(); server.closeAllConnections(); server.close();
+  await child.close(); for (const s of [server, second]) { s.closeAllConnections(); s.close(); }
   try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* a temporary folder */ }
 
   const v = (n) => got[n] ?? {}, OWN = 'rgb(1, 2, 3)', dark = v('first').frames?.at(-1), light = v('light, checked first').frames?.at(-1), other = v('another pack').frames?.at(-1), has = (n) => [v(n).early, v(n).outcome, v(n).frames], pack = v('first').after;
@@ -151,6 +156,9 @@ async function check(browser, name) {
     "from the app's server the pack is there from the first frame on, and the link goes after the check": [[has('server'), v('server').before, v('server').link], [[true, 'applied', [dark]], pack, false]],
     'the same without an early script, when the server writes the attributes': [[has('server, no early script'), v('server, no early script').after], [[null, 'applied', [dark]], pack]],
     "a server's values go in one step when the check fails": [[has('server, spoilt'), v('server, spoilt').after, v('server, spoilt').link], [[true, 'refused', [dark, OWN]], '', false]],
+    'a file from another origin is the same, where the page may read it': [[has('far'), v('far').after, v('far').link, v('far').ahead, v('far').shade], [[true, 'applied', [dark]], pack, false, [dark], [dark]]],
+    'where it may not, the pack still takes its place in one step, and only a transition in a shadow tree may be seen': [[has('far, unread'), v('far, unread').after, v('far, unread').link, v('far, unread').ahead, v('far, unread').list], [[true, 'applied', [dark]], pack, false, [dark], v('server').list]],
+    'with its hash, but without leave to read it, the browser refuses it': [has('far, not compared'), [true, 'applied', [OWN, dark]]],
     "a server's file with another text is refused by the browser": [has('server, another text'), [true, 'applied', [OWN, dark]]],
     'without the server the early values go, and the next start has them again': [[has('server down'), v('server down').after, v('server down').kept], [[true, 'refused', [dark, OWN]], '', true]],
     'so they do when no answer comes in time, and the app is told': [[has('no answer'), v('no answer').late, v('no answer').after, v('no answer').kept, has('there again')], [[true, 'late', [dark, OWN]], '', '', true, [true, 'applied', [dark]]]],
