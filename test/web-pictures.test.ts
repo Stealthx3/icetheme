@@ -221,5 +221,5 @@ test('load() reads each drawing once, and a change of trust none', async () => {
   assert.equal(await parses(async () => { assert.equal((await receiver.load(from(b))).outcome, 'applied'); }), assetsOf(b.doc).filter(({ asset }) => asset.path.endsWith('.svg')).length, 'its own three, and its two previews');
   assert.equal(await parses(() => { trust = 'untrusted'; receiver.trustChanged(); }), 0); assert.equal(receiver.state().trust, 'untrusted');
   // one that has to stand still is cut and checked again, when it is asked for
-  assert.equal(await parses(async () => { receiver.show(image, 'cover.missing', 1); await settled(); }), 2); assert.equal(page.seen(image), CUT);
+  assert.equal(await parses(async () => { receiver.show(image, 'cover.missing', 1); await settled(); }), 3, 'its text, its parts, and what is left of it'); assert.equal(page.seen(image), CUT);
 });

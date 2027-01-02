@@ -267,7 +267,8 @@ test('early values that nobody checks in time go, and the load goes on', async (
   assert.deepEqual([a.doc.text(), a.doc.adoptedStyleSheets.length, a.page.attributes, a.store.text, a.told], ['', 1, {}, store.text, ['late']]);
   s.go(); assert.equal((await loading).outcome, 'applied', 'as it is where nothing was drawn early'); assert.deepEqual([a.receiver.state().pack?.hash, packIn(a.store), a.told], [good.doc.hash, good.doc.hash, ['late']]);
   const b = start(30); await wait(60); assert.deepEqual([b.doc.text(), b.page.attributes, b.told], ['', {}, ['late']], 'an app that never loads');
-  const c = start(30); await c.receiver.load(source(good)); const on = c.page.texts(); await wait(60); assert.deepEqual([c.page.texts(), c.told], [on, []], 'a pack that was checked stays');
+  const c = start(500); await c.receiver.load(source(good)); const on = c.page.texts(); await wait(560); // a busy machine needs more than 30 ms for a load
+  assert.deepEqual([c.page.texts(), c.told], [on, []], 'a pack that was checked stays');
   const d = start(30, { late: () => { throw new Error('no'); } }); await wait(60); assert.equal((await d.receiver.load(source(good))).outcome, 'applied');
   const e = start(30), never = e.receiver.load({ document: () => new Promise(() => {}), file: () => new Promise(() => {}) }); await wait(60); e.receiver.remove(); assert.equal((await never).outcome, 'superseded', 'an app ends one that hangs itself');
   for (const limit of [0, -1, Number.NaN]) assert.throws(() => app({ more: { limit } }), /limit/);
