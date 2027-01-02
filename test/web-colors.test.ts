@@ -29,7 +29,8 @@ test('the colours are those that the sheet draws, in each context and inside eac
       assert.match(color, /^(?:rgb|lab|oklab|lch|oklch|color)\([^()]+\)$/, name);
       if (color === text) same++; else { assert.equal(color, `rgb(${text.replaceAll(',', ' ')})`, name); mixed++; }
     }
-    // and none is missing
+    // and none is missing, inside a pin neither
+    for (const { colors } of pins) for (const name of Object.keys(page)) assert.ok(name in colors, name);
     for (const [name, text] of drawn) if (/^(?:rgb|lab|oklab|lch|oklch|color)\([^()]+\)$/.test(text)) assert.ok(name in page, name);
     for (const role of ['accent', 'text', 'background']) assert.ok(page[`--ice-color-${role}`], `the role ${role} itself`);
   }
@@ -84,6 +85,7 @@ test('of values that nobody has checked the app hears nothing, and always when t
     const b = app({ early: true }); await over(b.r); await pause(); assert.deepEqual([b.heard.map(({ now, early }) => [now.page, early]), b.r.colors()!.page], [[[{}, false]], {}]);
   }
   const late = app({ early: true, more: { start: { build: '1', limit: 5 } } }); await new Promise((done) => { setTimeout(done, 60); }); assert.deepEqual(late.bg(), [null]);
+  const fails = app({ early: true, more: { start: { build: '1', limit: 5 } } }); fails.page.failAt = { show: 1 }; await new Promise((done) => { setTimeout(done, 60); }); assert.deepEqual(fails.bg(), [null], 'they are gone, also where the page fails');
   // those of another build went before the app could ask
   const old = app({ early: true, more: { start: { build: '2' } } }); assert.deepEqual(old.r.colors()!.page, {}); await pause(); assert.equal(old.heard.length, 0);
 });
