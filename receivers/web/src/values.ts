@@ -156,14 +156,19 @@ export function startBlocks(doc: any, profile: any, receiver: ReceiverLike, with
   return valueBlocks(doc, profile, receiver, { registered: {}, without, early }).map((b) => ({ ...b, values: b.values.filter(([, v]) => isValue(v)) })).filter((b) => b.values.length);
 }
 
+/** The type of what a target takes; undefined for a derived one and a second name. */
+const typesOf = (profile: any) => { const roleTypes = new Map(roles.roles.map((r) => [r.id, r.type])); return (t: Target) => (t.kind === 'role' ? roleTypes.get(t.from) : t.kind === 'appToken' ? profile.appTokens[Number(t.path.split('/')[2])].type : undefined) as string | undefined; };
+const takesList = (t: Target, type: string | undefined) => type === 'fontFamily' || t.part === 'fontFamily';
+/** The targets that take a font list behind which the app's own goes on (R5), and for which the profile doesn't say it: what only the page can tell. */
+export function listTargets(profile: any): string[] { const typeOf = typesOf(profile); return targetsOf(profile).filter((t) => !t.ownFonts && takesList(t, typeOf(t))).map((t) => t.name); }
 /** The targets whose own font list nobody knows, neither the profile nor the page (R5): a letter that no font of the pack has may lose its font there. */
 export function unknownFonts(profile: any, without: (target: string) => string): string[] {
-  const typeOf = new Map(roles.roles.map((r) => [r.id, r.type])), prefix: string = profile.targetPrefix ?? '--ice-';
+  const typeOf = typesOf(profile), prefix: string = profile.targetPrefix ?? '--ice-';
   const fontRole = new Set(roles.roles.filter((r) => r.type === 'fontFamily').map((r) => prefix + r.id.replace(/\./g, '-')));
   return targetsOf(profile).filter((t) => {
     if (t.kind === 'alias') return fontRole.has(profile.aliases[t.name]); // a second name for the pack's list, which nothing follows
-    const type = t.kind === 'role' ? typeOf.get(t.from) : t.kind === 'appToken' ? profile.appTokens[Number(t.path.split('/')[2])].type : undefined;
-    return !t.ownFonts && ((type === 'typography' && !t.part) || ((type === 'fontFamily' || t.part === 'fontFamily') && !without(t.name).trim()));
+    const type = typeOf(t);
+    return !t.ownFonts && ((type === 'typography' && !t.part) || (takesList(t, type) && !without(t.name).trim()));
   }).map((t) => t.name);
 }
 
