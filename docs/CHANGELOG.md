@@ -45,6 +45,17 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
   - **It ends at once,** also where the app's own picture is slow or gone: a picture moves only while a still one of the pack is loaded and held. One that can't be drawn still, in a slot without a still one, never moves.
   - **A large picture leaves no empty place in Firefox** while it is decoded: the receiver sets `decoding="sync"` as long as the pack's picture is there. The page stands still meanwhile, so keep pictures no larger than their place needs ([how long](../receivers/web/README.md#use)).
   - **Only in an `<img>`:** never through a CSS variable, and not as a video's poster (R7).
+  - **What exactly is cut is settled** (R7): the three elements with all that is in them, and each `@keyframes` to the end of its block, with nothing put in their place. What the cut joins together is then refused by the second check.
+  - **In a slot whose name ends in `.still` nothing moves,** whatever was answered (R7).
+  - **Conformance suite:** a request `pictures`, and `stills` in `hello` (`cut`, `drawn` or `none`). **For a receiver that passed the suite before:**
+    1. Its harness answers `pictures` and says `stills`. Without `stills` it counts as one that cuts.
+    2. The order is tested: the slot's own still picture, then the same drawing without its animations, then the slot it falls back to, treated the same way, and at last the app's own.
+    3. If it cuts, its text has to be the expected one, with the rule above.
+    4. If it cuts, the second check is tested: a drawing that fails it isn't shown, and the slot falls back.
+    5. After a yes too, a picture moves only where the pack has one that can stand still in its place. That was the rule before, and is now tested.
+    6. Nothing moves in a slot for a still picture. That is new.
+    7. No picture of the pack moves on or in a marked element (R8). That was the rule before, and is now tested.
+    - The suite can't see whether a picture that is drawn still in another way does stand still. What a harness says its receiver can't do is counted in a `NOTE` at the end of a run.
   - **Low-power mode stays optional.** A receiver that has one must show these pictures still in it. What a style sheet names isn't meant by these rules: it goes with its sheet.
   - **No `transition` in an SVG any more** (`sanitize-svg`, `svg.forbiddenProperties`): a change of the picture's size could start it, also where nothing may move. No pack in `packs/` has one. Two new cases in the suite.
   - **The checker stays quick** on files made to keep it busy, such as a long comment, a number of a million digits or an address full of spaces (`test/check-time.test.ts`).

@@ -14,9 +14,12 @@ import { lengthValues } from '../dist/src/webplan.js';
 import { appTokenAt } from '../dist/src/compiled.js';
 import { srgbColor, toSrgb } from '../dist/src/color.js';
 import { sortFiles, usedFiles } from '../dist/src/sanitize.js';
+import { picturesFor, stillDrawing } from '../dist/src/still.js';
 import { couldPlay, hooksOf, playedFor, sortAnimations, startedBy } from '../dist/src/animations.js';
 import { lines } from './lines.mjs';
 
+/** How a picture that may not move is shown still: `cut`, or as another kind of receiver would, for the tests of the suite. */
+const stills = () => process.env.ICETHEME_STILLS ?? 'cut';
 const reply = (o) => process.stdout.write(`${JSON.stringify(o)}\n`);
 for await (const line of lines(process.stdin)) {
   if (!line.trim()) continue;
@@ -24,7 +27,7 @@ for await (const line of lines(process.stdin)) {
   try { req = JSON.parse(line); } catch { reply({ error: 'bad request' }); continue; }
   const { id, op } = req;
   try {
-    if (op === 'hello') reply({ id, protocol: 1, receiver: 'reference', spec: SPEC_MINORS });
+    if (op === 'hello') reply({ id, protocol: 1, receiver: 'reference', spec: SPEC_MINORS, stills: stills() });
     else if (op === 'canonicalize') {
       const r = strictJson(req.json);
       reply(r.ok ? { id, canonical: canonicalize(r.value) } : { id, refused: r.problem });
@@ -54,6 +57,18 @@ for await (const line of lines(process.stdin)) {
       else {
         const files = sortFiles(doc, (f) => fs.readFileSync(path.join(dir, f)), req.trust);
         reply({ id, refused: files.declined.map((f) => f.path), consent: Object.fromEntries([...files.needs].map(([f, needs]) => [f, [...needs.keys()]])), used: usedFiles(files, doc.hash, req.consent, req.reducedMotion === true, req.note === true, req.lowPower === true), detail: files.declined.map((f) => f.message) });
+      }
+    } else if (op === 'pictures') {
+      const dir = path.dirname(req.compiled), { doc, problems } = verifyCompiledBytes(fs.readFileSync(req.compiled), dir);
+      if (problems.length) reply({ id, error: problems.map((p) => p.message).slice(0, 3).join('; ') });
+      else {
+        const read = (f) => fs.readFileSync(path.join(dir, f)), files = sortFiles(doc, read, req.trust), declined = new Set(files.declined.map((f) => f.path)), still = (f) => stillDrawing(read(f).toString('utf8'));
+        const may = (f) => !req.marked && usedFiles(files, doc.hash, req.consent, req.reducedMotion === true, req.note === true, req.lowPower === true).includes(f);
+        reply({ id, pictures: Object.fromEntries(req.slots.map((slot) => {
+          const list = picturesFor(doc, slot, files.moving, (f) => declined.has(f), true).filter((c) => c.cut || !files.moving.has(c.path) || may(c.path)), stands = (c) => (c.cut ? stills() === 'drawn' || (stills() === 'cut' && still(c.path) !== null) : !files.moving.has(c.path));
+          const c = list.find((x) => stands(x) || (!x.cut && list.some(stands))); // one that moves needs another that can take its place at once
+          return [slot, c ? { file: c.path, ...(c.cut ? { still: true, ...(stills() === 'cut' ? { text: still(c.path) } : {}) } : {}) } : null];
+        })) });
       }
     } else if (op === 'animations') {
       const { doc, problems } = verifyCompiledBytes(fs.readFileSync(req.compiled), path.dirname(req.compiled));

@@ -123,11 +123,13 @@ test('the reference harness passes the whole core suite', () => {
   assert.ok(out.skipped.every((s: any) => s.reason.startsWith('withdrawn: ')), JSON.stringify(out.skipped));
   assert.equal(out.skipped.length, Object.keys(suite.withdrawn ?? {}).length);
   assert.deepEqual([out.notes, out.suite], [[], suite.version]);
-  assert.deepEqual([...new Set(out.results.map((x: any) => x.kind))].sort(), ['animations', 'colors', 'jcs', 'lengths', 'load', 'profile', 'sanitize', 'start']);
+  assert.deepEqual([...new Set(out.results.map((x: any) => x.kind))].sort(), ['animations', 'colors', 'jcs', 'lengths', 'load', 'pictures', 'profile', 'sanitize', 'start']);
 });
 
 /** Those of these cases that a harness is still asked: all but the ones found wrong and withdrawn. */
 const asked = (names: string[], where = 'conformance/load') => names.filter((n) => !Object.hasOwn(suite.withdrawn ?? {}, `${where}/${n}`));
+/** How many drawings the case about cutting has. */
+const CUTS = Object.keys(JSON.parse(fs.readFileSync(path.join(SUITE, 'pictures/cutting/expect.json'), 'utf8')).slots).length;
 const LOAD = asked(fs.readdirSync(path.join(SUITE, 'load')));
 /** How many of them must be accepted. */
 const OK = LOAD.filter((d) => d.startsWith('ok-')).length;
@@ -182,6 +184,34 @@ test('the start cases catch a receiver that draws what it may not before the che
   assert.deepEqual(failed(first("if (['spoilt', 'person', 'removed'].includes(q.change)) o.after = c")), ['another-person', 'stored-copy-spoilt', 'taken-away']);
   assert.deepEqual(failed(first("if (q.change === 'none') o.before = c")), ['same']);
   assert.match(altered("if (o.receiver) o.start = 'no'", 'load/ok-minimal').stderr, /`start` must be true or false/);
+});
+
+test('the picture cases catch a receiver that cuts another way, mixes up the order, or lets something move where it may not', () => {
+  const run = (change: string, hello = '') => altered(`if (o.receiver) { ${hello} } if (q?.op === 'pictures') { const p = o.pictures, dir = q.compiled.slice(0, -13), d = parse(fs.readFileSync(q.compiled, 'utf8')), own = (s) => d.slots[s]?.path; for (const s of q.slots) { ${change} } }`, '/pictures/');
+  const wrong = (change: string) => { const r = run(change); return [...new Set<string>(r.results.filter((x: any) => !x.ok).map((x: any) => x.id.replace('spec/conformance/pictures/', '').replace(/#(?:\d+\/)?/, ' ')))].sort(); };
+  const cuts = (...n: number[]) => n.map((x) => `cutting app.icerom.a${x}`).sort();
+  assert.deepEqual(wrong(''), []);
+  // something put in the place of a cut, a second check left out, and a text that is written anew
+  const shown = "p[s] ??= { file: own(s), still: true, text: fs.readFileSync(dir + own(s), 'utf8').replace(/@keyframes x\\{\\}/, FILL) }";
+  for (const fill of ["' '", "''"]) assert.deepEqual(wrong(`if (q.slots.length > 9 && !/webkit/.test(fs.readFileSync(dir + own(s), 'utf8'))) ${shown.replace('FILL', fill)}`), cuts(13, 14));
+  assert.ok(wrong("if (p[s]?.text) p[s].text = p[s].text.replace('></path>', '/>').replace('></rect>', '/>')").includes('cutting app.icerom.a1'));
+  assert.deepEqual(wrong("if (p[s]?.text) p[s].text = '\\ufeff' + p[s].text.replace(/\\n/g, '\\r\\n')"), [], 'line ends and a byte-order mark make no difference');
+  // the file as it is in place of a still one, wherever it stands
+  const loose = wrong('if (p[s]?.still) p[s] = { file: p[s].file }'); assert.ok(loose.includes('without-alternative background.signin.still') && loose.includes('falls-back background.signin') && loose.length > 15);
+  assert.deepEqual(wrong("if (s.endsWith('.still') && q.consent && !q.marked && !q.note && !q.lowPower && !q.reducedMotion && p[s]?.still) p[s] = { file: p[s].file }"), ['declined-alternative background.signin.still', 'falls-back background.signin.still', 'without-alternative background.signin.still'], 'a yes counts in a slot for a still picture');
+  assert.deepEqual(wrong("if (!p[s] && own(s) && q.slots.length < 9 && q.trust === 'trusted' && !q.marked) p[s] = { file: own(s) }"), ['nothing-still background.signin'], 'one moves without another that can take its place');
+  assert.ok(wrong("if (q.marked && s === 'brand.mark') p[s] = { file: d.slots['brand.logo'].path }").join() === 'without-alternative brand.mark', 'one moves on a marked element');
+  assert.deepEqual(wrong("if (s === 'background.signin' && p[s] && own(s + '.still') === p[s].file) p[s] = null"), ['still-alternative background.signin']);
+  // what another kind of receiver is asked
+  const as = (how: string, change = '') => run(change, `o.stills = process.env.ICETHEME_STILLS = '${how}'`);
+  for (const [how, why] of [['none', /can't show a moving picture still/], ['drawn', /without cutting its text/]] as const) {
+    const r = as(how), reasons = [...new Set<string>(r.skipped.map((x: any) => x.reason))];
+    assert.deepEqual([r.status, r.skipped.length, reasons.length, r.notes.length], [0, CUTS, 1, 2], JSON.stringify(r.results.filter((x: any) => !x.ok).slice(0, 3)));
+    assert.match(reasons[0], why); assert.equal(r.notes[0], `${CUTS} checks were not asked, and a pass says nothing about them: ${reasons[0]}`);
+  }
+  const keeps = as('none', "if (!p[s] && own(s)) p[s] = { file: own(s) }"); assert.ok(keeps.results.some((x: any) => !x.ok && x.id.includes('nothing-still')), 'its slot has to fall back');
+  const shy = as('drawn', 'if (p[s]?.still) p[s] = null'); assert.equal(shy.status, 1);
+  assert.match(altered("if (o.receiver) o.stills = true", 'load/ok-minimal').stderr, /`stills` must be one of cut, drawn, none/);
 });
 
 test('the sanitizing cases name each file a receiver gets wrong, in every direction', () => {

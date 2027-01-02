@@ -32,7 +32,7 @@ const folder = (compiled) => httpSource(BASE, async (url) => {
 const checked = (compiled) => checkPack(folder(compiled), new AbortController().signal);
 
 const ops = {
-  hello: () => ({ protocol: 1, receiver: 'web', spec: SPEC, files: false }),
+  hello: () => ({ protocol: 1, receiver: 'web', spec: SPEC, files: false, stills: 'cut' }),
   canonicalize({ json }) { try { return { canonical: canonicalJson(parseJson(json)) }; } catch (e) { return { refused: e.message }; } },
   async load({ compiled, trust }) {
     const r = await new WebReceiver({ page: page(), profile, trustOf: () => trust }).load(folder(compiled));
@@ -62,6 +62,19 @@ const ops = {
     const needs = {};
     for (const { for: need, files } of r.waiting) for (const f of files) (needs[f] ??= []).push(need);
     return { refused: r.declined.map((d) => d.path), consent: needs, used: receiver.usable(), detail: r.declined.map((d) => d.message) };
+  },
+  async pictures({ compiled, slots, trust, consent, reducedMotion, lowPower, note, marked }) {
+    const held = new Map(), elements = slots.map((slot) => [slot, { src: 'own', srcset: null, decoding: null }]); let n = 0;
+    const on = { ...page(), holds: () => marked === true, address: (bytes) => { held.set(`blob:${++n}`, bytes); return `blob:${n}`; }, dropAddress: (a) => { held.delete(a); }, picture: (e) => ({ ...e }), putPicture: (e, what) => { Object.assign(e, typeof what === 'string' ? { src: what } : what); }, releasePicture() {},
+      keepsPicture: (e, address) => e.src === address, loadPicture: (_, done) => { queueMicrotask(() => done(true)); return () => {}; } };
+    const receiver = new WebReceiver({ page: on, profile: { ...profile, slots, capabilities: { ...profile.capabilities, backgrounds: 1 } }, trustOf: () => trust });
+    receiver.setReducedMotion(reducedMotion === true); if (lowPower === true) receiver.setContexts({ motion: 'low' });
+    for (const [slot, e] of elements) receiver.show(e, slot);
+    const r = await receiver.load(folder(compiled), { answer: consent });
+    if (r.outcome !== 'applied') return { error: JSON.stringify(r) };
+    if (note) receiver.sheetsOff();
+    const said = receiver.state().pictures; // the receiver's word for which file it is; what stands there is read from the element
+    return { pictures: Object.fromEntries(elements.map(([slot, { src }]) => { const { file, still } = said.find((p) => p.slot === slot), bytes = held.get(src); return [slot, bytes === undefined ? null : { file, ...(still ? { still, text: new TextDecoder().decode(bytes) } : {}) }]; })) };
   },
   /** Visits one after the other: what the one before stored is drawn by the early script, and then the receiver comes. */
   async start({ compiled, next, change, text, contexts = {}, tokens }) {

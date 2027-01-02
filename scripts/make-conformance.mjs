@@ -10,6 +10,7 @@
 //   sanitize/<case>/  a pack with many small SVGs or style sheets, of which a receiver refuses some and uses others only after a yes (R7)
 //   animations/<case>/  a pack with many animations: how often each flashes, which wait for a yes, and what plays (R6, R7)
 //   start/<case>/     a pack that was used, what changed until the next start, and what stands there before and after the check (R9)
+//   pictures/<case>/  a pack with pictures that move: which one stands in each slot for each answer, trust level and setting, and its text where it is cut (R7, R8)
 //   suite.json        the suite's version, and the SHA-256 of every file in it and of what judges the answers
 // The cases are made from the minimal and full samples' compiled packs. While the suite's version is a draft, it
 // follows the compiler. After that its files never change: a run adds the cases and vectors that are new, raises the
@@ -798,6 +799,41 @@ sanitize('pictures', { files: [
   ['An SVG that calls itself a PNG, without `media`', Object.assign(as('png', svg('<script>x()</script>')), { unnamed: true })],
 ], at: (n, data) => `assets/a${n}.${data.kind}`, place: (d, assets) => { d.slots = Object.fromEntries(assets.map((a, i) => [`app.icerom.a${i + 1}`, a])); }, why: 'A picture starts as its type says and does not move' });
 
+// ---------- pictures that may not move (R7, R8), from the cases that test/still.test.ts asks the reference ----------
+const STILLS = JSON.parse(fs.readFileSync(path.join(ROOT, 'test/stills.json'), 'utf8')), plainly = (body, more = '') => `<svg ${SVG_NS} viewBox="0 0 9 9">${body}${more}</svg>\n`;
+/** @param slots a file for each slot; `expect` gives the requests from the pack's hash and the path of each file */
+function pictures(id, { slots, drawings: all, why, more = {}, requests }) {
+  const names = Object.keys(all), at = (name) => `assets/a${names.indexOf(name) + 1}.svg`, extra = names.map((n) => [at(n), Buffer.from(all[n], 'utf8')]);
+  const doc = mutate2((d) => { d.slots = Object.fromEntries(Object.entries(slots).map(([slot, n]) => [slot, { path: at(n), hash: `sha256:${sha(all[n])}`, bytes: Buffer.byteLength(all[n]), media: MEDIA['.svg'] }])); });
+  emit(id, minimal, { doc, extra, dir: path.join(OUT, 'pictures', id), expect: (d) => ({ since: '0.2', ...more, requests: requests(d.hash, at), why }) });
+}
+// how a drawing is cut, each in a slot of its own. Only a receiver that cuts the text is asked
+const CUTS = [...STILLS.cuts.map((c) => ({ ...c, moves: true })), ...STILLS.refused.map((c) => ({ ...c, to: null })), { why: 'A byte-order mark before the drawing, which counts as nothing', from: STILLS.cuts[0].from, to: STILLS.cuts[0].to, mark: true }];
+pictures('cutting', { why: 'What exactly is cut out of a drawing that may not move, and that what is left has to pass the SVG rules again', more: { stills: 'cut', slots: Object.fromEntries(CUTS.map((c, i) => [`app.icerom.a${i + 1}`, c.why])) },
+  slots: Object.fromEntries(CUTS.map((_, i) => [`app.icerom.a${i + 1}`, String(i)])), drawings: Object.fromEntries(CUTS.map(({ from, mark }, i) => [String(i), (mark ? '\ufeff' : '') + plainly(from)])),
+  requests: (_, at) => [{ ask: { trust: 'untrusted' }, answer: Object.fromEntries(CUTS.map(({ to }, i) => [`app.icerom.a${i + 1}`, to === null ? null : { file: at(String(i)), still: true, text: plainly(to) }])) }] });
+/** Every request of an order, and whether what moves may move then. */
+const MOMENTS = [
+  [{ trust: 'untrusted' }, false, 'No answer is a no'], [{ trust: 'untrusted', yes: true }, true], [{ trust: 'untrusted', yes: true, marked: true }, false, 'On a marked element nothing moves, after a yes either'],
+  [{ trust: 'untrusted', yes: true, reducedMotion: true }, false, 'Reduced motion wins over a yes'], [{ trust: 'untrusted', yes: true, lowPower: true }, false, 'So does low-power mode'], [{ trust: 'untrusted', yes: true, note: true }, false, 'So does the note'],
+  [{ trust: 'trusted' }, true], [{ trust: 'trusted', marked: true }, false], [{ trust: 'built-in', reducedMotion: true }, false, 'Trust does not win over reduced motion'], [{ trust: 'untrusted' }, false, 'The yes is taken back'],
+];
+for (const { id, why, slots, moving: moves, uncut = [], declined = [], lists } of STILLS.orders) {
+  // each file is another drawing, so that a picture that stands in the wrong slot shows
+  const body = (n) => `<path d="M${n.length} ${n.charCodeAt(0) % 9}h1v1z"/>`, cut = Object.fromEntries(moves.map((n) => [n, plainly(body(n), '<style></style>')]));
+  const all = Object.fromEntries([...new Set(Object.values(slots))].map((n) => [n, declined.includes(n) ? plainly(`${body(n)}<script>x()</script>`) : uncut.includes(n) ? plainly(body(n), `<style>${/<style>(.*)<\/style>/.exec(STILLS.cuts.find((c) => c.to === null).from)[1]}</style>`) : moves.includes(n) ? plainly(body(n), '<style>@keyframes a{50%{opacity:.5}}</style>') : plainly(body(n))]));
+  /** The first of a list that this receiver can show. One that moves needs another that can stand in its place at once. */
+  const first = (list, how, at) => {
+    const rests = list.filter((x) => (x.startsWith('still ') ? how === 'drawn' || (how === 'cut' && !uncut.includes(x.slice(6))) : !moves.includes(x)));
+    const x = list.find((y) => rests.includes(y) || (moves.includes(y) && rests.length)); if (x === undefined) return null;
+    const name = x.replace('still ', ''); return { file: at(name), ...(name === x ? {} : { still: true, ...(how === 'cut' ? { text: cut[name] } : {}) }) };
+  };
+  pictures(id, { why, slots, drawings: all, more: { slots: Object.fromEntries(Object.keys(lists).map((s) => [s, lists[s].may.length ? `In this order: ${lists[s].may.join(', ')}` : 'The pack has nothing for it'])) }, requests: (hash, at) => MOMENTS.map(([{ yes, ...ask }, may, about]) => {
+    const of = (how) => Object.fromEntries(Object.entries(lists).map(([slot, l]) => [slot, first(l[may ? 'may' : 'not'], how, at)]));
+    return { ...(about ? { why: about } : {}), ask: { ...ask, ...(yes ? { consent: { pack: hash, animations: true } } : {}) }, answer: of('cut'), drawn: of('drawn'), none: of('none') };
+  }) });
+}
+
 // most packs need nothing new and carry 0.1's stamp; a receiver of 0.2 checks their files all the same
 sanitize('stamped-0.1', { stamp: M.spec, files: [
   [null, as('svg', svg('<path d="M0 0h1v1z"/>')), 'A drawing'],
@@ -1039,4 +1075,4 @@ const hashes = { ...Object.fromEntries([...made.map((f) => [`conformance/${f}`, 
 write(TARGET, 'suite.json', `${JSON.stringify({ format: 'icetheme-conformance-suite', version, spec: '0.2', protocol: 1, note: 'The version is the suite\'s own. `files` holds the SHA-256 of every file, by its path in spec/; once the version is no draft, none of them changes, and cases that are added raise it. A case found wrong is named in `withdrawn` with the reason, and nobody is asked it any more. `rules` holds the same for the protocol and the runner, by their path in the repository: a change to them raises the version too.', rules, ...(previous?.withdrawn ? { withdrawn: previous.withdrawn } : {}), files: Object.fromEntries(Object.entries(hashes).sort(([a], [b]) => (a < b ? -1 : 1))) }, null, 1)}\n`);
 fs.rmSync(OUT, { recursive: true, force: true });
 const count = (kind) => new Set(Object.keys(hashes).filter((f) => f.startsWith(`conformance/${kind}/`)).map(caseOf)).size;
-console.log(`conformance suite ${version}: ${vectors.length} JCS vectors, ${count('load')} load, ${count('profile')} profile, ${count('lengths')} length, ${count('colors')} colour, ${count('sanitize')} sanitizing, ${count('animations')} animation and ${count('start')} start cases -> ${path.relative(ROOT, TARGET) || TARGET}${frozen ? ` (${new Set(made.map((f) => caseOf(`conformance/${f}`))).size} added)` : ''}`);
+console.log(`conformance suite ${version}: ${vectors.length} JCS vectors, ${count('load')} load, ${count('profile')} profile, ${count('lengths')} length, ${count('colors')} colour, ${count('sanitize')} sanitizing, ${count('animations')} animation, ${count('start')} start and ${count('pictures')} picture cases -> ${path.relative(ROOT, TARGET) || TARGET}${frozen ? ` (${new Set(made.map((f) => caseOf(`conformance/${f}`))).size} added)` : ''}`);

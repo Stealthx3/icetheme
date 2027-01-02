@@ -1,0 +1,34 @@
+{
+ "note": "A picture that may not move (receiver standard R7). Read by test/still.test.ts, which asks the reference, and by scripts/make-conformance.mjs, which makes the suite's `pictures` cases from it. Written by hand from the standard.",
+ "cuts": [
+  { "why": "`<animateTransform>` inside a shape", "from": "<path d=\"M0 0h1v1z\"><animateTransform attributeName=\"transform\" type=\"rotate\" from=\"0\" to=\"360\" dur=\"9s\" repeatCount=\"indefinite\"/></path>", "to": "<path d=\"M0 0h1v1z\"></path>" },
+  { "why": "`<animate>` with an element in it, and `<set>`", "from": "<rect width=\"4\" height=\"4\"><animate attributeName=\"opacity\" values=\"1;.5;1\" dur=\"4s\"><title>a &gt; b</title></animate><set attributeName=\"x\" to=\"3\" begin=\"1s\"/></rect>", "to": "<rect width=\"4\" height=\"4\"></rect>" },
+  { "why": "`<animate>` with an `@keyframes` in it, which goes with it", "from": "<rect width=\"4\" height=\"4\"><animate attributeName=\"opacity\" values=\"1;.5;1\" dur=\"4s\"><style>@keyframes a{50%{opacity:.5}}</style></animate></rect>", "to": "<rect width=\"4\" height=\"4\"></rect>" },
+  { "why": "`@keyframes` between two rules; the rule that names it stays", "from": "<style>.a{fill:red} @keyframes a{0%{opacity:1}50%{opacity:.5}}rect{animation:a 4s infinite}</style><rect width=\"4\" height=\"4\"/>", "to": "<style>.a{fill:red} rect{animation:a 4s infinite}</style><rect width=\"4\" height=\"4\"/>" },
+  { "why": "Two `@keyframes`, one right after the other", "from": "<style>@keyframes a{50%{opacity:.5}}@keyframes b{50%{opacity:.6}}</style><rect width=\"4\" height=\"4\"/>", "to": "<style></style><rect width=\"4\" height=\"4\"/>" },
+  { "why": "`@keyframes` inside `@media`", "from": "<style>@media print{@keyframes a{50%{opacity:.5}}.b{fill:red}}</style><rect width=\"4\" height=\"4\"/>", "to": "<style>@media print{.b{fill:red}}</style><rect width=\"4\" height=\"4\"/>" },
+  { "why": "`@keyframes` in capitals", "from": "<style>@KEYFRAMES a{50%{opacity:.5}}.b{fill:red}</style><rect width=\"4\" height=\"4\"/>", "to": "<style>.b{fill:red}</style><rect width=\"4\" height=\"4\"/>" },
+  { "why": "`@keyframes` written with an escape of CSS", "from": "<style>@key\\66 rames a{50%{opacity:.5}}.b{fill:red}</style><rect width=\"4\" height=\"4\"/>", "to": "<style>.b{fill:red}</style><rect width=\"4\" height=\"4\"/>" },
+  { "why": "`@keyframes` written with a character reference of XML; another one stays as it is written", "from": "<style>@key&#102;rames a{50%{opacity:.5}}.b{fill:&#114;ed}</style><rect width=\"4\" height=\"4\"/>", "to": "<style>.b{fill:&#114;ed}</style><rect width=\"4\" height=\"4\"/>" },
+  { "why": "`@keyframes` without a block, up to its semicolon", "from": "<style>.a{fill:red}@keyframes a;.b{fill:red}</style><rect width=\"4\" height=\"4\"/>", "to": "<style>.a{fill:red}.b{fill:red}</style><rect width=\"4\" height=\"4\"/>" },
+  { "why": "`@keyframes` in a CDATA section, whose marks stay", "from": "<style><![CDATA[@keyframes a{50%{opacity:.5}}rect{animation:a 4s}]]></style><rect width=\"4\" height=\"4\"/>", "to": "<style><![CDATA[rect{animation:a 4s}]]></style><rect width=\"4\" height=\"4\"/>" },
+  { "why": "The same words in a `<title>`, which make nothing move, and characters outside the basic plane before the cut", "from": "<title>@keyframes a{} 😀</title><style>/*😀*/@keyframes a{50%{opacity:.5}}.b{fill:red}</style><rect width=\"4\" height=\"4\"/>", "to": "<title>@keyframes a{} 😀</title><style>/*😀*/.b{fill:red}</style><rect width=\"4\" height=\"4\"/>" },
+  { "why": "What the cut joins is an address, which the same rules refuse", "from": "<style>.a{fill:u@keyframes x{}rl(x)}</style><rect width=\"4\" height=\"4\"/>", "to": null },
+  { "why": "What the cut joins is the start of a comment that swallows the rest, which the same rules refuse", "from": "<style>.a{fill:red}/@keyframes x{}* .b{fill:red}</style><rect width=\"4\" height=\"4\"/>", "to": null }
+ ],
+ "refused": [
+  { "why": "`@-webkit-keyframes`: the SVG rules decline the file, so nothing of it is shown, cut or not", "from": "<style>@-webkit-keyframes a{50%{opacity:.5}}</style><rect width=\"4\" height=\"4\"/>" }
+ ],
+ "orders": [
+  { "id": "still-alternative", "why": "The slot has a still picture of its own, which comes before the same drawing without its animations", "slots": { "background.signin": "moves", "background.signin.still": "quiet", "background.app": "app" }, "moving": ["moves", "app"],
+   "lists": { "background.signin": { "may": ["moves", "quiet", "still moves", "app", "still app"], "not": ["quiet", "still moves", "still app"] }, "background.signin.still": { "may": ["quiet", "still moves", "still app"], "not": ["quiet", "still moves", "still app"] }, "background.app": { "may": ["app", "still app"], "not": ["still app"] } } },
+  { "id": "without-alternative", "why": "Without one the drawing itself is shown without its animations, before the slot falls back; and in the slot for a still picture, which falls back to it, it never moves", "slots": { "background.signin": "moves", "background.app": "plain", "brand.logo": "logo" }, "moving": ["moves", "logo"],
+   "lists": { "background.signin": { "may": ["moves", "still moves", "plain"], "not": ["still moves", "plain"] }, "background.signin.still": { "may": ["still moves", "plain"], "not": ["still moves", "plain"] }, "brand.mark": { "may": ["logo", "still logo"], "not": ["still logo"] }, "cover.missing": { "may": [], "not": [] } } },
+  { "id": "declined-alternative", "why": "The still picture is declined, so it counts as missing", "slots": { "background.signin": "moves", "background.signin.still": "bad" }, "moving": ["moves"], "declined": ["bad"],
+   "lists": { "background.signin": { "may": ["moves", "still moves"], "not": ["still moves"] }, "background.signin.still": { "may": ["still moves"], "not": ["still moves"] } } },
+  { "id": "falls-back", "why": "A drawing that can't be cut out falls back to the next slot, whose picture moves too and is shown still", "slots": { "background.signin": "tricky", "background.app": "app" }, "moving": ["tricky", "app"], "uncut": ["tricky"],
+   "lists": { "background.signin": { "may": ["tricky", "still tricky", "app", "still app"], "not": ["still tricky", "still app"] }, "background.signin.still": { "may": ["still tricky", "still app"], "not": ["still tricky", "still app"] } } },
+  { "id": "nothing-still", "why": "Without any picture that can stand still the slot has none, and the moving one doesn't move after a yes either", "slots": { "background.signin": "tricky" }, "moving": ["tricky"], "uncut": ["tricky"],
+   "lists": { "background.signin": { "may": ["tricky", "still tricky"], "not": ["still tricky"] }, "background.signin.still": { "may": ["still tricky"], "not": ["still tricky"] } } }
+ ]
+}
