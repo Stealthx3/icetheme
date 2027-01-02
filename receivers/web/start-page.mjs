@@ -28,9 +28,6 @@ const MODES = {
     }
     db.close();
   },
-  async before() { await MODES.svgs((svg, src) => { svg.svgProblems(src); svg.movesByItself(src); }); },
-  async after() { await MODES.svgs((svg, src) => { svg.lookAt(src); }); },
-  async svgs(f) { const svg = await import('/dist/src/check/svg.js'), s = await stored(pack); await part('svg', () => { for (const [p, b] of Object.entries(s.files)) if (p.endsWith('.svg')) f(svg, svg.utf8Text(b)); }); await drawn(); },
   /** No theme at all. */
   async plain() { t.drawn = await drawn(); },
   /** The variables alone, from what was written down when the pack was checked last. `start-early.js` has put them in before the page had a body. */

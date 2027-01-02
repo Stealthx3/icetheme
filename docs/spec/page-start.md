@@ -47,6 +47,15 @@ IceRom's three packs, where no other is named.
 
 **The schema takes a third of the time it took.** Before, on the same kind of processor, it was 12–35 ms in Chrome (64–129 slowed down) and 23–46 ms in Firefox (137–216). Each part of a schema is now read once, when it is first needed, and no longer for each value. `load()` as a whole was 25–51 ms in Chrome and 42–70 ms in Firefox. The largest part is now the check of SVGs, for a pack that has many.
 
+**Each SVG is read once since.** Before, it was parsed twice, and again when the trust level changed. Both ways measured in turn on one machine, 31 visits each, for `icerom-cabinet` (the middle, in ms):
+
+| | Chrome | Chrome, slow | Firefox | Firefox, slow |
+| --- | --- | --- | --- | --- |
+| read twice | 20.5 | 95.6 | 27.6 | 178.9 |
+| read once | 17.7 | 78.3 | 24.4 | 147.0 |
+
+That's an eighth to a sixth less, and not half: what takes the time is code that the browser runs for the first time, and the second reading already had that behind it. A change of trust now reads no SVG of the pack again. The numbers in the table above are from before, and from other machines. CI's differ by up to a factor of two, so only numbers of one run can be compared.
+
 **Counting flashes costs nothing for IceRom's packs:** none has an animation of its own. A pack made for this, with 64 animations of eleven stops each, took 11 ms in Chrome, 48 ms slowed down.
 
 ## What it doesn't show
