@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { lines } from './lines.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), SPEC = path.join(ROOT, 'spec');
-const PROTOCOL = 1, RECEIVERS = ['web', 'qml', 'compose', 'reference'], MINORS = ['0.1', '0.2'];
+const PROTOCOL = 1, RECEIVERS = ['web', 'qml', 'compose', 'reference'], MINORS = ['0.1', '0.2'], STILLS = ['cut', 'drawn', 'none'];
 const stop = (message) => { console.error(`conformance: ${message}`); process.exit(2); };
 
 const options = { harness: undefined, receiver: undefined, timeout: '30', only: undefined, seed: undefined, json: false };
@@ -81,6 +81,7 @@ async function start() {
     : hello.animations !== undefined && typeof hello.animations !== 'boolean' ? '`animations` must be true or false'
     : hello.lowPower !== undefined && typeof hello.lowPower !== 'boolean' ? '`lowPower` must be true or false'
     : hello.start !== undefined && typeof hello.start !== 'boolean' ? '`start` must be true or false'
+    : hello.stills !== undefined && !STILLS.includes(hello.stills) ? `\`stills\` must be one of ${STILLS.join(', ')}`
     : hello.files === false && hello.receiver !== 'web' ? '`files: false` is for a page that fetches over HTTP, so only web may say it' : null;
   return wrong ? { problem: `the \`hello\` can't be used: ${wrong}` } : { hello };
 }
@@ -96,7 +97,7 @@ async function ask(req) {
   }
   try { return await send(req, seconds); } catch (e) { kill(running); running = null; return { error: e.message }; }
 }
-const identity = (h) => [h.protocol, h.receiver, h.spec, h.files, h.animations, h.lowPower, h.start];
+const identity = (h) => [h.protocol, h.receiver, h.spec, h.files, h.animations, h.lowPower, h.start, h.stills];
 
 // ---------- the cases ----------
 const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'ice-'));
@@ -229,6 +230,21 @@ for (const f of files.filter((x) => x.endsWith('/expect.json'))) {
       for (const [h, why] of Object.entries(expect.hooks)) each(`on ${h}`, (r, said) => { const right = start(want, h), got = r ? start(r, h) : said; return got === right ? null : `expected for ${h}: ${right} (${why}; ${told}); got ${got}`; });
       each('others', (r, said) => { const others = r ? [...new Set([...Object.keys(r.flashes), ...r.refused, ...r.consent, ...Object.keys(r.plays)])].filter((a) => !Object.hasOwn(expect.animations, a)).concat(Object.keys(r.hooks).filter((h) => !Object.hasOwn(expect.hooks, h))) : null; return others?.length === 0 ? null : `expected no other animation or hook; got ${others?.join(', ') ?? said}`; });
     });
+  } else if (kind === 'pictures') { // each slot is a result of its own for each request
+    let answers;
+    const slots = Object.keys(expect.slots), how = hello.stills ?? 'cut', putAll = inCopy(async ({ compiled }) => { const all = []; for (const one of expect.requests) all.push(unasked(one.ask) ? null : await ask({ op: 'pictures', compiled, slots, ...one.ask })); return all; });
+    const notCut = expect.stills === 'cut' && how !== 'cut' ? (how === 'drawn' ? "this harness says its receiver shows a moving picture still without cutting its text, so the suite can't see whether it stands still" : "this harness says its receiver can't show a moving picture still, so it isn't asked how") : null;
+    const plain = (text) => text.replace(/^\ufeff/, '').replace(/\r\n?/g, '\n'), say = (x) => (x === null ? 'nothing of the pack' : `${x.file}${x.still ? ', still' : ''}${how === 'cut' && x.still ? `, as ${JSON.stringify(plain(x.text))}` : ''}`);
+    const right = (x) => x === null || (isMap(x) && typeof x.file === 'string' && (x.still === undefined || typeof x.still === 'boolean') && !(how === 'cut' && x.still && typeof x.text !== 'string'));
+    expect.requests.forEach(({ ask: request, why: about, ...one }, n) => {
+      const want = (how !== 'cut' && one[how]) || one.answer, { trust, consent, reducedMotion, lowPower, note, marked } = request, told = [trust, ...(consent?.animations === true ? ['yes to animations'] : []), ...(marked ? ['on a marked element'] : []), ...(reducedMotion ? ['reduced motion'] : []), ...(lowPower ? ['low-power mode'] : []), ...(note ? ['the note stands'] : []), ...(about ? [about] : [])].join(', ');
+      for (const [slot, why] of Object.entries(expect.slots)) consider(kind, `${id}#${expect.requests.length > 1 ? `${n + 1}/` : ''}${slot}`, partly(slot) ?? notCut ?? unasked(request), async () => {
+        const all = await (answers ??= putAll());
+        if (typeof all === 'string') return all; // the files weren't written
+        const r = all[n], x = r.error === undefined && isMap(r.pictures) && Object.hasOwn(r.pictures, slot) && right(r.pictures[slot]) ? r.pictures[slot] : undefined, got = x === undefined ? r.error ?? show(r) : say(x);
+        return x !== undefined && got === say(want[slot]) ? null : `expected ${say(want[slot])} (${why}; ${told}); got ${got}`;
+      });
+    });
   } else for (const [i, c] of expect.checks.entries()) {
     const want = c[kind];
     // the receiver whose values are meant: the harness's own, and for the reference one the case is for
@@ -256,6 +272,8 @@ if (running) {
   else if (end !== 'exit code 0') notes.push(`the harness ended with ${end}`);
   kill(h); running = null;
 }
+// what a harness says its receiver can't do isn't in the count, so it is said beside it
+for (const reason of new Set(skipped.map((s) => s.reason).filter((x) => x.includes('this harness says')))) { const n = skipped.filter((s) => s.reason === reason).length; notes.push(`${n} ${n === 1 ? 'check was' : 'checks were'} not asked, and a pass says nothing about ${n === 1 ? 'it' : 'them'}: ${reason}`); }
 if (options.only) notes.push(`only the cases whose id holds ${JSON.stringify(options.only)} ran, which says nothing about conformance`);
 if (!results.length) stop(`no case ran${skipped.length ? `: ${skipped.length} skipped` : ''}`);
 const passed = results.filter((r) => r.ok).length;

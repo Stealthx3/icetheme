@@ -648,3 +648,8 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
     - **When:** once for each change, when the page has all of it and before the next draw, and never for colours that stayed the same. Several changes in one step are one
     - **With early values on the page:** nothing, until the pack is checked. The notice then comes in any case. Handing them out with a mark would only move the question into every app
     - **It asks the page for nothing,** so it starts no transition
+- **2027-01-01** · decision · **What is cut out of a picture that may not move, and what may stand in a slot for a still one** (coordinating session; the owner's veto is open)
+    - **The cut** (R7): each `<animate>`, `<animateTransform>` and `<set>` with all that is in it, and each `@keyframes` outside of them to the end of its block. Nothing is put in their place. What the cut joins is then refused by the second check, which is the safe side. Before, a receiver could put a space there and show a picture that another one refuses
+    - Found while building it: an `@keyframes` without a block passes the SVG rules, so the cut goes to its `;` there. Capitals and an escape count too. A prefixed one is declined with its file
+    - **In a slot whose name ends in `.still` nothing moves,** whatever was answered. `background.signin.still` is the only such name today
+    - **The suite asks for it** with `pictures`. A harness says `stills`: `cut`, `drawn` or `none`. Which picture of a list is shown stays open, and isn't asked

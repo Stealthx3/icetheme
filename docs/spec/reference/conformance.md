@@ -18,6 +18,7 @@ One suite, run against all three receivers. **A spec item counts as done only wh
 - on the web, the lengths written for a pack and a profile (R4);
 - which SVGs and other pictures and, on the web, which style sheets are refused, which wait for a yes, and what is used for each answer, trust level, setting of reduced motion and R8's note (R7, R8);
 - how often each of a pack's own animations flashes, which are never played, which wait for a yes, and what plays for each answer, trust level, setting of reduced motion and R8's note; the same for what one hook starts together (R6 to R8);
+- which picture of a pack stands in a slot and whether it is shown still, for each answer, trust level, setting of reduced motion, low-power mode, R8's note, and on a marked element; and the exact text of one whose animations were cut out (R7, R8);
 - at a start, which pack's values stand there before the check and after it: for the same pack, another one, a stored copy that fails the check, the start after that, a stored value that somebody changed, other contexts, another version, another person and a pack that was taken away (R9). A receiver that always checks first is asked too, and may show nothing before the check.
 
 It can't test the app's own part in R7:
@@ -25,7 +26,7 @@ It can't test the app's own part in R7:
 - how its style sheets write animations beside extension CSS;
 - what it says when it asks, whether it stores answers for each person, and whether it passes the right ones on when people change or an administrator switches them off.
 
-**It has no clock and sees no screen,** so it can't test what happens over time. It asks what the note of R8 keeps out, but not whether the way out works at once. Nor does it ask whether an animation that is running stops, whether a picture that moves really stands still, or whether a hook that starts again and again stays below three flashes a second. A receiver needs tests of its own for these.
+**It has no clock and sees no screen,** so it can't test what happens over time. It asks what the note of R8 keeps out, but not whether the way out works at once. Nor does it ask whether an animation that is running stops, whether a picture that moves really stands still (for one that a receiver draws still in another way than by cutting its text, nothing but the receiver's own test shows it), or whether a hook that starts again and again stays below three flashes a second. A receiver needs tests of its own for these.
 
 Nor can it test the app's part in R8: the marks, and a way to switch style sheets off on every kind of input. `npm run browser-test` tries the way that R8 recommends for the web, but not an app's own.
 
@@ -62,6 +63,7 @@ For effects, the harness protocol has no operation yet. Of effects and scripted 
 | **Sanitizing cases** (0.2, SVG for every receiver, CSS for the web): packs with many small drawings, pictures or style sheets, each wrong in one way or in none, asked about with different trust, answers, reduced motion and low-power mode: which are refused, which wait for a yes and which are used | `spec/conformance/sanitize/`, `expect.json` `{files: {<path>: why}, requests: [{ask, answer, why?}], why}` | in place (0.2) |
 | **Animation cases** (0.2, every receiver that plays a pack's animations): one pack with an animation for each thing that counts as a flash or doesn't, and two with a stranger's and a trusted pack's animations under each answer, trust level and reduced motion | `spec/conformance/animations/`, `expect.json` `{animations: {<id>: what it is}, requests: [{ask, answer, why?}], why}` | in place (0.2) |
 | **Start cases** (0.2, every receiver): a pack that was used, what changed until the next start, and a token's colour before and after the check | `spec/conformance/start/`, `expect.json` `{start: {change, next?, text?, contexts?, before, after}, why}` | in place (0.2) |
+| **Picture cases** (0.2, every receiver): packs with pictures that move, asked about with different trust, answers and settings: which file stands in each slot, still or not. One more, only for receivers that cut, with a drawing for each thing that is cut out. Made from `test/stills.json`, which `test/still.test.ts` reads too | `spec/conformance/pictures/`, `expect.json` `{slots: {<slot>: why}, requests: [{ask, answer, drawn?, none?, why?}], stills?, why}` | in place (0.2) |
 | The suite's version and the SHA-256 of every file in it, the protocol and the runner | `spec/conformance/suite.json` | in place (0.2) |
 | Expected applied values per receiver | per sample, per receiver | Phase 4 |
 | Expected fit reports per receiver and test profile | per sample, per receiver | Phase 4 |

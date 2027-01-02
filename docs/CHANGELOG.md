@@ -38,13 +38,24 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
   - **For harnesses:** a provisional operation, `start`, with ten cases. A receiver that always checks first says `start: false` and is asked all the same.
   - **For authors:** text in a font that your pack brings may break its lines elsewhere once at each start. The [guide](spec/guide.md#tokens-and-roles) says how to soften it.
 - **What a stored pack costs at the start of a page** is [measured](spec/page-start.md) in Chrome and Firefox. The web receiver's schema check takes a third of the time it took, with the same verdicts. Each SVG of a pack is read once, and a change of trust reads none of its files' SVGs again.
-- **The web receiver hands an app the pack's colours** (receiver standard R4), for a canvas or whatever the app works out itself: `colors()` gives them, and `colors` among the options is called once for each change, in the same frame as the page. They come from the pack and not from the page, so nothing of the app's starts to move. For apps: bundle the receiver into one file.
+- **The web receiver hands an app the pack's colours** (receiver standard R4), for a canvas or whatever the app works out itself: `colors()` gives them, and `colors` among the options is called once for each change, in the same frame as the page. They come from the pack and not from the page, so nothing of the app's starts to move. For apps: bundle the receiver into one file. After `close()` your `colors` function isn't called any more.
 - **The web receiver shows a pack's pictures in the app's own elements,** and holds still what may not move (`show()`, receiver standard R6 to R8):
   - **For apps:** give it an `<img>` and a slot. The page's policy needs `blob:` in `img-src`; without it the app's own picture stays. A stranger's pictures move only after the yes to `animations`. The [README](../receivers/web/README.md) has the rest.
   - **For receivers:** a picture that may not move is the slot's own still one, else the same drawing without its animations, checked again after they were cut out (`src/still.ts`), else the slot falls back. It always stands still on or in a marked element, and in low-power mode. The suite's `sanitize` asks with `lowPower` too.
   - **It ends at once,** also where the app's own picture is slow or gone: a picture moves only while a still one of the pack is loaded and held. One that can't be drawn still, in a slot without a still one, never moves.
   - **A large picture leaves no empty place in Firefox** while it is decoded: the receiver sets `decoding="sync"` as long as the pack's picture is there. The page stands still meanwhile, so keep pictures no larger than their place needs ([how long](../receivers/web/README.md#use)).
   - **Only in an `<img>`:** never through a CSS variable, and not as a video's poster (R7).
+  - **What exactly is cut is settled** (R7): the three elements with all that is in them, and each `@keyframes` to the end of its block, with nothing put in their place. What the cut joins together is then refused by the second check.
+  - **In a slot whose name ends in `.still` nothing moves,** whatever was answered (R7).
+  - **Conformance suite:** a request `pictures`, and `stills` in `hello` (`cut`, `drawn` or `none`). **For a receiver that passed the suite before:**
+    1. Its harness answers `pictures` and says `stills`. Without `stills` it counts as one that cuts.
+    2. The order is tested: the slot's own still picture, then the same drawing without its animations, then the slot it falls back to, treated the same way, and at last the app's own.
+    3. If it cuts, its text has to be the expected one, with the rule above.
+    4. If it cuts, the second check is tested: a drawing that fails it isn't shown, and the slot falls back.
+    5. After a yes too, a picture moves only where the pack has one that can stand still in its place. That was the rule before, and is now tested.
+    6. Nothing moves in a slot for a still picture. That is new.
+    7. No picture of the pack moves on or in a marked element (R8). That was the rule before, and is now tested.
+    - The suite can't see whether a picture that is drawn still in another way does stand still. What a harness says its receiver can't do is counted in a `NOTE` at the end of a run.
   - **Low-power mode stays optional.** A receiver that has one must show these pictures still in it. What a style sheet names isn't meant by these rules: it goes with its sheet.
   - **No `transition` in an SVG any more** (`sanitize-svg`, `svg.forbiddenProperties`): a change of the picture's size could start it, also where nothing may move. No pack in `packs/` has one. Two new cases in the suite.
   - **The checker stays quick** on files made to keep it busy, such as a long comment, a number of a million digits or an address full of spaces (`test/check-time.test.ts`).
