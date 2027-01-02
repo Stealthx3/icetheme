@@ -4,7 +4,7 @@
 // receiver's own writer at an earlier check, and what comes out of storage is tested again here, sign by sign.
 
 /** The version of what checks a pack and writes its values: a hash of all that code and data, so it changes with them. `test/web-start.test.ts` says what to write here. */
-export const CHECKER = '0.2.0-draft.aa2e67f3cddd';
+export const CHECKER = '0.2.0-draft.5f0676f8258a';
 /** What an app knows of its own early values. `startKey()` makes it when the app is built. */
 export interface StartKey {
   /** What wrote the values: the checker, the app, its profile by a hash, and its build. */

@@ -19,7 +19,7 @@ import { Looks, type Broken, type Control, type Marks } from './reserved.ts';
 import { SELF } from './host.ts';
 import { schemaProblem } from './schema.ts';
 import { contextAttribute } from '../../../src/webplan.ts';
-import { contextPlan, contextsNow, listTargets, sizeProblem, startBlocks, unknownFonts, valueSheet } from './values.ts';
+import { colorsOf, contextPlan, contextsNow, listTargets, sizeProblem, startBlocks, unknownFonts, valueSheet, type Colors } from './values.ts';
 import { startKey } from './key.ts';
 import { isOthers, LONGEST_WAIT, nothing, PACK, readRecord, UNCHECKED, type Early, type StartKey, type StartRecord } from './start.ts';
 
@@ -117,6 +117,8 @@ export interface Options {
   styleSheets?: StyleSheets;
   /** What the next start of the page needs to draw the pack's values before the check (R9). Without it nothing is stored, and values that stand on the page already go at once. */
   start?: Starting;
+  /** The colours on the page changed (R4): draw again what the app works out itself, such as a canvas, a chart or a generated picture. Called once for each change, when all of it stands and before the next draw, and never when every colour stayed the same. See `colors()`. */
+  colors?: (now: Colors) => void;
 }
 export interface Starting {
   /** The app's build. It changes with every release, and `startKey()` and the app's server name the same. */
@@ -236,11 +238,17 @@ export class WebReceiver {
   /** Whose choice the pack in use is, as the app names them; null for nobody, or for the one before. */
   #person: string | null = null;
   #people = 0; // goes up with each change of person
+  /** What the page's colours come from: a pack in its contexts, or none (null). `early`: values that nobody has checked. */
+  #drawn: { doc: any; contexts: Record<string, string> } | null | 'early' = null;
+  readonly #tell: ((now: Colors) => void) | null;
+  /** The colours that the app knows, as text, and whether it is about to hear of new ones. */
+  #told = '';
+  #telling = false;
 
-  constructor({ page, profile, trustOf = () => undefined, styleSheets, start }: Options) {
+  constructor({ page, profile, trustOf = () => undefined, styleSheets, start, colors }: Options) {
     const problem = schemaProblem('app-profile', profile) ?? (profile.receiver === 'web' ? null : `is for the ${profile.receiver} receiver`);
     if (problem) throw new Error(`the app's profile can't be used: ${problem}`);
-    this.#page = page; this.#profile = structuredClone(profile); this.#trustOf = trustOf;
+    this.#page = page; this.#profile = structuredClone(profile); this.#trustOf = trustOf; this.#tell = colors ?? null;
     if (styleSheets) {
       const { roots, control, off } = styleSheets;
       if (!Array.isArray(roots) || !roots.length || typeof off !== 'function' || !(control === null || (typeof control === 'string' && control.trim()))) throw new Error('`styleSheets` needs the content roots, a label for the control or null, and `off`');
@@ -254,11 +262,12 @@ export class WebReceiver {
     this.#starting = start ? { ...start } : null; if (start) this.#key = startKey(this.#profile, start.build);
     this.#start = page.start();
     if (this.#start) {
-      this.#left = true; this.#attributes = new Set(this.#start.attributes.filter((n) => n !== PACK));
+      this.#left = true; this.#drawn = 'early'; this.#attributes = new Set(this.#start.attributes.filter((n) => n !== PACK));
       if (this.#start.by !== this.#key?.by) this.#unstart(); // another version, app or profile wrote them
       else this.#timer = setTimeout(() => this.#expire(), this.#start.left ?? Math.min(start!.limit ?? UNCHECKED, LONGEST_WAIT));
     }
     this.#stop = page.watch(media, () => this.#again());
+    if (this.#tell) this.#told = JSON.stringify(this.colors());
   }
 
   /**
@@ -374,6 +383,21 @@ export class WebReceiver {
 
   /** The app's own switch for reduced motion. The system's setting counts beside it: either one is enough. */
   setReducedMotion(on: boolean): void { this.#reduced = on === true; this.#again(); }
+
+  // ---- what the app works out itself (R4) ----
+  /** The colours that stand on the page now: the pack's, or none without one. `null` while values from before the check are there, since nobody knows yet whether they stay; `colors` among the options is called when that is over. */
+  colors(): Colors | null { return this.#drawn === 'early' ? null : colorsOf(this.#profile, this.#drawn); }
+  /** The page stands. The app hears it when whatever changed it is through, so several changes in one step are one. The page isn't asked for anything. */
+  #stands(drawn: { doc: any; contexts: Record<string, string> } | null): void {
+    this.#drawn = drawn;
+    if (!this.#tell || this.#telling) return;
+    this.#telling = true;
+    queueMicrotask(() => {
+      this.#telling = false;
+      const now = this.colors(), text = JSON.stringify(now);
+      if (now && text !== this.#told) { this.#told = text; this.#tell!(now); }
+    });
+  }
 
   // ---- the pack's animations (R4 to R8) ----
   /**
@@ -577,6 +601,7 @@ export class WebReceiver {
     this.#start = null; clearTimeout(this.#timer);
     if (!this.#current) this.#quietly(() => this.#show());
     this.#quietly(() => start.drop());
+    if (!this.#current) this.#stands(null);
   }
   /** Nothing was checked in time: the early values go, and the app hears it. A load goes on, and what is stored stays, since nothing is known to be wrong with it. */
   #expire(): void { this.#unstart(); this.#quietly(() => this.#starting?.late?.()); }
@@ -735,12 +760,12 @@ export class WebReceiver {
   #show(): void {
     const p = this.#current, attributes: Record<string, string | null> = { [PACK]: p && `${p.name.id}@${p.name.version}` };
     for (const name of this.#attributes) attributes[name] = null;
-    if (!p) { this.#page.show([], attributes); this.#attributes.clear(); this.#last = ''; this.#left = false; this.#started(); return; }
+    if (!p) { this.#page.show([], attributes); this.#attributes.clear(); this.#last = ''; this.#left = false; this.#started(); this.#stands(null); return; }
     if (this.#answer) this.#settle(this.#answer);
     const trust = this.#trust(p.name.hash), was = p.level;
     const level: Level = trust === was.trust ? was : { trust, sorted: this.#sort(p, trust), built: new Map() }; // nothing of the other level is kept
     let allowed = this.#allowed(p, level.sorted);
-    const contexts = Object.entries(this.#contexts(p)).map(([m, c]) => [contextAttribute(m), c]);
+    const holds = this.#contexts(p), contexts = Object.entries(holds).map(([m, c]) => [contextAttribute(m), c]);
     // on a screen without a marked element none comes in, and those in use stay
     const some = allowed.length, marked = !some || this.#page.marked() || this.#shipped(p.name.hash);
     if (!marked) allowed = allowed.filter((path) => p.used.includes(path));
@@ -760,7 +785,7 @@ export class WebReceiver {
       if (allowed.length) this.#control?.show(); // the way out comes before what it is for
       this.#page.show([p.values, ...allowed.map((path) => level.built.get(path)!.sheet)], { ...attributes, ...Object.fromEntries(contexts) });
     } catch (e) { for (const [path, x] of level.built) if (made.includes(x)) { level.built.delete(path); this.#dropAddresses(x.addresses); } throw e; }
-    this.#started(); this.#last = now; this.#left = false; p.used = allowed; this.#waits = waits; this.#attributes = new Set(contexts.map(([name]) => name)); p.level = level;
+    this.#started(); this.#last = now; this.#left = false; p.used = allowed; this.#waits = waits; this.#attributes = new Set(contexts.map(([name]) => name)); p.level = level; this.#stands({ doc: p.doc, contexts: holds });
     if (level !== was) this.#dropSheets(was);
     this.#dropSheets(level, new Set(allowed));
     this.#guard();

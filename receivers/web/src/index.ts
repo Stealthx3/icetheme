@@ -8,3 +8,4 @@ export { startKey } from './key.ts';
 export { CHECKER, drawStart, type StartDocument, type StartKey, type StartOptions } from './start.ts';
 export { startFile, type StartFile } from './host.ts';
 export { MissingFile, SPEC, type PackSource, type Refusal } from './pack.ts';
+export type { Colors } from './values.ts';

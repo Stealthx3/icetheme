@@ -91,6 +91,13 @@ export function cssValue(token: Token, target: Pick<Target, 'name' | 'part' | 'f
   }
 }
 
+/** A token as the colour that a target draws; null where that is no colour. Where the target takes bare channels, the colour is made of the same ones, without alpha. */
+const colorText: typeof cssValue = (token, target, fonts) => {
+  const t = target.part ? partOf(token, target.part) : token;
+  if (!t) return cssValue(token, target, fonts); // `initial`, or nothing
+  return t.type !== 'color' ? null : target.format?.startsWith('rgb-channels') ? `rgb(${channels(t.value, ' ')})` : cssColor(t.value);
+};
+
 /** What a profile gives in a token's place: a role, a value of its own, or a colour made from roles. */
 function instead(f: any, tokens: Tokens, type?: string): Token | null {
   if (!f) return null;
@@ -111,11 +118,11 @@ export const tokensIn = (doc: any, contexts: Record<string, string>) => tokensOf
 export const inDefault = (doc: any, id: string): Token | undefined => { const own = (o: any) => (o && Object.hasOwn(o, id) ? o[id] : undefined); return own(doc.overlays.web?.default) ?? own(doc.variants.default); };
 
 /** What goes into each target for a variant's tokens; with `from`, a target takes the app token named there. */
-export function valuesFor(doc: any, profile: any, tokens: Tokens, fonts: Fonts, only?: string[], from: Record<string, string> = {}): Map<string, string> {
+export function valuesFor(doc: any, profile: any, tokens: Tokens, fonts: Fonts, only?: string[], from: Record<string, string> = {}, write = cssValue): Map<string, string> {
   const out = new Map<string, string>(), prefix: string = profile.targetPrefix ?? '--ice-';
   const kept = new Set(Object.entries<string[]>(profile.keepAppValues ?? {}).filter(([m]) => !Object.hasOwn(doc.modifiers, m)).flatMap(([, list]) => list));
   const wanted = (name: string) => !kept.has(name) && (!only || only.includes(name));
-  const put = (target: Target, token: Token | null | undefined) => { const text = token ? cssValue(token, target, fonts) : null; if (text !== null) out.set(target.name, text); };
+  const put = (target: Target, token: Token | null | undefined) => { const text = token ? write(token, target, fonts) : null; if (text !== null) out.set(target.name, text); };
   // a role's own name carries the pack's value as given, and an alias is a second name for it
   if (!only) for (const r of roles.roles) if (tokens[r.id]) put({ name: prefix + r.id.replace(/\./g, '-') } as Target, tokens[r.id]);
   for (const t of targetsOf(profile)) {
@@ -134,13 +141,27 @@ export function valuesFor(doc: any, profile: any, tokens: Tokens, fonts: Fonts, 
 }
 
 /** What each target holds for these contexts, on the page or inside one of the profile's pins: the final values an app works its own colours out from (R4). */
-export function targetValues(doc: any, profile: any, contexts: Record<string, string>, fonts: Fonts, pin?: any): Map<string, string> {
+export function targetValues(doc: any, profile: any, contexts: Record<string, string>, fonts: Fonts, pin?: any, write = cssValue): Map<string, string> {
   const fixed = Object.fromEntries(Object.entries<any>(profile.contexts ?? {}).filter(([, c]) => c.source === 'fixed').map(([m, c]) => [m, c.value])), active = { ...contexts, ...fixed };
   const page = tokensIn(doc, active);
-  if (!pin) return valuesFor(doc, profile, page, fonts);
+  if (!pin) return valuesFor(doc, profile, page, fonts, undefined, {}, write);
   const followed = Object.entries<string>(pin.values ?? {}).filter(([, token]) => page[token]);
-  const inside = valuesFor(doc, profile, tokensIn(doc, { ...active, ...pin.contexts }), fonts, pin.targets ?? targetsOf(profile).map((t) => t.name));
-  return new Map([...inside, ...valuesFor(doc, profile, page, fonts, followed.map(([t]) => t), Object.fromEntries(followed))]);
+  const inside = valuesFor(doc, profile, tokensIn(doc, { ...active, ...pin.contexts }), fonts, pin.targets ?? targetsOf(profile).map((t) => t.name), {}, write);
+  return new Map([...inside, ...valuesFor(doc, profile, page, fonts, followed.map(([t]) => t), Object.fromEntries(followed), write)]);
+}
+
+/** The colours that a pack's values draw now, by the names of the app's variables, each as CSS that a canvas takes too. One that the pack doesn't set is left out: there the app's own stays. */
+export interface Colors {
+  page: Record<string, string>;
+  /** For each of the profile's `pins`, in its order, what holds inside it: the page's colours with the pin's own over them. */
+  pins: { selector: string; colors: Record<string, string> }[];
+}
+/** Worked out from the pack and its contexts, never read from the page: that would start the app's transitions, and could find a value halfway. Without a pack there are none. */
+export function colorsOf(profile: any, drawn: { doc: any; contexts: Record<string, string> } | null): Colors {
+  const of = (pin?: any) => (drawn ? targetValues(drawn.doc, profile, drawn.contexts, { registered: {}, without: () => null }, pin, colorText) : new Map<string, string>()), page = of();
+  // a second name holds what its role has on the page, inside a pin too
+  const plain = (all: Map<string, string>) => Object.fromEntries([...all].flatMap(([name, text]) => { const color = text.startsWith('var(') ? page.get(text.slice(4, -1)) : text; return color === undefined || color === 'initial' ? [] : [[name, color]]; }));
+  return { page: plain(page), pins: (profile.pins ?? []).map((pin: any) => ({ selector: pin.selector, colors: plain(new Map([...page, ...of(pin)])) })) };
 }
 
 /** A pack's values, rule by rule. Selectors and media come from the profile, which meets its schema. */

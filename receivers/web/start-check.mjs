@@ -39,13 +39,15 @@ const VISITS = {
   'for apart': { ...from }, 'two tabs apart, changed': { ...from, early: 'stored', does: 'tabs', other: 'other', apart: true }, 'after the change apart': { ...from, early: 'stored', does: 'nothing' },
   'for apart again': { ...from }, 'two tabs apart, taken away': { ...from, early: 'stored', does: 'tabs', apart: true }, 'after that apart': { ...from, early: 'stored', does: 'nothing' },
   'slow answer': { ...from, pack: 'late' }, 'slow answer again': { ...from, early: 'stored', pack: 'late', limit: 400 }, 'no receiver': { ...from, early: 'stored', does: 'without', limit: 400 }, 'no receiver, server': { ...from, early: 'file', does: 'without', limit: 400 },
+  // the app draws something of its own from the colours it is handed, here while the page goes on
+  colours: { ...from, early: 'stored', does: 'colours' },
   'for two tabs': { ...from }, 'two tabs, taken away': { ...from, early: 'stored', does: 'tabs' }, 'after that too': { ...from, early: 'stored', does: 'nothing' }, 'storage blocked': { ...from, does: 'blocked' },
 };
 const names = Object.keys(VISITS), escape = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
 /** Runs in the page's head and holds up the first draw: looks at every frame from the first on. */
 function watch() {
-  const seen = window.seen = { frames: [], places: [], labels: [], ahead: [], shade: [], early: null }, look = () => {
+  const seen = window.seen = { frames: [], places: [], labels: [], ahead: [], shade: [], own: [], early: null }, look = () => {
     const body = document.body, at = body?.lastElementChild;
     if (at) {
       const colour = getComputedStyle(body).backgroundColor, place = [...document.querySelectorAll('.card, h1')].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map((n) => Math.round(n * 10) / 10).join(); }).join(' ');
@@ -53,6 +55,7 @@ function watch() {
       const label = getComputedStyle(document.querySelector('.card b')).borderTopColor; if (seen.labels.at(-1) !== label) seen.labels.push(label);
       const ahead = getComputedStyle(document.querySelector('.card p i')).color; if (seen.ahead.at(-1) !== ahead) seen.ahead.push(ahead);
       const inside = document.querySelector('.shade')?.shadowRoot?.querySelector('i'), shade = inside && getComputedStyle(inside).color; if (inside && seen.shade.at(-1) !== shade) seen.shade.push(shade);
+      const own = [document.querySelector('.own'), body].map((e) => getComputedStyle(e).backgroundColor).join(' on '); if (seen.own.at(-1) !== own) seen.own.push(own);
       if (seen.places.at(-1) !== place) seen.places.push(place);
     }
     requestAnimationFrame(look);
@@ -72,8 +75,16 @@ async function run() {
   if (visit.does === 'without') { got.before = attributes(); await wait(900); await frames(2); return { ...got, after: attributes(), frames: seen.frames }; }
   const { WebReceiver, browserPage, httpSource } = await import('/dist/receivers/web/src/index.js'), profile = await (await fetch('/profile.json')).json();
   await frames(12); got.before = attributes();
-  let late; const over = new Promise((done) => { late = () => { got.late = attributes(); done({ outcome: 'late' }); }; }), receiver = new WebReceiver({ page: browserPage(document), profile, start: { build: visit.build, late, person: () => visit.person, kept: () => localStorage.getItem('start'), keep: (text) => { if (text === null) localStorage.removeItem('start'); else localStorage.setItem('start', text); } } });
+  let late; const over = new Promise((done) => { late = () => { got.late = attributes(); done({ outcome: 'late' }); }; }), paint = (now) => { document.querySelector('.own').style.backgroundColor = now ? now.page['--r-color-bg'] ?? 'rgb(1, 2, 3)' : ''; }, receiver = new WebReceiver({ page: browserPage(document), profile, colors: (now) => { got.told = (got.told ?? 0) + 1; paint(now); }, start: { build: visit.build, late, person: () => visit.person, kept: () => localStorage.getItem('start'), keep: (text) => { if (text === null) localStorage.removeItem('start'); else localStorage.setItem('start', text); } } });
+  paint(receiver.colors()); if (!visit.early) await frames(2);
   if (visit.does === 'load') { const loading = receiver.load(httpSource(new URL(`/pack/${visit.pack}/`, location.href).href)); got.outcome = (await (visit.pack === 'never' ? Promise.race([loading, over]) : loading)).outcome; } else if (visit.does === 'remove') receiver.remove();
+  if (visit.does === 'colours') {
+    await receiver.load(httpSource(new URL(`/pack/${visit.pack}/`, location.href).href)); await frames(4);
+    const ctx = document.createElement('canvas').getContext('2d'), { page, pins } = receiver.colors(), all = [page, ...pins.map((p) => p.colors)].flatMap(Object.values);
+    got.unread = all.filter((c) => { ctx.fillStyle = '#010203'; ctx.fillStyle = c; return ctx.fillStyle === '#010203'; }); got.some = all.length > 100;
+    root.classList.replace('r-v2-dark', 'r-v2-light'); receiver.setReducedMotion(true); await frames(4); receiver.setReducedMotion(false); await frames(4); receiver.remove(); await frames(4);
+    return { ...got, own: seen.own };
+  }
   const stored = () => JSON.parse(localStorage.getItem('start') ?? '{}').pack ?? null;
   if (visit.does === 'tabs') { // a second page of the app chooses again while this one still checks; no frames here, since one of the two may be hidden
     let go; const gate = new Promise((done) => { go = done; }), from = httpSource(new URL('/pack/good/', location.href).href), loading = receiver.load({ document: async (...a) => { await gate; return from.document(...a); }, file: from.file });
@@ -91,7 +102,7 @@ async function run() {
     const f = document.createElement('iframe'), said = new Promise((done) => { addEventListener('message', (m) => done(m.data)); }); f.sandbox = 'allow-scripts'; f.src = '/blocked'; document.body.append(f); return { said: await Promise.race([said, wait(10000).then(() => 'never answered')]) };
   }
   await frames(6);
-  return { ...got, after: attributes(), frames: seen.frames, labels: seen.labels, ahead: seen.ahead, shade: seen.shade, places: seen.places.length, list: getComputedStyle(root).getPropertyValue('--r-font-family-sans').trim(), slow: getComputedStyle(root).getPropertyValue('--r-motion-slow').trim(), kept: stored() !== null, link: !!document.querySelector('link[data-ice-start]') };
+  return { ...got, after: attributes(), frames: seen.frames, labels: seen.labels, own: seen.own, ahead: seen.ahead, shade: seen.shade, places: seen.places.length, list: getComputedStyle(root).getPropertyValue('--r-font-family-sans').trim(), slow: getComputedStyle(root).getPropertyValue('--r-motion-slow').trim(), kept: stored() !== null, link: !!document.querySelector('link[data-ice-start]') };
 }
 const early = `${fs.readFileSync(path.join(DIST, 'receivers/web/src/start.js'), 'utf8').replace(/^export (?=const|function)/gm, '').replace(/^export \{\};?$/gm, '')}`;
 const fixed = {
@@ -107,7 +118,7 @@ const line = new BroadcastChannel('tabs'); if (!opener) { line.onmessage = async
 function html(visit, far) {
   const given = { ...file.link }; if (visit.far === 'open') given.crossorigin = 'anonymous'; if (visit.far === 'closed') delete given.integrity;
   const link = visit.early === 'file' ? `<link rel="stylesheet" href="${visit.far ? far : ''}/start/${file.name}${visit.text ? '?other' : ''}"${Object.entries(given).map(([n, v]) => ` ${n}="${escape(v)}"`).join('')}>` : '', on = visit.root ? Object.entries(file.root()).map(([n, v]) => ` ${n}="${escape(v)}"`).join('') : '';
-  return `<!doctype html><html class="r-v2 r-v2-${visit.scheme}"${on}><head><meta charset="utf-8"><title>a</title><meta name="visit" content="${escape(JSON.stringify({ visit, hash: hash(visit.pack) }))}"><link rel="stylesheet" href="/app.css">${link}<script src="/watch.js"></script>${visit.early && !visit.root ? '<script src="/early.js"></script>' : ''}<script type="module" src="/run.js"></script></head><body><h1>A page</h1><div class="shade"><template shadowrootmode="open"><i part="text">In a shadow tree</i></template></div>${Array.from({ length: 30 }, (_, i) => `<div class="card"><b>Title ${i}</b><p>Some <i>text</i> of this card</p></div>`).join('')}</body></html>`;
+  return `<!doctype html><html class="r-v2 r-v2-${visit.scheme}"${on}><head><meta charset="utf-8"><title>a</title><meta name="visit" content="${escape(JSON.stringify({ visit, hash: hash(visit.pack) }))}"><link rel="stylesheet" href="/app.css">${link}<script src="/watch.js"></script>${visit.early && !visit.root ? '<script src="/early.js"></script>' : ''}<script type="module" src="/run.js"></script></head><body><h1>A page</h1><s class="own"></s><div class="shade"><template shadowrootmode="open"><i part="text">In a shadow tree</i></template></div>${Array.from({ length: 30 }, (_, i) => `<div class="card"><b>Title ${i}</b><p>Some <i>text</i> of this card</p></div>`).join('')}</body></html>`;
 }
 
 async function check(browser, name) {
@@ -138,11 +149,14 @@ async function check(browser, name) {
   try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* a temporary folder */ }
 
   const v = (n) => got[n] ?? {}, OWN = 'rgb(1, 2, 3)', dark = v('first').frames?.at(-1), light = v('light, checked first').frames?.at(-1), other = v('another pack').frames?.at(-1), has = (n) => [v(n).early, v(n).outcome, v(n).frames], pack = v('first').after;
+  const none = 'rgba(0, 0, 0, 0)', on = (...list) => list.map(([a, b = a]) => `${a} on ${b}`);
   const checks = {
     'every visit ran to its end': [error || undefined, undefined],
     'without early values the own look comes first, and then the pack': [[has('first'), new Set([OWN, dark, light, other]).size], [[null, 'applied', [OWN, dark]], 4]],
     'from storage the pack is there from the first frame on': [has('same'), [true, 'applied', [dark]]],
     'nothing moves when the check is through, and no transition is seen, nor one that begins halfway on an element in another one': [['same', 'server', 'server, no early script'].map((n) => [v(n).places, v(n).labels, v(n).ahead]), Array(3).fill([1, [dark], [dark]])],
+    'what the app draws from the colours it is handed changes in the same frame as the page, once': [['first', 'same', 'server', 'spoilt'].map((n) => [v(n).own, v(n).told]), [[on([none, OWN], [OWN], [dark]), 1], ...Array(2).fill([on([none, dark], [dark]), 1]), [on([none, dark], [OWN]), 1]]],
+    'and with the scheme and when the pack goes, in colours that a canvas takes': [[v('colours').own, v('colours').told, v('colours').unread, v('colours').some], [on([none, dark], [dark], [light], [OWN]), 3, [], true]],
     'the attributes are the same before and after the check': [[v('same').before, v('same').after], [pack, pack]],
     'the scheme is that of this start': [has('in light'), [true, 'applied', [light]]],
     'durations come with the check': [[v('same').slow, v('same').slow !== '77ms'], [v('first').slow, true]],
