@@ -633,3 +633,8 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
     - `startFile()` gives an `integrity` value. The suite asks a receiver that always checks first too
     - For IceRom: a file for the packs in the image, the browser's storage for added ones, no Node in its server and no second checker
   - Not in it: keeping the pack itself across restarts, with the answers and the note. That comes next but one
+- **2027-01-01** · decision · **A pack's pictures go into `<img>` elements, and not into CSS backgrounds** (coordinating session, after [the trial](spec/background-trial.md); the owner's veto is open)
+    - Two ways were right in every try: a background that is decoded and held, and an `<img>` with `decoding="sync"`. The `<img>` is the one chosen, because a background has nothing that asks the browser to decode first, and nine late tries are few
+    - IceRom uses an `<img>` with `object-fit: cover` in the four places where it has a background
+    - The web receiver sets `decoding="sync"` itself and gives the app's own value back. That comes next, with the time it costs
+    - An SVG's elements stay out of the page, as before. A tab's icon comes later. A video's poster isn't a place for a pack's picture
