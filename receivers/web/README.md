@@ -13,6 +13,7 @@ It needs a browser and nothing else: no package, no build step of its own, no `e
 - **Plays a pack's animations** where the app asks for it (R6, R7), counts how often they flash, and stops them when they may no longer play.
 - **Shows a pack's pictures** in the app's own `<img>` elements (R5 to R8), and holds still what may not move.
 - **Gives the next start of the page its values** (R9), so that they can be drawn before the check.
+- **Hands the app the pack's colours** (R4), for what the app works out or draws itself, and says when they change.
 - **Never asks anyone anything.** It names what waits, and the app asks. Without an app's answer everything that needs one stays out.
 
 ## Use
@@ -48,6 +49,7 @@ const result = await receiver.load(httpSource('https://app.example/themes/glacie
 | `sheetsAgain(pack)` | Lifts that note. **Only when the person asks for the style sheets or animations again** |
 | `keepSheetsOff(packs)` | The packs whose sheets are off for this person, by their hashes, as the app stored them. Call it before the first `load()` |
 | `setFullScreen(on)` | No style sheet, and so no control, while something of the app's fills the screen. Call it with `true` before the screen is filled, and with `false` when it is free again. An app that fills the screen with the whole page doesn't need it |
+| `colors()` | The colours on the page now, for what the app draws itself ([below](#use)). `null` while values from before the check stand there |
 | `state()` | What is in use, what waits and why, what was refused, which answers hold, why sheets stay out although the answers allow them (`withheld`), what was counted of the animations (`animations`), which picture stands in each element given to `show()` (`pictures`), whether the note stands (`off`), and for which font targets nobody knows the app's own list (`unknownFonts`) |
 | `remove()`, `close()` | Takes the pack off the page; `close()` also stops following the page. When `remove()` throws, the page failed: the pack's sheets are empty, and another call takes the rest away |
 
@@ -58,6 +60,22 @@ const result = await receiver.load(httpSource('https://app.example/themes/glacie
 - **`off`:** called when the sheets went off: by the way out, because one broke a command (`commands` names it), or because the check itself failed (`unknown`). Store it for this person, apart from the answers, and tell them.
 - **`away`** (optional): called with the pack and `no-place` or `too-many` when sheets were on the page and went for now. `no-place`: the control has no place left. `too-many`: more marked buttons are covered than one look can check, and the receiver tries again every ten seconds. Nothing is known to be broken and there is nothing to store, but the look changes in the middle of use. Tell the person if that would surprise them.
 - **`shipped`:** says whether the pack with this hash ships inside the app and was tested with it. Only such a pack's sheets come in on a screen without a marked button.
+
+**The pack's colours, for what the app draws itself** (a canvas, a chart, a generated picture, a colour worked out from others):
+
+```js
+const receiver = new WebReceiver({ …, colors: (now) => draw(now) });
+draw(receiver.colors());  // null: wait, `colors` is called in any case
+// now.page['--r-color-bg'] ?? myOwn;  now.pins[0].colors['--r-color-bg'] on the sign-in screen
+```
+
+- **By the names of your variables,** and by those of the roles (`--ice-color-accent`, or with the profile's `targetPrefix`). Each is a whole colour in CSS, which a canvas takes too, also where your variable holds only three numbers. One that can show more than sRGB stays so, such as `color(display-p3 …)` or `oklch(…)`.
+- **A name that is missing** is one that the pack doesn't set: use your own colour. Without a pack all are missing.
+- **`colors` is called once for each change,** whether of pack, scheme, contrast or contexts, when the page has all of it and before the next draw. So what you draw in it at once changes in the same frame. It isn't called when every colour stayed the same. What you do later, such as loading a picture, comes later.
+- **While values from before the check stand on the page,** `colors()` gives `null`, since nobody knows yet whether they stay. `colors` is called once that is over, also when no pack takes their place. Keep the place empty until then or draw your own.
+- **Don't read them with `getComputedStyle()`.** That makes the browser work out the page's styles at that moment, which can start your transitions, and a variable may hold bare numbers or a value halfway.
+- **A screen that the profile pins to a context has its own,** in `pins`, in the profile's order and with the page's colours where the pin has none.
+- **Not among them:** what a pack's style sheet paints, what a person chose over the pack in your app (that comes on top, and you know it), and an element that shows another scheme than the page.
 
 **A pack's own animations:**
 
