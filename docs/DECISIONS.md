@@ -611,3 +611,25 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
 - **2027-01-01** · action · **The schema check of the web receiver takes a third of the time** (coordinating session). It reads each part of a schema once, when it is first needed, and needs no package and no `unsafe-eval`
     - The verdict was the same, word for word, as before on every pack, sample and profile here, on every document of the suite, and on 59,899 spoilt ones, 58,818 of them refused. `test/web-receiver-parts.test.ts` holds it against `ajv` on the same documents and on thousands of spoilt ones
     - One document is valid here and not for `ajv`, before and after: the suite's number too large to be one, which the reader of R2 refuses before the schema is asked
+- **2027-01-01** · action · **The start of a page is in the standard (R9), in the web receiver and in the suite,** as decided above
+  - **By claude,** to make the conditions exact; the coordinating session reads them:
+    - Sizes, distances, radii, weights and line heights are drawn early, so nothing moves when the check is through. What waits: durations and transitions, and the name of a font that the pack brings
+    - **The condition that fonts may not move the layout can't be held for a pack that brings its own:** its text changes its lines once, when the font comes. The standard says so. IceRom's packs bring none
+    - The values name the app, a hash of its profile, its build, and the version of the checker. That version is a hash of the code and data that check a pack and write its values, and a test fails when it isn't the right one
+    - They are kept for the person who asked for the pack, as it was when `load()` began. A change of person while it loads keeps nothing
+    - When the new values can't be stored, the old ones go all the same
+    - With several tabs open, the pack that was loaded last counts. A tab that only changes its contexts looks first whether what is stored is still its own, and else leaves it. So the receiver needs `kept` beside `keep`. When another tab chose again while one was checking, nothing is stored, since nobody knows which choice is the newer one
+    - The receiver never touches the browser's storage itself: it hands the app a text, or `null`
+    - A server can't know a font list that only the page has. It leaves that target alone until the check
+    - The suite's operation `start` is provisional, and a receiver that always checks first says `start: false`
+  - **After the review** (coordinating session; the owner's veto is open):
+    - The stored values stay only when nobody gave an answer about the pack: no network, cut off, 408, 429, 5xx. Everything else forgets them, 401 and 403, a page in place of the pack and a failure of the page included. Forgetting costs one start; keeping would flash an old look at every one. Somebody else's always go
+    - `no-store` for the answer that names a server's file, since the browser's own cache and Back could show it to the next person
+    - Names and places are tested as values are: only what the writer itself can write for this profile. The early script gets them from `startKey()`, made when the app is built. Limits: 256 KB, 5,000 values, 2,000 selectors
+    - Early values stand unchecked for ten seconds at most, from the moment they are drawn, and the app can set another time. Then only they go and the app is told; the load goes on. An app that wants a limit for a load calls `remove()`
+    - "Nothing" is stored as a note that is another one each time, so that a tab that is still checking sees that another one chose and took away a pack meanwhile
+    - The app's own font lists are read from the page at the switch, and no longer stored
+    - Where a list holds only the pack's own font, the app's own list stands, and a whole `font` takes a generic family, so that size and line height don't wait
+    - `startFile()` gives an `integrity` value. The suite asks a receiver that always checks first too
+    - For IceRom: a file for the packs in the image, the browser's storage for added ones, no Node in its server and no second checker
+  - Not in it: keeping the pack itself across restarts, with the answers and the note. That comes next but one

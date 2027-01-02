@@ -1,0 +1,1 @@
+{"since":"0.2","start":{"change":"tampered","text":"url(https://example.invalid/a.png)","before":null,"after":{"color.background":"#ff0000"}},"why":"Somebody put an address in the place of a stored value, which no receiver writes"}

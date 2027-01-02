@@ -22,7 +22,7 @@ Every receiver ships a **harness**: a command that loads compiled packs the way 
 
 | Request | Response |
 | --- | --- |
-| `{"id", "op": "hello"}` | `{"id", "protocol": 1, "receiver": "web" \| "qml" \| "compose", "spec": ["0.1", "0.2"], "files"?: false, "animations"?: false, "lowPower"?: false}`. `spec` lists the minors the receiver declares, always with `"0.1"`. `files: false` says that it reads packs over HTTP and sees no file system; only `web` may say it. `animations: false` says that the receiver's declaration leaves the family `animations` out of its `capabilities`, so it plays none. Such a receiver conforms (standard D1). `lowPower: false` says that the receiver has no low-power mode, which R6 only recommends. (The reference harness says `"receiver": "reference"`.) |
+| `{"id", "op": "hello"}` | `{"id", "protocol": 1, "receiver": "web" \| "qml" \| "compose", "spec": ["0.1", "0.2"], "files"?: false, "animations"?: false, "lowPower"?: false, "start"?: false}`. `spec` lists the minors the receiver declares, always with `"0.1"`. `files: false` says that it reads packs over HTTP and sees no file system; only `web` may say it. `animations: false` says that the receiver's declaration leaves the family `animations` out of its `capabilities`, so it plays none. Such a receiver conforms (standard D1). `lowPower: false` says that the receiver has no low-power mode, which R6 only recommends. `start: false` says that it draws nothing of a pack before the check, which R9 only allows. It is asked all the same, and `before` is `null` in every answer. (The reference harness says `"receiver": "reference"`.) |
 | `{"id", "op": "canonicalize", "json": "<JSON text>"}` | `{"id", "canonical": "<RFC 8785 form>"}`, or `{"id", "refused": "<why>"}` for a text that isn't strict JSON. **Any JSON value may come,** and most vectors are bare numbers or strings: the rules for strict JSON (receiver standard R2) hold, but the root needn't be an object. Some JSON readers take only an object or array at the root (Qt's `QJsonDocument`; `QJsonValue::fromJson` takes any, from Qt 6.9) |
 | `{"id", "op": "load", "compiled": "<absolute path to compiled.json>", "trust": "untrusted"}` | `{"id", "outcome": "accepted" \| "refused", "refusals": ["<rule id>", …]}`. It is `accepted`, not `applied`, because nothing is drawn |
 | `{"id", "op": "profile", "profile": "<absolute path to profile.json>"}` | As for `load`: `accepted` when the profile may be used, else `refused`. A receiver whose app checks its profile at build time answers with that check (`icetheme profile-check`) |
@@ -31,6 +31,7 @@ Every receiver ships a **harness**: a command that loads compiled packs the way 
 | `{"id", "op": "sanitize", "compiled": "<path>", "trust": "untrusted" \| "trusted" \| "built-in", "consent"?: {"pack": "sha256:…", "style-sheet"?: true, "motion"?: true, "animations"?: true}, "reducedMotion"?: true, "lowPower"?: true, "note"?: true}` | `{"id", "refused": ["assets/a2.svg", …], "consent": {"extensions/web/a3.css": ["style-sheet", "motion"], …}, "used": ["assets/a1.svg", …]}`: what R7 makes of the pack's SVGs, other pictures and web style sheets, whether or not the app would use them (see below). The harness answers by the policy, not by stricter rules of its own (`stricter` in the declaration): one that refuses more fails the good files. Every receiver, **provisional** |
 
 | `{"id", "op": "animations", "compiled": "<path>", "trust": …, "consent"?: …, "reducedMotion"?: true, "lowPower"?: true, "note"?: true}` | `{"id", "flashes": {"motion.animation.pulse": 2, …}, "refused": [<id>, …], "consent": [<id>, …], "plays": {"motion.animation.pulse": "motion.animation.fade", …}, "hooks": {"focus.enter": {"flashes": 2, "plays": [<id>, …]}, …}}`: what R6 and R7 make of the pack's own animations (see below). The request's members are those of `sanitize`, and `lowPower`: the receiver's low-power mode is on (R6). Every receiver that plays them |
+| `{"id", "op": "start", "compiled": "<path>", "change": "none" \| "spoilt" \| "refused" \| "tampered" \| "contexts" \| "pack" \| "version" \| "person" \| "removed", "next"?: "<path>", "text"?: "…", "contexts"?: {"scheme": "light", …}, "tokens": ["color.background", …]}` | `{"id", "before": {"color.background": "#ff0000", …} \| null, "after": {…} \| null}`: what stands on the page at a start before the check, and what after it (R9, see below). `null` is the app's own look. Every receiver, **provisional** |
 
 A `load` reads the file's bytes itself, the way the receiver would (assets sit beside `compiled.json`), and runs R2. A case passes when:
 
@@ -63,9 +64,23 @@ A `load` reads the file's bytes itself, the way the receiver would (assets sit b
 - `hooks` has an entry for every hook that an animation of the pack names in `trigger`, as if the app had all of them. `flashes` is how often the animations that it starts flash together in their worst second, with the alternatives of those that give way, without the refused ones. It is the same whatever was answered. `plays` lists, in any order and each once, what plays when the app starts the hook; it is empty when that is too much.
 - The runner puts the requests of a case one after the other, as for `sanitize`.
 
+**What `start` asks.** A person used the pack at `compiled`, and the receiver checked it and drew it. Then the app ended, and starts again, for an `untrusted` pack and without an answer. `change` says what happened in between:
+
+- `none`: nothing. The values are drawn first, and the pack after the check.
+- `spoilt`: what is stored as the same pack is now the file at `next`. Nobody knows at the start, so the values are drawn first, and go after the check.
+- `refused`: the same, and the app has started once more since. The stored copy is the file at `compiled` again. The answer is about this last start: what failed the check was forgotten, so nothing is drawn first.
+- `tampered`: somebody else wrote into the place where the receiver keeps the values. The value of the first of the `tokens` is `text` there. The harness writes it as its receiver stores a value. With one value that isn't the writer's, none is drawn.
+- `contexts`: the app chooses the `contexts` of the request at this start. Before, it had the pack's defaults. The values are those of the new ones, before the check and after it.
+- `pack`: the pack at `next` was chosen instead, and the app knows its hash at the start.
+- `version`: the receiver's checker, or the app's profile, is of another version now. The pack is checked first.
+- `person`: another person uses the app, who has chosen no pack.
+- `removed`: the person took the pack away.
+
+`before` and `after` are written like `colors`, for each of the `tokens`. A case asks about one thing that changed, so the harness makes both starts within the one request.
+
 **How `colors` is written.** As receiver standard R4 says for a receiver that draws in sRGB: convert the components to gamma-encoded sRGB, limit each channel to 0–1, multiply by 255 and round to the nearest whole number. One step of difference is allowed. Every colour in the cases is opaque. The case with colours outside sRGB (`outside-srgb`) is for QML and Compose only, since a browser may use its own mapping; the web receiver isn't asked. No profile comes with the request, so an app token that the variant lacks takes the value of the pack's `default` variant (R4).
 
-**`lengths`, `colors`, `sanitize` and `animations` are provisional in protocol 1.** One operation for all applied values, on every receiver, may replace them in protocol 2. The cases stay.
+**`lengths`, `colors`, `sanitize`, `animations` and `start` are provisional in protocol 1.** One operation for all applied values, on every receiver, may replace them in protocol 2. The cases stay.
 
 **Each case runs in a folder of its own** whose name says nothing, without its `expect.json`, so a harness can't tell what is expected. The runner makes there what doesn't belong in a repository: `make` in `expect.json` copies a file, once or many times, and pads it with spaces to a size, and `link` replaces an asset with a symbolic link.
 
@@ -104,6 +119,7 @@ A harness can't skip: an answer without the result fails.
 | `files`, `requests` | For `sanitize`: what each file is about, and a list of what to `ask` (the request's members) with the `answer` to expect |
 | `animations`, `hooks`, `requests` | For `animations`: what each animation and each hook is about, and the same list |
 | `checks` | For lengths and colours: what to ask and what to expect |
+| `start` | For a start: the `change`, whether there is a pack at `next/compiled.json`, the `text` or `contexts` of the request, and what stands there `before` and `after` the check. From a harness that says `start: false` the runner wants `null` before the check |
 | `why` | What the case is about |
 
 ---

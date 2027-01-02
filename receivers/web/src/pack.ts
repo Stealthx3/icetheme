@@ -15,8 +15,10 @@ export class Refused extends Error {
   readonly rule: Refusal['rule'];
   constructor(rule: Refusal['rule'], message: string) { super(message); this.rule = rule; }
 }
-/** A file that the pack names and that isn't there, or isn't one (a source throws it). Anything else a source throws is the app's or the network's failure, not the pack's. */
+/** The place of the pack answered, and there is no such file for this page, whatever the reason (a source throws it). Anything else a source throws means that nobody gave an answer about the pack, such as a network that is down. */
 export class MissingFile extends Error {}
+/** What a source threw otherwise. `load()` tells it from a failure of the page, which has an answer. */
+export class Unanswered extends Error {}
 
 /** Where a pack's bytes come from. Each is asked for once, and only the bytes it gave are ever used. */
 export interface PackSource {
@@ -126,7 +128,7 @@ function unless<T>(signal: AbortSignal, ask: () => Promise<T>): Promise<T> {
     const end = () => fail(signal.reason);
     if (signal.aborted) return end();
     signal.addEventListener('abort', end, { once: true });
-    Promise.resolve().then(ask).then(done, fail).finally(() => signal.removeEventListener('abort', end));
+    Promise.resolve().then(ask).then(done, (e) => fail(e instanceof MissingFile || e instanceof Refused ? e : new Unanswered(String((e as Error)?.message ?? e), { cause: e }))).finally(() => signal.removeEventListener('abort', end));
   });
 }
 

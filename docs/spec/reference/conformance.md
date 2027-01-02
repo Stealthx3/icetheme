@@ -17,7 +17,8 @@ One suite, run against all three receivers. **A spec item counts as done only wh
 - that a receiver's own overlay lies over the variant (R4);
 - on the web, the lengths written for a pack and a profile (R4);
 - which SVGs and other pictures and, on the web, which style sheets are refused, which wait for a yes, and what is used for each answer, trust level, setting of reduced motion and R8's note (R7, R8);
-- how often each of a pack's own animations flashes, which are never played, which wait for a yes, and what plays for each answer, trust level, setting of reduced motion and R8's note; the same for what one hook starts together (R6 to R8).
+- how often each of a pack's own animations flashes, which are never played, which wait for a yes, and what plays for each answer, trust level, setting of reduced motion and R8's note; the same for what one hook starts together (R6 to R8);
+- at a start, which pack's values stand there before the check and after it: for the same pack, another one, a stored copy that fails the check, the start after that, a stored value that somebody changed, other contexts, another version, another person and a pack that was taken away (R9). A receiver that always checks first is asked too, and may show nothing before the check.
 
 It can't test the app's own part in R7:
 
@@ -40,7 +41,7 @@ It has no cases yet for:
 - trust or an answer withdrawn while a pack is applied (R9): the protocol has no operation that changes either for a loaded pack. The suite asks about the same pack again without them, which shows the result but not the switch;
 - the rest of R7, the headers of a pack's files too;
 - reserved commands (R8);
-- keeping the last good pack (R9).
+- keeping the last good pack (R9), and of the values at a start: that durations wait, what happens without a network or with several pages open, and that no cache keeps a host's answer.
 
 For effects, the harness protocol has no operation yet. Of effects and scripted actions, which are provisional in 0.2, the suite tests only the frozen part: which packs are refused or accepted. Nothing in it says where an effect shows or how an action's steps follow each other.
 
@@ -60,6 +61,7 @@ For effects, the harness protocol has no operation yet. Of effects and scripted 
 | **Colour cases** (0.2, every receiver): a pack and the colours drawn for some of its tokens: variants found by their set of contexts, the receiver's own overlay, components drawn instead of `hex`, and colours outside sRGB (QML and Compose) | `spec/conformance/colors/`, `expect.json` `{checks: [{receiver?, contexts, colors}], why}` | in place (0.2) |
 | **Sanitizing cases** (0.2, SVG for every receiver, CSS for the web): packs with many small drawings, pictures or style sheets, each wrong in one way or in none, asked about with different trust, answers, reduced motion and low-power mode: which are refused, which wait for a yes and which are used | `spec/conformance/sanitize/`, `expect.json` `{files: {<path>: why}, requests: [{ask, answer, why?}], why}` | in place (0.2) |
 | **Animation cases** (0.2, every receiver that plays a pack's animations): one pack with an animation for each thing that counts as a flash or doesn't, and two with a stranger's and a trusted pack's animations under each answer, trust level and reduced motion | `spec/conformance/animations/`, `expect.json` `{animations: {<id>: what it is}, requests: [{ask, answer, why?}], why}` | in place (0.2) |
+| **Start cases** (0.2, every receiver): a pack that was used, what changed until the next start, and a token's colour before and after the check | `spec/conformance/start/`, `expect.json` `{start: {change, next?, text?, contexts?, before, after}, why}` | in place (0.2) |
 | The suite's version and the SHA-256 of every file in it, the protocol and the runner | `spec/conformance/suite.json` | in place (0.2) |
 | Expected applied values per receiver | per sample, per receiver | Phase 4 |
 | Expected fit reports per receiver and test profile | per sample, per receiver | Phase 4 |
