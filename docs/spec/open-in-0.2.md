@@ -6,7 +6,6 @@ _Status: kept while the first receivers are built, before 0.2 is frozen. One row
 
 | Where | What | What the web receiver does |
 | --- | --- | --- |
-| R9, the start of a page | The whole check comes before anything is drawn, so a page either waits or shows the app's own look first. [Measured](page-start.md), and decided: the variables may come first, under conditions that are in [the log](../DECISIONS.md) | Checks first |
 | R7, "starting again makes no strobe" | The app isn't told why nothing starts. An endless animation that was left out for the limit stays out until the app asks again | `play()` gives back `null`, without a reason |
 
 ## Unclear

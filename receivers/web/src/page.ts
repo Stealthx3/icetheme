@@ -4,13 +4,14 @@
 
 import type { Frame, Moving, Timing } from './animations.ts';
 import { browserReserved, type ReservedPage } from './reserved.ts';
+import { startOn, type Early, type How } from './start.ts';
 
 /** A style sheet that isn't on the page until `show()` puts it there. */
 export type Sheet = object;
 export type Font = object;
 /** An `<img>`'s own attributes that say what it shows; null for one it doesn't have. */
 export type Stood = Record<string, string | null>;
-export interface Selected { condition?: string; media?: string | string[] }
+export type Selected = How;
 
 export interface Page extends ReservedPage {
   /** A style sheet of its own (R7); throws when it can't be made. */
@@ -39,6 +40,8 @@ export interface Page extends ReservedPage {
   loadPicture(address: string, done: (ok: boolean) => void): () => void;
   /** Puts exactly these sheets in place of the ones shown before, in this order and after the app's own, together with the attributes on the root element (`null` takes one away). All of it or, when it throws, nothing. */
   show(sheets: Sheet[], attributes: Record<string, string | null>): void;
+  /** The values of a pack that were drawn before the receiver was there (R9), or null. */
+  start(): Early | null;
   /** Whether the page shows a context now: its root element meets the condition, and one of the media queries holds. */
   shows(how: Selected): boolean;
   /** Whether the system asks for reduced motion. */
@@ -66,7 +69,7 @@ interface Window {
   matchMedia(query: string): Query;
   getComputedStyle(e: Root): { getPropertyValue(name: string): string };
 }
-export interface BrowserDocument { defaultView: unknown; documentElement: unknown; adoptedStyleSheets: unknown[]; fonts: unknown }
+export interface BrowserDocument { defaultView: unknown; documentElement: unknown; adoptedStyleSheets: unknown[]; fonts: unknown; querySelector(selector: string): unknown }
 
 /** What decides which picture an `<img>` shows. `src` comes last, so that the others hold when it is read. */
 const SHOWS = ['crossorigin', 'sizes', 'srcset', 'src'];
@@ -127,6 +130,7 @@ export function browserPage(given: BrowserDocument): Page {
         throw e;
       }
     },
+    start: () => startOn(given),
     shows: ({ condition, media }) => (condition !== undefined || media !== undefined) && (condition === undefined || root.matches(condition)) && (media === undefined || [media].flat().some((q) => window.matchMedia(q).matches)),
     reducedMotion: () => window.matchMedia(REDUCED).matches,
     value: (name) => window.getComputedStyle(root).getPropertyValue(name),

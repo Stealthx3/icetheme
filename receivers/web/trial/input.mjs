@@ -15,11 +15,27 @@ async function line(url) {
 }
 /** What is drawn there: most of the colours around a point, as the control has a ground and a label. */
 function colour(shot, [x, y]) { const { width, height, data } = readPng(Buffer.from(shot, 'base64')); if (x >= width || y >= height) return `outside ${width} x ${height}`; const seen = {}; for (let i = -12; i <= 12; i += 3) for (let j = -9; j <= 9; j += 3) { const p = ((y + j) * width + x + i) * 4, c = [...data.subarray(p, p + 3)].join(); seen[c] = (seen[c] ?? 0) + 1; } return Object.entries(seen).sort((a, b) => b[1] - a[1])[0][0]; }
-/** Real presses and keys, which a page can't make for itself. */
-async function chromeInput(profile) {
+/** Where Chrome's debugging line listens. */
+async function chromePort(profile) {
   const file = path.join(profile, 'DevToolsActivePort');
   for (let i = 0; i < 100 && !fs.existsSync(file); i++) await wait(100);
-  const port = fs.readFileSync(file, 'utf8').split('\n')[0], page = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((t) => t.type === 'page'), l = await line(page.webSocketDebuggerUrl);
+  return fs.readFileSync(file, 'utf8').split('\n')[0];
+}
+/** The same for Firefox, which says it in its output. */
+async function firefoxLine(said) {
+  let at; for (let i = 0; i < 200 && !(at = /ws:\/\/[\w.:[\]]+/.exec(said())?.[0]); i++) await wait(100);
+  if (!at) throw new Error(`no debugging line: ${said().slice(-500)}`);
+  const l = await line(`${at}/session`); await l.send('session.new', { capabilities: {} }); return l;
+}
+/** Opens a tab that no page has opened, as a person does, and closes it again. */
+export async function tabsOf(name, profile, said) {
+  if (name === 'firefox') { const l = await firefoxLine(said); return { open: async (url) => { const { context } = await l.send('browsingContext.create', { type: 'tab', background: true }); await l.send('browsingContext.navigate', { context, url, wait: 'none' }); return context; }, close: (context) => l.send('browsingContext.close', { context }), end: l.close }; }
+  const { webSocketDebuggerUrl } = await (await fetch(`http://127.0.0.1:${await chromePort(profile)}/json/version`)).json(), l = await line(webSocketDebuggerUrl);
+  return { open: async (url) => (await l.send('Target.createTarget', { url, background: true })).targetId, close: (targetId) => l.send('Target.closeTarget', { targetId }), end: l.close };
+}
+/** Real presses and keys, which a page can't make for itself. */
+async function chromeInput(profile) {
+  const port = await chromePort(profile), page = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((t) => t.type === 'page'), l = await line(page.webSocketDebuggerUrl);
   return { close: l.close, async act({ x, y, key, colour: at, colours }) {
     if (at) return colour((await l.send('Page.captureScreenshot', { format: 'png' })).data, at);
     if (colours) { const { data } = await l.send('Page.captureScreenshot', { format: 'png' }); return colours.map((c) => colour(data, c)).join(' '); }
@@ -28,9 +44,7 @@ async function chromeInput(profile) {
   } };
 }
 async function firefoxInput(said) {
-  let at; for (let i = 0; i < 200 && !(at = /ws:\/\/[\w.:[\]]+/.exec(said())?.[0]); i++) await wait(100);
-  if (!at) throw new Error(`no debugging line: ${said().slice(-500)}`);
-  const l = await line(`${at}/session`); await l.send('session.new', { capabilities: {} });
+  const l = await firefoxLine(said);
   const { contexts } = await l.send('browsingContext.getTree'), context = contexts.find((c) => c.url.startsWith('http://127.0.0.1'))?.context;
   return { close: l.close, async act({ x, y, key, colour: at, colours }) {
     if (at) return colour((await l.send('browsingContext.captureScreenshot', { context })).data, at);

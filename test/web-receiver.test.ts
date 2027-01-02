@@ -110,7 +110,7 @@ test('over HTTP each file is fetched once, no redirect is followed, and an answe
   const b = full(), s = served(b);
   applied(await start().r.load(s.source));
   assert.equal(new Set(s.asked.map(([u]) => u)).size, s.asked.length); assert.equal(s.asked.length, 1 + b.files.size);
-  assert.ok(s.asked.every(([u, i]) => u.startsWith('https://app.invalid/themes/x/') && i.redirect === 'error'));
+  assert.ok(s.asked.every(([u, i]) => u.startsWith('https://app.invalid/themes/x/') && i.redirect === 'manual'));
   const doc = endless(), file = endless();
   assert.equal(refused(await start().r.load(served(full(), { 'compiled.json': doc.answer }).source)).rule, 'schema');
   assert.ok(doc.taken.stopped && doc.taken.bytes < policy.receiver.maxCompiledBytes + 3 * 65536, String(doc.taken.bytes));

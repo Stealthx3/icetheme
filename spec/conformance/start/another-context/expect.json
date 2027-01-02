@@ -1,0 +1,1 @@
+{"since":"0.2","start":{"change":"contexts","contexts":{"scheme":"light"},"before":{"color.background":"#00ff00"},"after":{"color.background":"#00ff00"}},"why":"The app was dark at the last start and is light now: what is drawn first is light too"}

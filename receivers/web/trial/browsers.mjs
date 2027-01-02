@@ -13,7 +13,7 @@ export function launch(browser, name, profile, page) {
   let text = '';
   if (name === 'firefox') fs.writeFileSync(path.join(profile, 'user.js'), ['"browser.shell.checkDefaultBrowser", false', '"datareporting.policy.dataSubmissionEnabled", false', '"toolkit.telemetry.reportingpolicy.firstRun", false', '"browser.aboutwelcome.enabled", false', '"app.normandy.enabled", false', '"app.update.enabled", false', '"privacy.reduceTimerPrecision", false', '"dom.disable_open_during_load", false'].map((p) => `user_pref(${p});\n`).join(''));
   const args = name === 'firefox' ? ['--headless', '--no-remote', '--profile', profile, '--remote-debugging-port=0', '--width', '1600', '--height', '1000', page]
-    : ['--headless=new', '--disable-gpu', '--no-first-run', '--disable-background-networking', '--remote-debugging-port=0', '--remote-allow-origins=*', '--window-size=1600,1000', '--force-device-scale-factor=1', ...(process.env.CI ? ['--no-sandbox'] : []), `--user-data-dir=${profile}`, page];
+    : ['--headless=new', '--disable-gpu', '--no-first-run', '--disable-background-networking', '--disable-popup-blocking', '--remote-debugging-port=0', '--remote-allow-origins=*', '--window-size=1600,1000', '--force-device-scale-factor=1', ...(process.env.CI ? ['--no-sandbox'] : []), `--user-data-dir=${profile}`, page];
   const child = spawn(browser, args, { stdio: ['ignore', 'pipe', 'pipe'], detached: true }); for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { text += d; });
   const gone = new Promise((done) => { child.once('exit', done); }), end = (signal) => { try { process.kill(-child.pid, signal); } catch { /* gone already */ } };
   return {

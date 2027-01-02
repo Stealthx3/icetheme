@@ -10,6 +10,7 @@ import { ROOT } from '../src/spec.ts';
 import { MissingFile, type PackSource } from '../receivers/web/src/pack.ts';
 import type { Frame, Timing } from '../receivers/web/src/animations.ts';
 import type { Page } from '../receivers/web/src/page.ts';
+import type { Early } from '../receivers/web/src/start.ts';
 import type { Broken, Change } from '../receivers/web/src/reserved.ts';
 
 type Method = Exclude<keyof Page, 'scopes' | 'later' | 'now'>;
@@ -131,6 +132,9 @@ export class FakePage implements Page {
     for (const [k, v] of Object.entries(attributes)) if (v === null) delete this.attributes[k]; else this.attributes[k] = v;
     this.history.push(this.texts());
   }
+  /** What was drawn before the receiver was there. */
+  early: Early | null = null;
+  start() { return this.early; }
   shows({ condition, media }: { condition?: string; media?: string | string[] }) { return condition === undefined ? [media ?? []].flat().some((q) => this.system.media.includes(q)) : this.conditions.includes(condition); }
   reducedMotion() { return this.system.reduced; }
   value(name: string) { this.#call('value'); return this.values[name] ?? ''; }

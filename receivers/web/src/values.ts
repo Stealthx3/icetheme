@@ -5,13 +5,22 @@ import { derive, toSrgb, type Color } from '../../../src/color.ts';
 import { policy, roles, vocabulary } from '../../../src/data.ts';
 import type { ReceiverLike } from '../../../src/contexts.ts';
 import { isDocumentTarget, targetsOf, type Target } from '../../../src/targets.ts';
-import { blockPlan, fontStack, type Block } from '../../../src/webplan.ts';
+import { blockPlan, contextAttribute, fontStack, type Block } from '../../../src/webplan.ts';
 import { variantOf } from './pack.ts';
+import { contextsFrom, isValue, writeBlocks, type ContextPlan, type How, type ValueBlock } from './start.ts';
 
 interface Token { type: string; value: any; relative?: any }
 type Tokens = Record<string, Token>;
 /** What the page gives: the receiver's names for the pack's fonts, and the font list a target holds without a pack, as CSS; '' when nobody knows it. */
-export interface Fonts { registered: Record<string, string>; without: (target: string) => string }
+export interface Fonts {
+  registered: Record<string, string>;
+  /** null: the page would have to say it, and can't be asked. Such a target is left alone. */
+  without: (target: string) => string | null;
+  /** At the start of a page (R9): the fonts that the pack brings, in lower case. They aren't there yet, so no list names them, and nothing takes a duration. */
+  early?: Set<string>;
+}
+/** What the app keeps until the pack is checked (R9). */
+const LATE = new Set(['duration', 'transition']);
 
 /** As RFC 8785 writes it. A sum that left the range of numbers becomes one that CSS still reads and limits. */
 export const number = (n: number) => JSON.stringify(Number.isFinite(n) ? n + 0 : n > 0 ? 1e30 : n < 0 ? -1e30 : 0);
@@ -51,13 +60,16 @@ function partOf(t: Token, part: string): Token | null {
 /** A token as CSS for one target; null where CSS has nothing for it, and the app keeps its own value. A part of an empty shadow is unset (R4): left out, the target would keep another variant's value. */
 export function cssValue(token: Token, target: Pick<Target, 'name' | 'part' | 'format' | 'angle' | 'relative' | 'ownFonts'>, fonts: Fonts): string | null {
   const t = target.part ? partOf(token, target.part) : token;
+  if (fonts.early && LATE.has(t?.type ?? token.type)) return null;
   if (!t) return token.type === 'shadow' && ![token.value].flat().length ? 'initial' : null;
   const v = t.value;
   /** The pack's list and then the app's own (R5), from the profile or from the page. The page has a whole `font` where a target takes a typography token, so that is no list. */
   const family = (list: unknown, whole = false) => {
-    const pack = [list].flat() as string[];
+    const pack = ([list].flat() as string[]).filter((f) => !fonts.early?.has(f.toLowerCase()));
     if (target.ownFonts) return fontStack(pack, fonts.registered, target.ownFonts);
-    const last = whole ? '' : fonts.without(target.name).trim();
+    const last = whole ? '' : fonts.without(target.name)?.trim();
+    if (last === undefined) return null;
+    if (!pack.length) return last || (whole ? 'sans-serif' : null); // a whole `font` needs a family, and its size and line height don't wait for the pack's
     return fontStack(pack, fonts.registered) + (last ? `, ${last}` : '');
   };
   const weight = (w: number | string) => number(typeof w === 'number' ? w : WEIGHTS[w]);
@@ -74,7 +86,7 @@ export function cssValue(token: Token, target: Pick<Target, 'name' | 'part' | 'f
     case 'gradient': return gradient(v, target.angle);
     case 'strokeStyle': return typeof v === 'string' ? v : 'dashed';
     case 'border': return all([cssLength(v.width), typeof v.style === 'string' ? v.style : 'dashed', cssColor(v.color)]);
-    case 'typography': { const size = cssLength(v.fontSize); return size && `${weight(v.fontWeight)} ${size}${v.lineHeight === undefined ? '' : `/${number(v.lineHeight)}`} ${family(v.fontFamily, true)}`; }
+    case 'typography': { const size = cssLength(v.fontSize), list = family(v.fontFamily, true); return list && size && `${weight(v.fontWeight)} ${size}${v.lineHeight === undefined ? '' : `/${number(v.lineHeight)}`} ${list}`; }
     default: return null;
   }
 }
@@ -109,7 +121,11 @@ export function valuesFor(doc: any, profile: any, tokens: Tokens, fonts: Fonts, 
   for (const t of targetsOf(profile)) {
     if (!wanted(t.name) || isDocumentTarget(t.name)) continue;
     const at = Number(t.path.split('/')[2]);
-    if (t.kind === 'alias') out.set(t.name, `var(${profile.aliases[t.name]})`);
+    if (t.kind === 'alias') {
+      const role = fonts.early && roles.roles.find((r) => prefix + r.id.replace(/\./g, '-') === profile.aliases[t.name]);
+      // a second name for what isn't written yet would hold nothing, in place of the app's own value
+      if (!role || (tokens[role.id] && cssValue(tokens[role.id], { name: profile.aliases[t.name] }, fonts) !== null)) out.set(t.name, `var(${profile.aliases[t.name]})`);
+    }
     else if (Object.hasOwn(from, t.name)) put(t, tokens[from[t.name]]);
     else if (t.kind === 'derive') put(t, instead(profile.derive[at].from, tokens));
     else put(t, tokens[t.from] ?? (t.kind === 'appToken' ? instead(profile.appTokens[at].fallback, tokens, profile.appTokens[at].type) ?? inDefault(doc, t.from) : null));
@@ -127,20 +143,21 @@ export function targetValues(doc: any, profile: any, contexts: Record<string, st
   return new Map([...inside, ...valuesFor(doc, profile, page, fonts, followed.map(([t]) => t), Object.fromEntries(followed))]);
 }
 
-/** The whole style sheet of a pack's values. Selectors and media come from the profile, which meets its schema. */
-export function valueSheet(doc: any, profile: any, receiver: ReceiverLike, fonts: Fonts): string {
+/** A pack's values, rule by rule. Selectors and media come from the profile, which meets its schema. */
+export function valueBlocks(doc: any, profile: any, receiver: ReceiverLike, fonts: Fonts): ValueBlock[] {
   const known = new Map<string, Tokens>(), at = (key: string) => { let t = known.get(key); if (!t) known.set(key, t = tokensOf(doc, key)); return t; };
-  const write = (b: Block) => {
-    const values = valuesFor(doc, profile, at(b.key), fonts, b.targets, b.values);
-    if (!values.size) return '';
-    const rule = `${b.selectors.join(',\n')} {\n${[...values].map(([n, v]) => `${n}: ${v};`).join('\n')}\n}`;
-    return b.media.reduceRight((inner, group) => `@media ${group.join(', ')} {\n${inner}\n}`, rule);
-  };
-  return blockPlan(doc, profile, receiver).map(write).filter(Boolean).join('\n');
+  return blockPlan(doc, profile, receiver).map((b: Block): ValueBlock => ({ selectors: b.selectors, media: b.media, values: [...valuesFor(doc, profile, at(b.key), fonts, b.targets, b.values)] })).filter((b) => b.values.length);
+}
+/** The whole style sheet of a pack's values. */
+export const valueSheet = (doc: any, profile: any, receiver: ReceiverLike, fonts: Fonts): string => writeBlocks(valueBlocks(doc, profile, receiver, fonts));
+/** What may be drawn before the pack is checked (R9): the same, without durations and without the pack's own fonts. One that the test at the start wouldn't let through, such as an odd font list of the app's own, is left out. */
+export function startBlocks(doc: any, profile: any, receiver: ReceiverLike, without: Fonts['without']): ValueBlock[] {
+  const early = new Set<string>((doc.fonts ?? []).map((f: any) => f.family.toLowerCase()));
+  return valueBlocks(doc, profile, receiver, { registered: {}, without, early }).map((b) => ({ ...b, values: b.values.filter(([, v]) => isValue(v)) })).filter((b) => b.values.length);
 }
 
 /** The targets whose own font list nobody knows, neither the profile nor the page (R5): a letter that no font of the pack has may lose its font there. */
-export function unknownFonts(profile: any, without: Fonts['without']): string[] {
+export function unknownFonts(profile: any, without: (target: string) => string): string[] {
   const typeOf = new Map(roles.roles.map((r) => [r.id, r.type])), prefix: string = profile.targetPrefix ?? '--ice-';
   const fontRole = new Set(roles.roles.filter((r) => r.type === 'fontFamily').map((r) => prefix + r.id.replace(/\./g, '-')));
   return targetsOf(profile).filter((t) => {
@@ -150,23 +167,17 @@ export function unknownFonts(profile: any, without: Fonts['without']): string[] 
   }).map((t) => t.name);
 }
 
-/**
- * The contexts that hold now (R4): what the profile fixes, what the page shows, what the app said, else the pack's default.
- * Where the profile ties a context to the page, the page decides, as it does in the style sheet; were the app's word to
- * count there, the root element would name one context while the blocks show another. Of two that the page shows at once
- * the last in the pack's list counts, as in the blocks; the pack's default gives way, and reduced motion wins over all.
- */
-export function contextsNow(doc: any, profile: any, said: Record<string, string>, reduced: boolean, shows: (how: { condition?: string; media?: string | string[] }) => boolean): Record<string, string> {
-  return Object.fromEntries(Object.entries<any>(doc.modifiers).map(([m, def]) => {
-    const c = profile.contexts?.[m], has = (x: unknown): x is string => typeof x === 'string' && def.contexts.includes(x);
-    if (c?.source === 'fixed') return [m, has(c.value) ? c.value : def.default];
-    if (m === 'motion' && reduced && has('reduced')) return [m, 'reduced'];
-    const setting = c?.source === 'platform' ? vocabulary.platformSettings.find((s: any) => s.id === c.platform) : null;
-    const holds = (def.contexts as string[]).filter((x) => c?.values && Object.hasOwn(c.values, x) && (c.source !== 'platform' || setting?.selects.includes(x)) && shows(c.values[x]));
-    if (holds.length) return [m, m === 'motion' && holds.includes('reduced') ? 'reduced' : holds.filter((x) => x !== def.default).at(-1) ?? def.default];
-    return [m, Object.hasOwn(said, m) && has(said[m]) && !Object.hasOwn(c?.values ?? {}, said[m]) ? said[m] : def.default];
-  }));
+/** How each of the pack's modifiers gets its context on this app's page (R4). `can`: the contexts that the app can select. */
+export function contextPlan(doc: any, profile: any, can?: Record<string, string[]>): ContextPlan[] {
+  return Object.entries<any>(doc.modifiers).map(([m, def]) => {
+    const c = profile.contexts?.[m], all: string[] = def.contexts, base = { modifier: m, attribute: contextAttribute(m), default: def.default, contexts: all };
+    if (c?.source === 'fixed') return { ...base, fixed: all.includes(c.value) ? c.value : def.default, page: [], app: [] };
+    const setting = c?.source === 'platform' ? vocabulary.platformSettings.find((s: any) => s.id === c.platform) : null, listed = (x: string) => Object.hasOwn(c?.values ?? {}, x);
+    return { ...base, page: all.filter((x) => listed(x) && (c.source !== 'platform' || setting?.selects.includes(x))).map((x): [string, How] => [x, c.values[x]]), app: all.filter((x) => !listed(x) && (!can || (Object.hasOwn(can, m) && can[m].includes(x)))) };
+  });
 }
+/** The contexts that hold now: `contextsFrom()` says by what. */
+export const contextsNow = (doc: any, profile: any, said: Record<string, string>, reduced: boolean, shows: (how: How) => boolean): Record<string, string> => contextsFrom(contextPlan(doc, profile), said, reduced, shows);
 
 /** How large a raster picture is, from its header; null when the header doesn't say. */
 export function pictureSize(media: string, b: Uint8Array): { width: number; height: number } | null {

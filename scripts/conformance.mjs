@@ -80,6 +80,7 @@ async function start() {
     : hello.files !== undefined && typeof hello.files !== 'boolean' ? '`files` must be true or false'
     : hello.animations !== undefined && typeof hello.animations !== 'boolean' ? '`animations` must be true or false'
     : hello.lowPower !== undefined && typeof hello.lowPower !== 'boolean' ? '`lowPower` must be true or false'
+    : hello.start !== undefined && typeof hello.start !== 'boolean' ? '`start` must be true or false'
     : hello.files === false && hello.receiver !== 'web' ? '`files: false` is for a page that fetches over HTTP, so only web may say it' : null;
   return wrong ? { problem: `the \`hello\` can't be used: ${wrong}` } : { hello };
 }
@@ -95,7 +96,7 @@ async function ask(req) {
   }
   try { return await send(req, seconds); } catch (e) { kill(running); running = null; return { error: e.message }; }
 }
-const identity = (h) => [h.protocol, h.receiver, h.spec, h.files, h.animations, h.lowPower];
+const identity = (h) => [h.protocol, h.receiver, h.spec, h.files, h.animations, h.lowPower, h.start];
 
 // ---------- the cases ----------
 const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'ice-'));
@@ -181,7 +182,14 @@ for (const f of files.filter((x) => x.endsWith('/expect.json'))) {
   const unasked = (request) => (request.lowPower && hello.lowPower === false ? 'this harness says its receiver has no low-power mode' : null);
   if (reason || still || kind === 'load') consider(kind, id, reason ?? still, inCopy(async ({ compiled }) => verdict(await ask({ op: 'load', compiled, trust: 'untrusted' }), expect)));
   else if (kind === 'profile') consider(kind, id, null, inCopy(async ({ profile }) => verdict(await ask({ op: 'profile', profile }), expect)));
-  else if (kind === 'sanitize') { // each file is a result of its own for each request, so one gap doesn't hide another
+  else if (kind === 'start') {
+    const { change, next: other, text, contexts, after } = expect.start, before = hello.start === false ? null : expect.start.before, tokens = Object.keys(expect.start.before ?? after ?? { 'color.background': '' });
+    const as = (got, want) => (want === null ? got === null : isMap(got) && same.colors(got, want)), say = (x) => (x === null ? "the app's own look" : isMap(x) ? flat(x) : JSON.stringify(x));
+    consider(kind, id, null, inCopy(async ({ compiled }) => {
+      const r = await ask({ op: 'start', compiled, change, ...(other ? { next: path.join(path.dirname(compiled), 'next/compiled.json') } : {}), ...(text === undefined ? {} : { text }), ...(contexts ? { contexts } : {}), tokens });
+      return r.error === undefined && as(r.before, before) && as(r.after, after) ? null : `expected ${say(before)} before the check and ${say(after)} after it (${expect.why}); got ${r.error ?? `${say(r.before)} and ${say(r.after)}`}`;
+    }));
+  } else if (kind === 'sanitize') { // each file is a result of its own for each request, so one gap doesn't hide another
     let answers; // the requests are put one after the other, in the case's own order, since a later answer replaces an earlier one
     const putAll = inCopy(async ({ compiled }) => { const all = []; for (const one of expect.requests) all.push(unasked(one.ask) ? null : await ask({ op: 'sanitize', compiled, ...one.ask })); return all; });
     const isList = (x) => Array.isArray(x) && x.every((y) => typeof y === 'string');

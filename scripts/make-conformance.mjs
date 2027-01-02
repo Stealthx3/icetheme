@@ -9,6 +9,7 @@
 //   colors/<case>/    a pack and the colours any receiver draws for some of its tokens (R4)
 //   sanitize/<case>/  a pack with many small SVGs or style sheets, of which a receiver refuses some and uses others only after a yes (R7)
 //   animations/<case>/  a pack with many animations: how often each flashes, which wait for a yes, and what plays (R6, R7)
+//   start/<case>/     a pack that was used, what changed until the next start, and what stands there before and after the check (R9)
 //   suite.json        the suite's version, and the SHA-256 of every file in it and of what judges the answers
 // The cases are made from the minimal and full samples' compiled packs. While the suite's version is a draft, it
 // follows the compiler. After that its files never change: a run adds the cases and vectors that are new, raises the
@@ -991,6 +992,24 @@ const calm = (n) => Array.from({ length: n }, (_, i) => [1, `Number ${i + 1}, a 
 animations('most', { list: calm(MOST), hooks: { 'screen.enter': ['The first of them', [1, 1], [0]] }, requests: [{ trust: 'trusted' }], why: '64 animations, the most that a receiver plays' });
 animations('too-many', { list: calm(MOST + 1), hooks: { 'screen.enter': ['The first of them', [0], [0]] }, requests: [{ trust: 'trusted' }, { trust: 'built-in' }, { trust: 'untrusted', yes: ['animations'], why: 'A yes lifts no refusal' }], why: '65 animations, one too many: none is counted and none is played, and the rest of the pack is used' });
 
+// ---------- the start, before the check and after it (R9) ----------
+const painted = (value) => { const d = mutate((x) => { x.variants.default['color.background'] = color(value); }); d.hash = packHash(d); return d; };
+const USED = painted(srgb(1, 0, 0)), CHOSEN = painted(srgb(0, 0, 1)), SPOILT = { ...CHOSEN, hash: USED.hash }, IN_MODES = mutate((x) => { x.modifiers = { scheme: { contexts: ['dark', 'light'], default: 'dark' } }; const { default: d } = x.variants; x.variants = { default: { ...d, 'color.background': color(srgb(1, 0, 0)) }, 'scheme=light': { ...d, 'color.background': color(srgb(0, 1, 0)) } }; x.overlays = {}; }), seen = (hex) => ({ 'color.background': hex });
+IN_MODES.hash = packHash(IN_MODES);
+for (const [id, change, next, before, after, why, more = {}, doc = USED] of [
+  ['same', 'none', null, '#ff0000', '#ff0000', 'Nothing changed, so the values may be drawn before the check, and stay'],
+  ['stored-copy-spoilt', 'spoilt', SPOILT, '#ff0000', null, 'The stored copy names the hash it had, and fails the check: everything that was drawn goes'],
+  ['after-a-refusal', 'refused', SPOILT, null, '#ff0000', 'What failed the check at the start before is forgotten, so nothing is drawn first, also where the stored copy is whole again'],
+  ['value-with-an-address', 'tampered', null, null, '#ff0000', 'Somebody put an address in the place of a stored value, which no receiver writes', { text: 'url(https://example.invalid/a.png)' }],
+  ['value-with-a-rule', 'tampered', null, null, '#ff0000', 'Somebody put a second rule behind a stored value', { text: '#00ff00} * {display: none' }],
+  ['another-context', 'contexts', null, '#00ff00', '#00ff00', 'The app was dark at the last start and is light now: what is drawn first is light too', { contexts: { scheme: 'light' } }, IN_MODES],
+  ['another-pack', 'pack', CHOSEN, null, '#0000ff', 'The app knows at the start that another pack is chosen, so nothing of the old one is drawn'],
+  ['another-version', 'version', null, null, '#ff0000', 'Another version of the checker or the profile wrote the values, so the pack is checked first'],
+  ['another-person', 'person', null, null, null, 'The values belong to the person who used the pack'],
+  ['taken-away', 'removed', null, null, null, 'The person took the pack away, so nothing of it comes back'],
+]) emit(id, minimal, { doc, dir: path.join(OUT, 'start', id), extra: next ? [['next/compiled.json', `${JSON.stringify(next, null, 1)}\n`], ...[...minimal.files].map(([rel, buf]) => [`next/${rel}`, buf])] : [],
+  expect: { since: '0.2', start: { change, ...(next ? { next: true } : {}), ...more, before: before && seen(before), after: after && seen(after) }, why } });
+
 const list = (dir) => fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.relative(dir, path.join(e.parentPath, e.name)).split(path.sep).join('/')).sort();
 const suiteAt = path.join(TARGET, 'suite.json'), committed = path.join(ROOT, 'spec/conformance/suite.json');
 const previous = fs.existsSync(suiteAt) ? JSON.parse(fs.readFileSync(suiteAt, 'utf8')) : null;
@@ -1020,4 +1039,4 @@ const hashes = { ...Object.fromEntries([...made.map((f) => [`conformance/${f}`, 
 write(TARGET, 'suite.json', `${JSON.stringify({ format: 'icetheme-conformance-suite', version, spec: '0.2', protocol: 1, note: 'The version is the suite\'s own. `files` holds the SHA-256 of every file, by its path in spec/; once the version is no draft, none of them changes, and cases that are added raise it. A case found wrong is named in `withdrawn` with the reason, and nobody is asked it any more. `rules` holds the same for the protocol and the runner, by their path in the repository: a change to them raises the version too.', rules, ...(previous?.withdrawn ? { withdrawn: previous.withdrawn } : {}), files: Object.fromEntries(Object.entries(hashes).sort(([a], [b]) => (a < b ? -1 : 1))) }, null, 1)}\n`);
 fs.rmSync(OUT, { recursive: true, force: true });
 const count = (kind) => new Set(Object.keys(hashes).filter((f) => f.startsWith(`conformance/${kind}/`)).map(caseOf)).size;
-console.log(`conformance suite ${version}: ${vectors.length} JCS vectors, ${count('load')} load, ${count('profile')} profile, ${count('lengths')} length, ${count('colors')} colour, ${count('sanitize')} sanitizing and ${count('animations')} animation cases -> ${path.relative(ROOT, TARGET) || TARGET}${frozen ? ` (${new Set(made.map((f) => caseOf(`conformance/${f}`))).size} added)` : ''}`);
+console.log(`conformance suite ${version}: ${vectors.length} JCS vectors, ${count('load')} load, ${count('profile')} profile, ${count('lengths')} length, ${count('colors')} colour, ${count('sanitize')} sanitizing, ${count('animations')} animation and ${count('start')} start cases -> ${path.relative(ROOT, TARGET) || TARGET}${frozen ? ` (${new Set(made.map((f) => caseOf(`conformance/${f}`))).size} added)` : ''}`);

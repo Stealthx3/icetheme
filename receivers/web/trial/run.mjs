@@ -28,7 +28,7 @@ async function trial(browser, name) {
     else if (url === '/input') body((b) => { (input ??= inputOf(name, profile, () => child.said())).then((i) => i.act(b)).then((said) => send('text/plain', `ok ${said ?? ''}`), (e) => send('text/plain', String(e))); });
     else if (url === '/') send('text/html', '<!doctype html><meta charset="utf-8"><title>trial</title><style>body{margin:0}</style><body><script type="module" src="/page.mjs"></script>');
     else if (FILES.includes(url.slice(1))) send('text/javascript', fs.readFileSync(path.join(HERE, url.slice(1))));
-    else if (/^\/dist\/receivers\/web\/src\/(page|reserved)\.js$/.test(url)) send('text/javascript', fs.readFileSync(path.join(DIST, path.basename(url))));
+    else if (/^\/dist\/receivers\/web\/src\/[\w-]+\.js$/.test(url) && fs.existsSync(path.join(DIST, path.basename(url)))) send('text/javascript', fs.readFileSync(path.join(DIST, path.basename(url))));
     else res.writeHead(404).end();
   });
   await new Promise((done) => { server.listen(0, '127.0.0.1', done); });
