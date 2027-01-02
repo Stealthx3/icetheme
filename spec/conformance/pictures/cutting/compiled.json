@@ -12,7 +12,7 @@
   "author": "IceSuite",
   "license": "CC0-1.0"
  },
- "hash": "sha256:34186ef7212f5fad2ac0cd9e86a0a848ae17d04fafccbccefa55b5122fb573f1",
+ "hash": "sha256:d3c896d3ca90fd186d07c7c37a5efd4bbbcadf7fc158b800995b37bec581ac15",
  "modifiers": {},
  "variants": {
   "default": {
@@ -714,30 +714,42 @@
   },
   "app.icerom.a12": {
    "path": "assets/a12.svg",
-   "hash": "sha256:a11c3ede6da59d934c5e4287d1f3dd53d47c02ce9f8e5b6ccc0e324067b5ddb3",
-   "bytes": 191,
+   "hash": "sha256:909794fef4ff266daaf65ece62250306e08d932323995e3086354221e75e6185",
+   "bytes": 171,
    "media": "image/svg+xml"
   },
   "app.icerom.a13": {
    "path": "assets/a13.svg",
-   "hash": "sha256:140567551ac98ec14f0c61b2b7a40be558c7098b8e12496e1921b59df8465598",
-   "bytes": 137,
+   "hash": "sha256:19043f1649c2a344dc1a96aa737da0eff0a2085da2719b514244f7d009276290",
+   "bytes": 161,
    "media": "image/svg+xml"
   },
   "app.icerom.a14": {
    "path": "assets/a14.svg",
-   "hash": "sha256:f4bd3ef0576e8edcc31aa675033236cba73c55e728252af57f7685b34358c573",
-   "bytes": 149,
+   "hash": "sha256:a11c3ede6da59d934c5e4287d1f3dd53d47c02ce9f8e5b6ccc0e324067b5ddb3",
+   "bytes": 191,
    "media": "image/svg+xml"
   },
   "app.icerom.a15": {
    "path": "assets/a15.svg",
-   "hash": "sha256:9f193005b0954ad9d4763bd87ba8baf941888da1ebde83a0628dd82918684b5d",
-   "bytes": 145,
+   "hash": "sha256:140567551ac98ec14f0c61b2b7a40be558c7098b8e12496e1921b59df8465598",
+   "bytes": 137,
    "media": "image/svg+xml"
   },
   "app.icerom.a16": {
    "path": "assets/a16.svg",
+   "hash": "sha256:f4bd3ef0576e8edcc31aa675033236cba73c55e728252af57f7685b34358c573",
+   "bytes": 149,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a17": {
+   "path": "assets/a17.svg",
+   "hash": "sha256:9f193005b0954ad9d4763bd87ba8baf941888da1ebde83a0628dd82918684b5d",
+   "bytes": 145,
+   "media": "image/svg+xml"
+  },
+  "app.icerom.a18": {
+   "path": "assets/a18.svg",
    "hash": "sha256:59f74948dc117f0862836f5959013e3aed4fb34e61ee00fff94c15d0ff596289",
    "bytes": 206,
    "media": "image/svg+xml"
