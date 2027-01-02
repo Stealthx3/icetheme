@@ -4,7 +4,7 @@
 // receiver's own writer at an earlier check, and what comes out of storage is tested again here, sign by sign.
 
 /** The version of what checks a pack and writes its values: a hash of all that code and data, so it changes with them. `test/web-start.test.ts` says what to write here. */
-export const CHECKER = '0.2.0-draft.f9957e118b4a';
+export const CHECKER = '0.2.0-draft.a2caaa5eb010';
 /** What an app knows of its own early values. `startKey()` makes it when the app is built. */
 export interface StartKey {
   /** What wrote the values: the checker, the app, its profile by a hash, and its build. */
@@ -118,7 +118,9 @@ export function readRecord(text: unknown, key: StartKey): StartRecord | null {
 
 // ---- the page ----
 interface Root { matches(selector: string): boolean; getAttributeNames(): string[]; setAttribute(name: string, value: string): void; removeAttribute(name: string): void }
-interface Link { getAttribute(name: string): string | null; remove(): void }
+interface Link { getAttribute(name: string): string | null; remove(): void; sheet: Ruled | null }
+/** What holds rules: a sheet, or a rule such as `@media`. */
+interface Ruled { cssRules?: ArrayLike<Ruled & { style?: { removeProperty(name: string): string } }> }
 export interface StartDocument { defaultView: unknown; documentElement: unknown; adoptedStyleSheets: unknown[]; querySelector(selector: string): unknown }
 interface Window { performance: { now(): number }; setTimeout(f: () => void, ms: number): unknown; clearTimeout(timer: any): void; CSSStyleSheet: new () => { replaceSync(text: string): void }; matchMedia(query: string): { matches: boolean } }
 /** Where the early script leaves its sheet and its clock for the receiver, which may come from another bundle. */
@@ -197,6 +199,8 @@ export interface Early {
   attributes: string[];
   /** How many milliseconds are left of the time that they may stand unchecked; null where no early script has started a clock. */
   left: number | null;
+  /** Takes only these variables out, so that the page says what the app's own hold while all else stays as it is drawn. False where the sheet can't be changed, such as one from another origin. */
+  without(names: string[]): boolean;
   /** Takes the values off the page. The attributes are the receiver's. */
   drop(): void;
 }
@@ -204,7 +208,9 @@ export interface Early {
 export function startOn(given: object): Early | null {
   const document = given as StartDocument & Record<symbol, Left | undefined>, left = document[LEFT], link = linkOf(document);
   if (!left && !link) return null;
+  const clear = (from: Ruled, names: string[]): void => { for (const r of Array.from(from.cssRules ?? [])) { for (const n of names) r.style?.removeProperty(n); clear(r, names); } };
   return {
+    without(names) { try { const sheet = (left ? left.sheet as Ruled | null : null) ?? linkOf(document)?.sheet; if (sheet && !sheet.cssRules) return false; if (sheet) clear(sheet, names); return true; } catch { return false; } },
     by: (left ? left.by : link!.getAttribute(LINK.by)) ?? '', pack: left ? left.pack : link!.getAttribute(LINK.pack), left: left ? left.rest() : null, attributes: marksOn(document),
     drop() { if (left?.sheet) document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== left.sheet); delete document[LEFT]; link?.remove(); },
   };

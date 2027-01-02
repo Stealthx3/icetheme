@@ -42,10 +42,11 @@ async function run() {
   const watch = (...list) => watchFor(2500, ...list);
   const shown = (e) => e.complete && e.naturalWidth === 60 && e.currentSrc === e.src, until = async (f) => { for (let i = 0; i < 200 && !f(); i++) await wait(10); return f(); };
   const smil = await image(), css = await image(), back = document.querySelector('.back'), marked = await image(back), one = await image(), two = await image();
+  one.decoding = 'async'; const decoding = (...list) => list.map((e) => e.getAttribute('decoding')); got.decoding = [decoding(smil, one)];
   receiver.show(smil, 'background.signin'); receiver.show(css, 'brand.logo'); receiver.show(marked, 'brand.logo'); receiver.show(one, 'cover.missing', 0); receiver.show(two, 'cover.missing', 1);
   got.loaded = (await receiver.load(source())).outcome;
   if (strict) { await wait(300); got.src = all.map((e) => new URL(e.src).pathname); got.files = receiver.state().pictures.map((p) => p.file); return got; }
-  got.inOneStep = [smil, css, marked, one, two].map(shown);
+  got.decoding.push(decoding(smil, one)); got.inOneStep = [smil, css, marked, one, two].map(shown);
   got.stranger = await watch(smil, css, marked, one, two);
   const quiet = smil.src; receiver.answer(yes); got.answered = await until(() => smil.src !== quiet && shown(one) && shown(two) && !receiver.state().pictures[0].still); got.fresh = await see(one, two);
   got.yes = await watch(smil, css, marked); await wait(1200); got.old = await see(one, two);
@@ -59,7 +60,7 @@ async function run() {
   }
   got.freed = await fetch(moving).then(() => 'still there', () => 'gone');
   back.append(css); await Promise.resolve(); got.moved = [shown(css), ...await watch(css)];
-  smil.src = '/own.svg'; await smil.decode(); receiver.setReducedMotion(true); receiver.setReducedMotion(false); await wait(300); got.mine = [new URL(smil.src).pathname, receiver.state().pictures.length];
+  smil.src = '/own.svg'; await smil.decode(); receiver.setReducedMotion(true); receiver.setReducedMotion(false); await wait(300); got.mine = [new URL(smil.src).pathname, receiver.state().pictures.length]; got.decoding.push(decoding(smil));
   // the app's own picture takes four seconds to come, or to fail: what moved has to end all the same, and at once
   const late = [await image(document.body, '/slow.svg?1'), await image(document.body, '/dead.svg?1'), await image(document.body, '/slow.svg?2'), await image(document.body, '/dead.svg?2')]; for (const e of late) receiver.show(e, 'background.signin');
   got.late = [await until(() => late.every(shown)), await watch(...late)];
@@ -70,7 +71,7 @@ async function run() {
   const loose = await image(null); receiver.show(loose, 'background.signin'); await until(() => shown(loose)); menu.append(inside, loose); await Promise.resolve(); got.tree.push(...await watch(inside, loose));
   // no check, but worth knowing: does a transition inside an <img> run when its size changes?
   const wide = new Image(); wide.src = '/wide.svg'; Object.assign(wide.style, { position: 'fixed', top: '400px', left: '100px', width: '60px', height: '60px' }); wide.at = [145, 430]; document.body.append(wide); await wide.decode(); await see(wide); wide.style.width = '120px'; got.wide = (await see(wide))[0];
-  const last = [one.src, two.src]; receiver.remove(); got.late.push(await watchFor(1500, late[2], late[3])); got.after = [all.slice(0, 7).map((e) => new URL(e.src).pathname), await Promise.all(last.map((a) => fetch(a).then(() => 'still there', () => 'gone')))]; await wait(200); got.ownAgain = await see(one, two);
+  const last = [one.src, two.src]; receiver.remove(); got.decoding.push(decoding(one, two)); got.late.push(await watchFor(1500, late[2], late[3])); got.after = [all.slice(0, 7).map((e) => new URL(e.src).pathname), await Promise.all(last.map((a) => fetch(a).then(() => 'still there', () => 'gone')))]; await wait(200); got.ownAgain = await see(one, two);
   const f = document.createElement('iframe'), said = new Promise((done) => { addEventListener('message', (m) => done(m.data)); }); f.src = '/strict'; document.body.append(f); got.strict = await Promise.race([said, wait(10000).then(() => 'never answered')]);
   return got;
 }
@@ -105,6 +106,7 @@ async function check(browser, name) {
   const checks = {
     'the page ran to its end': [error, undefined], 'the pack is used': [got?.loaded, 'applied'],
     'the pictures are there in the same step as the pack': [got?.inOneStep, five],
+    "a picture of the pack is decoded with the draw that shows it, and the app's own wish comes back": [got?.decoding, [[null, 'async'], ['sync', 'sync'], [null], ['async', null]]],
     "a stranger's pictures stand still, drawn without their animations": [got?.stranger, Array(5).fill('green')],
     'after a yes they move, and on a marked button they do not': [[got?.answered, got?.yes], [true, ['blue,red', 'blue,red', 'green']]],
     'they begin at their beginning and go on': [[got?.fresh, got?.old], [['red', 'red'], ['blue', 'blue']]],
@@ -116,7 +118,7 @@ async function check(browser, name) {
     "it ends at once too where the app's own one is slow or gone": [got?.late, [true, Array(4).fill('blue,red'), ['green', 'green'], ['green', 'green']]],
     'in the shadow tree of a marked element it stands still, wherever it was before': [got?.tree, [true, 'blue,red', 'green', 'green']],
     "without the pack the app's own are back, and no address is left": [[got?.after, got?.ownAgain], [[Array(7).fill('/own.svg'), ['gone', 'gone']], ['own', 'own']]],
-    "where the page's policy forbids blob: the app's own stay, and the pack is used all the same": [got?.strict, { got: { loaded: 'applied', src: Array(5).fill('/own.svg'), files: Array(5).fill(null) } }],
+    "where the page's policy forbids blob: the app's own stay, and the pack is used all the same": [got?.strict, { got: { decoding: [[null, 'async']], loaded: 'applied', src: Array(5).fill('/own.svg'), files: Array(5).fill(null) } }],
   };
   const failed = Object.entries(checks).filter(([, [is, want]]) => JSON.stringify(is) !== JSON.stringify(want));
   for (const [what, [is, want]] of failed) console.log(`FAIL ${name}, ${what}: ${JSON.stringify(is)}, not ${JSON.stringify(want)}`);

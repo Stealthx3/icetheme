@@ -43,12 +43,14 @@ const names = Object.keys(VISITS), escape = (s) => s.replace(/&/g, '&amp;').repl
 
 /** Runs in the page's head and holds up the first draw: looks at every frame from the first on. */
 function watch() {
-  const seen = window.seen = { frames: [], places: [], labels: [], early: null }, look = () => {
+  const seen = window.seen = { frames: [], places: [], labels: [], ahead: [], shade: [], early: null }, look = () => {
     const body = document.body, at = body?.lastElementChild;
     if (at) {
       const colour = getComputedStyle(body).backgroundColor, place = [...document.querySelectorAll('.card, h1')].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map((n) => Math.round(n * 10) / 10).join(); }).join(' ');
       if (seen.frames.at(-1) !== colour) seen.frames.push(colour);
       const label = getComputedStyle(document.querySelector('.card b')).borderTopColor; if (seen.labels.at(-1) !== label) seen.labels.push(label);
+      const ahead = getComputedStyle(document.querySelector('.card p i')).color; if (seen.ahead.at(-1) !== ahead) seen.ahead.push(ahead);
+      const inside = document.querySelector('.shade')?.shadowRoot?.querySelector('i'), shade = inside && getComputedStyle(inside).color; if (inside && seen.shade.at(-1) !== shade) seen.shade.push(shade);
       if (seen.places.at(-1) !== place) seen.places.push(place);
     }
     requestAnimationFrame(look);
@@ -87,11 +89,11 @@ async function run() {
     const f = document.createElement('iframe'), said = new Promise((done) => { addEventListener('message', (m) => done(m.data)); }); f.sandbox = 'allow-scripts'; f.src = '/blocked'; document.body.append(f); return { said: await Promise.race([said, wait(10000).then(() => 'never answered')]) };
   }
   await frames(6);
-  return { ...got, after: attributes(), frames: seen.frames, labels: seen.labels, places: seen.places.length, list: getComputedStyle(root).getPropertyValue('--r-font-family-sans').trim(), slow: getComputedStyle(root).getPropertyValue('--r-motion-slow').trim(), kept: stored() !== null, link: !!document.querySelector('link[data-ice-start]') };
+  return { ...got, after: attributes(), frames: seen.frames, labels: seen.labels, ahead: seen.ahead, shade: seen.shade, places: seen.places.length, list: getComputedStyle(root).getPropertyValue('--r-font-family-sans').trim(), slow: getComputedStyle(root).getPropertyValue('--r-motion-slow').trim(), kept: stored() !== null, link: !!document.querySelector('link[data-ice-start]') };
 }
 const early = `${fs.readFileSync(path.join(DIST, 'receivers/web/src/start.js'), 'utf8').replace(/^export (?=const|function)/gm, '').replace(/^export \{\};?$/gm, '')}`;
 const fixed = {
-  '/app.css': ['text/css', `:root{--r-color-bg:rgb(1 2 3);${LIST}:"App Sans", sans-serif;--r-motion-slow:77ms}body{margin:0;background:var(--r-color-bg);font:16px/1.5 var(${LIST})}h1{font-size:var(--r-font-size-3xl,40px)}.card b{border-top:1px solid var(--r-color-bg);transition:border-color .3s linear}.card{display:inline-block;width:200px;margin:8px;padding:8px;border-radius:var(--r-radius-card,1px)}`],
+  '/app.css': ['text/css', `:root{--r-color-bg:rgb(1 2 3);${LIST}:"App Sans", sans-serif;--r-motion-slow:77ms}body{margin:0;background:var(--r-color-bg);font:16px/1.5 var(${LIST})}h1{font-size:var(--r-font-size-3xl,40px)}.card b{border-top:1px solid var(--r-color-bg);transition:border-color .3s linear}.card p{color:var(--r-color-bg)}.shade::part(text){color:var(--r-color-bg)}.card p,.card p i,.shade::part(text){transition:color 2s linear -1s}.card{display:inline-block;width:200px;margin:8px;padding:8px;border-radius:var(--r-radius-card,1px)}`],
   '/watch.js': ['text/javascript', `(${watch})();`], '/early.js': ['text/javascript', `(() => {\nconst KEYS = ${JSON.stringify(KEYS)};\n${early}\n(${begin})();\n})();`], '/profile.json': ['application/json', JSON.stringify(profile)],
   '/blocked': ['text/html', `<!doctype html><html class="r-v2 r-v2-dark"><head><meta name="visit" content="${escape(JSON.stringify({ visit: { ...from, early: 'stored' } }))}"><link rel="stylesheet" href="/app.css"><script src="/watch.js"></script><script src="/early.js"></script><script src="/tell.js"></script></head><body>a</body></html>`],
   '/tell.js': ['text/javascript', `let storage = 'open'; try { localStorage.length; } catch (e) { storage = e.name; } parent.postMessage([storage, window.seen.early, document.documentElement.getAttributeNames()], '*');`],
@@ -102,7 +104,7 @@ const line = new BroadcastChannel('tabs'); if (!opener) { line.onmessage = async
 };
 function html(visit) {
   const link = visit.early === 'file' ? `<link rel="stylesheet" href="/start/${file.name}${visit.text ? '?other' : ''}"${Object.entries(file.link).map(([n, v]) => ` ${n}="${escape(v)}"`).join('')}>` : '', on = visit.root ? Object.entries(file.root()).map(([n, v]) => ` ${n}="${escape(v)}"`).join('') : '';
-  return `<!doctype html><html class="r-v2 r-v2-${visit.scheme}"${on}><head><meta charset="utf-8"><title>a</title><meta name="visit" content="${escape(JSON.stringify({ visit, hash: hash(visit.pack) }))}"><link rel="stylesheet" href="/app.css">${link}<script src="/watch.js"></script>${visit.early && !visit.root ? '<script src="/early.js"></script>' : ''}<script type="module" src="/run.js"></script></head><body><h1>A page</h1>${Array.from({ length: 30 }, (_, i) => `<div class="card"><b>Title ${i}</b><p>Some text of this card</p></div>`).join('')}</body></html>`;
+  return `<!doctype html><html class="r-v2 r-v2-${visit.scheme}"${on}><head><meta charset="utf-8"><title>a</title><meta name="visit" content="${escape(JSON.stringify({ visit, hash: hash(visit.pack) }))}"><link rel="stylesheet" href="/app.css">${link}<script src="/watch.js"></script>${visit.early && !visit.root ? '<script src="/early.js"></script>' : ''}<script type="module" src="/run.js"></script></head><body><h1>A page</h1><div class="shade"><template shadowrootmode="open"><i part="text">In a shadow tree</i></template></div>${Array.from({ length: 30 }, (_, i) => `<div class="card"><b>Title ${i}</b><p>Some <i>text</i> of this card</p></div>`).join('')}</body></html>`;
 }
 
 async function check(browser, name) {
@@ -135,11 +137,12 @@ async function check(browser, name) {
     'every visit ran to its end': [error || undefined, undefined],
     'without early values the own look comes first, and then the pack': [[has('first'), new Set([OWN, dark, light, other]).size], [[null, 'applied', [OWN, dark]], 4]],
     'from storage the pack is there from the first frame on': [has('same'), [true, 'applied', [dark]]],
-    'nothing moves when the check is through, and no transition starts': [[v('same').places, v('same').labels], [1, [dark]]],
+    'nothing moves when the check is through, and no transition is seen, nor one that begins halfway on an element in another one': [['same', 'server', 'server, no early script'].map((n) => [v(n).places, v(n).labels, v(n).ahead]), Array(3).fill([1, [dark], [dark]])],
     'the attributes are the same before and after the check': [[v('same').before, v('same').after], [pack, pack]],
     'the scheme is that of this start': [has('in light'), [true, 'applied', [light]]],
     'durations come with the check': [[v('same').slow, v('same').slow !== '77ms'], [v('first').slow, true]],
     "the app's own font list is the same as without early values": [[v('same').list, v('server').list, /App Sans/.test(v('first').list)], [v('first').list, v('first').list, true]],
+    'nor one in a shadow tree': [['same', 'server', 'server, no early script'].map((n) => v(n).shade), Array(3).fill([dark])],
     'a failed check takes all of it away in one step': [[has('spoilt'), v('spoilt').after, v('spoilt').kept, v('spoilt').slow], [[true, 'refused', [dark, OWN]], '', false, '77ms']],
     'and the next start has nothing': [[v('after that').early, v('after that').frames, v('after that').before], [false, [OWN], '']],
     'another pack that the app knows of starts without': [has('another pack'), [false, 'applied', [OWN, other]]],

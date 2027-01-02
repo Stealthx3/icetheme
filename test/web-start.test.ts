@@ -10,7 +10,7 @@ import { WebReceiver, type Starting } from '../receivers/web/src/receiver.ts';
 import { startKey } from '../receivers/web/src/key.ts';
 import { CHECKER, drawStart, isValue, LIMITS, LINK, readRecord, startOn, writeBlocks, type StartOptions, type StartRecord, type ValueBlock } from '../receivers/web/src/start.ts';
 import { startFile } from '../receivers/web/src/host.ts';
-import { contextPlan, startBlocks, valueBlocks } from '../receivers/web/src/values.ts';
+import { contextPlan, listTargets, startBlocks, valueBlocks } from '../receivers/web/src/values.ts';
 import { roles } from '../src/data.ts';
 import { targetsOf } from '../src/targets.ts';
 import { fontStack } from '../src/webplan.ts';
@@ -22,16 +22,18 @@ const SELF = { id: 'web', platformSettings: { 'reduced-motion': '(prefers-reduce
 const DARK = '.r-v2-dark', LIGHT = '.r-v2-light', MORE = '(prefers-contrast: more)', REDUCED = '(prefers-reduced-motion: reduce)';
 const PACKS = ['spec/samples/full', 'spec/samples/minimal', 'packs/icerom-default', 'packs/icerom-contrast-light', 'packs/glacier'];
 
+/** A sheet, of whose rules only a variable can be taken out. */
+class Text { text = ''; get cssRules() { return [{ cssRules: [{ style: { removeProperty: (n: string) => { this.text = this.text.replaceAll(new RegExp(`\\n *${n}: [^;]*;`, 'g'), ''); return ''; } } }] }]; } }
 /** A document before the receiver is there: what the early script and the receiver look at. */
 class Doc {
   attributes: Record<string, string> = {};
   classes = [DARK];
   media: string[] = [];
   adoptedStyleSheets: { text: string }[] = [{ text: 'the app' }];
-  link: { attributes: Record<string, string>; on: boolean } | null = null;
-  defaultView = (() => { const doc = this; return { CSSStyleSheet: class { text = ''; replaceSync(t: string) { this.text = t; } }, performance, clearTimeout, setTimeout: (f: () => void, ms: number) => { const t = setTimeout(f, ms); t.unref(); return t; }, matchMedia: (q: string) => ({ matches: doc.media.includes(q) }) }; })();
+  link: { attributes: Record<string, string>; on: boolean; sheet?: object } | null = null;
+  defaultView = (() => { const doc = this; return { CSSStyleSheet: class extends Text { replaceSync(t: string) { this.text = t; } }, performance, clearTimeout, setTimeout: (f: () => void, ms: number) => { const t = setTimeout(f, ms); t.unref(); return t; }, matchMedia: (q: string) => ({ matches: doc.media.includes(q) }) }; })();
   documentElement = { matches: (s: string) => { if (/[{}]/.test(s)) throw new SyntaxError('no selector'); return this.classes.includes(s); }, getAttributeNames: () => Object.keys(this.attributes), setAttribute: (n: string, v: string) => { this.attributes[n] = v; }, removeAttribute: (n: string) => { delete this.attributes[n]; } };
-  querySelector() { const l = this.link; return l?.on ? { getAttribute: (n: string) => l.attributes[n] ?? null, remove: () => { l.on = false; } } : null; }
+  querySelector() { const l = this.link; return l?.on ? { sheet: l.sheet ?? null, getAttribute: (n: string) => l.attributes[n] ?? null, remove: () => { l.on = false; } } : null; }
   text() { return this.adoptedStyleSheets.slice(1).map((s) => s.text).join('\n'); }
 }
 const source = (b: Built) => b.source;
@@ -99,7 +101,7 @@ test('a stored start is drawn for the same checker, person and pack, and for no 
   ];
   for (const [what, spoil] of spoilt) { const r = JSON.parse(store.text!); spoil(r); const at = begin({ text: JSON.stringify(r) }); assert.deepEqual([at.drawn, JSON.stringify([at.doc.attributes, at.doc.text()])], [false, fresh], what); }
   // a page that fails is left as it was
-  for (const fail of [(d: Doc) => { d.defaultView.matchMedia = () => { throw new Error('no'); }; }, (d: Doc) => { d.defaultView.CSSStyleSheet = class { text = ''; replaceSync() { throw new Error('no'); } }; }]) { const d = new Doc(); fail(d); assert.deepEqual([begin(store, {}, d).drawn, JSON.stringify([d.attributes, d.text()])], [false, fresh]); }
+  for (const fail of [(d: Doc) => { d.defaultView.matchMedia = () => { throw new Error('no'); }; }, (d: Doc) => { d.defaultView.CSSStyleSheet = class extends Text { replaceSync() { throw new Error('no'); } }; }]) { const d = new Doc(); fail(d); assert.deepEqual([begin(store, {}, d).drawn, JSON.stringify([d.attributes, d.text()])], [false, fresh]); }
 });
 
 test('the contexts are those of this start, whatever held at the last one', async () => {
@@ -117,10 +119,10 @@ test('the contexts are those of this start, whatever held at the last one', asyn
 
 test('the check takes the place of the early values in one step, and a failed one takes them away', async () => {
   const good = built('packs/icerom-default'), { store } = await visited(good);
-  const start = () => { const { doc } = begin(store), a = app({ doc, store: { ...store } }), steps: string[] = []; let same = false; const taken = doc.adoptedStyleSheets; a.page.on.show = () => { same = true; steps.push(doc.text() ? 'early still there' : 'early gone in the same step'); }; Object.defineProperty(doc, 'adoptedStyleSheets', { get: () => list, set: (v) => { list = v; queueMicrotask(() => { if (!same) steps.push('a frame without either'); }); } }); let list = taken; return { ...a, steps }; };
+  const start = () => { const { doc } = begin(store), a = app({ doc, store: { ...store } }), steps: string[] = []; let same = false; const taken = doc.adoptedStyleSheets; a.page.on.show = () => { same = true; steps.push(doc.text() ? 'early still there' : 'early gone before'); }; Object.defineProperty(doc, 'adoptedStyleSheets', { get: () => list, set: (v) => { list = v; queueMicrotask(() => { if (!same) steps.push('a frame without either'); }); } }); let list = taken; return { ...a, steps }; };
   const a = start(); assert.equal(a.page.history.length, 0, 'the receiver alone changes nothing');
   const loading = a.receiver.load(source(good)); await null; assert.ok(a.doc.text()); await loading;
-  assert.deepEqual([a.steps, a.doc.text(), a.page.history.length, a.receiver.state().pack?.hash], [['early gone in the same step'], '', 1, good.doc.hash]);
+  assert.deepEqual([a.steps, a.doc.text(), a.page.history.length, a.receiver.state().pack?.hash], [['early still there'], '', 1, good.doc.hash]);
   assert.match(a.page.texts()[0], /ms|[\d.]s/, 'durations come with the check');
   // refused, unreadable, and another pack than the one that was drawn. Only where nobody gave an answer does it stay stored
   const broken = built('packs/icerom-default'); broken.source.compiled = new TextEncoder().encode(new TextDecoder().decode(broken.source.compiled).replace('"version"', '"vers1on"'));
@@ -137,6 +139,30 @@ test('the check takes the place of the early values in one step, and a failed on
   const f = start(); f.receiver.remove(); assert.deepEqual([f.doc.text(), f.page.attributes, packIn(f.store)], ['', {}, null]);
   const g = start(); g.receiver.newPerson(); assert.deepEqual([g.doc.text(), g.page.attributes, packIn(g.store)], ['', {}, null]);
   const h = start(); h.receiver.close(); assert.deepEqual([h.doc.text(), h.page.attributes, h.store.text], ['', {}, store.text]);
+});
+
+/** A profile that doesn't say the app's own font lists, and the variables that take one. */
+function openProfile() { const profile = iceRom(); for (const list of Object.values<any[]>(profile.roles)) list.forEach((t) => { if (typeof t === 'object') delete t.ownFonts; }); return { profile, lists: listTargets(profile) }; }
+
+test("no transition of the app's is seen when the pack takes the place of the early values", async () => {
+  const b = built('packs/icerom-default'), { profile, lists } = openProfile(), first = app({ profile }); await first.receiver.load(source(b)); const key = startKey(profile, '1'), stored = first.store.text!;
+  assert.ok(lists.length > 1); assert.deepEqual(listTargets(iceRom()).filter((n) => !lists.includes(n)), []);
+  const without = (text: string) => text.split('\n').filter((l) => !lists.some((n) => l.trim().startsWith(`${n}: `))).join('\n');
+  /** What stood there each time the page was asked for a list, and when the pack came. */
+  const visit = async (doc: Doc, text: () => string, page = new FakePage()) => { const seen: string[] = []; page.on.value = page.on.show = () => { seen.push(text()); }; const a = app({ doc, page, profile, store: { text: stored } }); assert.equal((await a.receiver.load(source(b))).outcome, 'applied'); return { ...a, seen }; };
+  const { doc } = begin({ text: stored }, { key }), all = doc.text(), page = new FakePage(); for (const n of lists) page.values[n] = '"App Sans"';
+  const a = await visit(doc, () => doc.text(), page);
+  assert.notEqual(without(all), all); assert.deepEqual(a.seen, Array(lists.length + 1).fill(without(all)), 'only the font lists are taken out, and all else goes when the pack is there'); assert.equal(doc.text(), ''); assert.match(page.texts()[0], /"App Sans"/);
+  assert.deepEqual(a.page.calms, [['value', 'show']], 'for the rest, such as a length in ch');
+  // the same for a server's file, and where its sheet can't be changed all of it goes before
+  const file = await startFile(source(b), { profile, build: '1' }), sheet = new Text(); sheet.text = `${file.css}\n${lists[0]}: "Pack Sans";`;
+  for (const [what, want] of [[sheet, without(file.css)], [{ get cssRules() { throw new Error('another origin'); } }, 'gone']] as const) { const d = new Doc(); d.link = { attributes: file.link, on: true, sheet: what }; Object.assign(d.attributes, file.root()); const s = await visit(d, () => (d.link!.on ? sheet.text : 'gone')); assert.deepEqual([...new Set(s.seen)], [want]); assert.equal(d.link.on, false); }
+  // where the profile says every list, nobody asks
+  const { doc: known } = begin(await visited(b).then((v) => v.store)), k = app({ doc: known }), asked: string[] = []; k.page.on.value = () => { asked.push('once'); }; assert.deepEqual(listTargets(iceRom()), []); await k.receiver.load(source(b)); assert.deepEqual([asked, k.page.texts().length], [[], 1]);
+  await a.receiver.load(source(built('packs/glacier'))); assert.equal(a.page.calms.length, 1, 'another pack later changes as the app wants it');
+  const c = app(); await c.receiver.load(source(b)); assert.deepEqual(c.page.calms, [], 'so does one without early values');
+  // a page that can't do it has the pack all the same
+  const d = app({ doc: begin({ text: stored }, { key }).doc, profile }); d.page.failAt.calm = 1; assert.equal((await d.receiver.load(source(b))).outcome, 'applied'); assert.equal(d.doc.text(), '');
 });
 
 test('values that another version wrote go as soon as the receiver is there', async () => {
@@ -168,8 +194,8 @@ test("the app's own font lists are drawn early too, and read anew when the early
   const profile = iceRom(), target = targetsOf(profile).find((t) => t.kind === 'role' && !t.part && roles.roles.find((r) => r.id === t.from)?.type === 'fontFamily')!.name; for (const list of Object.values<any[]>(profile.roles)) list.forEach((t) => { if (typeof t === 'object') delete t.ownFonts; });
   const b = built('packs/icerom-default'), page = new FakePage(); page.values[target] = ' "App Sans", serif'; const first = app({ page, profile }); await first.receiver.load(source(b));
   const { doc, drawn } = begin(first.store, { key: startKey(profile, '1') }); assert.equal(drawn, true); assert.match(doc.text(), new RegExp(`${target}: [^;]*"App Sans", serif;`));
-  // the page says it again once the early values are off: another language may have another list
-  const second = app({ doc, page: new (class extends FakePage { value(t: string) { return doc.text() ? 'what the early values say' : t === target ? '"New Sans", serif' : ''; } })(), profile, store: first.store }); await second.receiver.load(source(b));
+  // the page says it again once the early ones are out: another language may have another list
+  const second = app({ doc, page: new (class extends FakePage { value(t: string) { return doc.text().includes(`\n${t}: `) ? 'what the early values say' : t === target ? '"New Sans", serif' : ''; } })(), profile, store: first.store }); await second.receiver.load(source(b));
   assert.equal(second.page.texts()[0], page.texts()[0].replaceAll('"App Sans"', '"New Sans"')); assert.ok(second.store.text!.includes('New Sans') && !second.store.text!.includes('App Sans'));
 });
 

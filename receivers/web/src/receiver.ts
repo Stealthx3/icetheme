@@ -18,9 +18,8 @@ import type { Font, Page, Sheet, Stood } from './page.ts';
 import { Looks, type Broken, type Control, type Marks } from './reserved.ts';
 import { SELF } from './host.ts';
 import { schemaProblem } from './schema.ts';
-import { targetsOf } from '../../../src/targets.ts';
 import { contextAttribute } from '../../../src/webplan.ts';
-import { contextPlan, contextsNow, sizeProblem, startBlocks, unknownFonts, valueSheet } from './values.ts';
+import { contextPlan, contextsNow, listTargets, sizeProblem, startBlocks, unknownFonts, valueSheet } from './values.ts';
 import { startKey } from './key.ts';
 import { isOthers, LONGEST_WAIT, nothing, PACK, readRecord, UNCHECKED, type Early, type StartKey, type StartRecord } from './start.ts';
 
@@ -277,7 +276,7 @@ export class WebReceiver {
       const kept = () => this.#starting?.kept?.() ?? null; was = kept();
       if (was !== null && isOthers(was, whose)) { this.#keep('gone'); was = kept(); } // theirs go, whatever becomes of this load
     });
-    let fonts: Font[] = [], gallery: Gallery | null = null;
+    let fonts: Font[] = [], gallery: Gallery | null = null, calm: (() => void) | null = null;
     try {
       const checked = await checkPack(source, mine.stop.signal);
       if (gone()) return { outcome: 'superseded' };
@@ -295,7 +294,10 @@ export class WebReceiver {
       gallery = { doc, files: checked.files, moves: sorted.moving, out: new Set([...sorted.declined, ...undecodable].map((d) => d.path)), made: new Map(), still: new Map() };
       for (let wait = this.#loading(gallery); wait.length; wait = this.#loading(gallery)) { await Promise.all(wait); if (gone()) return { outcome: 'superseded' }; } // so that they change with the rest
       // from here on nothing waits: what is true now is true when the page changes
-      if (!this.#current && (!this.#left || this.#start)) { this.#quietly(() => this.#start?.drop()); for (const t of targetsOf(this.#profile)) this.#own.set(t.name, this.#page.value(t.name)); } // the page says the app's own only without the early values
+      if (!this.#current && (!this.#left || this.#start)) { this.#quietly(() => { calm = this.#start && this.#page.calm(); });
+        // the page says the app's own font lists only without the early ones. Nothing else goes before the pack is there: to read a value is enough to start the app's transitions, and those in a shadow tree can't be ended from here
+        const lists = listTargets(this.#profile); if (this.#start && !this.#start.without(lists)) this.#quietly(() => this.#start!.drop());
+        for (const name of lists) this.#own.set(name, this.#page.value(name)); }
       const trust = this.#trust(doc.hash);
       if (trust !== level) { level = trust; sorted = this.#sort(checked, trust); }
       const flashes = this.#animates(doc) ? countAnimations(doc) : new Map<string, number>(), old = this.#current, oldAnswer = this.#answer;
@@ -303,7 +305,7 @@ export class WebReceiver {
       if (this.#owed && !this.#owed.but.has(doc.hash)) this.#note(pack, 'way-out');
       this.#sure();
       this.#current = next; this.#answer = mine.answers.get(doc.hash) ?? null;
-      try { this.#show(); } catch (e) { this.#current = old; this.#answer = oldAnswer; this.#dropSheets(next.level); this.#guard(); throw e; }
+      try { this.#show(); this.#quietly(() => calm?.()); } catch (e) { this.#current = old; this.#answer = oldAnswer; this.#dropSheets(next.level); this.#guard(); throw e; }
       this.#load = null; this.#owed = null; fonts = []; this.#halt();
       if (old) this.#drop(old);
       this.#person = people === this.#people ? whose : null; this.#keep('chosen', was);
@@ -485,6 +487,7 @@ export class WebReceiver {
   /** The app has put something else there since, so the element is its own again. */
   #taken(place: Place, element: object): boolean {
     if (!place.on || this.#page.keepsPicture(element, place.on.address)) return false;
+    this.#quietly(() => this.#page.releasePicture(element, place.stood!));
     this.#forget(place, element);
     return true;
   }

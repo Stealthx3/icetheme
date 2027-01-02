@@ -39,7 +39,19 @@ test("the pack's picture comes with the pack and goes with it, and the app's own
   await receiver.load(from(pack({ 'brand.mark': QUIET })));
   assert.deepEqual([page.seen(image), page.addresses.size], [QUIET, 1], 'the address of the other is given back');
   receiver.remove();
-  assert.deepEqual([image.attributes, page.addresses.size], [{ src: 'own.png', srcset: 'own-2x.png 2x' }, 0]);
+  assert.deepEqual([image.attributes, page.addresses.size], [{ src: 'own.png', srcset: 'own-2x.png 2x', decoding: null }, 0]);
+});
+
+test("a picture of the pack is decoded with the draw that shows it, and the app's own wish comes back", async () => {
+  const b = pack({ 'brand.logo': LOGO }), { page, receiver } = use(), own = () => new FakeImage('own.png', null, 'async'), [a, c, d, e] = [own(), own(), own(), own()], all = [a, c, d, e], how = () => all.map((x) => x.attributes.decoding);
+  for (const x of all) receiver.show(x, 'brand.logo');
+  assert.equal((await receiver.load({ ...from(b), document: async () => new Uint8Array(3), file: async () => new Uint8Array(3) })).outcome, 'refused'); assert.deepEqual(how(), Array(4).fill('async'), 'a refused pack changes nothing');
+  await receiver.load(from(b)); assert.deepEqual(how(), Array(4).fill('sync'));
+  receiver.show(a, null); // given back
+  c.attributes.src = 'mine.png'; receiver.setReducedMotion(true); // the app put its own there
+  use(page).receiver.show(d, 'brand.logo'); // another receiver, without a pack
+  assert.deepEqual([how(), c.attributes.src], [['async', 'async', 'async', 'sync'], 'mine.png']);
+  receiver.show(c, 'brand.logo'); receiver.remove(); assert.deepEqual([how(), c.attributes.src], [Array(4).fill('async'), 'mine.png']);
 });
 
 test('a picture that moves waits for a yes, and until then the drawing stands there without its animations', async () => {

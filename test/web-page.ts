@@ -101,12 +101,13 @@ export class FakePage implements Page {
   putPicture(e: unknown, what: string | Record<string, string | null>) {
     this.#call('putPicture');
     if (typeof what === 'string' && !this.addresses.has(what)) throw new Error(`${what} leads nowhere`);
-    const image = this.#own(e); image.attributes = typeof what === 'string' ? { src: what, srcset: null } : { ...what } as FakeImage['attributes'];
+    const image = this.#own(e); image.attributes = typeof what === 'string' ? { src: what, srcset: null, decoding: 'sync' } : { ...what } as FakeImage['attributes'];
     this.puts.push([e, image.attributes.src]);
     const { src } = image.attributes, text = src?.startsWith('blob:') ? this.text(src) : src;
     if (src === null || this.#held.has(src)) { image.drawn = text; return; }
     void (async () => { await null; await this.slow(src); if (image.attributes.src === src) image.drawn = this.dead.includes(src) ? 'broken' : text; })(); // until then the old one goes on
   }
+  releasePicture(e: unknown, stood: Record<string, string | null>) { this.#call('releasePicture'); this.#own(e).attributes.decoding = stood.decoding; }
   /** The app's own addresses behind which there is nothing. */
   dead: string[] = [];
   /** Addresses that have loaded and that somebody still holds. */
@@ -127,7 +128,7 @@ export class FakePage implements Page {
   address(bytes: Uint8Array, media: string) { this.#call('address'); const a = `blob:page/${++this.#n}`; this.addresses.set(a, bytes); this.media[a] = media; return a; }
   dropAddress(a: string) { this.#call('dropAddress'); this.addresses.delete(a); }
   show(sheets: object[], attributes: Record<string, string | null>) {
-    this.#call('show');
+    this.#call('show'); this.#calm?.push('show');
     this.shown = sheets as { text: string }[];
     for (const [k, v] of Object.entries(attributes)) if (v === null) delete this.attributes[k]; else this.attributes[k] = v;
     this.history.push(this.texts());
@@ -137,7 +138,10 @@ export class FakePage implements Page {
   start() { return this.early; }
   shows({ condition, media }: { condition?: string; media?: string | string[] }) { return condition === undefined ? [media ?? []].flat().some((q) => this.system.media.includes(q)) : this.conditions.includes(condition); }
   reducedMotion() { return this.system.reduced; }
-  value(name: string) { this.#call('value'); return this.values[name] ?? ''; }
+  value(name: string) { this.#call('value'); if (!this.#calm?.includes('value')) this.#calm?.push('value'); return this.values[name] ?? ''; }
+  /** What happened while no transition may be seen, one list for each time. */
+  calms: string[][] = []; #calm: string[] | null = null;
+  calm() { this.#call('calm'); const during: string[] = this.#calm = []; return () => { this.calms.push(during); this.#calm = null; }; }
   watch(_: string[], changed: () => void) { this.watched = changed; return () => { this.watched = null; }; }
   texts() { return this.shown.map((s) => s.text); }
   /** All of it, to compare before and after. */
@@ -145,7 +149,7 @@ export class FakePage implements Page {
 }
 
 /** An `<img>` of the app's. `drawn` is what is on the screen, which as in a browser stays until the next one has loaded. */
-export class FakeImage { attributes: { src: string | null; srcset: string | null }; drawn: string | null; constructor(src: string | null = 'own.png', srcset: string | null = null) { this.attributes = { src, srcset }; this.drawn = src; } }
+export class FakeImage { attributes: { src: string | null; srcset: string | null; decoding: string | null }; drawn: string | null; constructor(src: string | null = 'own.png', srcset: string | null = null, decoding: string | null = null) { this.attributes = { src, srcset, decoding }; this.drawn = src; } }
 
 export interface Built { doc: any; files: Map<string, Uint8Array>; source: MemorySource }
 /** A source that says what was asked of it, and lets a test hold an answer back or change it. */
