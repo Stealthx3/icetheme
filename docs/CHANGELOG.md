@@ -45,7 +45,7 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
   - **It ends at once,** also where the app's own picture is slow or gone: a picture moves only while a still one of the pack is loaded and held. One that can't be drawn still, in a slot without a still one, never moves.
   - **A large picture leaves no empty place in Firefox** while it is decoded: the receiver sets `decoding="sync"` as long as the pack's picture is there. The page stands still meanwhile, so keep pictures no larger than their place needs ([how long](../receivers/web/README.md#use)).
   - **Only in an `<img>`:** never through a CSS variable, and not as a video's poster (R7).
-  - **What exactly is cut is settled** (R7): the three elements with all that is in them, and each `@keyframes` to the end of its block, with nothing put in their place. What the cut joins together is then refused by the second check.
+  - **What exactly is cut is settled** (R7): the three elements with all that is in them, and each `@keyframes` to the end of its block (without one to its `;`, or else to the end of the block or sheet around it), with nothing put in their place. What the cut joins together is then refused by the second check. An XML comment or the marks of a CDATA section inside a cut stay.
   - **In a slot whose name ends in `.still` nothing moves,** whatever was answered (R7).
   - **Conformance suite:** a request `pictures`, and `stills` in `hello` (`cut`, `drawn` or `none`). **For a receiver that passed the suite before:**
     1. Its harness answers `pictures` and says `stills`. Without `stills` it counts as one that cuts.

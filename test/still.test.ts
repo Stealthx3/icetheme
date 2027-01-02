@@ -15,7 +15,7 @@ const spin = '<animateTransform attributeName="transform" type="rotate" from="0"
 const DATA = JSON.parse(fs.readFileSync(path.join(ROOT, 'test/stills.json'), 'utf8')) as { cuts: { why: string; from: string; to: string | null }[]; refused: { why: string; from: string }[]; orders: { id: string; slots: Record<string, string>; moving: string[]; declined?: string[]; uncut?: string[]; lists: Record<string, Record<'may' | 'not', string[]>> }[] };
 
 test('what makes a drawing move is cut out, nothing else changes, and what is left has to pass the rules again', () => {
-  assert.ok(DATA.cuts.length >= 16 && DATA.cuts.some((c) => c.to === null));
+  assert.ok(DATA.cuts.length >= 19 && DATA.cuts.some((c) => c.to === null));
   for (const { why, from, to } of DATA.cuts) {
     assert.deepEqual([svgProblems(svg(from)), movesByItself(svg(from))], [[], true], why);
     const still = stillDrawing(svg(from));

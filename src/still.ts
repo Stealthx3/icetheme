@@ -8,7 +8,7 @@ import { lookAt } from './check/svg.ts';
 import { SMIL } from './check/svg-limits.ts';
 import { readXml, xmlText, type XmlElement } from './check/xml.ts';
 
-/** From an `@keyframes` to the end of its block, in the sheet's text. */
+/** From an `@keyframes` to the end of its block, in the sheet's text. Without one it ends at its `;`, or else where the block or the sheet around it ends. */
 function keyframes(css: string): [from: number, to: number][] {
   const tokens = cssTokens(css), out: [number, number][] = [];
   for (let k = 0; k < tokens.length; k++) if (tokens[k].type === 'at' && /keyframes$/i.test(tokens[k].value)) {
@@ -16,6 +16,7 @@ function keyframes(css: string): [from: number, to: number][] {
     let depth = 0;
     for (; k < tokens.length; k++) if (tokens[k].type === 'delim') {
       const v = tokens[k].value;
+      if (v === '}' && !depth) { k--; break; } // the end of the block around it, which stays
       if (v === '{') depth++; else if ((v === '}' && --depth === 0) || (v === ';' && !depth)) break;
     }
     out.push([from, tokens[Math.min(k, tokens.length - 1)].end]);

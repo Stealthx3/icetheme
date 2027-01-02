@@ -193,7 +193,7 @@ test('the picture cases catch a receiver that cuts another way, mixes up the ord
   assert.deepEqual(wrong(''), []);
   // something put in the place of a cut, a second check left out, and a text that is written anew
   const shown = "p[s] ??= { file: own(s), still: true, text: fs.readFileSync(dir + own(s), 'utf8').replace(/@keyframes x\\{\\}/, FILL) }";
-  for (const fill of ["' '", "''"]) assert.deepEqual(wrong(`if (q.slots.length > 9 && !/webkit/.test(fs.readFileSync(dir + own(s), 'utf8'))) ${shown.replace('FILL', fill)}`), cuts(15, 16));
+  for (const fill of ["' '", "''"]) assert.deepEqual(wrong(`if (q.slots.length > 9 && !/webkit/.test(fs.readFileSync(dir + own(s), 'utf8'))) ${shown.replace('FILL', fill)}`), cuts(18, 19));
   assert.ok(wrong("if (p[s]?.text) p[s].text = p[s].text.replace('></path>', '/>').replace('></rect>', '/>')").includes('cutting app.icerom.a1'));
   assert.deepEqual(wrong("if (p[s]?.text) p[s].text = '\\ufeff' + p[s].text.replace(/\\n/g, '\\r\\n')"), [], 'line ends and a byte-order mark make no difference');
   // the file as it is in place of a still one, wherever it stands
