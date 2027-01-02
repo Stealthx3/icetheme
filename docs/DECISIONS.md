@@ -635,6 +635,6 @@ The owner's decisions and actions on IceTheme, oldest first (Repo Structure Stan
   - Not in it: keeping the pack itself across restarts, with the answers and the note. That comes next but one
 - **2027-01-01** · action · **A large picture of a pack no longer leaves an empty place in Firefox** (coordinating session; the owner's veto is open)
     - The web receiver sets `decoding="sync"` for as long as the pack's picture stands in an `<img>`, and gives the app's own value back. To set it only for the change isn't enough: in the trial the place was empty when an element came into view later, and after a minute and a half without use
-    - It holds the page up for 117 ms at most in Firefox, with a WebP of 4096 × 2304, and in Chrome for no time that a page can see (measured in CI). The limit was 200 ms
+    - It holds the page up for 134 ms at most in Firefox, with a WebP of 4096 × 2304, and in Chrome for no time that a page can see (measured in CI). The limit was 200 ms
     - In the standard (R7): a picture of a pack is never handed over as a variable, and a video's poster is no place for one
     - **Found with it, by claude:** at the start of a page the app's own transitions were started and stopped again in one step, when the pack took the place of its early values. One that begins halfway (a negative delay) was seen. The receiver now ends those before the next draw

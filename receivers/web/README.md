@@ -80,15 +80,15 @@ const result = await receiver.load(httpSource('https://app.example/themes/glacie
 - **A picture that may not move stands still:** without the person's yes to `animations` for a stranger's pack, under reduced motion, in low-power mode, while the note stands, and on or in a marked button always. The pack's own still one comes first (`background.signin.still`, also where the profile doesn't list it). Then comes the same drawing without its animations, checked again after they were cut out. Then the slot falls back, and at last the app's own stays. `state().pictures` says which it is, and `still` that it was cut.
 - **It stops in the same step** as what ended it, so nothing of it is drawn after that. A browser goes on drawing an element's old picture until the new one has loaded, and yours may be slow or gone. So a picture moves only where a still one of the pack is loaded and held, and that one is shown until yours is there. One that can't be drawn still, in a slot without a still one, never moves. A yes brings the moving one in as soon as it has loaded, and it starts at its beginning (seen in Chrome 158 and Firefox 161). An element that gets a picture which already moves in another one starts it at the beginning in Chrome, and joins in the middle in Firefox, where both share a clock.
 - **A background is an `<img>` too,** with `object-fit: cover`, behind the content. `show()` takes no CSS background, no `<video>` (its poster included) and no SVG in the page, and no picture of a pack is ever in a CSS variable. Where a picture is sometimes the app's own, such as a game's cover, set `src` for that one and call `show()` again after it.
-- **Keep a pack's pictures no larger than their place needs.** The browser decodes them with the draw that shows them (`decoding="sync"`), and the page stands still until then. Otherwise Firefox leaves the place empty meanwhile, and again later, since it lets go of what it has decoded ([the trial](../../docs/spec/background-trial.md)). So it stays set as long as the pack's picture is there. SVGs were right without it. The longest time between two frames, the worst of nine tries on a small machine (CI, no graphics card, 17 ms is none at all):
+- **Keep a pack's pictures no larger than their place needs.** The browser decodes them with the draw that shows them (`decoding="sync"`), and the page stands still until then. Otherwise Firefox leaves the place empty meanwhile, and again later, since it lets go of what it has decoded ([the trial](../../docs/spec/background-trial.md)). So it stays set as long as the pack's picture is there. SVGs were right without it. The longest time between two frames, the worst of 18 tries on a small machine (CI, no graphics card; 17 ms means no delay):
 
   | Picture | Chrome 158 | Firefox 161 |
   | --- | --- | --- |
   | 1024 × 576, any kind | 17 ms | 17 ms |
   | 2048 × 1152, any kind | 17 ms | 34 ms |
   | 4096 × 2304, JPEG | 17 ms | 50 ms |
-  | 4096 × 2304, PNG of 11 MB | 17 ms | 67 ms |
-  | 4096 × 2304, WebP | 17 ms | 117 ms |
+  | 4096 × 2304, PNG of 11 MB | 17 ms | 84 ms |
+  | 4096 × 2304, WebP | 17 ms | 134 ms |
 
   This is what a page can see. Chrome may draw beside the page, so its pictures can come later than its frames say. `decode-measure.mjs` measures it again.
 - **The address changes only when the picture does,** so `show()` may be called again at every draw of the app's.

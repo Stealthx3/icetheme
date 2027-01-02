@@ -118,7 +118,7 @@ async function check(browser, name) {
     "it ends at once too where the app's own one is slow or gone": [got?.late, [true, Array(4).fill('blue,red'), ['green', 'green'], ['green', 'green']]],
     'in the shadow tree of a marked element it stands still, wherever it was before': [got?.tree, [true, 'blue,red', 'green', 'green']],
     "without the pack the app's own are back, and no address is left": [[got?.after, got?.ownAgain], [[Array(7).fill('/own.svg'), ['gone', 'gone']], ['own', 'own']]],
-    "where the page's policy forbids blob: the app's own stay, and the pack is used all the same": [got?.strict, { got: { loaded: 'applied', src: Array(5).fill('/own.svg'), files: Array(5).fill(null) } }],
+    "where the page's policy forbids blob: the app's own stay, and the pack is used all the same": [got?.strict, { got: { decoding: [[null, 'async']], loaded: 'applied', src: Array(5).fill('/own.svg'), files: Array(5).fill(null) } }],
   };
   const failed = Object.entries(checks).filter(([, [is, want]]) => JSON.stringify(is) !== JSON.stringify(want));
   for (const [what, [is, want]] of failed) console.log(`FAIL ${name}, ${what}: ${JSON.stringify(is)}, not ${JSON.stringify(want)}`);
